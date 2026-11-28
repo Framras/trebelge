@@ -24,7 +24,7 @@ from decimal import Decimal
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, getdate
+from frappe.utils import flt, get_time, getdate
 from lxml import etree
 
 from trebelge.gib_validation import Finding, validate_schematron, validate_xsd
@@ -55,7 +55,7 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
         ("CopyIndicator", inv.copyindicator),
         ("UUID", inv.uuid),
         ("IssueDate", _date(inv.issuedate)),
-        ("IssueTime", str(inv.issuetime) if inv.issuetime else None),
+        ("IssueTime", _time(inv.issuetime)),
         ("InvoiceTypeCode", inv.invoicetypecode),
     ):
         _cbc(root, tag, value)
@@ -324,3 +324,8 @@ def _number(value, places: int, minimum: int = 0) -> str:
 
 def _date(value) -> str | None:
     return getdate(value).isoformat() if value else None
+
+
+def _time(value) -> str | None:
+    """hh:mm:ss; the database returns times as timedelta, whose str() drops the leading zero."""
+    return get_time(value).strftime("%H:%M:%S") if value not in (None, "") else None
