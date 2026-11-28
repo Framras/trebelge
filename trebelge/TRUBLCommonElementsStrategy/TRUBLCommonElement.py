@@ -36,6 +36,17 @@ class TRUBLCommonElement(ABC):
             frappedoc_ = frappe.get_doc(newfrappedoc)
             return frappedoc_.insert()
 
+    @staticmethod
+    def _set_links(document: Document, fieldname: str, records: list) -> None:
+        """Fill a table of links (Table MultiSelect) with one row per record.
+
+        The child table's own Link field holds the record; assigning the records themselves to
+        the table, as this reader used to, stored no links at all.
+        """
+        child = document.meta.get_field(fieldname).options
+        link = next(df.fieldname for df in frappe.get_meta(child).fields if df.fieldtype == "Link")
+        document.set(fieldname, [{link: record.name if hasattr(record, "name") else record} for record in records])
+
     @abstractmethod
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         pass

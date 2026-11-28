@@ -104,10 +104,8 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
                 if tmp is not None:
                     taxsubtotals.append(tmp)
             if len(taxsubtotals) != 0:
-                doc_append = document.append("taxsubtotals", {})
-                for taxsubtotal in taxsubtotals:
-                    doc_append.taxsubtotals = taxsubtotal.name
-                    document.save()
+                self._set_links(document, "taxsubtotals", taxsubtotals)
+                document.save()
         # ['OrderLineReference'] = ('cac', 'OrderLineReference', 'Seçimli (0...n)')
         tagelements_: list = element.findall('./' + cacnamespace + 'OrderLineReference')
         if len(tagelements_) != 0:

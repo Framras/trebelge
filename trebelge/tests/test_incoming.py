@@ -26,6 +26,13 @@ class TestReadInvoice(IntegrationTestCase):
         self.assertEqual((invoice.id, invoice.profileid), ("GIB2009000000011", "TICARIFATURA"))
         self.assertEqual(len(invoice.invoicelinesummary), 8)
         self.assertTrue(invoice.accountingsupplierparty)
+        # KDV breakdowns are stored (the reader used to drop them): rate per header and line.
+        header = frappe.get_doc("UBL TR TaxTotal", invoice.taxtotal[0].taxtotal)
+        self.assertEqual(
+            [frappe.db.get_value("UBL TR TaxSubtotal", row.taxsubtotal, "percent") for row in header.taxsubtotal], [18]
+        )
+        line = frappe.get_doc("UBL TR InvoiceLine", invoice.invoicelinesummary[0].invoiceline)
+        self.assertEqual([frappe.db.get_value("UBL TR TaxSubtotal", r.taxsubtotal, "percent") for r in line.taxsubtotals], [18])
         count = frappe.db.count("UBL TR Invoice")
         self.assertEqual(read_invoice(xml), name)
         self.assertEqual(frappe.db.count("UBL TR Invoice"), count)

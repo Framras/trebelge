@@ -10,7 +10,7 @@ from trebelge.TRUBLCommonElementsStrategy.TRUBLShipment import TRUBLShipment
 
 
 class TRUBLReceiptLine(TRUBLCommonElement):
-    _frappeDoctype = 'UBL TR TransportEquipment'
+    _frappeDoctype = 'UBL TR ReceiptLine'
 
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['ID'] = ('cbc', '', 'Zorunlu (1)')
@@ -76,9 +76,9 @@ class TRUBLReceiptLine(TRUBLCommonElement):
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
             if len(shipments) != 0:
-                document.shipment = shipments
+                self._set_links(document, "shipment", shipments)
             if len(documentreferences) != 0:
-                document.documentreference = documentreferences
+                self._set_links(document, "documentreference", documentreferences)
             document.save()
 
         # TODO : Optimize this
