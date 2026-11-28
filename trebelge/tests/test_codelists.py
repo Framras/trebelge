@@ -44,11 +44,15 @@ class TestGibCodeLists(IntegrationTestCase):
             ("CountryCode", "TR"),
             ("TaxTypeCode", "0015"),
             ("PartyIdentificationScheme", "VKN"),
+            ("UnitCode", "NIU"),
+            ("UnitCode", "BX"),
         ):
             with self.subTest(kind=kind, code=code):
                 self.assertTrue(is_known(kind, code))
         self.assertEqual(frappe.db.get_value("UBL TR TaxTypeCode", "0015", "taxtypeshortname"), "KDV")
         self.assertTrue(frappe.db.get_value("UBL TR Country", "TR", "country"))
+        # GİB writes this list as value ="..."; it was skipped before.
+        self.assertGreater(len(lists["UnitCodeList"]), 2000)
 
     def test_sync_is_idempotent(self):
         from trebelge.codelists import sync_gib_code_lists
