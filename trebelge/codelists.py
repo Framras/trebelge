@@ -140,3 +140,47 @@ def sync_gib_code_lists() -> None:
                 row["type"] = "GİB UnitCodeList"
             frappe.get_doc(row).insert(ignore_permissions=True)
             existing.add(code)
+
+
+# Official names come from GİB's code list guide (vendored in gib/kod_listeleri); the family
+# (the invoice type a code may be used with) from GİB's schematron lists.
+EXEMPTION_FAMILIES = {
+    "istisnaTaxExemptionReasonCodeType": "ISTISNA",
+    "ihracExemptionReasonCodeType": "IHRACKAYITLI",
+    "ozelMatrahTaxExemptionReasonCodeType": "OZELMATRAH",
+}
+
+
+def tax_exemption_reasons() -> dict[str, dict]:
+    """Code -> {"code", "name", "group"} from GİB's code list guide."""
+    path = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri", "tax_exemption_reasons.json")
+    with open(path, encoding="utf-8") as handle:
+        return {row["code"]: row for row in json.load(handle)["codes"]}
+
+
+def sync_tax_exemption_reasons() -> None:
+    """Add GİB's exemption codes that are missing and keep their official names (after_migrate)."""
+    lists = gib_code_lists()
+    family = {code: kind for list_name, kind in EXEMPTION_FAMILIES.items() for code in lists.get(list_name, [])}
+    official = tax_exemption_reasons()
+    codes = set(lists.get("TaxExemptionReasonCodeType", [])) | set(official)
+    stored = {
+        row.name: row
+        for row in frappe.get_all(
+            "UBL TR TaxExemptionReasonCode", fields=["name", "taxexemptionreasoncodename", "invoicetypecode"]
+        )
+    }
+    for code in sorted(codes):
+        name = official.get(code, {}).get("name")
+        if code not in stored:
+            frappe.get_doc(
+                {
+                    "doctype": "UBL TR TaxExemptionReasonCode",
+                    "id": code,
+                    "taxexemptionreasoncodename": name,
+                    "invoicetypecode": family.get(code, ""),
+                    "list": family.get(code, ""),
+                }
+            ).insert(ignore_permissions=True)
+        elif name and stored[code].taxexemptionreasoncodename != name:
+            frappe.db.set_value("UBL TR TaxExemptionReasonCode", code, "taxexemptionreasoncodename", name)

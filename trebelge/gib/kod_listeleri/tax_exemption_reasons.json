@@ -1,0 +1,565 @@
+{
+ "source": "GİB UBL-TR Kod Listeleri V1.43 (Temmuz 2026), 1.8 TaxExemptionReasonCode",
+ "codes": [
+  {
+   "code": "201",
+   "name": "17/1 Kültür ve Eğitim Amacı Taşıyan İşlemler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "202",
+   "name": "17/2-a Sağlık, Çevre Ve Sosyal Yardım Amaçlı İşlemler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "204",
+   "name": "17/2-c Yabancı Diplomatik Organ Ve Hayır Kurumlarının Yapacakları Bağışlarla İlgili Mal Ve Hizmet Alışları",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "205",
+   "name": "17/2-d Taşınmaz Kültür Varlıklarına İlişkin Teslimler ve Mimarlık Hizmetleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "206",
+   "name": "17/2-e Mesleki Kuruluşların İşlemleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "207",
+   "name": "17/3 Askeri Fabrika, Tersane ve Atölyelerin İşlemleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "208",
+   "name": "17/4-c Birleşme, Devir, Dönüşüm ve Bölünme İşlemleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "209",
+   "name": "17/4-e Banka ve Sigorta Muameleleri Vergisi Kapsamına Giren İşlemler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "211",
+   "name": "17/4-h Zirai Amaçlı Su Teslimleri İle Köy Tüzel Kişiliklerince Yapılan İçme Suyu teslimleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "212",
+   "name": "17/4-ı Serbest Bölgelerde Verilen Hizmetler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "213",
+   "name": "17/4-j Boru Hattı İle Yapılan Petrol Ve Gaz Taşımacılığı",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "214",
+   "name": "17/4-k Organize Sanayi Bölgelerindeki Arsa ve İşyeri Teslimleri İle Konut Yapı Kooperatiflerinin Üyelerine Konut Teslimleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "215",
+   "name": "17/4-l Varlık Yönetim Şirketlerinin İşlemleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "216",
+   "name": "17/4-m Tasarruf Mevduatı Sigorta Fonunun İşlemleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "217",
+   "name": "17/4-n Basın-Yayın ve Enformasyon Genel Müdürlüğüne Verilen Haber Hizmetleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "218",
+   "name": "KDV 17/4-o md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda Vergisiz Satış Yapılan İşyeri, Depo ve Ardiye Gibi Bağımsız Birimlerin Kiralanması",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "219",
+   "name": "Hazine , Toplu Konut İdaresi Başkanlığı, Belediyeler, il özel idareleri ve yatırım izleme ve koordinasyon başkanlıklarının İşlemleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "220",
+   "name": "17/4-r İki Tam Yıl Süreyle Sahip Olunan Taşınmaz ve İştirak Hisseleri ile 15/7/2023 tarihinden önce kurumların aktifinde kayıtlı Taşınmaz satışı",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "221",
+   "name": "Geçici 15 Konut Yapı Kooperatifleri, Belediyeler ve Sosyal Güvenlik Kuruluşlarına Verilen İnşaat Taahhüt Hizmeti",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "223",
+   "name": "Geçici 20/1 Teknoloji Geliştirme Bölgelerinde Yapılan İşlemler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "225",
+   "name": "Geçici 23 Milli Eğitim Bakanlığına Yapılan Bilgisayar Bağışları İle İlgili Teslimler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "226",
+   "name": "17/2-b Özel Okulları, Üniversite ve Yüksekokullar Tarafından Verilen Bedelsiz Eğitim Ve Öğretim Hizmetleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "227",
+   "name": "17/2-b Kanunların Gösterdiği Gerek Üzerine Bedelsiz Olarak Yapılan Teslim ve Hizmetler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "228",
+   "name": "17/2-b Kanunun (17/1) Maddesinde Sayılan Kurum ve Kuruluşlara Bedelsiz Olarak Yapılan Teslimler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "229",
+   "name": "Gıda Bankacılığı Faaliyetinde Bulunan Darülacezeye, Dernek ve Vakıflara Bağışlanan, Gıda, Temizlik, Giyecek ve Yakacak Maddeleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "230",
+   "name": "17/4-g Külçe Altın, Külçe Gümüş Ve Kiymetli Taşlarin Teslimi",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "231",
+   "name": "17/4-g Metal Plastik, Lastik, Kauçuk, Kağit, Cam Hurda Ve Atıkların Teslimi",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "232",
+   "name": "17/4-g Döviz, Para, Damga Pulu, Değerli Kağıtlar, Hisse Senedi ve Tahvil Teslimleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "233",
+   "name": "2942 Sayılı Kamulaştırma Kanunu Kapsamında Taşınmazların Kamulaştırmayı Yapan Devlet ve Kamu Tüzel Kişilerine Devri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "234",
+   "name": "17/4-ş Konut Finansmanı Amacıyla Teminat Gösterilen ve İpotek Konulan Konutların Teslimi",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "235",
+   "name": "16/1-c Transit ve Gümrük Antrepo Rejimleri İle Geçici Depolama ve Serbest Bölge Hükümlerinin Uygulandığiı Malların Teslimi",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "236",
+   "name": "19/2 Usulüne Göre Yürürlüğe Girmiş Uluslararası Anlaşmalar Kapsamındaki İstisnalar (İade Hakkı Tanınmayan)",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "237",
+   "name": "17/4-t 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimlerinden Sonraki Teslim",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "238",
+   "name": "17/4-u Varlıkların Varlık Kiralama Şirketlerine Devri İle Bu Varlıkların Varlık Kiralama Şirketlerince Kiralanması ve Devralınan Kuruma Devri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "239",
+   "name": "17/4-y Taşınmazların Finansal Kiralama Şirketlerine Devri, Finansal Kiralama Şirketi Tarafından Devredene Kiralanması ve Devri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "240",
+   "name": "17/4-z Patentli Veya Faydalı Model Belgeli Buluşa İlişkin Gayri Maddi Hakların Kiralanması, Devri ve Satışı",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "241",
+   "name": "TürkAkım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/b) Maddesinde Yer Alan Hizmetler",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "242",
+   "name": "KDV 17/4-ö md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda, İthalat ve İhracat İşlemlerine konu mallar ile transit rejim kapsamında işlem gören mallar için verilen ardiye, depolama ve terminal hizmetleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "250",
+   "name": "Diğerleri",
+   "group": "KISMI_ISTISNA"
+  },
+  {
+   "code": "301",
+   "name": "11/1-a Mal İhracatı",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "302",
+   "name": "11/1-a Hizmet İhracatı",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "303",
+   "name": "11/1-a Roaming Hizmetleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "304",
+   "name": "13/a Deniz Hava ve Demiryolu Taşıma Araçlarının Teslimi İle İnşa, Tadil, Bakım ve Onarımları",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "305",
+   "name": "13/b Deniz ve Hava Taşıma Araçları İçin Liman Ve Hava Meydanlarında Yapılan Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "306",
+   "name": "13/c Petrol Aramaları ve Petrol Boru Hatlarının İnşa ve Modernizasyonuna İlişkin Yapılan Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "307",
+   "name": "13/c Maden Arama, Altın, Gümüş ve Platin Madenleri İçin İşletme, Zenginleştirme Ve Rafinaj Faaliyetlerine İlişkin Teslim Ve Hizmetler[KDVGUT-(II/8-4)]",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "308",
+   "name": "13/d Teşvikli Yatırım Mallarının Teslimi",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "309",
+   "name": "13/e Liman Ve Hava Meydanlarının İnşası, Yenilenmesi Ve Genişletilmesi",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "310",
+   "name": "13/f Ulusal Güvenlik Amaçlı Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "311",
+   "name": "14/1 Uluslararası Taşımacılık",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "312",
+   "name": "15/a Diplomatik Organ Ve Misyonlara Yapılan Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "313",
+   "name": "15/b Uluslararası Kuruluşlara Yapılan Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "314",
+   "name": "19/2 Usulüne Göre Yürürlüğe Girmiş Uluslar Arası Anlaşmalar Kapsamındaki İstisnalar",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "315",
+   "name": "14/3 İhraç Konusu Eşyayı Taşıyan Kamyon, Çekici ve Yarı Romorklara Yapılan Motorin Teslimleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "316",
+   "name": "11/1-a Serbest Bölgelerdeki Müşteriler İçin Yapılan Fason Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "317",
+   "name": "17/4-s Engellilerin Eğitimleri, Meslekleri ve Günlük Yaşamlarına İlişkin Araç-Gereç ve Bilgisayar Programları",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "318",
+   "name": "Geçici 29 3996 Sayılı Kanuna Göre Yap-İşlet-Devret Modeli Çerçevesinde Gerçekleştirilecek Projeler, 3359 Sayılı Kanuna Göre Kiralama Karşılığı Yaptırılan Sağlık Tesislerine İlişkin Projeler ve 652 Sayılı Kanun Hükmünde Kararnameye Göre Kiralama Karşılığı Yaptırılan Eğitim Öğretim Tesislerine İlişkin Projelere İlişkin Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "319",
+   "name": "13/g Başbakanlık Merkez Teşkilatına Yapılan Araç Teslimleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "320",
+   "name": "Geçici 16 (6111 sayılı K.) İSMEP Kapsamında İstanbul İl Özel İdaresi'ne Bağlı Olarak Faaliyet Gösteren \"İstanbul Proje Koordinasyon Birimi\"ne Yapılacak Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "321",
+   "name": "Geçici 26 Birleşmiş Milletler (BM) ile Kuzey Atlantik Antlaşması Teşkilatı (NATO) Temsilcilikleri ve Bu Teşkilatlara Bağlı Program, Fon ve Özel İhtisas Kuruluşları ile İktisadi İşbirliği ve Kalkınma Teşkilatına (OECD) Resmi Kullanımları İçin Yapılacak Mal Teslimi ve Hizmet İfaları, Bunların Sosyal ve Ekonomik Yardım Amacıyla Bedelsiz Olarak Yapacakları Mal Teslimi ve Hizmet İfaları İle İlgili Bunlara Yapılan Mal Teslimi ve Hizmet İfaları",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "322",
+   "name": "11/1-a Türkiye'de İkamet Etmeyenlere Özel Fatura ile Yapılan Teslimler (Bavul Ticareti)",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "323",
+   "name": "13/ğ 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimi",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "324",
+   "name": "13/h Türkiye Kızılay Derneğine Yapılan Teslim ve Hizmetler ile Türkiye Kızılay Derneğinin Teslim ve Hizmetleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "325",
+   "name": "13/ı Yem Teslimleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "326",
+   "name": "13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin Teslimi",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "327",
+   "name": "13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin İçeriğinde Bulunan Hammaddelerin Gübre Üreticilerine Teslimi",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "328",
+   "name": "13/i Konut veya İşyeri Teslimleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "329",
+   "name": "Eğitimde Fırsatları Artırma ve Teknolojiyi İyileştirme Hareketi (FATİH) projesi Kapsamında Milli Eğitim Bakanlığına Yapılacak Mal Teslimi ve Hizmet İfası",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "330",
+   "name": "KDV 13/j md. Organize Sanayi Bölgeleri ile Küçük Sanayi Sitelerinin İnşasına İlişkin Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "331",
+   "name": "KDV 13/m md. Ar-Ge, Yenilik ve Tasarım Faaliyetlerinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "332",
+   "name": "KDV Geçici 39. Md. İmalat Sanayiinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "333",
+   "name": "KDV 13/k md. Kapsamında Genel ve Özel Bütçeli Kamu İdarelerine, İl Özel İdarelerine, Belediyelere ve Köylere bağışlanan Tesislerin İnşasına İlişkin İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "334",
+   "name": "KDV 13/l md. Kapsamında Yabancılara Verilen Sağlık Hizmetlerinde İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "335",
+   "name": "KDV 13/n Basılı Kitap ve Süreli Yayınların Teslimleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "336",
+   "name": "Geçici 46 UEFA Müsabakaları Kapsamında Yapılacak Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "337",
+   "name": "Türk Akım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/h) Maddesi Kapsamındaki Gaz Taşıma Hizmetleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "338",
+   "name": "İmalatçıların Mal İhracatları",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "339",
+   "name": "İmalat Sanayii ile Turizme Yönelik Yatırım Teşvik Belgesi Kapsamındaki İnşaat İşlerine İlişkin Teslim ve Hizmetler",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "340",
+   "name": "Elektrik Motorlu Taşıt Araçlarının Geliştirilmesine Yönelik Mühendislik Hizmetleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "341",
+   "name": "Afetzedelere Bağışlanacak Konutların İnşasına İlişkin İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "342",
+   "name": "Genel Bütçeli Kamu İdarelerine Bağışlanacak Taşınmazların İnşasına İlişkin İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "343",
+   "name": "Genel Bütçeli Kamu İdarelerine Bağışlanacak Konutların Yabancı Devlet Kurum ve Kuruluşlarına Teslimine İlişkin İstisna",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "344",
+   "name": "13/o Milli Savunma ve İç Güvenlik İhtiyaçlarında Kullanılmak Üzere Taşıt Teslimi",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "350",
+   "name": "Diğerleri",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "351",
+   "name": "KDV - İstisna Olmayan Diğer",
+   "group": "TAM_ISTISNA"
+  },
+  {
+   "code": "555",
+   "name": "KDV Oran Kontrolüne Tabi Olmayan Satışlar",
+   "group": "DIGER"
+  },
+  {
+   "code": "101",
+   "name": "İhracat İstisnası",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "102",
+   "name": "Diplomatik İstisna",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "103",
+   "name": "Askeri Amaçlı İstisna",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "104",
+   "name": "Petrol Arama Faaliyetlerinde Bulunanlara Yapılan Teslimler",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "105",
+   "name": "Uluslararası Anlaşmadan Doğan İstisna",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "106",
+   "name": "Diğer İstisnalar",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "107",
+   "name": "7/a Maddesi Kapsamında Yapılan Teslimler",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "108",
+   "name": "Geçici 5. Madde Kapsamında Yapılan Teslimler",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "151",
+   "name": "ÖTV - İstisna Olmayan Diğer",
+   "group": "OTV_ISTISNA"
+  },
+  {
+   "code": "001",
+   "name": "Diplomatik İstisna",
+   "group": "KONAKLAMA"
+  },
+  {
+   "code": "801",
+   "name": "Milli Piyango, Spor Toto vb. Oyunlar",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "802",
+   "name": "At Yarışları ve Diğer Müşterek Bahis ve Talih Oyunları",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "803",
+   "name": "Profesyonel Sanatçıların Yer Aldığı Gösteriler, Konserler, Profesyonel Sporcuların Katıldığı Sportif Faaliyetler, Maçlar, Yarışlar ve Yarışmalar",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "804",
+   "name": "Gümrük Depolarında ve Müzayede Mahallerinde Yapılan Satışlar",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "805",
+   "name": "Altından Mamül veya Altın İçeren Ziynet Eşyaları İle Sikke Altınların Teslimi",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "806",
+   "name": "Tütün Mamülleri",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "807",
+   "name": "Muzır Neşriyat Kapsamındaki Gazete, Dergi vb. Periyodik Yayınlar",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "808",
+   "name": "Gümüşten Mamul veya Gümüş İçeren Ziynet Eşyaları ile Sikke Gümüşlerin Teslimi",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "809",
+   "name": "Belediyeler Tarafından Yapılan Şehir İçi Yolcu Taşımacılığında Kullanılan Biletlerin ve Kartların Bayiler Tarafından Satışı",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "810",
+   "name": "Ön Ödemeli Elektronik Haberleşme Hizmetleri",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "811",
+   "name": "TŞOF Tarafından Araç Plakaları ile Sürücü Kurslarında Kullanılan Bir Kısım Evrakın Teslimi",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "812",
+   "name": "KDV Uygulanmadan Alınan İkinci El Motorlu Kara Taşıtı veya Taşınmaz Teslimi",
+   "group": "OZELMATRAH"
+  },
+  {
+   "code": "701",
+   "name": "3065 s. KDV Kanununun 11/1-c md. Kapsamındaki İhraç Kayıtlı Satış",
+   "group": "IHRACKAYITLI"
+  },
+  {
+   "code": "702",
+   "name": "DİİB ve Geçici Kabul Rejimi Kapsamındaki Satışlar",
+   "group": "IHRACKAYITLI"
+  },
+  {
+   "code": "703",
+   "name": "4760 s. ÖTV Kanununun 8/2 Md. Kapsamındaki İhraç Kayıtlı Satış",
+   "group": "IHRACKAYITLI"
+  },
+  {
+   "code": "704",
+   "name": "3065 sayılı KDV Kanununun (11/1-c) maddesi ve 4760 s. Ötv Kanununun 8/2. Md. Kapsamındaki İhraç Kayıtlı Satış",
+   "group": "IHRACKAYITLI"
+  }
+ ]
+}
