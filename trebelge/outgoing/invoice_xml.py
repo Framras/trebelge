@@ -9,13 +9,20 @@ exactly that XSD error as expected; every other XSD or schematron finding is an 
 
 ``cac:Signature`` is not stored; it is derived from the supplier party (GİB requires the
 signer's VKN/TCKN and address), with the integrator's signature referenced as ``#Signature``.
+
+The visual template (XSLT) is embedded the way GİB's UBL-TR 1.2.1 samples do it:
+``cac:AdditionalDocumentReference`` with ``cbc:DocumentType`` = ``XSLT`` and the stylesheet as
+a Base64 ``EmbeddedDocumentBinaryObject`` (``mimeCode`` application/xml, UTF-8).
 """
 
 from __future__ import annotations
 
+import base64
+import re
 from decimal import Decimal
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate
 from lxml import etree
@@ -33,8 +40,8 @@ SIGNATURE_URI = "#Signature"
 EARCHIVE_PROFILE = "EARSIVFATURA"
 
 
-def invoice_xml(invoice_name: str) -> bytes:
-    """Unsigned UBL-TR Invoice XML of a UBL TR Invoice record."""
+def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
+    """Unsigned UBL-TR Invoice XML of a UBL TR Invoice record, with ``xslt`` embedded if given."""
     inv = frappe.get_doc("UBL TR Invoice", invoice_name)
     root = etree.Element(f"{{{NS_INVOICE}}}Invoice", nsmap=NSMAP)
     root.set(f"{{{NS_XSI}}}schemaLocation", SCHEMA_LOCATION)
@@ -66,6 +73,9 @@ def invoice_xml(invoice_name: str) -> bytes:
         reference = frappe.get_doc("UBL TR BillingReference", row.billingreference)
         if reference.invoice:
             _document_reference(_cac(root, "BillingReference"), "InvoiceDocumentReference", reference.invoice)
+
+    if xslt:
+        _embedded_xslt(root, inv, xslt)
 
     supplier = frappe.get_doc("UBL TR Party", inv.accountingsupplierparty)
     _signature(root, supplier)
@@ -116,11 +126,58 @@ def validate_unsigned(xml: bytes, profile_id: str) -> tuple[list[Finding], list[
     return errors, expected
 
 
+# GİB: images inside the XSLT must not exceed 60 KB each; an envelope/request must stay under
+# 5 MB, so the template is held well below that to leave room for the invoice itself.
+XSLT_IMAGE_LIMIT = 60 * 1024
+XSLT_SIZE_LIMIT = 1024 * 1024
+_XSL = "http://www.w3.org/1999/XSL/Transform"
+_DATA_IMAGE = re.compile(rb"data:image/[A-Za-z0-9.+-]+;base64,([A-Za-z0-9+/=\s]+)")
+
+
+def check_xslt(xslt: bytes) -> list[str]:
+    """Problems that keep a visual template (XSLT) from being embedded; empty when it is fine."""
+    if len(xslt) > XSLT_SIZE_LIMIT:
+        return [_("Şablon {0} KB; en fazla {1} KB olabilir.").format(len(xslt) // 1024, XSLT_SIZE_LIMIT // 1024)]
+    try:
+        root = etree.fromstring(xslt, etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False))
+    except etree.XMLSyntaxError as e:
+        return [_("Şablon geçerli bir XML değil: {0}").format(e)]
+    if etree.QName(root).namespace != _XSL or etree.QName(root).localname not in ("stylesheet", "transform"):
+        return [_("Dosya bir XSLT şablonu değil.")]
+    problems = []
+    for number, match in enumerate(_DATA_IMAGE.finditer(xslt), start=1):
+        size = len(base64.b64decode(re.sub(rb"\s", b"", match.group(1)), validate=False))
+        if size > XSLT_IMAGE_LIMIT:
+            problems.append(
+                _("Şablondaki {0}. görsel {1} KB; GİB sınırı {2} KB.").format(
+                    number, size // 1024, XSLT_IMAGE_LIMIT // 1024
+                )
+            )
+    return problems
+
+
 def _is_signature_placeholder(finding: Finding) -> bool:
     return "ExtensionContent" in finding.message and "Missing child element" in finding.message
 
 
 # Parts ----------------------------------------------------------------------------------------
+
+
+def _embedded_xslt(root: etree._Element, inv: Document, xslt: bytes) -> None:
+    reference = _cac(root, "AdditionalDocumentReference")
+    _cbc(reference, "ID", inv.uuid)
+    _cbc(reference, "IssueDate", _date(inv.issuedate))
+    _cbc(reference, "DocumentType", "XSLT")
+    _cbc(
+        _cac(reference, "Attachment"),
+        "EmbeddedDocumentBinaryObject",
+        base64.b64encode(xslt).decode("ascii"),
+        characterSetCode="UTF-8",
+        encodingCode="Base64",
+        filename=f"{inv.id}.xslt",
+        mimeCode="application/xml",
+    )
+
 
 
 def _signature(root: etree._Element, supplier: Document) -> None:
