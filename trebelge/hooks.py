@@ -118,7 +118,11 @@ scheduler_events = {
 
 # before_tests = "trebelge.install.before_tests"
 
-after_migrate = ["trebelge.codelists.load_code_lists", "trebelge.codelists.sync_gib_code_lists"]
+after_migrate = [
+    "trebelge.codelists.load_code_lists",
+    "trebelge.codelists.sync_gib_code_lists",
+    "trebelge.codelists.sync_tax_exemption_reasons",
+]
 
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js"],

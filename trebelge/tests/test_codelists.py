@@ -61,3 +61,22 @@ class TestGibCodeLists(IntegrationTestCase):
         count = frappe.db.count("UBL TR CurrencyCode")
         sync_gib_code_lists()
         self.assertEqual(frappe.db.count("UBL TR CurrencyCode"), count)
+
+
+class TestTaxExemptionReasons(IntegrationTestCase):
+    def test_official_names_and_families(self):
+        from trebelge.codelists import sync_tax_exemption_reasons
+
+        frappe.db.set_value("UBL TR TaxExemptionReasonCode", "701", "taxexemptionreasoncodename", None)
+        sync_tax_exemption_reasons()
+
+        row = frappe.db.get_value(
+            "UBL TR TaxExemptionReasonCode", "701", ["taxexemptionreasoncodename", "invoicetypecode"], as_dict=True
+        )
+        self.assertEqual(row.taxexemptionreasoncodename, "3065 s. KDV Kanununun 11/1-c md. Kapsamındaki İhraç Kayıtlı Satış")
+        self.assertEqual(row.invoicetypecode, "IHRACKAYITLI")
+        self.assertEqual(frappe.db.get_value("UBL TR TaxExemptionReasonCode", "301", "invoicetypecode"), "ISTISNA")
+        self.assertTrue(frappe.db.exists("UBL TR TaxExemptionReasonCode", "501"))  # schematron only, no name
+        count = frappe.db.count("UBL TR TaxExemptionReasonCode")
+        sync_tax_exemption_reasons()
+        self.assertEqual(frappe.db.count("UBL TR TaxExemptionReasonCode"), count)
