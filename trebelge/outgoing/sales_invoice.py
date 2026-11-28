@@ -408,12 +408,24 @@ def _return_reference(si: Document, original_invoice_id: str) -> str:
 
 
 def _notes(si: Document) -> list[str]:
-    notes = []
-    if si.in_words:
-        notes.append(_("Yalnız: {0}").format(si.in_words))
+    notes = [amount_in_words(si)]
     if si.remarks and si.remarks != "No Remarks":
         notes.append(si.remarks)
     return notes
+
+
+def amount_in_words(si: Document) -> str:
+    """Payable amount in words, always in the company language.
+
+    ERPNext has no language per Company; the system language (System Settings) is the
+    company's. The invoice's own print language does not change the e-document.
+    """
+    from frappe.translate import print_language
+    from frappe.utils import money_in_words
+
+    language = frappe.db.get_single_value("System Settings", "language")
+    with print_language(language):
+        return money_in_words(abs(flt(si.rounded_total or si.grand_total, PRECISION)), si.currency)
 
 
 # Records -----------------------------------------------------------------------------------

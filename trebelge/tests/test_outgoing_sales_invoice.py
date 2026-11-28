@@ -293,3 +293,12 @@ class TestPreview(SalesInvoiceCase):
         self.addCleanup(frappe.set_user, "Administrator")
         with self.assertRaises(frappe.PermissionError):
             preview_sales_invoice_xml(si.name)
+
+
+class TestAmountInWords(SalesInvoiceCase):
+    def test_note_uses_company_language_not_invoice_language(self):
+        frappe.db.set_single_value("System Settings", "language", "tr")
+        si = self._invoice(language="en")
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        # 3 x 90 + 2 x 50.25 = 370.50 net, + 20 % KDV = 444.60
+        self.assertEqual(invoice.note[0].note, "Sadece TRY Dörtyüzkırkdört ve Altmış Kuruş.")
