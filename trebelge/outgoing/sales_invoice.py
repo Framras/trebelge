@@ -62,6 +62,8 @@ RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
 PRECISION = 2
 # The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
 TAX_CHARGE_TYPES = ("On Net Total", "Actual")
+# GİB's identities for unnamed buyers: a Turkish person whose TCKN is not known, a foreign buyer.
+UNNAMED_TAX_IDS = ("11111111111", "2222222222")
 EXPORT_REGISTERED = "IHRACKAYITLI"
 EXEMPT = "ISTISNA"
 WITHHOLDING = "TEVKIFAT"
@@ -649,21 +651,32 @@ def _supplier_party(si: Document) -> str:
 
 
 def _customer_party(si: Document) -> str:
+    """Buyer of an invoice or delivery note.
+
+    For GİB's placeholder customers (unnamed buyers, see UNNAMED_TAX_IDS) the tax number stays the
+    placeholder, and the buyer's name comes from the contact selected on the document, if any.
+    """
     customer = frappe.get_cached_doc("Customer", si.customer)
     if not si.customer_address:
-        frappe.throw(_("{0} faturasında müşteri adresi seçilmemiş.").format(si.name))
+        frappe.throw(_("{0} belgesinde müşteri adresi seçilmemiş.").format(si.name))
+    name, person = si.customer_name or customer.customer_name, None
+    if (customer.tax_id or "").strip() in UNNAMED_TAX_IDS and si.get("contact_person"):
+        first, last = frappe.db.get_value("Contact", si.contact_person, ["first_name", "last_name"])
+        if first and last:
+            name, person = f"{first} {last}", (first, last)
     return _party(
         tax_id=customer.tax_id,
-        name=si.customer_name or customer.customer_name,
+        name=name,
+        person=person,
         address=si.customer_address,
         tax_office=customer.get("vergi_dairesi"),
-        telephone=si.contact_mobile,
-        email=si.contact_email,
+        telephone=si.get("contact_mobile"),
+        email=si.get("contact_email"),
         label=_("Müşteri {0}").format(si.customer),
     )
 
 
-def _party(*, tax_id, name, address, tax_office, telephone, email, label) -> str:
+def _party(*, tax_id, name, address, tax_office, telephone, email, label, person=None) -> str:
     tax_id = (tax_id or "").strip()
     if not tax_id.isdigit() or len(tax_id) not in (10, 11):
         frappe.throw(_("{0}: vergi numarası 10 haneli VKN ya da 11 haneli TCKN olmalı.").format(label))
@@ -674,7 +687,10 @@ def _party(*, tax_id, name, address, tax_office, telephone, email, label) -> str
         "partyidentification": [{"id": tax_id, "schemeid": scheme}],
     }
     if scheme == "TCKN":
-        first, _sep, family = (name or "").strip().rpartition(" ")
+        if person:
+            first, family = person
+        else:
+            first, _sep, family = (name or "").strip().rpartition(" ")
         if not first or not family:
             frappe.throw(_("{0}: TCKN'li kişi için ad ve soyad gerekli ({1}).").format(label, name))
         values["person"] = _record("UBL TR Person", {"firstname": first, "familyname": family})
