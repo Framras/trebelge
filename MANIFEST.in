@@ -15,4 +15,6 @@ recursive-include trebelge *.png
 recursive-include trebelge *.py
 recursive-include trebelge *.svg
 recursive-include trebelge *.txt
-recursive-exclude trebelge *.pyc
+recursive-exclude trebelge *.pycrecursive-include trebelge/gib *.xml
+recursive-include trebelge/gib *.xsd
+recursive-include trebelge/gib *.xsl
