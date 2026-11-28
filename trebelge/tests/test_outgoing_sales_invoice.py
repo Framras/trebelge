@@ -250,6 +250,12 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertEqual(len(expected), 1)
         return xml
 
+    def test_morning_time_keeps_two_digit_hour(self):
+        # xs:time needs hh:mm:ss; the database returns 09:05:07 as a timedelta printed "9:05:07".
+        si = self._invoice(set_posting_time=1, posting_time="09:05:07")
+        xml = self._validated(si, INVOICE_ID, "EARSIVFATURA")
+        self.assertIn(b"<cbc:IssueTime>09:05:07</cbc:IssueTime>", xml)
+
     def test_try_invoice_xml_is_valid(self):
         si = self._invoice(additional_discount_percentage=5, apply_discount_on="Net Total")
         xml = self._validated(si, INVOICE_ID, "TICARIFATURA")
