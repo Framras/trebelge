@@ -453,9 +453,11 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
                 self._product.append("invoicelinesummary",
                                      dict(itemname=frappe.db.get_value('UBL TR Item', tmp.get_value('item'),
                                                                        'itemname'),
-                                          invoiced=str(tmp.get_value('invoicedquantity')) + " " + frappe.db.get_value(
-                                              'UBL TR Unitcodes', tmp.get_value('invoicedquantityunitcode'),
-                                              'unitcodename'),
+                                          invoiced=str(tmp.get_value('invoicedquantity')) + " " + (
+                                              frappe.db.get_value('UBL TR Unitcodes',
+                                                                  tmp.get_value('invoicedquantityunitcode'),
+                                                                  'unitcodename')
+                                              or tmp.get_value('invoicedquantityunitcode')),
                                           price=str(tmp.get_value('priceamount')) + " " + tmp.get_value(
                                               'priceamountcurrencyid'),
                                           lineextension=str(tmp.get_value('lineextensionamount')) + " " + tmp.get_value(
