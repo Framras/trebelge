@@ -520,10 +520,63 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         with self.assertRaisesRegex(frappe.ValidationError, "tahsil edilmez"):
             make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
 
-    def test_zero_rate_waits_for_its_phase(self):
-        zero = self._template("_Test eBelge ISTISNA %0", (self.vat, 0))
-        si = self._fia_invoice(
-            zero, {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
+    def _kdv(self) -> dict:
+        return {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
+
+    def _validated_xml(self, si, profile: str = "TICARIFATURA") -> etree._Element:
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, profile))
+        errors, _expected = validate_unsigned(xml, profile)
+        self.assertEqual(errors, [], xml.decode())
+        return etree.fromstring(xml)
+
+    def test_exempt_sale(self):
+        exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
+        si = self._fia_invoice(exempt, self._kdv())
+        root = self._validated_xml(si)
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "ISTISNA")
+        subtotal = root.find("cac:TaxTotal/cac:TaxSubtotal", ns)
+        self.assertEqual(
+            (subtotal.findtext("cbc:TaxAmount", namespaces=ns), subtotal.findtext("cbc:Percent", namespaces=ns)),
+            ("0.00", "0"),
         )
-        with self.assertRaisesRegex(frappe.ValidationError, "muafiyet kodu"):
-            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+        self.assertEqual(subtotal.findtext("cac:TaxCategory/cbc:TaxExemptionReasonCode", namespaces=ns), "350")
+        self.assertEqual(subtotal.findtext("cac:TaxCategory/cbc:TaxExemptionReason", namespaces=ns), "Diğerleri")
+        self.assertEqual(root.findtext("cac:LegalMonetaryTotal/cbc:PayableAmount", namespaces=ns), "370.50")
+
+    def test_zero_rate_line_on_ordinary_sale(self):
+        # 351: a 0 % line that is not an exemption, next to an ordinary 20 % line.
+        zero = self._template("_Test eBelge KDV %0 351", (self.vat, 0), code="351")
+        standard = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        si = self._fia_invoice(standard, self._kdv(), second_template=zero)
+        root = self._validated_xml(si, "EARSIVFATURA")
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "SATIS")
+        codes = [
+            (s.findtext("cbc:Percent", namespaces=ns), s.findtext("cac:TaxCategory/cbc:TaxExemptionReasonCode", namespaces=ns))
+            for s in root.findall("cac:TaxTotal/cac:TaxSubtotal", ns)
+        ]
+        self.assertEqual(sorted(codes, key=str), sorted([("0", "351"), ("20", None)], key=str))
+
+    def test_exemption_refusals(self):
+        exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
+        standard = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        cases = (
+            ("0 % without a code", self._template("_Test eBelge ISTISNA %0", (self.vat, 0)), {}),
+            ("a code on a 20 % template", self._template("_Test eBelge 350 %20", (self.vat, 20), code="350"), {}),
+            ("goods export needs IHRACAT", self._template("_Test eBelge ISTISNA 301", (self.vat, 0), code="301"), {}),
+            ("exempt and ordinary lines", exempt, {"second_template": standard}),
+        )
+        for reason, template, extra in cases:
+            with self.subTest(reason):
+                si = self._fia_invoice(template, self._kdv(), **extra)
+                with self.assertRaises(frappe.ValidationError):
+                    make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+
+        untaxed = self._invoice(taxes=[])
+        with self.assertRaisesRegex(frappe.ValidationError, "KDV satırı yok"):
+            make_ubl_invoice(untaxed.name, INVOICE_ID, "TICARIFATURA")

@@ -3,16 +3,18 @@
 
 """Sales Invoice -> UBL TR Invoice records (outgoing e-Fatura / e-Arşiv).
 
-Scope: SATIS, IADE and IHRACKAYITLI invoices with KDV (tax type 0015). The rate of each line
+Scope: SATIS, IADE, IHRACKAYITLI and ISTISNA invoices with KDV (tax type 0015). The rate of each line
 comes from ERPNext's item-wise tax details, so it may come from an Item Tax Template while the
 tax row itself has rate 0; a KDV row may be "On Net Total" or "Actual". Withholding (tevkifat),
-exemptions (KDV 0%) and other taxes come in a later phase and are refused with a clear message.
+export (IHRACAT) and other taxes come in a later phase and are refused with a clear message.
 
 The GİB exemption code of a line comes from its Item Tax Template ("GİB Muafiyet Kodu"); the
 code's family sets the invoice type. Export-registered sales (ihraç kayıtlı, code 701): KDV is
 calculated but not collected, so the template adds the KDV and takes it back on a deferral
 account (+rate and -rate); the e-invoice shows the calculated KDV with the code, and the payable
-amount without it.
+amount without it. Exemptions (istisna): the line's KDV is 0 % and carries the code; an
+invoice whose lines all carry ISTISNA codes is an ISTISNA invoice. Code 351 ("KDV - İstisna
+Olmayan Diğer") marks a 0 % line on an ordinary SATIS invoice.
 
 Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
 - line: Price = price list rate; AllowanceCharge = line discount plus the share of the document
@@ -56,8 +58,23 @@ PRECISION = 2
 # The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
 TAX_CHARGE_TYPES = ("On Net Total", "Actual")
 EXPORT_REGISTERED = "IHRACKAYITLI"
-# 702 needs GTİP and DİİB line codes, 703/704 ÖTV: not supported yet.
-SUPPORTED_EXEMPTIONS = {EXPORT_REGISTERED: {"701"}}
+EXEMPT = "ISTISNA"
+SUPPORTED_FAMILIES = (EXPORT_REGISTERED, EXEMPT)
+# Codes not bound to an invoice type that may mark a 0 % KDV line on a SATIS invoice.
+UNBOUND_ZERO_RATE_CODES = {"351"}
+# Codes that need data or a scenario not supported yet.
+UNSUPPORTED_CODES = {
+    "702": "GTİP ve DİİB satır kodu gerekir",
+    "703": "ÖTV gerekir",
+    "704": "ÖTV gerekir",
+    "301": "mal ihracatı IHRACAT senaryosuyla gönderilir",
+    "308": "YATIRIMTESVIK senaryosu gerekir",
+    "339": "YATIRIMTESVIK senaryosu gerekir",
+    "555": "KDV oran kontrolüne tabi olmayan satış",
+    "151": "ÖTV kodu",
+    "001": "konaklama vergisi kodu",
+    **{str(code): "ÖTV kodu" for code in range(101, 109)},
+}
 # Largest per-line rounding gap accepted before the lines are reported as inconsistent.
 LINE_ROUNDING_TOLERANCE = 0.01
 
@@ -184,11 +201,20 @@ def _check(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
     invoice_type = _invoice_type(si, exemptions)
+    if not si.taxes:
+        frappe.throw(
+            _(
+                "{0} faturasında KDV satırı yok. KDV'siz (istisna) satışta %0 KDV'li ve GİB muafiyet "
+                "kodu seçili bir kalem vergi şablonu kullanın."
+            ).format(si.name)
+        )
     rates = defaultdict(set)
     item_rates: dict[str, float] = defaultdict(float)
+    item_rate_sets: dict[str, set] = defaultdict(set)
     for row in si.get("item_wise_tax_details") or []:
         rates[row.tax_row].add(flt(row.rate))
         item_rates[row.item_row] += flt(row.rate)
+        item_rate_sets[row.item_row].add(flt(row.rate))
     for tax in si.taxes:
         label = tax.description or tax.account_head
         if tax.charge_type not in TAX_CHARGE_TYPES:
@@ -206,12 +232,23 @@ def _check(
                     "kodu (701) seçili kalem vergi şablonuyla kullanılabilir."
                 ).format(tax.idx, label)
             )
-        if not rates[tax.name] or 0 in rates[tax.name]:
+        if not rates[tax.name]:
+            frappe.throw(_("Satır {0} ({1}): kalem bazında KDV bilgisi yok.").format(tax.idx, label))
+    for item in si.items:
+        exemption = exemptions.get(item.name) or {}
+        code = exemption.get("code")
+        zero_rate_code = bool(code) and (exemption["family"] == EXEMPT or code in UNBOUND_ZERO_RATE_CODES)
+        line_rates = item_rate_sets.get(item.name, set())
+        if zero_rate_code and line_rates != {0.0}:
+            frappe.throw(
+                _("Kalem {0}: muafiyet kodu {1} seçili şablonda KDV oranı %0 olmalı.").format(item.idx, code)
+            )
+        if 0.0 in line_rates and not zero_rate_code:
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): %0 KDV'li kalem var; istisna ve ihracat için muafiyet kodu "
-                    "gerekiyor, henüz desteklenmiyor."
-                ).format(tax.idx, label)
+                    "Kalem {0}: KDV %0 ama kalem vergi şablonunda GİB muafiyet kodu seçilmemiş "
+                    "(istisna kodu ya da istisna değilse 351)."
+                ).format(item.idx)
             )
     if invoice_type == EXPORT_REGISTERED:
         collected = [name for name, rate in item_rates.items() if abs(rate) > 0.000001]
@@ -258,12 +295,21 @@ def _exemptions(si: Document) -> dict[str, dict]:
 
 
 def _invoice_type(si: Document, exemptions: dict[str, dict]) -> str:
-    if not exemptions:
-        return "IADE" if si.is_return else "SATIS"
-    families = {e["family"] for e in exemptions.values()}
-    if si.is_return:
+    families_by_code = {e["code"]: e["family"] for e in exemptions.values()}
+    for code, family in sorted(families_by_code.items()):
+        if code in UNSUPPORTED_CODES:
+            frappe.throw(
+                _("Muafiyet kodu {0} henüz desteklenmiyor: {1}.").format(code, _(UNSUPPORTED_CODES[code]))
+            )
+        if not family and code not in UNBOUND_ZERO_RATE_CODES:
+            frappe.throw(_("Muafiyet kodu {0} henüz desteklenmiyor.").format(code))
+    if si.is_return and exemptions:
         frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
-    if len(families) > 1 or len(exemptions) != len(si.items):
+    bound = {name: e for name, e in exemptions.items() if e["family"]}
+    if not bound:
+        return "IADE" if si.is_return else "SATIS"
+    families = {e["family"] for e in bound.values()}
+    if len(families) > 1 or len(bound) != len(si.items):
         frappe.throw(
             _(
                 "Bir faturadaki tüm kalemlerin kalem vergi şablonu aynı türde GİB muafiyet kodu "
@@ -271,15 +317,8 @@ def _invoice_type(si: Document, exemptions: dict[str, dict]) -> str:
             )
         )
     family = families.pop()
-    if family not in SUPPORTED_EXEMPTIONS:
-        frappe.throw(_("{0} tipi faturalar henüz e-belgeye aktarılamıyor.").format(family or _("Bu muafiyet kodlu")))
-    unsupported = sorted({e["code"] for e in exemptions.values()} - SUPPORTED_EXEMPTIONS[family])
-    if unsupported:
-        frappe.throw(
-            _(
-                "Muafiyet kodu {0} henüz desteklenmiyor (702 GTİP ve DİİB satır kodu, 703/704 ÖTV ister)."
-            ).format(", ".join(unsupported))
-        )
+    if family not in SUPPORTED_FAMILIES:
+        frappe.throw(_("{0} tipi faturalar henüz e-belgeye aktarılamıyor.").format(family))
     return family
 
 
