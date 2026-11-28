@@ -297,7 +297,7 @@ class TestPreview(SalesInvoiceCase):
 
 class TestAmountInWords(SalesInvoiceCase):
     def test_note_uses_company_language_not_invoice_language(self):
-        frappe.db.set_single_value("System Settings", "language", "tr")
+        frappe.db.set_single_value("System Settings", "language", "en")  # must not matter
         si = self._invoice(language="en")
         invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
         from frappe.translate import print_language
@@ -309,3 +309,14 @@ class TestAmountInWords(SalesInvoiceCase):
             expected = money_in_words(444.60, "TRY")
         self.assertEqual(invoice.note[0].note, expected)
         self.assertIn("Dörtyüzkırkdört", expected)
+
+    def test_company_language_follows_country(self):
+        from trebelge.outgoing.sales_invoice import company_language
+
+        country = frappe.db.get_value("Company", self.company, "country")
+        self.addCleanup(frappe.db.set_value, "Company", self.company, "country", country)
+        for code, expected in (("tr", "tr"), ("de", "de")):
+            with self.subTest(code=code):
+                frappe.db.set_value("Company", self.company, "country", frappe.db.get_value("Country", {"code": code}))
+                frappe.clear_document_cache("Company", self.company)
+                self.assertEqual(company_language(self.company), expected)
