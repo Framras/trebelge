@@ -50,11 +50,17 @@ LINE_ROUNDING_TOLERANCE = 0.01
 
 
 def make_ubl_invoice(
-    sales_invoice: str, invoice_id: str, profile_id: str, original_invoice_id: str | None = None
+    sales_invoice: str,
+    invoice_id: str,
+    profile_id: str,
+    original_invoice_id: str | None = None,
+    despatch_references: list[tuple[str, object]] | None = None,
 ) -> str:
     """Create the UBL TR Invoice for a submitted Sales Invoice and return its name (UUID).
 
     ``original_invoice_id``: GİB number of the invoice a return is against; required for returns.
+    ``despatch_references``: (number, date) of the e-İrsaliye the goods went with; the caller
+    knows them (they are assigned by the integrator).
     """
     si: Document = frappe.get_doc("Sales Invoice", sales_invoice)
     _check(si, invoice_id, profile_id, original_invoice_id)
@@ -95,6 +101,11 @@ def make_ubl_invoice(
         invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
     if si.is_return:
         invoice.append("billingreference", {"billingreference": _return_reference(si, original_invoice_id)})
+    for number, issue_date in despatch_references or ():
+        invoice.append(
+            "despatchdocumentreference",
+            {"documentreference": _insert("UBL TR DocumentReference", {"id": number, "issuedate": str(issue_date)})},
+        )
 
     gross_total = allowance_total = 0.0
     for item in si.items:
