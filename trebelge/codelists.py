@@ -100,10 +100,12 @@ GIB_CODE_LISTS: dict[str, tuple[str, str]] = {
     "CountryCodeList": ("UBL TR Country", "identificationcode"),
     "TaxType": ("UBL TR TaxTypeCode", "taxtypecode"),
     "PartyIdentificationIDType": ("UBL TR PartyIdentification Scheme", "schemeid"),
+    "UnitCodeList": ("UBL TR Unitcodes", "unitcode"),
 }
 # Short name GİB's samples use in TaxScheme/Name.
 TAX_TYPE_SHORT_NAMES = {"0015": "KDV"}
-_LET = re.compile(r'<sch:let\s+name="(\w+)"\s+value="(.*?)"\s*/>', re.S)
+# GİB writes most lists as value="..." but UnitCodeList as value ="...".
+_LET = re.compile(r'<sch:let\s+name="(\w+)"\s+value\s*=\s*"(.*?)"\s*/>', re.S)
 
 
 def gib_code_lists() -> dict[str, list[str]]:
@@ -134,5 +136,7 @@ def sync_gib_code_lists() -> None:
                 row["currencyname"] = currencies.get(code)
             elif doctype == "UBL TR TaxTypeCode":
                 row["taxtypeshortname"] = TAX_TYPE_SHORT_NAMES.get(code)
+            elif doctype == "UBL TR Unitcodes":
+                row["type"] = "GİB UnitCodeList"
             frappe.get_doc(row).insert(ignore_permissions=True)
             existing.add(code)
