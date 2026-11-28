@@ -179,6 +179,9 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
         from trebelge.codelists import is_known
 
         document = frappe.get_doc({"doctype": self._frappeDoctype, **frappedoc})
+        if not frappedoc.get("invoicedquantityunitcode"):
+            # Incoming documents are stored as received; GİB's own ISTISNA sample has no unit.
+            document.flags.ignore_mandatory = True
         for unit in (frappedoc.get("invoicedquantityunitcode"), frappedoc.get("basequantityunitcode")):
             if unit and not is_known("UnitCode", unit):
                 document.flags.ignore_links = True

@@ -14,7 +14,7 @@ class TRUBLLocation(TRUBLCommonElement):
         id_: Element = element.find('./' + cbcnamespace + 'ID')
         if id_ is not None:
             if id_.text is not None:
-                frappedoc['locationid'] = id_.text.strip()
+                frappedoc['id'] = id_.text.strip()
         # ['Address'] = ('cac', 'Address()', 'Seçimli (0...1)','address')
         address_: Element = element.find('./' + cacnamespace + 'Address')
         if address_ is not None:
