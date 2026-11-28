@@ -73,6 +73,11 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
         reference = frappe.get_doc("UBL TR BillingReference", row.billingreference)
         if reference.invoice:
             _document_reference(_cac(root, "BillingReference"), "InvoiceDocumentReference", reference.invoice)
+    for row in inv.despatchdocumentreference:
+        reference = frappe.get_doc("UBL TR DocumentReference", row.documentreference)
+        element = _cac(root, "DespatchDocumentReference")
+        _cbc(element, "ID", reference.id)
+        _cbc(element, "IssueDate", _date(reference.issuedate))
 
     if xslt:
         _embedded_xslt(root, inv, xslt)

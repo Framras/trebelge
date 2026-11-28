@@ -4,8 +4,10 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import flt, nowdate
+from lxml import etree
 
 from trebelge.codelists import sync_gib_code_lists
+from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
 from trebelge.outgoing.sales_invoice import make_ubl_invoice
 
 YEAR = nowdate()[:4]
@@ -249,6 +251,24 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertEqual(errors, [], xml.decode())
         self.assertEqual(len(expected), 1)
         return xml
+
+    def test_despatch_references(self):
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        si = self._invoice()
+        refs = [(f"IRS{YEAR}000000004", "2026-11-27"), (f"IRS{YEAR}000000005", "2026-11-28")]
+        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA", despatch_references=refs))
+        errors, _expected = validate_unsigned(xml, "TICARIFATURA")
+        self.assertEqual(errors, [], xml.decode())
+        root = etree.fromstring(xml)
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        self.assertEqual(
+            [
+                (e.findtext("cbc:ID", namespaces=ns), e.findtext("cbc:IssueDate", namespaces=ns))
+                for e in root.findall("cac:DespatchDocumentReference", ns)
+            ],
+            refs,
+        )
 
     def test_morning_time_keeps_two_digit_hour(self):
         # xs:time needs hh:mm:ss; the database returns 09:05:07 as a timedelta printed "9:05:07".
