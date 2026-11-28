@@ -397,3 +397,83 @@ class TestEmbeddedXslt(SalesInvoiceCase):
             b'<xsl:template match="/"><img src="data:image/png;base64,' + big + b'"/></xsl:template></xsl:stylesheet>'
         )
         self.assertTrue(check_xslt(too_big_image))
+
+
+class TestItemTaxTemplateRates(SalesInvoiceCase):
+    """FİA's setup: the rate comes from an Item Tax Template, the KDV row itself has rate 0."""
+
+    def _template(self, title: str, *rates: tuple[str, float]) -> str:
+        name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
+        if name:
+            return name
+        return (
+            frappe.get_doc(
+                {
+                    "doctype": "Item Tax Template",
+                    "title": title,
+                    "company": self.company,
+                    "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
+                }
+            )
+            .insert()
+            .name
+        )
+
+    def _fia_invoice(self, template: str, *taxes: dict) -> frappe.model.document.Document:
+        items = [
+            {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
+            {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
+        ]
+        for item in items:
+            item.update({"income_account": self.income, "item_tax_template": template})
+        return self._invoice(items=items, taxes=list(taxes))
+
+    def _xml(self, si) -> bytes:
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        lines = self._assert_lines_add_up(si, invoice)
+        self.assertEqual([flt(line.taxamount) for line in lines], [54.0, 20.1])
+        xml = invoice_xml(invoice.name)
+        errors, _expected = validate_unsigned(xml, "TICARIFATURA")
+        self.assertEqual(errors, [], xml.decode())
+        return xml
+
+    def test_rate_from_item_tax_template(self):
+        template = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        si = self._fia_invoice(
+            template, {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
+        )
+        self.assertEqual(flt(si.total_taxes_and_charges), 74.1)
+        self.assertIn(b"<cbc:Percent>20</cbc:Percent>", self._xml(si))
+
+    def test_vat_entered_as_amount(self):
+        template = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        si = self._fia_invoice(
+            template, {"charge_type": "Actual", "account_head": self.vat, "description": "KDV", "tax_amount": 74.1}
+        )
+        self._xml(si)
+
+        typed = self._fia_invoice(
+            template, {"charge_type": "Actual", "account_head": self.vat, "description": "KDV", "tax_amount": 75}
+        )
+        with self.assertRaises(frappe.ValidationError):  # 75 is not 20% of 370.50
+            make_ubl_invoice(typed.name, INVOICE_ID, "TICARIFATURA")
+
+    def test_export_registered_and_zero_rate_wait_for_their_phase(self):
+        receivable = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı KDV")
+        paired = self._template("_Test eBelge IHRACKAYITLI %20", (self.vat, 20), (receivable, -20))
+        si = self._fia_invoice(
+            paired,
+            {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0},
+            {"charge_type": "On Net Total", "account_head": receivable, "description": "İhraç kayıtlı", "rate": 0},
+        )
+        with self.assertRaisesRegex(frappe.ValidationError, "ihraç kayıtlı"):
+            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+
+        zero = self._template("_Test eBelge ISTISNA %0", (self.vat, 0))
+        si = self._fia_invoice(
+            zero, {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
+        )
+        with self.assertRaisesRegex(frappe.ValidationError, "muafiyet kodu"):
+            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")

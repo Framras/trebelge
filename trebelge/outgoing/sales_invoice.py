@@ -3,9 +3,11 @@
 
 """Sales Invoice -> UBL TR Invoice records (outgoing e-Fatura / e-Arşiv).
 
-Scope: SATIS and IADE invoices with KDV (tax type 0015) charged "On Net Total". Withholding
-(tevkifat), exemptions (KDV 0%), export and other taxes come in a later phase and are refused
-with a clear message here.
+Scope: SATIS and IADE invoices with KDV (tax type 0015). The rate of each line comes from
+ERPNext's item-wise tax details, so it may come from an Item Tax Template while the tax row
+itself has rate 0; a KDV row may be "On Net Total" or "Actual". Withholding (tevkifat),
+exemptions (KDV 0%), export-registered sales (a negative KDV row) and other taxes come in a later
+phase and are refused with a clear message here.
 
 Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
 - line: Price = price list rate; AllowanceCharge = line discount plus the share of the document
@@ -14,8 +16,9 @@ Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
   discounts, TaxExclusiveAmount = net total, TaxInclusiveAmount = grand total.
 
 Line KDV is in the document currency. ERPNext keeps item-wise tax in company currency, so for
-other currencies it is net amount x rate, rounded; the kuruş difference to the header tax goes
-to the largest line, so the lines always add up to the header.
+other currencies, and for "Actual" rows whose amount was typed, it is net amount x rate,
+rounded; the kuruş difference to the header tax goes to the largest line, so the lines always
+add up to the header. A larger difference (a typed amount that is not the rate) is refused.
 
 The invoice number and profile come from the caller (the integrator app), so trebelge stays
 integrator-independent. Records without child tables are reused when an identical one exists,
@@ -45,6 +48,8 @@ INVOICE_ID = re.compile(r"^[A-Z0-9]{3}\d{4}\d{9}$")
 # IADE is not allowed on TICARIFATURA (GİB schematron).
 RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
 PRECISION = 2
+# The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
+TAX_CHARGE_TYPES = ("On Net Total", "Actual")
 # Largest per-line rounding gap accepted before the lines are reported as inconsistent.
 LINE_ROUNDING_TOLERANCE = 0.01
 
@@ -162,13 +167,31 @@ def _check(si: Document, invoice_id: str, profile_id: str, original_invoice_id: 
         frappe.throw(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
+    rates = defaultdict(set)
+    for row in si.get("item_wise_tax_details") or []:
+        rates[row.tax_row].add(flt(row.rate))
     for tax in si.taxes:
-        if tax.charge_type != "On Net Total" or not flt(tax.rate):
+        label = tax.description or tax.account_head
+        if tax.charge_type not in TAX_CHARGE_TYPES:
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): yalnız net toplam üzerinden hesaplanan KDV destekleniyor. "
-                    "Tevkifat, istisna ve diğer vergiler sonraki fazda gelecek."
-                ).format(tax.idx, tax.description or tax.account_head)
+                    "Satır {0} ({1}): yalnız net toplam üzerinden ya da tutar olarak girilen KDV "
+                    "destekleniyor. Tevkifat ve diğer vergiler sonraki fazda gelecek."
+                ).format(tax.idx, label)
+            )
+        if any(rate < 0 for rate in rates[tax.name]):
+            frappe.throw(
+                _(
+                    "Satır {0} ({1}): eksi oranlı KDV (ihraç kayıtlı satış) henüz e-belgeye "
+                    "aktarılamıyor."
+                ).format(tax.idx, label)
+            )
+        if not rates[tax.name] or 0 in rates[tax.name]:
+            frappe.throw(
+                _(
+                    "Satır {0} ({1}): %0 KDV'li kalem var; istisna ve ihracat için muafiyet kodu "
+                    "gerekiyor, henüz desteklenmiyor."
+                ).format(tax.idx, label)
             )
 
 
@@ -187,7 +210,9 @@ def _line_taxes(si: Document) -> dict[str, list[dict]]:
             continue
         rate = flt(row.rate)
         taxable = flt(item.net_amount, PRECISION)
-        amount = flt(row.amount, PRECISION) if company_currency else flt(taxable * rate / 100, PRECISION)
+        # ERPNext's own line amount only when it computed it from the rate in company currency.
+        computed = company_currency and tax.charge_type == "On Net Total"
+        amount = flt(row.amount, PRECISION) if computed else flt(taxable * rate / 100, PRECISION)
         by_tax[tax.name][item.name] = {"rate": rate, "taxable": taxable, "tax": amount}
 
     line_taxes: dict[str, list[dict]] = {name: [] for name in items}
