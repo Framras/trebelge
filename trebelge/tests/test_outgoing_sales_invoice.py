@@ -399,10 +399,12 @@ class TestEmbeddedXslt(SalesInvoiceCase):
         self.assertTrue(check_xslt(too_big_image))
 
 
-class TestItemTaxTemplateRates(SalesInvoiceCase):
+class ItemTaxTemplateCase(SalesInvoiceCase):
     """FİA's setup: the rate comes from an Item Tax Template, the KDV row itself has rate 0."""
 
-    def _template(self, title: str, *rates: tuple[str, float], code: str | None = None) -> str:
+    def _template(
+        self, title: str, *rates: tuple[str, float], code: str | None = None, withholding: str | None = None
+    ) -> str:
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
             return name
@@ -413,6 +415,7 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
                     "title": title,
                     "company": self.company,
                     "gib_tax_exemption_reason": code,
+                    "gib_withholding_code": withholding,
                     "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
                 }
             )
@@ -442,6 +445,43 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         self.assertEqual(errors, [], xml.decode())
         return xml
 
+    def _export_registered(self, title: str, code: str | None, second_template: str | None = None):
+        """FİA's IHRACKAYITLI template: +20 % KDV, taken back -20 % on a deferral account."""
+        deferral = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı KDV")
+        template = self._template(title, (self.vat, 20), (deferral, -20), code=code)
+        return self._fia_invoice(
+            template,
+            {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0},
+            {"charge_type": "On Net Total", "account_head": deferral, "description": "İhraç kayıtlı", "rate": 0},
+            second_template=second_template,
+        )
+
+    def _kdv(self) -> dict:
+        return {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
+
+    def _validated_xml(self, si, profile: str = "TICARIFATURA") -> etree._Element:
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, profile))
+        errors, _expected = validate_unsigned(xml, profile)
+        self.assertEqual(errors, [], xml.decode())
+        return etree.fromstring(xml)
+
+    def _withholding_template(self, title: str, rate: float, code: str = "603-70") -> str:
+        withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge KDV Tevkifatı")
+        return self._template(title, (self.vat, 20), (withheld, rate), withholding=code)
+
+    def _withholding_invoice(self, template: str, **extra):
+        withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge KDV Tevkifatı")
+        return self._fia_invoice(
+            template,
+            self._kdv(),
+            {"charge_type": "On Net Total", "account_head": withheld, "description": "KDV Tevkifatı", "rate": 0},
+            **extra,
+        )
+
+
+class TestItemTaxTemplateRates(ItemTaxTemplateCase):
     def test_rate_from_item_tax_template(self):
         template = self._template("_Test eBelge SATIS %20", (self.vat, 20))
         si = self._fia_invoice(
@@ -462,17 +502,6 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         )
         with self.assertRaises(frappe.ValidationError):  # 75 is not 20% of 370.50
             make_ubl_invoice(typed.name, INVOICE_ID, "TICARIFATURA")
-
-    def _export_registered(self, title: str, code: str | None, second_template: str | None = None):
-        """FİA's IHRACKAYITLI template: +20 % KDV, taken back -20 % on a deferral account."""
-        deferral = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı KDV")
-        template = self._template(title, (self.vat, 20), (deferral, -20), code=code)
-        return self._fia_invoice(
-            template,
-            {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0},
-            {"charge_type": "On Net Total", "account_head": deferral, "description": "İhraç kayıtlı", "rate": 0},
-            second_template=second_template,
-        )
 
     def test_export_registered_sale(self):
         from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
@@ -519,17 +548,6 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         )
         with self.assertRaisesRegex(frappe.ValidationError, "tahsil edilmez"):
             make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
-
-    def _kdv(self) -> dict:
-        return {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
-
-    def _validated_xml(self, si, profile: str = "TICARIFATURA") -> etree._Element:
-        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
-
-        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, profile))
-        errors, _expected = validate_unsigned(xml, profile)
-        self.assertEqual(errors, [], xml.decode())
-        return etree.fromstring(xml)
 
     def test_exempt_sale(self):
         exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
@@ -580,3 +598,214 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         untaxed = self._invoice(taxes=[])
         with self.assertRaisesRegex(frappe.ValidationError, "KDV satırı yok"):
             make_ubl_invoice(untaxed.name, INVOICE_ID, "TICARIFATURA")
+
+
+    def test_withholding_sale(self):
+        si = self._withholding_invoice(self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14))
+        self.assertEqual(flt(si.grand_total), 392.73)  # 370.50 + 74.10 KDV - 51.87 withheld (7/10)
+
+        root = self._validated_xml(si)
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "TEVKIFAT")
+        self.assertEqual(root.findtext("cac:TaxTotal/cbc:TaxAmount", namespaces=ns), "74.10")
+        withholding = root.find("cac:WithholdingTaxTotal", ns)
+        self.assertEqual(withholding.findtext("cbc:TaxAmount", namespaces=ns), "51.87")
+        subtotal = withholding.find("cac:TaxSubtotal", ns)
+        self.assertEqual(
+            (
+                subtotal.findtext("cbc:TaxableAmount", namespaces=ns),
+                subtotal.findtext("cbc:Percent", namespaces=ns),
+                subtotal.findtext("cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode", namespaces=ns),
+            ),
+            ("74.10", "70", "603"),
+        )
+        totals = root.find("cac:LegalMonetaryTotal", ns)
+        self.assertEqual(
+            (totals.findtext("cbc:TaxInclusiveAmount", namespaces=ns), totals.findtext("cbc:PayableAmount", namespaces=ns)),
+            ("444.60", "392.73"),
+        )
+
+    def test_withholding_refusals(self):
+        wrong = self._withholding_invoice(self._withholding_template("_Test eBelge TEVKIFAT yanlış oran", -10))
+        with self.assertRaisesRegex(frappe.ValidationError, "tevkifat satırı"):
+            make_ubl_invoice(wrong.name, INVOICE_ID, "TICARIFATURA")
+
+        exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
+        mixed = self._withholding_invoice(
+            self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14), second_template=exempt
+        )
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_invoice(mixed.name, INVOICE_ID, "TICARIFATURA")
+
+class TestUnnamedBuyers(SalesInvoiceCase):
+    """GİB placeholder customers: the tax number stays, the name comes from the document's contact."""
+
+    def _unnamed(self, tax_id: str, name: str) -> tuple[str, str]:
+        customer = frappe.db.get_value("Customer", {"tax_id": tax_id}) or (
+            frappe.get_doc(
+                {
+                    "doctype": "Customer",
+                    "customer_name": name,
+                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+                    "tax_id": tax_id,
+                }
+            )
+            .insert()
+            .name
+        )
+        contact = frappe.get_doc(
+            {
+                "doctype": "Contact",
+                "first_name": "Ayşe Nur",
+                "last_name": "Demir",
+                "links": [{"link_doctype": "Customer", "link_name": customer}],
+            }
+        ).insert()
+        return customer, contact.name
+
+    def _buyer(self, si) -> frappe.model.document.Document:
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "EARSIVFATURA"))
+        return frappe.get_doc("UBL TR Party", invoice.accountingcustomerparty)
+
+    def test_domestic_unnamed_buyer_takes_the_contact_name(self):
+        customer, contact = self._unnamed("11111111111", "Muhtelif Müşteriler")
+        address = _address("_Test eBelge Muhtelif", "Customer", customer)
+        si = self._invoice(customer=customer, customer_address=address, contact_person=contact)
+
+        party = self._buyer(si)
+        person = frappe.get_doc("UBL TR Person", party.person)
+        self.assertEqual(
+            (party.partyidentification[0].id, party.partyidentification[0].schemeid), ("11111111111", "TCKN")
+        )
+        self.assertEqual((person.firstname, person.familyname), ("Ayşe Nur", "Demir"))
+
+    def test_without_contact_the_customer_name_is_used(self):
+        customer, _contact = self._unnamed("11111111111", "Muhtelif Müşteriler")
+        address = _address("_Test eBelge Muhtelif", "Customer", customer)
+        si = self._invoice(customer=customer, customer_address=address)
+
+        person = frappe.get_doc("UBL TR Person", self._buyer(si).person)
+        self.assertEqual((person.firstname, person.familyname), ("Muhtelif", "Müşteriler"))
+
+    def test_foreign_unnamed_buyer(self):
+        customer, contact = self._unnamed("2222222222", "Yabancı Müşteriler")
+        address = _address("_Test eBelge Yabancı", "Customer", customer)
+        si = self._invoice(customer=customer, customer_address=address, contact_person=contact)
+
+        party = self._buyer(si)
+        self.assertEqual((party.partyidentification[0].id, party.partyname), ("2222222222", "Ayşe Nur Demir"))
+
+
+class ExportCase(ItemTaxTemplateCase):
+    """A foreign buyer, GTİP on the items and an IHRACAT 301 template; no tests of its own."""
+
+    def setUp(self):
+        super().setUp()
+        office = frappe.db.get_value("TR Tax Offices", {}, "name")
+        frappe.db.set_value("Company", self.company, "vergi_dairesi", office)
+        frappe.clear_document_cache("Company", self.company)
+        if not frappe.db.exists("Customs Tariff Number", "020622000000"):
+            frappe.get_doc({"doctype": "Customs Tariff Number", "tariff_number": "020622000000"}).insert()
+        for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
+            frappe.db.set_value("Item", code, "customs_tariff_number", "020622000000")
+        self.buyer = frappe.db.get_value("Customer", {"customer_name": "_Test eBelge Export GmbH"}) or (
+            frappe.get_doc(
+                {
+                    "doctype": "Customer",
+                    "customer_name": "_Test eBelge Export GmbH",
+                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+                }
+            )
+            .insert()
+            .name
+        )
+        self.buyer_address = frappe.get_doc(
+            {
+                "doctype": "Address",
+                "address_title": "_Test eBelge Export",
+                "address_type": "Billing",
+                "address_line1": "Hafenstraße 5",
+                "city": "Hamburg",
+                "country": frappe.db.get_value("Country", {"code": "de"}),
+                "pincode": "20457",
+                "links": [{"link_doctype": "Customer", "link_name": self.buyer}],
+            }
+        ).insert().name
+        self.export_template = self._template("_Test eBelge IHRACAT 301", (self.vat, 0), code="301")
+
+    def _export_invoice(self, **extra):
+        items = [
+            {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
+            {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
+        ]
+        for item in items:
+            item.update({"income_account": self.income, "item_tax_template": self.export_template})
+        values = {
+            "customer": self.buyer,
+            "customer_address": self.buyer_address,
+            "incoterm": "CIF",
+            "gib_transport_mode": "1",
+            "items": items,
+            "taxes": [self._kdv()],
+        }
+        values.update(extra)
+        return self._invoice(**values)
+
+
+class TestExport(ExportCase):
+    """IHRACAT: to the Ministry of Trade, foreign buyer, GTİP, Incoterm and transport mode per line."""
+
+    def test_export_invoice(self):
+        from trebelge.outgoing.preview import invoice_profile
+
+        si = self._export_invoice()
+        self.assertEqual(invoice_profile(si), "IHRACAT")
+        root = self._validated_xml(si, "IHRACAT")
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "ISTISNA")
+        self.assertEqual(
+            root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=ns),
+            "1460415308",
+        )
+        buyer = root.find("cac:BuyerCustomerParty/cac:Party", ns)
+        identification = buyer.find("cac:PartyIdentification/cbc:ID", ns)
+        self.assertEqual((identification.text, identification.get("schemeID")), ("EXPORT", "PARTYTYPE"))
+        self.assertEqual(
+            buyer.findtext("cac:PartyLegalEntity/cbc:RegistrationName", namespaces=ns), "_Test eBelge Export GmbH"
+        )
+        delivery = root.find("cac:InvoiceLine/cac:Delivery", ns)
+        self.assertEqual(delivery.find("cac:DeliveryTerms/cbc:ID", ns).get("schemeID"), "INCOTERMS")
+        self.assertEqual(
+            (
+                delivery.findtext("cac:DeliveryTerms/cbc:ID", namespaces=ns),
+                delivery.findtext("cac:Shipment/cac:GoodsItem/cbc:RequiredCustomsID", namespaces=ns),
+                delivery.findtext("cac:Shipment/cac:ShipmentStage/cbc:TransportModeCode", namespaces=ns),
+                delivery.findtext("cac:DeliveryAddress/cbc:CityName", namespaces=ns),
+            ),
+            ("CIF", "020622000000", "1", "Hamburg"),
+        )
+        self.assertEqual(
+            root.findtext("cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:TaxExemptionReasonCode", namespaces=ns),
+            "301",
+        )
+
+    def test_export_refusals(self):
+        for reason, extra in (
+            ("no Incoterm", {"incoterm": None}),
+            ("no transport mode", {"gib_transport_mode": None}),
+        ):
+            with self.subTest(reason):
+                si = self._export_invoice(**extra)
+                with self.assertRaises(frappe.ValidationError):
+                    make_ubl_invoice(si.name, INVOICE_ID, "IHRACAT")
+
+        frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", None)
+        si = self._export_invoice()
+        with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):
+            make_ubl_invoice(si.name, INVOICE_ID, "IHRACAT")
+
+        with self.assertRaisesRegex(frappe.ValidationError, "IHRACAT"):
+            make_ubl_invoice(si.name, INVOICE_ID, "EARSIVFATURA")

@@ -1,0 +1,149 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+import uuid as uuidlib
+
+import frappe
+from frappe.utils import flt
+
+from trebelge.incoming import read_despatch, read_invoice
+from trebelge.incoming_purchase import purchase_invoice_from_ubl, purchase_receipt_from_ubl
+from trebelge.outgoing.delivery_note import make_ubl_despatch
+from trebelge.outgoing.despatch_xml import despatch_xml
+from trebelge.outgoing.invoice_xml import invoice_xml
+from trebelge.outgoing.sales_invoice import make_ubl_invoice
+from trebelge.tests.test_outgoing_delivery_note import DESPATCH_ID, DeliveryNoteCase
+from trebelge.tests.test_outgoing_sales_invoice import INVOICE_ID, ItemTaxTemplateCase, _leaf_account
+
+
+def _stock_accounts(company: str) -> None:
+    srbnb = _leaf_account(company, "Liability", "Stock Received But Not Billed", "_Test eBelge Faturası Gelmemiş Alışlar")
+    payable = _leaf_account(company, "Liability", "Payable", "_Test eBelge Satıcılar")
+    frappe.db.set_value("Company", company, {"stock_received_but_not_billed": srbnb, "default_payable_account": payable})
+    frappe.clear_document_cache("Company", company)
+
+
+def _as_received(name: str, xml: bytes) -> bytes:
+    """Our own XML with a new UUID, as if a supplier had sent it."""
+    return xml.replace(name.encode(), str(uuidlib.uuid4()).upper().encode())
+
+
+class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
+    def setUp(self):
+        super().setUp()
+        name = "_Test eBelge Tedarikçi A.Ş."
+        if not frappe.db.exists("Supplier", name):
+            frappe.get_doc(
+                {
+                    "doctype": "Supplier",
+                    "supplier_name": name,
+                    "supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}),
+                    "tax_id": "1234567890",
+                }
+            ).insert()
+        self.supplier = name
+        item = frappe.get_doc("Item", "_Test eBelge Kalem 1")
+        if not any(row.supplier == name for row in item.supplier_items):
+            item.append("supplier_items", {"supplier": name, "supplier_part_no": "_Test eBelge Kalem 1"})
+            item.save()
+        self.input_vat = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İndirilecek KDV")
+        self.expense = _leaf_account(self.company, "Expense", "", "_Test eBelge Gider")
+        frappe.db.set_value("Company", self.company, "default_expense_account", self.expense)
+        frappe.clear_document_cache("Company", self.company)
+        _stock_accounts(self.company)
+
+    def _purchase_template(self, title: str, *rates, withholding: str | None = None) -> str:
+        name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
+        if name:
+            return name
+        return (
+            frappe.get_doc(
+                {
+                    "doctype": "Item Tax Template",
+                    "title": title,
+                    "company": self.company,
+                    "gib_purchase_template": 1,
+                    "gib_withholding_code": withholding,
+                    "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
+                }
+            )
+            .insert()
+            .name
+        )
+
+    def _received(self, si, profile: str = "TICARIFATURA") -> str:
+        name = make_ubl_invoice(si.name, INVOICE_ID, profile)
+        return read_invoice(_as_received(name, invoice_xml(name)))
+
+    def test_standard_invoice(self):
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        sold = self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv())
+        ubl = self._received(sold)
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+
+        self.assertEqual((pi.docstatus, pi.bill_no, pi.supplier), (0, INVOICE_ID, self.supplier))
+        self.assertEqual(pi.items[0].item_code, "_Test eBelge Kalem 1")  # matched by supplier part number
+        self.assertFalse(pi.items[1].item_code)  # no part number: a description line
+        self.assertEqual(pi.items[1].expense_account, self.expense)
+        self.assertEqual([t.account_head for t in pi.taxes], [self.input_vat])
+        self.assertEqual((flt(pi.net_total), flt(pi.total_taxes_and_charges), flt(pi.grand_total)), (370.5, 74.1, 444.6))
+        self.assertFalse(frappe.get_all("Comment", filters={"reference_name": pi.name, "comment_type": "Comment"}))
+
+    def test_withholding_invoice(self):
+        withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge Sorumlu Sıfatıyla KDV")
+        self._purchase_template("_Test eBelge Alış %20 603-70", (self.input_vat, 20), (withheld, -14), withholding="603-70")
+        sold = self._withholding_invoice(self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14))
+        ubl = self._received(sold)
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+
+        self.assertEqual(flt(pi.grand_total), 392.73)  # what the supplier asks: net + KDV - withheld
+        self.assertEqual(sorted(t.account_head for t in pi.taxes), sorted([self.input_vat, withheld]))
+
+    def test_missing_purchase_template_is_explained(self):
+        sold = self._fia_invoice(self._template("_Test eBelge 350 ISTISNA", (self.vat, 0), code="350"), self._kdv())
+        ubl = self._received(sold)
+        with self.assertRaisesRegex(frappe.ValidationError, "GİB Alış Şablonu"):
+            purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+
+
+class TestPurchaseReceiptFromEIrsaliye(DeliveryNoteCase):
+    def setUp(self):
+        super().setUp()
+        _stock_accounts(self.company)
+
+    def test_receipt_with_rejected_quantity(self):
+        dn = self._delivery_note(transporter=self.transporter.name)
+        name = make_ubl_despatch(dn.name, DESPATCH_ID)
+        ubl = read_despatch(_as_received(name, despatch_xml(name)))
+        warehouse = frappe.db.get_value("Warehouse", {"company": self.company, "is_group": 0})
+        for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
+            frappe.db.set_value("Item", code, "is_stock_item", 1)
+        self.addCleanup(lambda: [frappe.db.set_value("Item", c, "is_stock_item", 0) for c in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2")])
+        supplier = self.transporter.name
+
+        pr = purchase_receipt_from_ubl(
+            ubl,
+            self.company,
+            supplier,
+            [
+                {"item_code": "_Test eBelge Kalem 1", "received_qty": 2, "rejected_qty": 1, "unit": "C62"},
+                {"item_code": "_Test eBelge Kalem 2", "received_qty": 2.5, "rejected_qty": 0, "unit": "C62"},
+            ],
+            rejected_warehouse=warehouse,
+        )
+        self.assertEqual((pr.docstatus, pr.supplier_delivery_note), (0, DESPATCH_ID))
+        if pr.meta.has_field("irsaliye_tarihi"):
+            self.assertEqual(str(pr.irsaliye_tarihi), frappe.utils.nowdate())
+        self.assertEqual(
+            [(r.item_code, flt(r.qty), flt(r.rejected_qty)) for r in pr.items],
+            [("_Test eBelge Kalem 1", 2, 1), ("_Test eBelge Kalem 2", 2.5, 0)],
+        )
+
+    def test_line_without_item_is_refused(self):
+        dn = self._delivery_note(transporter=self.transporter.name)
+        name = make_ubl_despatch(dn.name, DESPATCH_ID)
+        ubl = read_despatch(_as_received(name, despatch_xml(name)))
+        with self.assertRaisesRegex(frappe.ValidationError, "kalemi seçilmemiş"):
+            purchase_receipt_from_ubl(ubl, self.company, self.transporter.name, [{"received_qty": 1}])

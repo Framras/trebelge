@@ -41,6 +41,7 @@ from trebelge.outgoing.sales_invoice import (
 )
 
 DESPATCH_PROFILE = "TEMELIRSALIYE"
+UNNAMED_PERSON = "11111111111"
 DESPATCH_TYPE = "SEVK"
 # GİB: Turkish plate = province code 01-81, letters, digits.
 TURKISH_PLATE = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$")
@@ -117,6 +118,15 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
             _("İrsaliye numarası {0} geçersiz: 3 karakter, irsaliye yılı ve 9 haneli sıra olmalı.").format(
                 despatch_id
             )
+        )
+    tax_id = (frappe.db.get_value("Customer", dn.customer, "tax_id") or "").strip()
+    if tax_id == UNNAMED_PERSON and not dn.get("contact_person"):
+        frappe.throw(
+            _(
+                "{0}: isimsiz müşteriye (11111111111) irsaliyede alıcı kişi seçilmeli. Alıcısı sevk "
+                "anında bilinmeyen sıcak satış, araca stok transferi ile \"Muhtelif Müşteriler\" "
+                "(5555555555) e-İrsaliyesi olarak gönderilir (GİB e-İrsaliye Kılavuzu 8, 15.37)."
+            ).format(dn.name)
         )
     if not dn.transporter and not dn.driver:
         frappe.throw(

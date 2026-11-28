@@ -104,10 +104,8 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
                 if tmp is not None:
                     taxsubtotals.append(tmp)
             if len(taxsubtotals) != 0:
-                doc_append = document.append("taxsubtotals", {})
-                for taxsubtotal in taxsubtotals:
-                    doc_append.taxsubtotals = taxsubtotal.name
-                    document.save()
+                self._set_links(document, "taxsubtotals", taxsubtotals)
+                document.save()
         # ['OrderLineReference'] = ('cac', 'OrderLineReference', 'Seçimli (0...n)')
         tagelements_: list = element.findall('./' + cacnamespace + 'OrderLineReference')
         if len(tagelements_) != 0:
@@ -179,6 +177,9 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
         from trebelge.codelists import is_known
 
         document = frappe.get_doc({"doctype": self._frappeDoctype, **frappedoc})
+        if not frappedoc.get("invoicedquantityunitcode"):
+            # Incoming documents are stored as received; GİB's own ISTISNA sample has no unit.
+            document.flags.ignore_mandatory = True
         for unit in (frappedoc.get("invoicedquantityunitcode"), frappedoc.get("basequantityunitcode")):
             if unit and not is_known("UnitCode", unit):
                 document.flags.ignore_links = True

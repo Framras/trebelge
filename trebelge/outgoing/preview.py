@@ -22,11 +22,21 @@ def preview_profile(customer: str, is_return: bool) -> str:
     return "TEMELFATURA" if is_return else "TICARIFATURA"
 
 
+def invoice_profile(si) -> str:
+    """Profile for a Sales Invoice: IHRACAT for goods export (exemption code 301), else as above."""
+    from trebelge.outgoing import export
+    from trebelge.outgoing.sales_invoice import _exemptions
+
+    if export.is_export(_exemptions(si)):
+        return export.EXPORT_PROFILE
+    return preview_profile(si.customer, si.is_return)
+
+
 @frappe.whitelist(methods=["POST"])
 def preview_sales_invoice_xml(sales_invoice: str) -> dict:
     si = frappe.get_doc("Sales Invoice", sales_invoice)
     si.check_permission("read")
-    profile = preview_profile(si.customer, si.is_return)
+    profile = invoice_profile(si)
     year = str(si.posting_date)[:4]
     invoice_id = f"{PREVIEW_PREFIX}{year}000000001"
     original_id = f"{PREVIEW_PREFIX}{year}000000000" if si.is_return else None

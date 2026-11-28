@@ -41,7 +41,9 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
             despatchadvice_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
             despatchadvice_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
             despatchadvice_.despatchadvicetypecode = self.root.find('./' + self._cbc_ns + 'DespatchAdviceTypeCode').text
-            despatchadvice_.linecountnumeric = self.root.find('./' + self._cbc_ns + 'LineCountNumeric').text
+            # Optional in the XSD; GİB's own despatch samples leave it out.
+            despatchadvice_.linecountnumeric = self.root.findtext('./' + self._cbc_ns + 'LineCountNumeric') or len(
+                self.root.findall('./' + self._cac_ns + 'DespatchLine'))
             despatchadvice_.insert()
         self._product = frappe.get_doc(self._frappeDoctype, self._uuid)
 

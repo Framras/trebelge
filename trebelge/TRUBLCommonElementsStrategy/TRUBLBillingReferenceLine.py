@@ -32,7 +32,7 @@ class TRUBLBillingReferenceLine(TRUBLCommonElement):
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-            document.allowancecharge = allowancecharge
+            self._set_links(document, "allowancecharge", allowancecharge)
             document.save()
 
         return document

@@ -10,6 +10,28 @@
    "module": "Trebelge",
    "name": "Item Tax Template-gib_tax_exemption_reason",
    "options": "UBL TR TaxExemptionReasonCode"
+  },
+  {
+   "description": "KDV tevkifatı (GİB kodu ve oranı, ör. 603 - 7/10). Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla düşen bir satır olmalı (ör. +%20 ve -%14).",
+   "dt": "Item Tax Template",
+   "fieldname": "gib_withholding_code",
+   "fieldtype": "Link",
+   "insert_after": "gib_tax_exemption_reason",
+   "label": "GİB Tevkifat Kodu",
+   "module": "Trebelge",
+   "name": "Item Tax Template-gib_withholding_code",
+   "options": "UBL TR Withholdingtaxcode"
+  },
+  {
+   "default": "0",
+   "description": "Gelen e-faturadan alış faturası oluşturulurken KDV oranı, tevkifat kodu ve muafiyet koduna göre bu şablon seçilir.",
+   "dt": "Item Tax Template",
+   "fieldname": "gib_purchase_template",
+   "fieldtype": "Check",
+   "insert_after": "gib_withholding_code",
+   "label": "GİB Alış Şablonu",
+   "module": "Trebelge",
+   "name": "Item Tax Template-gib_purchase_template"
   }
  ],
  "custom_perms": [],

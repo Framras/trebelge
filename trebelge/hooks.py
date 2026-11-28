@@ -122,6 +122,8 @@ after_migrate = [
     "trebelge.codelists.load_code_lists",
     "trebelge.codelists.sync_gib_code_lists",
     "trebelge.codelists.sync_tax_exemption_reasons",
+    "trebelge.codelists.sync_withholding_codes",
+    "trebelge.codelists.sync_transport_modes",
 ]
 
 doctype_js = {
