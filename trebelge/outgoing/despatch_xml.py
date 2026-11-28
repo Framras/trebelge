@@ -27,6 +27,7 @@ from trebelge.outgoing.invoice_xml import (
     _party,
     _signature,
     _sub,
+    _time,
 )
 
 NS_DESPATCH = "urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2"
@@ -49,7 +50,7 @@ def despatch_xml(despatch_name: str, xslt: bytes | None = None) -> bytes:
         ("CopyIndicator", doc.copyindicator),
         ("UUID", doc.uuid),
         ("IssueDate", _date(doc.issuedate)),
-        ("IssueTime", str(doc.issuetime) if doc.issuetime else None),
+        ("IssueTime", _time(doc.issuetime)),
         ("DespatchAdviceTypeCode", doc.despatchadvicetypecode),
     ):
         _cbc(root, tag, value)
@@ -109,7 +110,7 @@ def _shipment(parent: etree._Element, name: str) -> None:
     despatch = frappe.get_doc("UBL TR Despatch", delivery.despatch)
     element_despatch = _cac(element_delivery, "Despatch")
     _cbc(element_despatch, "ActualDespatchDate", _date(despatch.actualdespatchdate))
-    _cbc(element_despatch, "ActualDespatchTime", str(despatch.actualdespatchtime))
+    _cbc(element_despatch, "ActualDespatchTime", _time(despatch.actualdespatchtime))
     if despatch.despatchaddress:
         _address(_cac(element_despatch, "DespatchAddress"), despatch.despatchaddress)
 
