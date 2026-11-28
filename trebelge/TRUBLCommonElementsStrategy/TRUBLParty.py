@@ -87,54 +87,34 @@ class TRUBLParty(TRUBLCommonElement):
                 tmp: Document = TRUBLPartyLegalEntity().process_element(partylegalentity, cbcnamespace, cacnamespace)
                 if tmp is not None:
                     partylegalentities.append(tmp)
-        if frappedoc == {}:
-            if len(partyidentifications) != 0:
-                frappedoc['partyidentification'] = partyidentifications
-            if len(partylegalentities) != 0:
-                frappedoc['partylegalentity'] = partylegalentities
-            if frappedoc != {}:
-                return self._get_frappedoc(self._frappeDoctype, frappedoc, False)
+        if frappedoc == {} and not partyidentifications and not partylegalentities:
             return None
+        return self._matching_party(frappedoc, partyidentifications, partylegalentities)
 
-        if len(frappe.get_all(self._frappeDoctype, filters=frappedoc)) == 0:
-            document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-            doc_append = document.append("partyidentification", {})
-            for partyidentification_ in partyidentifications:
-                doc_append.id = partyidentification_.get('id')
-                doc_append.schemeid = partyidentification_.get('schemeid')
-                document.save()
-            if len(partylegalentities) != 0:
-                document.partylegalentity = partylegalentities
-                document.save()
-            return document
-        else:
-            for doc in frappe.get_all(self._frappeDoctype, filters=frappedoc):
-                partyid: bool = False
-                partylegal: bool = False
-                if doc.partyidentification is not None:
-                    if len(partyidentifications) != 0 and \
-                            len(doc.partyidentification) != 0 and \
-                            len(doc.partyidentification) == len(partyidentifications):
-                        for pid in doc.partyidentification:
-                            if partyidentifications.count(dict(id=pid.id,
-                                                               schemeid=pid.schemeid)) == 0:
-                                frappedoc['partyidentification'] = partyidentifications
-                            else:
-                                partyid = True
-                    if len(partylegalentities) != 0 and \
-                            len(doc.partylegalentity) != 0 and \
-                            len(doc.partylegalentity) == len(partylegalentities):
-                        tmpple = list()
-                        for entity in partylegalentities:
-                            tmpple.append(entity.name)
-                        for ple in doc.partylegalentity:
-                            if tmpple.count(ple.name) != 0:
-                                frappedoc['partylegalentity'] = partylegalentities
-                            else:
-                                partylegal = True
-                    if partyid and partylegal:
-                        return doc
-            return self._get_frappedoc(self._frappeDoctype, frappedoc, False)
+    def _matching_party(self, frappedoc: dict, partyidentifications: list, partylegalentities: list) -> Document:
+        """An existing party with the same fields, identifications and legal entities, else a new one.
+
+        Child tables are compared on the loaded documents: frappe.get_all does not return them,
+        so a party matching only on its fields would otherwise be reused without its VKN/TCKN.
+        """
+        wanted_ids = sorted((p["id"], p.get("schemeid") or "") for p in partyidentifications)
+        wanted_legal = sorted(entity.name for entity in partylegalentities)
+        filters = [[self._frappeDoctype, field, "=", value] for field, value in frappedoc.items()]
+        if wanted_ids:
+            # Narrow the candidates by the first identification instead of loading every party.
+            filters.append(["UBL TR PartyIdentification", "id", "=", wanted_ids[0][0]])
+        for name in frappe.get_all(self._frappeDoctype, filters=filters, pluck="name", distinct=True):
+            doc = frappe.get_doc(self._frappeDoctype, name)
+            ids = sorted((row.id, row.schemeid or "") for row in doc.partyidentification)
+            legal = sorted(row.partylegalentity for row in doc.partylegalentity)
+            if ids == wanted_ids and legal == wanted_legal:
+                return doc
+        values = dict(frappedoc)
+        values["partyidentification"] = [
+            {"id": p["id"], "schemeid": p.get("schemeid")} for p in partyidentifications
+        ]
+        values["partylegalentity"] = [{"partylegalentity": entity.name} for entity in partylegalentities]
+        return self._get_frappedoc(self._frappeDoctype, values, False)
 
     def process_elementasdict(self, element: Element, cbcnamespace: str, cacnamespace: str) -> dict:
         pass
