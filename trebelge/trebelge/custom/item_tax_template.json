@@ -1,0 +1,20 @@
+{
+ "custom_fields": [
+  {
+   "description": "GİB vergi istisna / muafiyet sebebi (UBL-TR Kod Listeleri). İhraç kayıtlı, istisna veya özel matrah şablonlarında seçilir; e-belgede bu şablonlu kalemlerin KDV'sine yazılır.",
+   "dt": "Item Tax Template",
+   "fieldname": "gib_tax_exemption_reason",
+   "fieldtype": "Link",
+   "insert_after": "company",
+   "label": "GİB Muafiyet Kodu",
+   "module": "Trebelge",
+   "name": "Item Tax Template-gib_tax_exemption_reason",
+   "options": "UBL TR TaxExemptionReasonCode"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Item Tax Template",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

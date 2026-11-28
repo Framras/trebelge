@@ -3,11 +3,16 @@
 
 """Sales Invoice -> UBL TR Invoice records (outgoing e-Fatura / e-Arşiv).
 
-Scope: SATIS and IADE invoices with KDV (tax type 0015). The rate of each line comes from
-ERPNext's item-wise tax details, so it may come from an Item Tax Template while the tax row
-itself has rate 0; a KDV row may be "On Net Total" or "Actual". Withholding (tevkifat),
-exemptions (KDV 0%), export-registered sales (a negative KDV row) and other taxes come in a later
-phase and are refused with a clear message here.
+Scope: SATIS, IADE and IHRACKAYITLI invoices with KDV (tax type 0015). The rate of each line
+comes from ERPNext's item-wise tax details, so it may come from an Item Tax Template while the
+tax row itself has rate 0; a KDV row may be "On Net Total" or "Actual". Withholding (tevkifat),
+exemptions (KDV 0%) and other taxes come in a later phase and are refused with a clear message.
+
+The GİB exemption code of a line comes from its Item Tax Template ("GİB Muafiyet Kodu"); the
+code's family sets the invoice type. Export-registered sales (ihraç kayıtlı, code 701): KDV is
+calculated but not collected, so the template adds the KDV and takes it back on a deferral
+account (+rate and -rate); the e-invoice shows the calculated KDV with the code, and the payable
+amount without it.
 
 Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
 - line: Price = price list rate; AllowanceCharge = line discount plus the share of the document
@@ -50,6 +55,9 @@ RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
 PRECISION = 2
 # The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
 TAX_CHARGE_TYPES = ("On Net Total", "Actual")
+EXPORT_REGISTERED = "IHRACKAYITLI"
+# 702 needs GTİP and DİİB line codes, 703/704 ÖTV: not supported yet.
+SUPPORTED_EXEMPTIONS = {EXPORT_REGISTERED: {"701"}}
 # Largest per-line rounding gap accepted before the lines are reported as inconsistent.
 LINE_ROUNDING_TOLERANCE = 0.01
 
@@ -68,8 +76,9 @@ def make_ubl_invoice(
     knows them (they are assigned by the integrator).
     """
     si: Document = frappe.get_doc("Sales Invoice", sales_invoice)
-    _check(si, invoice_id, profile_id, original_invoice_id)
-    line_taxes = _line_taxes(si)
+    exemptions = _exemptions(si)
+    invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions)
+    line_taxes = _line_taxes(si, exemptions)
 
     currency = si.currency
     invoice = frappe.get_doc(
@@ -83,7 +92,7 @@ def make_ubl_invoice(
             "copyindicator": "false",
             "issuedate": si.posting_date,
             "issuetime": get_time(si.posting_time).strftime("%H:%M:%S"),
-            "invoicetypecode": "IADE" if si.is_return else "SATIS",
+            "invoicetypecode": invoice_type,
             "documentcurrencycode": currency,
             "linecountnumeric": len(si.items),
             "accountingsupplierparty": _supplier_party(si),
@@ -130,11 +139,15 @@ def make_ubl_invoice(
 
     invoice.append("taxtotal", {"taxtotal": _tax_total(si, line_taxes)})
     payable = si.rounded_total or si.grand_total
+    tax_inclusive = si.grand_total
+    if invoice_type == EXPORT_REGISTERED:
+        # The KDV is shown but not collected: the payable amount (grand total) excludes it.
+        tax_inclusive = flt(si.net_total, PRECISION) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
     for field, value in (
         ("lineextensionamount", gross_total),
         ("allowancetotalamount", allowance_total),
         ("taxexclusiveamount", si.net_total),
-        ("taxinclusiveamount", si.grand_total),
+        ("taxinclusiveamount", tax_inclusive),
         ("payableroundingamount", si.rounding_adjustment),
         ("payableamount", payable),
     ):
@@ -147,7 +160,10 @@ def make_ubl_invoice(
 # Checks ------------------------------------------------------------------------------------
 
 
-def _check(si: Document, invoice_id: str, profile_id: str, original_invoice_id: str | None) -> None:
+def _check(
+    si: Document, invoice_id: str, profile_id: str, original_invoice_id: str | None, exemptions: dict[str, dict]
+) -> str:
+    """Refuse what cannot be sent; return the GİB invoice type."""
     if si.docstatus != 1:
         frappe.throw(_("{0} onaylanmamış; e-belgesi oluşturulamaz.").format(si.name))
     validate_for_production("ProfileID", profile_id)
@@ -167,9 +183,12 @@ def _check(si: Document, invoice_id: str, profile_id: str, original_invoice_id: 
         frappe.throw(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
+    invoice_type = _invoice_type(si, exemptions)
     rates = defaultdict(set)
+    item_rates: dict[str, float] = defaultdict(float)
     for row in si.get("item_wise_tax_details") or []:
         rates[row.tax_row].add(flt(row.rate))
+        item_rates[row.item_row] += flt(row.rate)
     for tax in si.taxes:
         label = tax.description or tax.account_head
         if tax.charge_type not in TAX_CHARGE_TYPES:
@@ -179,11 +198,12 @@ def _check(si: Document, invoice_id: str, profile_id: str, original_invoice_id: 
                     "destekleniyor. Tevkifat ve diğer vergiler sonraki fazda gelecek."
                 ).format(tax.idx, label)
             )
-        if any(rate < 0 for rate in rates[tax.name]):
+        negative = [rate < 0 for rate in rates[tax.name]]
+        if any(negative) and (invoice_type != EXPORT_REGISTERED or not all(negative)):
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): eksi oranlı KDV (ihraç kayıtlı satış) henüz e-belgeye "
-                    "aktarılamıyor."
+                    "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta, GİB muafiyet "
+                    "kodu (701) seçili kalem vergi şablonuyla kullanılabilir."
                 ).format(tax.idx, label)
             )
         if not rates[tax.name] or 0 in rates[tax.name]:
@@ -193,13 +213,82 @@ def _check(si: Document, invoice_id: str, profile_id: str, original_invoice_id: 
                     "gerekiyor, henüz desteklenmiyor."
                 ).format(tax.idx, label)
             )
+    if invoice_type == EXPORT_REGISTERED:
+        collected = [name for name, rate in item_rates.items() if abs(rate) > 0.000001]
+        if collected:
+            frappe.throw(
+                _(
+                    "İhraç kayıtlı satışta KDV hesaplanır ama tahsil edilmez: kalem vergi şablonu KDV'yi "
+                    "tecil hesabına eksi oranla geri almalı (satır {0})."
+                ).format(", ".join(str(item.idx) for item in si.items if item.name in collected))
+            )
+    return invoice_type
+
+
+def _exemptions(si: Document) -> dict[str, dict]:
+    """Item row -> {"code", "name", "family"} from the GİB code of its Item Tax Template."""
+    templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
+    if not templates or not frappe.get_meta("Item Tax Template").has_field("gib_tax_exemption_reason"):
+        return {}
+    codes = dict(
+        frappe.get_all(
+            "Item Tax Template",
+            filters={"name": ["in", templates]},
+            fields=["name", "gib_tax_exemption_reason"],
+            as_list=True,
+        )
+    )
+    details = {
+        row.name: row
+        for row in frappe.get_all(
+            "UBL TR TaxExemptionReasonCode",
+            filters={"name": ["in", [code for code in codes.values() if code]]},
+            fields=["name", "taxexemptionreasoncodename", "invoicetypecode"],
+        )
+    }
+    return {
+        item.name: {
+            "code": codes[item.item_tax_template],
+            "name": details[codes[item.item_tax_template]].taxexemptionreasoncodename,
+            "family": details[codes[item.item_tax_template]].invoicetypecode,
+        }
+        for item in si.items
+        if codes.get(item.item_tax_template)
+    }
+
+
+def _invoice_type(si: Document, exemptions: dict[str, dict]) -> str:
+    if not exemptions:
+        return "IADE" if si.is_return else "SATIS"
+    families = {e["family"] for e in exemptions.values()}
+    if si.is_return:
+        frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
+    if len(families) > 1 or len(exemptions) != len(si.items):
+        frappe.throw(
+            _(
+                "Bir faturadaki tüm kalemlerin kalem vergi şablonu aynı türde GİB muafiyet kodu "
+                "taşımalı (fatura tipi tek olabilir)."
+            )
+        )
+    family = families.pop()
+    if family not in SUPPORTED_EXEMPTIONS:
+        frappe.throw(_("{0} tipi faturalar henüz e-belgeye aktarılamıyor.").format(family or _("Bu muafiyet kodlu")))
+    unsupported = sorted({e["code"] for e in exemptions.values()} - SUPPORTED_EXEMPTIONS[family])
+    if unsupported:
+        frappe.throw(
+            _(
+                "Muafiyet kodu {0} henüz desteklenmiyor (702 GTİP ve DİİB satır kodu, 703/704 ÖTV ister)."
+            ).format(", ".join(unsupported))
+        )
+    return family
 
 
 # Lines and taxes ---------------------------------------------------------------------------
 
 
-def _line_taxes(si: Document) -> dict[str, list[dict]]:
-    """Per item row: [{rate, taxable, tax}] in the document currency, summing to the header."""
+def _line_taxes(si: Document, exemptions: dict[str, dict]) -> dict[str, list[dict]]:
+    """Per item row: [{rate, taxable, tax, code, reason}] in the document currency, summing to the
+    header. Rows that take the KDV back (negative rate, ihraç kayıtlı) are not KDV of the line."""
     items = {item.name: item for item in si.items}
     taxes = {tax.name: tax for tax in si.taxes}
     company_currency = si.currency == COMPANY_CURRENCY
@@ -209,14 +298,26 @@ def _line_taxes(si: Document) -> dict[str, list[dict]]:
         if not item or not tax:
             continue
         rate = flt(row.rate)
+        if rate < 0:
+            continue
         taxable = flt(item.net_amount, PRECISION)
         # ERPNext's own line amount only when it computed it from the rate in company currency.
         computed = company_currency and tax.charge_type == "On Net Total"
         amount = flt(row.amount, PRECISION) if computed else flt(taxable * rate / 100, PRECISION)
-        by_tax[tax.name][item.name] = {"rate": rate, "taxable": taxable, "tax": amount}
+        exemption = exemptions.get(item.name) or {}
+        by_tax[tax.name][item.name] = {
+            "rate": rate,
+            "taxable": taxable,
+            "tax": amount,
+            "code": exemption.get("code"),
+            "reason": exemption.get("name"),
+        }
 
     line_taxes: dict[str, list[dict]] = {name: [] for name in items}
+    deferrals = {row.tax_row for row in si.get("item_wise_tax_details") or [] if flt(row.rate) < 0}
     for tax in si.taxes:
+        if tax.name in deferrals:
+            continue
         rows = by_tax.get(tax.name, {})
         if not rows:
             frappe.throw(_("Satır {0}: kalem bazında KDV bilgisi yok.").format(tax.idx))
@@ -297,25 +398,28 @@ def _tax_subtotal(tax: dict, currency: str) -> str:
             "percent": tax["rate"],
             "taxtypecode": KDV,
             "taxschemename": "KDV",
+            "taxexemptionreasoncode": tax.get("code"),
+            "taxexemptionreason": tax.get("reason"),
         },
     )
 
 
 def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
-    by_rate: dict[float, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
+    # One subtotal per rate and exemption code.
+    by_rate: dict[tuple, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
     for taxes in line_taxes.values():
         for tax in taxes:
-            by_rate[tax["rate"]]["rate"] = tax["rate"]
-            by_rate[tax["rate"]]["taxable"] += tax["taxable"]
-            by_rate[tax["rate"]]["tax"] += tax["tax"]
+            group = by_rate[(tax["rate"], tax.get("code") or "")]
+            group.update(rate=tax["rate"], code=tax.get("code"), reason=tax.get("reason"))
+            group["taxable"] += tax["taxable"]
+            group["tax"] += tax["tax"]
     subtotals = [
         {
             "taxsubtotal": _tax_subtotal(
-                {"rate": rate, "taxable": flt(t["taxable"], PRECISION), "tax": flt(t["tax"], PRECISION)},
-                si.currency,
+                dict(t, taxable=flt(t["taxable"], PRECISION), tax=flt(t["tax"], PRECISION)), si.currency
             )
         }
-        for rate, t in sorted(by_rate.items())
+        for _key, t in sorted(by_rate.items())
     ]
     return _insert(
         "UBL TR TaxTotal",
