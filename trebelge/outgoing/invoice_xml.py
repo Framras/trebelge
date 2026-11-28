@@ -101,6 +101,8 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
 
     for row in inv.taxtotal:
         _tax_total(root, row.taxtotal)
+    for row in inv.withholdingtaxtotal:
+        _tax_total(root, row.taxtotal, tag="WithholdingTaxTotal")
 
     totals = _cac(root, "LegalMonetaryTotal")
     for tag, field in (
@@ -237,9 +239,9 @@ def _document_reference(parent: etree._Element, tag: str, name: str) -> None:
     _cbc(element, "DocumentTypeCode", reference.documenttypecode)
 
 
-def _tax_total(parent: etree._Element, name: str) -> None:
+def _tax_total(parent: etree._Element, name: str, tag: str = "TaxTotal") -> None:
     total = frappe.get_doc("UBL TR TaxTotal", name)
-    element = _cac(parent, "TaxTotal")
+    element = _cac(parent, tag)
     _amount(element, "TaxAmount", total.taxamount, total.taxamountcurrencyid)
     for row in total.taxsubtotal:
         _tax_subtotal(element, row.taxsubtotal)

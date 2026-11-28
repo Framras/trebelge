@@ -402,7 +402,9 @@ class TestEmbeddedXslt(SalesInvoiceCase):
 class TestItemTaxTemplateRates(SalesInvoiceCase):
     """FİA's setup: the rate comes from an Item Tax Template, the KDV row itself has rate 0."""
 
-    def _template(self, title: str, *rates: tuple[str, float], code: str | None = None) -> str:
+    def _template(
+        self, title: str, *rates: tuple[str, float], code: str | None = None, withholding: str | None = None
+    ) -> str:
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
             return name
@@ -413,6 +415,7 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
                     "title": title,
                     "company": self.company,
                     "gib_tax_exemption_reason": code,
+                    "gib_withholding_code": withholding,
                     "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
                 }
             )
@@ -580,3 +583,54 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         untaxed = self._invoice(taxes=[])
         with self.assertRaisesRegex(frappe.ValidationError, "KDV satırı yok"):
             make_ubl_invoice(untaxed.name, INVOICE_ID, "TICARIFATURA")
+
+
+    def _withholding_template(self, title: str, rate: float, code: str = "603-70") -> str:
+        withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge KDV Tevkifatı")
+        return self._template(title, (self.vat, 20), (withheld, rate), withholding=code)
+
+    def _withholding_invoice(self, template: str, **extra):
+        withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge KDV Tevkifatı")
+        return self._fia_invoice(
+            template,
+            self._kdv(),
+            {"charge_type": "On Net Total", "account_head": withheld, "description": "KDV Tevkifatı", "rate": 0},
+            **extra,
+        )
+
+    def test_withholding_sale(self):
+        si = self._withholding_invoice(self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14))
+        self.assertEqual(flt(si.grand_total), 392.73)  # 370.50 + 74.10 KDV - 51.87 withheld (7/10)
+
+        root = self._validated_xml(si)
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "TEVKIFAT")
+        self.assertEqual(root.findtext("cac:TaxTotal/cbc:TaxAmount", namespaces=ns), "74.10")
+        withholding = root.find("cac:WithholdingTaxTotal", ns)
+        self.assertEqual(withholding.findtext("cbc:TaxAmount", namespaces=ns), "51.87")
+        subtotal = withholding.find("cac:TaxSubtotal", ns)
+        self.assertEqual(
+            (
+                subtotal.findtext("cbc:TaxableAmount", namespaces=ns),
+                subtotal.findtext("cbc:Percent", namespaces=ns),
+                subtotal.findtext("cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode", namespaces=ns),
+            ),
+            ("74.10", "70", "603"),
+        )
+        totals = root.find("cac:LegalMonetaryTotal", ns)
+        self.assertEqual(
+            (totals.findtext("cbc:TaxInclusiveAmount", namespaces=ns), totals.findtext("cbc:PayableAmount", namespaces=ns)),
+            ("444.60", "392.73"),
+        )
+
+    def test_withholding_refusals(self):
+        wrong = self._withholding_invoice(self._withholding_template("_Test eBelge TEVKIFAT yanlış oran", -10))
+        with self.assertRaisesRegex(frappe.ValidationError, "tevkifat satırı"):
+            make_ubl_invoice(wrong.name, INVOICE_ID, "TICARIFATURA")
+
+        exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
+        mixed = self._withholding_invoice(
+            self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14), second_template=exempt
+        )
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_invoice(mixed.name, INVOICE_ID, "TICARIFATURA")
