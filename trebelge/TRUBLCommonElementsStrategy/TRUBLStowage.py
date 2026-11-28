@@ -39,9 +39,9 @@ class TRUBLStowage(TRUBLCommonElement):
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
             if len(locations) != 0:
-                document.location = locations
+                self._set_links(document, "location", locations)
             if len(measurementdimensions) != 0:
-                document.measurementdimension = measurementdimensions
+                self._set_links(document, "measurementdimension", measurementdimensions)
             document.save()
 
         return document
