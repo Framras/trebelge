@@ -141,6 +141,40 @@ class TestDespatchAdvice(DeliveryNoteCase):
         with self.assertRaises(frappe.ValidationError):
             make_ubl_despatch(dn.name, "IRS1999000000001")  # number from another year
 
+    def test_unnamed_buyer_takes_the_contact_name(self):
+        customer = frappe.db.get_value("Customer", {"tax_id": "11111111111"}) or (
+            frappe.get_doc(
+                {
+                    "doctype": "Customer",
+                    "customer_name": "Muhtelif Müşteriler",
+                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+                    "tax_id": "11111111111",
+                }
+            )
+            .insert()
+            .name
+        )
+        contact = frappe.get_doc(
+            {
+                "doctype": "Contact",
+                "first_name": "Mehmet",
+                "last_name": "Kaya",
+                "links": [{"link_doctype": "Customer", "link_name": customer}],
+            }
+        ).insert()
+        address = _address("_Test eBelge Muhtelif", "Customer", customer)
+        dn = self._delivery_note(
+            transporter=self.transporter.name, customer=customer, customer_address=address, contact_person=contact.name
+        )
+        _xml, root = self._xml(dn)
+        party = root.find("cac:DeliveryCustomerParty/cac:Party", NS)
+        self.assertEqual(party.findtext("cac:PartyIdentification/cbc:ID", namespaces=NS), "11111111111")
+        self.assertEqual(
+            (party.findtext("cac:Person/cbc:FirstName", namespaces=NS), party.findtext("cac:Person/cbc:FamilyName", namespaces=NS)),
+            ("Mehmet", "Kaya"),
+        )
+
 
 class TestDespatchPreview(DeliveryNoteCase):
     def test_preview_returns_valid_xml_and_saves_nothing(self):

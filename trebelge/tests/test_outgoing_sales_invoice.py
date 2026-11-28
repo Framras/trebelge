@@ -634,3 +634,63 @@ class TestItemTaxTemplateRates(SalesInvoiceCase):
         )
         with self.assertRaises(frappe.ValidationError):
             make_ubl_invoice(mixed.name, INVOICE_ID, "TICARIFATURA")
+
+
+class TestUnnamedBuyers(SalesInvoiceCase):
+    """GİB placeholder customers: the tax number stays, the name comes from the document's contact."""
+
+    def _unnamed(self, tax_id: str, name: str) -> tuple[str, str]:
+        customer = frappe.db.get_value("Customer", {"tax_id": tax_id}) or (
+            frappe.get_doc(
+                {
+                    "doctype": "Customer",
+                    "customer_name": name,
+                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+                    "tax_id": tax_id,
+                }
+            )
+            .insert()
+            .name
+        )
+        contact = frappe.get_doc(
+            {
+                "doctype": "Contact",
+                "first_name": "Ayşe Nur",
+                "last_name": "Demir",
+                "links": [{"link_doctype": "Customer", "link_name": customer}],
+            }
+        ).insert()
+        return customer, contact.name
+
+    def _buyer(self, si) -> frappe.model.document.Document:
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "EARSIVFATURA"))
+        return frappe.get_doc("UBL TR Party", invoice.accountingcustomerparty)
+
+    def test_domestic_unnamed_buyer_takes_the_contact_name(self):
+        customer, contact = self._unnamed("11111111111", "Muhtelif Müşteriler")
+        address = _address("_Test eBelge Muhtelif", "Customer", customer)
+        si = self._invoice(customer=customer, customer_address=address, contact_person=contact)
+
+        party = self._buyer(si)
+        person = frappe.get_doc("UBL TR Person", party.person)
+        self.assertEqual(
+            (party.partyidentification[0].id, party.partyidentification[0].schemeid), ("11111111111", "TCKN")
+        )
+        self.assertEqual((person.firstname, person.familyname), ("Ayşe Nur", "Demir"))
+
+    def test_without_contact_the_customer_name_is_used(self):
+        customer, _contact = self._unnamed("11111111111", "Muhtelif Müşteriler")
+        address = _address("_Test eBelge Muhtelif", "Customer", customer)
+        si = self._invoice(customer=customer, customer_address=address)
+
+        person = frappe.get_doc("UBL TR Person", self._buyer(si).person)
+        self.assertEqual((person.firstname, person.familyname), ("Muhtelif", "Müşteriler"))
+
+    def test_foreign_unnamed_buyer(self):
+        customer, contact = self._unnamed("2222222222", "Yabancı Müşteriler")
+        address = _address("_Test eBelge Yabancı", "Customer", customer)
+        si = self._invoice(customer=customer, customer_address=address, contact_person=contact)
+
+        party = self._buyer(si)
+        self.assertEqual((party.partyidentification[0].id, party.partyname), ("2222222222", "Ayşe Nur Demir"))
