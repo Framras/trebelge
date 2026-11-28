@@ -1,9 +1,14 @@
+import uuid as uuidlib
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.gib_validation import GIB_DIR
-from trebelge.incoming import read_invoice
+from trebelge.incoming import read_despatch, read_invoice
+from trebelge.outgoing.delivery_note import make_ubl_despatch
+from trebelge.outgoing.despatch_xml import despatch_xml
+from trebelge.tests.test_outgoing_delivery_note import DESPATCH_ID, DeliveryNoteCase
 
 SAMPLE = GIB_DIR / "samples" / "TicariFaturaOrnegi.xml"
 
@@ -29,3 +34,30 @@ class TestReadInvoice(IntegrationTestCase):
         despatch = b'<DespatchAdvice xmlns="urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2"/>'
         with self.assertRaises(frappe.ValidationError):
             read_invoice(despatch)
+
+
+class TestReadDespatch(DeliveryNoteCase):
+    def _incoming_xml(self) -> tuple[bytes, str]:
+        """A despatch as another company's system would send it: our own writer, a new UUID."""
+        dn = self._delivery_note(transporter=self.transporter.name, driver=self.driver.name, vehicle_no="35ABC123")
+        name = make_ubl_despatch(dn.name, DESPATCH_ID)
+        uuid = str(uuidlib.uuid4()).upper()
+        return despatch_xml(name).replace(name.encode(), uuid.encode()), uuid
+
+    def test_despatch_is_read_once(self):
+        xml, uuid = self._incoming_xml()
+
+        name = read_despatch(xml)
+
+        despatch = frappe.get_doc("UBL TR Despatch Advice", name)
+        self.assertEqual(name, uuid)
+        self.assertEqual((despatch.id, despatch.profileid), (DESPATCH_ID, "TEMELIRSALIYE"))
+        self.assertEqual([row.delivered.split()[0] for row in despatch.despatchline], ["3.0", "2.5"])
+        self.assertTrue(despatch.despatchsupplierparty and despatch.shipment)
+        count = frappe.db.count("UBL TR Despatch Advice")
+        self.assertEqual(read_despatch(xml), name)
+        self.assertEqual(frappe.db.count("UBL TR Despatch Advice"), count)
+
+    def test_invoice_is_refused(self):
+        with self.assertRaises(frappe.ValidationError):
+            read_despatch(SAMPLE.read_bytes())
