@@ -293,3 +293,54 @@ class TestPreview(SalesInvoiceCase):
         self.addCleanup(frappe.set_user, "Administrator")
         with self.assertRaises(frappe.PermissionError):
             preview_sales_invoice_xml(si.name)
+
+
+class TestEmbeddedXslt(SalesInvoiceCase):
+    def setUp(self):
+        super().setUp()
+        from trebelge.gib_validation import GIB_DIR
+
+        self.xslt = (GIB_DIR / "samples" / "general.xslt").read_bytes()
+
+    def test_template_is_embedded_and_invoice_stays_valid(self):
+        import base64
+
+        from lxml import etree
+
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        si = self._invoice()
+        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"), xslt=self.xslt)
+        errors, _expected = validate_unsigned(xml, "TICARIFATURA")
+        self.assertEqual(errors, [])
+
+        ns = {
+            "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+            "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+        }
+        root = etree.fromstring(xml)
+        reference = root.find("cac:AdditionalDocumentReference", ns)
+        self.assertEqual(reference.findtext("cbc:DocumentType", namespaces=ns), "XSLT")
+        blob = reference.find("cac:Attachment/cbc:EmbeddedDocumentBinaryObject", ns)
+        self.assertEqual(blob.get("mimeCode"), "application/xml")
+        self.assertEqual(blob.get("filename"), f"{INVOICE_ID}.xslt")
+        self.assertEqual(base64.b64decode(blob.text), self.xslt)
+
+        # GİB's own template renders our invoice.
+        html = str(etree.XSLT(etree.fromstring(self.xslt))(etree.fromstring(xml)))
+        self.assertIn(INVOICE_ID, html)
+
+    def test_template_checks(self):
+        import base64
+
+        from trebelge.outgoing.invoice_xml import XSLT_IMAGE_LIMIT, check_xslt
+
+        self.assertEqual(check_xslt(self.xslt), [])
+        self.assertTrue(check_xslt(b"<html/>"))
+        self.assertTrue(check_xslt(b"not xml"))
+        big = base64.b64encode(b"\0" * (XSLT_IMAGE_LIMIT + 1))
+        too_big_image = (
+            b'<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">'
+            b'<xsl:template match="/"><img src="data:image/png;base64,' + big + b'"/></xsl:template></xsl:stylesheet>'
+        )
+        self.assertTrue(check_xslt(too_big_image))
