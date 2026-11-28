@@ -30,6 +30,19 @@ class TestReadInvoice(IntegrationTestCase):
         self.assertEqual(read_invoice(xml), name)
         self.assertEqual(frappe.db.count("UBL TR Invoice"), count)
 
+    def test_second_invoice_from_same_supplier_keeps_its_vkn(self):
+        # The reader used to reuse a party matching on name/address only, without its identifications.
+        sync_gib_code_lists()
+        parties = []
+        for _attempt in range(2):
+            uuid = str(uuidlib.uuid4()).upper()
+            name = read_invoice(SAMPLE.read_bytes().replace(b"F47AC10B-58CC-4372-A567-0E02B2C3D479", uuid.encode()))
+            parties.append(frappe.db.get_value("UBL TR Invoice", name, "accountingsupplierparty"))
+        for party in parties:
+            ids = frappe.get_all("UBL TR PartyIdentification", filters={"parent": party}, pluck="id")
+            self.assertIn("1288331521", ids)
+        self.assertEqual(parties[0], parties[1])  # the same supplier is one party
+
     def test_other_documents_are_refused(self):
         despatch = b'<DespatchAdvice xmlns="urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2"/>'
         with self.assertRaises(frappe.ValidationError):
