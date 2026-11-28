@@ -76,7 +76,8 @@
    "fieldtype": "Currency",
    "in_list_view": 1,
    "label": "Mal/hizmet birim fiyat\u0131",
-   "reqd": 1
+   "reqd": 1,
+   "precision": "6"
   },
   {
    "fieldname": "priceamountcurrencyid",
@@ -202,7 +203,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2022-05-03 16:33:53.842478",
+ "modified": "2026-11-28 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR InvoiceLine",
