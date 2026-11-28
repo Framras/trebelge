@@ -332,8 +332,9 @@
    <xsl:variable name="TransportModeCodeList" select="',0,1,2,3,4,5,6,7,8,9,'"/>
    <xsl:variable name="PartyIdentificationIDType"
                  select="',TCKN,VKN,HIZMETNO,MUSTERINO,TESISATNO,TELEFONNO,DISTRIBUTORNO,TICARETSICILNO,TAPDKNO,BAYINO,ABONENO,SAYACNO,EPDKNO,SUBENO,PASAPORTNO,ARACIKURUMETIKET,ARACIKURUMVKN,CIFTCINO,IMALATCINO,DOSYANO,HASTANO,MERSISNO,URETICINO,GTB_REFNO,GTB_GCB_TESCILNO,GTB_FIILI_IHRACAT_TARIHI,ARACKIMLIKNO,PLAKA,SEVKIYATNO,'"/>
-   <xsl:variable name="LicensePlateIDSchemeIDType"
-                 select="',DORSE,PLAKA,DORSEPLAKA,YABANCIDORSE,YABANCIPLAKA,YABANCIDORSEPLAKA,'"/>
+   <xsl:variable name="LicensePlateIDSchemeIDType" select="',PLAKA,YABANCIPLAKA,'"/>
+   <xsl:variable name="TransportEquipmentIDSchemeIDType"
+                 select="',DORSE,DORSEPLAKA,YABANCIDORSE,YABANCIDORSEPLAKA,'"/>
    <xsl:variable name="DocumentDescriptionType"
                  select="',AVANS,YEMEK_FIS,E-FATURA,E-FATURA_IRSALIYE,E-ARSIV,E-ARSIV_IRSALIYE,FATURA,OTOPARK,FATURA_TAHSILAT,FATURA_TAHSILAT_KOMISYONLU,'"/>
    <xsl:variable name="ResponseCodeType" select="',KABUL,RED,IADE,S_APR,GUMRUKONAY,'"/>
@@ -6771,7 +6772,7 @@
    <!--PATTERN despatchadvice-->
 
    <!--RULE -->
-   <xsl:template match="desp:DespatchAdvice" priority="1013" mode="M39">
+   <xsl:template match="desp:DespatchAdvice" priority="1014" mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl" context="desp:DespatchAdvice"/>
       <!--ASSERT -->
       <xsl:choose>
@@ -7011,7 +7012,7 @@
       <xsl:apply-templates select="*|comment()|processing-instruction()" mode="M39"/>
    </xsl:template>
    <!--RULE -->
-   <xsl:template match="desp:DespatchAdvice/cbc:UUID" priority="1012" mode="M39">
+   <xsl:template match="desp:DespatchAdvice/cbc:UUID" priority="1013" mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cbc:UUID"/>
       <!--ASSERT -->
@@ -7035,7 +7036,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:DespatchLine"
-                 priority="1011"
+                 priority="1012"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:DespatchLine"/>
@@ -7108,7 +7109,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:DespatchSupplierParty/cac:Party/cac:PartyIdentification"
-                 priority="1010"
+                 priority="1011"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:DespatchSupplierParty/cac:Party/cac:PartyIdentification"/>
@@ -7176,7 +7177,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:DeliveryCustomerParty/cac:Party/cac:PartyIdentification"
-                 priority="1009"
+                 priority="1010"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:DeliveryCustomerParty/cac:Party/cac:PartyIdentification"/>
@@ -7244,7 +7245,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:BuyerCustomerParty/cac:Party/cac:PartyIdentification"
-                 priority="1008"
+                 priority="1009"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:BuyerCustomerParty/cac:Party/cac:PartyIdentification"/>
@@ -7278,7 +7279,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:Shipment/cac:Delivery/cac:CarrierParty/cac:PartyIdentification"
-                 priority="1007"
+                 priority="1008"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:Shipment/cac:Delivery/cac:CarrierParty/cac:PartyIdentification"/>
@@ -7312,7 +7313,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:Shipment/cac:Delivery/cac:CarrierParty/cac:PartyIdentification/cbc:ID"
-                 priority="1006"
+                 priority="1007"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:Shipment/cac:Delivery/cac:CarrierParty/cac:PartyIdentification/cbc:ID"/>
@@ -7335,7 +7336,7 @@
    </xsl:template>
    <!--RULE -->
    <xsl:template match="desp:DespatchAdvice/cac:Shipment/cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID"
-                 priority="1005"
+                 priority="1006"
                  mode="M39">
       <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
                        context="desp:DespatchAdvice/cac:Shipment/cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID"/>
@@ -7348,7 +7349,7 @@
                <xsl:attribute name="location">
                   <xsl:apply-templates select="." mode="schematron-select-full-path"/>
                </xsl:attribute>
-               <svrl:text>Geçersiz schemeID niteliği : '<xsl:text/>
+               <svrl:text>Geçersiz cbc:LicensePlateID schemeID niteliği : '<xsl:text/>
                   <xsl:value-of select="@schemeID"/>
                   <xsl:text/>'. Geçerli değerler için kod listesine bakınız.</svrl:text>
             </svrl:failed-assert>
@@ -7356,10 +7357,10 @@
       </xsl:choose>
       <!--ASSERT -->
       <xsl:choose>
-         <xsl:when test="not(@schemeID = 'PLAKA' or @schemeID = 'DORSE' or @schemeID = 'DORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$'))"/>
+         <xsl:when test="not(@schemeID = 'PLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$'))"/>
          <xsl:otherwise>
             <svrl:failed-assert xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
-                                test="not(@schemeID = 'PLAKA' or @schemeID = 'DORSE' or @schemeID = 'DORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$'))">
+                                test="not(@schemeID = 'PLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$'))">
                <xsl:attribute name="location">
                   <xsl:apply-templates select="." mode="schematron-select-full-path"/>
                </xsl:attribute>
@@ -7371,14 +7372,67 @@
       </xsl:choose>
       <!--ASSERT -->
       <xsl:choose>
-         <xsl:when test="not(@schemeID = 'YABANCIPLAKA' or @schemeID = 'YABANCIDORSE' or @schemeID = 'YABANCIDORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^[A-Z0-9_-]+$'))"/>
+         <xsl:when test="not(@schemeID = 'YABANCIPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^[A-Z0-9_-]+$'))"/>
          <xsl:otherwise>
             <svrl:failed-assert xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
-                                test="not(@schemeID = 'YABANCIPLAKA' or @schemeID = 'YABANCIDORSE' or @schemeID = 'YABANCIDORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^[A-Z0-9_-]+$'))">
+                                test="not(@schemeID = 'YABANCIPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^[A-Z0-9_-]+$'))">
                <xsl:attribute name="location">
                   <xsl:apply-templates select="." mode="schematron-select-full-path"/>
                </xsl:attribute>
                <svrl:text>Geçersiz yabancı plaka değeri : '<xsl:text/>
+                  <xsl:value-of select="."/>
+                  <xsl:text/>'</svrl:text>
+            </svrl:failed-assert>
+         </xsl:otherwise>
+      </xsl:choose>
+      <xsl:apply-templates select="*|comment()|processing-instruction()" mode="M39"/>
+   </xsl:template>
+   <!--RULE -->
+   <xsl:template match="desp:DespatchAdvice/cac:Shipment/cac:TransportHandlingUnit/cac:TransportEquipment/cbc:ID"
+                 priority="1005"
+                 mode="M39">
+      <svrl:fired-rule xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
+                       context="desp:DespatchAdvice/cac:Shipment/cac:TransportHandlingUnit/cac:TransportEquipment/cbc:ID"/>
+      <!--ASSERT -->
+      <xsl:choose>
+         <xsl:when test="contains($TransportEquipmentIDSchemeIDType, concat(',',@schemeID,','))"/>
+         <xsl:otherwise>
+            <svrl:failed-assert xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
+                                test="contains($TransportEquipmentIDSchemeIDType, concat(',',@schemeID,','))">
+               <xsl:attribute name="location">
+                  <xsl:apply-templates select="." mode="schematron-select-full-path"/>
+               </xsl:attribute>
+               <svrl:text>Geçersiz TransportEquipment ID schemeID niteliği : '<xsl:text/>
+                  <xsl:value-of select="@schemeID"/>
+                  <xsl:text/>'. Geçerli değerler için kod listesine bakınız.</svrl:text>
+            </svrl:failed-assert>
+         </xsl:otherwise>
+      </xsl:choose>
+      <!--ASSERT -->
+      <xsl:choose>
+         <xsl:when test="not(@schemeID = 'DORSE' or @schemeID = 'DORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$'))"/>
+         <xsl:otherwise>
+            <svrl:failed-assert xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
+                                test="not(@schemeID = 'DORSE' or @schemeID = 'DORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$'))">
+               <xsl:attribute name="location">
+                  <xsl:apply-templates select="." mode="schematron-select-full-path"/>
+               </xsl:attribute>
+               <svrl:text>Geçersiz dorse plaka değeri : '<xsl:text/>
+                  <xsl:value-of select="."/>
+                  <xsl:text/>'</svrl:text>
+            </svrl:failed-assert>
+         </xsl:otherwise>
+      </xsl:choose>
+      <!--ASSERT -->
+      <xsl:choose>
+         <xsl:when test="not(@schemeID = 'YABANCIDORSE' or @schemeID = 'YABANCIDORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^[A-Z0-9_-]+$'))"/>
+         <xsl:otherwise>
+            <svrl:failed-assert xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
+                                test="not(@schemeID = 'YABANCIDORSE' or @schemeID = 'YABANCIDORSEPLAKA') or (normalize-space(.) != '' and matches(normalize-space(.), '^[A-Z0-9_-]+$'))">
+               <xsl:attribute name="location">
+                  <xsl:apply-templates select="." mode="schematron-select-full-path"/>
+               </xsl:attribute>
+               <svrl:text>Geçersiz yabancı dorse plaka değeri : '<xsl:text/>
                   <xsl:value-of select="."/>
                   <xsl:text/>'</svrl:text>
             </svrl:failed-assert>
@@ -7623,14 +7677,14 @@
                        context="desp:DespatchAdvice/cac:Shipment"/>
       <!--ASSERT -->
       <xsl:choose>
-         <xsl:when test="count(cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID[contains($LicensePlateIDSchemeIDType, concat(',',@schemeID,',')) and normalize-space(.) != '']) &gt; 0"/>
+         <xsl:when test="count(cac:ShipmentStage/cac:DriverPerson) = 0 or count(cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID[contains($LicensePlateIDSchemeIDType, concat(',',@schemeID,',')) and normalize-space(.) != '']) &gt; 0"/>
          <xsl:otherwise>
             <svrl:failed-assert xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
-                                test="count(cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID[contains($LicensePlateIDSchemeIDType, concat(',',@schemeID,',')) and normalize-space(.) != '']) &gt; 0">
+                                test="count(cac:ShipmentStage/cac:DriverPerson) = 0 or count(cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID[contains($LicensePlateIDSchemeIDType, concat(',',@schemeID,',')) and normalize-space(.) != '']) &gt; 0">
                <xsl:attribute name="location">
                   <xsl:apply-templates select="." mode="schematron-select-full-path"/>
                </xsl:attribute>
-               <svrl:text>İrsaliyede plaka bilgisi içeren cac:Shipment/cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID elementi bulunmalıdır.</svrl:text>
+               <svrl:text>İrsaliyede şoför bilgisi olduğu durumda  plaka bilgisi içeren cac:Shipment/cac:ShipmentStage/cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID elementi bulunmalıdır.</svrl:text>
             </svrl:failed-assert>
          </xsl:otherwise>
       </xsl:choose>
