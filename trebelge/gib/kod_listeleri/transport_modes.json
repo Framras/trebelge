@@ -1,0 +1,13 @@
+{
+ "source": "GİB UBL-TR Kod Listeleri V1.43 (Temmuz 2026), 1.10 Taşıma Gönderim Şekli Kodları",
+ "codes": [
+  {"code": "1", "name": "Denizyolu"},
+  {"code": "2", "name": "Demiryolu"},
+  {"code": "3", "name": "Karayolu"},
+  {"code": "4", "name": "Havayolu"},
+  {"code": "5", "name": "Posta"},
+  {"code": "6", "name": "Çok araçlı"},
+  {"code": "7", "name": "Sabit taşıma tesisleri"},
+  {"code": "8", "name": "İç su taşımacılığı"}
+ ]
+}

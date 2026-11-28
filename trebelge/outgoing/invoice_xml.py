@@ -86,6 +86,8 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     _signature(root, supplier)
     _party(_cac(root, "AccountingSupplierParty"), supplier)
     _party(_cac(root, "AccountingCustomerParty"), frappe.get_doc("UBL TR Party", inv.accountingcustomerparty))
+    if inv.get("buyercustomerparty"):
+        _party(_cac(root, "BuyerCustomerParty"), frappe.get_doc("UBL TR Party", inv.buyercustomerparty))
 
     if inv.paymentterms:
         terms = frappe.get_doc("UBL TR PaymentTerms", inv.paymentterms)
@@ -206,6 +208,11 @@ def _party(parent: etree._Element, party: Document) -> None:
     _address(_cac(element, "PostalAddress"), party.postaladdress)
     if party.taxschemename:
         _cbc(_cac(_cac(element, "PartyTaxScheme"), "TaxScheme"), "Name", party.taxschemename)
+    for row in party.get("partylegalentity") or []:
+        entity = frappe.get_doc("UBL TR PartyLegalEntity", row.partylegalentity)
+        element_entity = _cac(element, "PartyLegalEntity")
+        _cbc(element_entity, "RegistrationName", entity.registrationname)
+        _cbc(element_entity, "CompanyID", entity.companyid)
     if party.contact:
         contact = frappe.get_doc("UBL TR Contact", party.contact)
         if contact.telephone or contact.electronicmail:
@@ -269,6 +276,8 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     _cbc(element, "Note", line.note)
     _cbc(element, "InvoicedQuantity", _number(line.invoicedquantity, 6), unitCode=line.invoicedquantityunitcode)
     _amount(element, "LineExtensionAmount", line.lineextensionamount, currency)
+    for row in line.get("delivery") or []:
+        _delivery(element, row.delivery)
     for row in line.allowancecharge:
         charge = frappe.get_doc("UBL TR AllowanceCharge", row.allowancecharge)
         element_charge = _cac(element, "AllowanceCharge")
@@ -290,6 +299,27 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
     _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=6)
+
+
+def _delivery(parent: etree._Element, name: str) -> None:
+    """Line delivery of an export invoice: address, Incoterm, GTİP, transport mode."""
+    delivery = frappe.get_doc("UBL TR Delivery", name)
+    element = _cac(parent, "Delivery")
+    if delivery.deliveryaddress:
+        _address(_cac(element, "DeliveryAddress"), delivery.deliveryaddress)
+    for row in delivery.deliveryterms:
+        terms = frappe.get_doc("UBL TR DeliveryTerms", row.deliveryterms)
+        _cbc(_cac(element, "DeliveryTerms"), "ID", terms.id, schemeID="INCOTERMS")
+    if delivery.shipment:
+        shipment = frappe.get_doc("UBL TR Shipment", delivery.shipment)
+        element_shipment = _cac(element, "Shipment")
+        _cbc(element_shipment, "ID", shipment.id)
+        for row in shipment.goodsitem:
+            goods = frappe.get_doc("UBL TR GoodsItem", row.goodsitem)
+            _cbc(_cac(element_shipment, "GoodsItem"), "RequiredCustomsID", goods.requiredcustomsid)
+        for row in shipment.shipmentstage:
+            stage = frappe.get_doc("UBL TR ShipmentStage", row.shipmentstage)
+            _cbc(_cac(element_shipment, "ShipmentStage"), "TransportModeCode", stage.transportmodecode)
 
 
 # Helpers --------------------------------------------------------------------------------------

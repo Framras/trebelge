@@ -227,3 +227,18 @@ def sync_withholding_codes() -> None:
             ).insert(ignore_permissions=True)
         elif description and stored[name] != description:
             frappe.db.set_value("UBL TR Withholdingtaxcode", name, "description", description)
+
+
+def sync_transport_modes() -> None:
+    """GİB's transport mode codes (TransportModeCodeList) with the guide's names (after_migrate)."""
+    path = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri", "transport_modes.json")
+    with open(path, encoding="utf-8") as handle:
+        names = {row["code"]: row["name"] for row in json.load(handle)["codes"]}
+    stored = dict(frappe.get_all("UBL TR TransportModeCode", fields=["name", "transportmodename"], as_list=True))
+    for code in gib_code_lists().get("TransportModeCodeList", []):
+        if code not in stored:
+            frappe.get_doc(
+                {"doctype": "UBL TR TransportModeCode", "code": code, "transportmodename": names.get(code)}
+            ).insert(ignore_permissions=True)
+        elif names.get(code) and stored[code] != names[code]:
+            frappe.db.set_value("UBL TR TransportModeCode", code, "transportmodename", names[code])
