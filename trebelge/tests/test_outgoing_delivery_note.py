@@ -104,6 +104,12 @@ class TestDespatchAdvice(DeliveryNoteCase):
         self.assertEqual(root.findtext(".//cac:DriverPerson/cbc:NationalityID", namespaces=NS), "U1234567")
         self.assertIsNotNone(root.find(".//cac:CarrierParty", NS))
 
+    def test_morning_time_keeps_two_digit_hour(self):
+        dn = self._delivery_note(transporter=self.transporter.name, set_posting_time=1, posting_time="09:05:07")
+        xml, _root = self._xml(dn)
+        self.assertIn(b"<cbc:IssueTime>09:05:07</cbc:IssueTime>", xml)
+        self.assertIn(b"<cbc:ActualDespatchTime>09:05:07</cbc:ActualDespatchTime>", xml)
+
     def test_visual_template_is_embedded(self):
         xslt = (GIB_DIR / "samples" / "general.xslt").read_bytes()
         _xml, root = self._xml(self._delivery_note(transporter=self.transporter.name), xslt=xslt)
