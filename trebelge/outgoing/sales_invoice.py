@@ -408,12 +408,36 @@ def _return_reference(si: Document, original_invoice_id: str) -> str:
 
 
 def _notes(si: Document) -> list[str]:
-    notes = []
-    if si.in_words:
-        notes.append(_("Yalnız: {0}").format(si.in_words))
+    notes = [amount_in_words(si)]
     if si.remarks and si.remarks != "No Remarks":
         notes.append(si.remarks)
     return notes
+
+
+def amount_in_words(si: Document) -> str:
+    """Payable amount in words, always in the company language.
+
+    The invoice's own print language does not change the e-document.
+    """
+    from frappe.translate import print_language
+    from frappe.utils import money_in_words
+
+    with print_language(company_language(si.company)):
+        return money_in_words(abs(flt(si.rounded_total or si.grand_total, PRECISION)), si.currency)
+
+
+def company_language(company: str) -> str:
+    """Language of the company's country: its first official language (CLDR data, via babel)
+    that is enabled in Frappe; the system language when none is."""
+    from babel.languages import get_official_languages
+
+    country = frappe.get_cached_value("Company", company, "country")
+    code = (frappe.get_cached_value("Country", country, "code") or "").upper() if country else ""
+    enabled = set(frappe.get_all("Language", filters={"enabled": 1}, pluck="name"))
+    for language in get_official_languages(code, de_facto=True) if code else ():
+        if language in enabled:
+            return language
+    return frappe.db.get_single_value("System Settings", "language")
 
 
 # Records -----------------------------------------------------------------------------------
