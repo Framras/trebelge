@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""Preview the UBL-TR XML of a Sales Invoice without saving anything."""
+"""Preview the UBL-TR XML of a Sales Invoice or Delivery Note without saving anything."""
 
 from __future__ import annotations
 
@@ -42,7 +42,33 @@ def preview_sales_invoice_xml(sales_invoice: str) -> dict:
     return {
         "xml": xml.decode("utf-8"),
         "profile": profile,
-        "invoice_id": invoice_id,
+        "document_id": invoice_id,
+        "errors": [{"location": f.location, "message": f.message} for f in errors],
+        "expected": [_("e-İmza alanı boş; imzayı entegratör ekler.")] if expected else [],
+    }
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_delivery_note_xml(delivery_note: str) -> dict:
+    from trebelge.outgoing.delivery_note import DESPATCH_PROFILE, make_ubl_despatch
+    from trebelge.outgoing.despatch_xml import despatch_xml
+
+    dn = frappe.get_doc("Delivery Note", delivery_note)
+    dn.check_permission("read")
+    despatch_id = f"{PREVIEW_PREFIX}{str(dn.posting_date)[:4]}000000001"
+
+    savepoint = "trebelge_preview"
+    frappe.db.savepoint(savepoint)
+    try:
+        xml = despatch_xml(make_ubl_despatch(dn.name, despatch_id))
+    finally:
+        frappe.db.rollback(save_point=savepoint)
+
+    errors, expected = validate_unsigned(xml, DESPATCH_PROFILE)
+    return {
+        "xml": xml.decode("utf-8"),
+        "profile": DESPATCH_PROFILE,
+        "document_id": despatch_id,
         "errors": [{"location": f.location, "message": f.message} for f in errors],
         "expected": [_("e-İmza alanı boş; imzayı entegratör ekler.")] if expected else [],
     }

@@ -1,0 +1,157 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+import frappe
+from frappe.utils import nowdate
+from lxml import etree
+
+from trebelge.gib_validation import GIB_DIR
+from trebelge.outgoing.delivery_note import make_ubl_despatch
+from trebelge.outgoing.despatch_xml import despatch_xml
+from trebelge.outgoing.invoice_xml import validate_unsigned
+from trebelge.tests.test_outgoing_sales_invoice import YEAR, SalesInvoiceCase, _address
+
+DESPATCH_ID = f"IRS{YEAR}000000001"
+NS = {
+    "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+    "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+}
+
+
+class DeliveryNoteCase(SalesInvoiceCase):
+    """Adds a carrier (Supplier with VKN and address) and a driver; no tests of its own."""
+
+    def setUp(self):
+        super().setUp()
+        # Rolled back only per class: reuse the carrier the previous test created.
+        name = "_Test eBelge Nakliyat A.Ş."
+        if not frappe.db.exists("Supplier", name):
+            frappe.get_doc(
+                {
+                    "doctype": "Supplier",
+                    "supplier_name": name,
+                    "supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}),
+                    "is_transporter": 1,
+                    "tax_id": "1111111111",
+                }
+            ).insert()
+            _address("_Test eBelge Nakliyat", "Supplier", name)
+        self.transporter = frappe.get_doc("Supplier", name)
+        self.driver = frappe.get_doc(
+            {"doctype": "Driver", "full_name": "Ahmet Can Yılmaz", "nationality_id": "10000000146"}
+        ).insert()
+
+    def _delivery_note(self, submit: bool = True, **extra) -> frappe.model.document.Document:
+        dn = frappe.get_doc(
+            {
+                "doctype": "Delivery Note",
+                "company": self.company,
+                "customer": self.customer.name,
+                "customer_address": self.customer_address,
+                "company_address": self.company_address,
+                "posting_date": nowdate(),
+                "items": [
+                    {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
+                    {"item_code": "_Test eBelge Kalem 2", "qty": 2.5, "uom": "_Test eBelge Adet", "rate": 50},
+                ],
+                **extra,
+            }
+        ).insert()
+        if submit:
+            dn.submit()
+        return dn
+
+    def _xml(self, dn, xslt: bytes | None = None) -> tuple[bytes, etree._Element]:
+        xml = despatch_xml(make_ubl_despatch(dn.name, DESPATCH_ID), xslt=xslt)
+        errors, _expected = validate_unsigned(xml, "TEMELIRSALIYE")
+        self.assertEqual(errors, [], xml.decode())
+        return xml, etree.fromstring(xml)
+
+
+class TestDespatchAdvice(DeliveryNoteCase):
+    def test_carrier_only(self):
+        _xml, root = self._xml(self._delivery_note(transporter=self.transporter.name))
+
+        self.assertEqual(root.findtext("cbc:ProfileID", namespaces=NS), "TEMELIRSALIYE")
+        self.assertEqual(root.findtext("cbc:DespatchAdviceTypeCode", namespaces=NS), "SEVK")
+        carrier = root.find("cac:Shipment/cac:Delivery/cac:CarrierParty", NS)
+        self.assertEqual(carrier.findtext("cac:PartyIdentification/cbc:ID", namespaces=NS), "1111111111")
+        self.assertIsNone(root.find(".//cac:DriverPerson", NS))
+        lines = root.findall("cac:DespatchLine", NS)
+        self.assertEqual([line.findtext("cbc:DeliveredQuantity", namespaces=NS) for line in lines], ["3", "2.5"])
+        self.assertEqual(lines[0].find("cbc:DeliveredQuantity", NS).get("unitCode"), "C62")
+
+    def test_driver_with_turkish_plate(self):
+        dn = self._delivery_note(driver=self.driver.name, vehicle_no="35 abc 123")
+        _xml, root = self._xml(dn)
+
+        stage = root.find("cac:Shipment/cac:ShipmentStage", NS)
+        plate = stage.find("cac:TransportMeans/cac:RoadTransport/cbc:LicensePlateID", NS)
+        self.assertEqual((plate.text, plate.get("schemeID")), ("35ABC123", "PLAKA"))
+        self.assertEqual(
+            [stage.findtext(f"cac:DriverPerson/cbc:{tag}", namespaces=NS) for tag in ("FirstName", "FamilyName", "NationalityID")],
+            ["Ahmet Can", "Yılmaz", "10000000146"],
+        )
+        self.assertIsNone(root.find(".//cac:CarrierParty", NS))
+
+    def test_foreign_driver_and_plate_with_carrier(self):
+        frappe.db.set_value("Driver", self.driver.name, "nationality_id", "u 1234567")
+        dn = self._delivery_note(transporter=self.transporter.name, driver=self.driver.name, vehicle_no="WI-AB 1234")
+        _xml, root = self._xml(dn)
+
+        plate = root.find(".//cbc:LicensePlateID", NS)
+        self.assertEqual((plate.text, plate.get("schemeID")), ("WIAB1234", "YABANCIPLAKA"))
+        self.assertEqual(root.findtext(".//cac:DriverPerson/cbc:NationalityID", namespaces=NS), "U1234567")
+        self.assertIsNotNone(root.find(".//cac:CarrierParty", NS))
+
+    def test_visual_template_is_embedded(self):
+        xslt = (GIB_DIR / "samples" / "general.xslt").read_bytes()
+        _xml, root = self._xml(self._delivery_note(transporter=self.transporter.name), xslt=xslt)
+        self.assertEqual(root.findtext("cac:AdditionalDocumentReference/cbc:DocumentType", namespaces=NS), "XSLT")
+
+    def test_transport_rules(self):
+        for extra, reason in (
+            ({}, "neither carrier nor driver"),
+            ({"driver": "DRIVER"}, "driver without plate"),
+            ({"driver": "DRIVER", "vehicle_no": "35ABC123", "_id": ""}, "driver without TCKN/passport"),
+            ({"driver": "DRIVER", "vehicle_no": "35ABC123", "_id": "123"}, "malformed TCKN"),
+            ({"driver": "DRIVER", "vehicle_no": "35 ABC/123"}, "invalid plate"),
+        ):
+            with self.subTest(reason):
+                identity = extra.pop("_id", "10000000146")
+                frappe.db.set_value("Driver", self.driver.name, "nationality_id", identity)
+                frappe.clear_document_cache("Driver", self.driver.name)
+                if extra.get("driver"):
+                    extra["driver"] = self.driver.name
+                dn = self._delivery_note(**extra)
+                with self.assertRaises(frappe.ValidationError):
+                    make_ubl_despatch(dn.name, DESPATCH_ID)
+
+    def test_draft_and_return_are_refused(self):
+        draft = self._delivery_note(submit=False, transporter=self.transporter.name)
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_despatch(draft.name, DESPATCH_ID)
+        dn = self._delivery_note(transporter=self.transporter.name)
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_despatch(dn.name, "IRS1999000000001")  # number from another year
+
+
+class TestDespatchPreview(DeliveryNoteCase):
+    def test_preview_returns_valid_xml_and_saves_nothing(self):
+        from trebelge.outgoing.preview import preview_delivery_note_xml
+
+        dn = self._delivery_note(driver=self.driver.name, vehicle_no="35ABC123")
+        before = frappe.db.count("UBL TR Despatch Advice")
+        result = preview_delivery_note_xml(dn.name)
+        self.assertEqual(frappe.db.count("UBL TR Despatch Advice"), before)
+        self.assertEqual((result["errors"], result["profile"]), ([], "TEMELIRSALIYE"))
+        self.assertIn("<cbc:DespatchAdviceTypeCode>SEVK</cbc:DespatchAdviceTypeCode>", result["xml"])
+
+    def test_preview_needs_read_permission(self):
+        from trebelge.outgoing.preview import preview_delivery_note_xml
+
+        dn = self._delivery_note(transporter=self.transporter.name)
+        frappe.set_user("Guest")
+        self.addCleanup(frappe.set_user, "Administrator")
+        with self.assertRaises(frappe.PermissionError):
+            preview_delivery_note_xml(dn.name)

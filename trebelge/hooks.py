@@ -120,7 +120,10 @@ scheduler_events = {
 
 after_migrate = ["trebelge.codelists.load_code_lists", "trebelge.codelists.sync_gib_code_lists"]
 
-doctype_js = {"Sales Invoice": "public/js/sales_invoice.js"}
+doctype_js = {
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js"],
+}
 
 # Fixture files live in trebelge/fixtures and are imported on migrate.
 # after_migrate loads any row that is not already in the database.
