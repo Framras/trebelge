@@ -50,6 +50,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
 from trebelge.codelists import validate_for_production
+from trebelge.outgoing import export
 
 UBL_VERSION = "2.1"
 CUSTOMIZATION_ID = "TR1.2"
@@ -75,7 +76,6 @@ UNSUPPORTED_CODES = {
     "702": "GTİP ve DİİB satır kodu gerekir",
     "703": "ÖTV gerekir",
     "704": "ÖTV gerekir",
-    "301": "mal ihracatı IHRACAT senaryosuyla gönderilir",
     "308": "YATIRIMTESVIK senaryosu gerekir",
     "339": "YATIRIMTESVIK senaryosu gerekir",
     "555": "KDV oran kontrolüne tabi olmayan satış",
@@ -105,6 +105,8 @@ def make_ubl_invoice(
     withholdings = _withholdings(si)
     invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
     line_taxes = _line_taxes(si, exemptions, withholdings)
+    is_export = profile_id == export.EXPORT_PROFILE
+    gtip = export.gtip_codes(si) if is_export else {}
 
     currency = si.currency
     invoice = frappe.get_doc(
@@ -122,7 +124,8 @@ def make_ubl_invoice(
             "documentcurrencycode": currency,
             "linecountnumeric": len(si.items),
             "accountingsupplierparty": _supplier_party(si),
-            "accountingcustomerparty": _customer_party(si),
+            "accountingcustomerparty": export.gtb_party() if is_export else _customer_party(si),
+            "buyercustomerparty": export.buyer_party(si) if is_export else None,
             "note": [{"note": n} for n in _notes(si)],
         }
     )
@@ -149,7 +152,8 @@ def make_ubl_invoice(
 
     gross_total = allowance_total = 0.0
     for item in si.items:
-        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name])
+        delivery = export.line_delivery(si, item, gtip[item.item_code]) if is_export else None
+        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name], delivery)
         gross_total += gross
         allowance_total += allowance
         invoice.append(
@@ -219,6 +223,14 @@ def _check(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
     invoice_type = _invoice_type(si, exemptions, withholdings)
+    if profile_id == export.EXPORT_PROFILE:
+        export.check(si, exemptions)
+    elif export.is_export(exemptions):
+        frappe.throw(
+            _("Muafiyet kodu {0} (mal ihracatı) yalnız {1} senaryosuyla gönderilir.").format(
+                export.EXPORT_CODE, export.EXPORT_PROFILE
+            )
+        )
     if not si.taxes:
         frappe.throw(
             _(
@@ -523,7 +535,9 @@ def _price(item: Document) -> tuple[float, float, float]:
     return list_price, gross, flt(gross - net, PRECISION)
 
 
-def _invoice_line(si: Document, item: Document, taxes: list[dict]) -> tuple[str, float, float]:
+def _invoice_line(
+    si: Document, item: Document, taxes: list[dict], delivery: str | None = None
+) -> tuple[str, float, float]:
     currency = si.currency
     price, gross, allowance = _price(item)
     line = frappe.get_doc(
@@ -542,6 +556,8 @@ def _invoice_line(si: Document, item: Document, taxes: list[dict]) -> tuple[str,
             "taxsubtotals": [{"taxsubtotal": _tax_subtotal(t, currency)} for t in taxes],
         }
     )
+    if delivery:
+        line.append("delivery", {"delivery": delivery})
     if allowance:
         line.append(
             "allowancecharge",
@@ -703,21 +719,23 @@ def _party(*, tax_id, name, address, tax_office, telephone, email, label, person
 
 def _address(name: str, label: str) -> str:
     address = frappe.get_cached_doc("Address", name)
+    country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
+    # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
+    district = address.county or (address.city if country_code and country_code != "TR" else None)
     missing = [
         _(field)
-        for field, value in (("City", address.city), ("County", address.county), ("Country", address.country))
+        for field, value in (("City", address.city), ("County", district), ("Country", address.country))
         if not value
     ]
     if missing:
         frappe.throw(_("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing)))
-    country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
     if not frappe.db.exists("UBL TR Country", country_code):
         frappe.throw(_("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, address.country))
     return _record(
         "UBL TR Address",
         {
             "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
-            "citysubdivisionname": address.county,
+            "citysubdivisionname": district,
             "cityname": address.city,
             "postalzone": address.pincode,
             "country": country_code,
