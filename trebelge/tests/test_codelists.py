@@ -24,3 +24,36 @@ class TestCodeLists(IntegrationTestCase):
             validate_for_production("ProfileID", "BU_KOD_YOK")
         with self.assertRaises(frappe.ValidationError):
             validate_for_production("InvoiceTypeCode", "")
+
+
+class TestGibCodeLists(IntegrationTestCase):
+    def test_sync_inserts_current_gib_codes(self):
+        from trebelge.codelists import gib_code_lists, is_known, sync_gib_code_lists
+
+        lists = gib_code_lists()
+        self.assertIn("TEVKIFATIADE", lists["InvoiceTypeCodeList"])
+        self.assertNotIn("SGK", lists["ProfileIDType"])
+
+        sync_gib_code_lists()
+
+        for kind, code in (
+            ("ProfileID", "KAMU"),
+            ("ProfileID", "EARSIVFATURA"),
+            ("InvoiceTypeCode", "TEVKIFATIADE"),
+            ("CurrencyCode", "EUR"),
+            ("CountryCode", "TR"),
+            ("TaxTypeCode", "0015"),
+            ("PartyIdentificationScheme", "VKN"),
+        ):
+            with self.subTest(kind=kind, code=code):
+                self.assertTrue(is_known(kind, code))
+        self.assertEqual(frappe.db.get_value("UBL TR TaxTypeCode", "0015", "taxtypeshortname"), "KDV")
+        self.assertTrue(frappe.db.get_value("UBL TR Country", "TR", "country"))
+
+    def test_sync_is_idempotent(self):
+        from trebelge.codelists import sync_gib_code_lists
+
+        sync_gib_code_lists()
+        count = frappe.db.count("UBL TR CurrencyCode")
+        sync_gib_code_lists()
+        self.assertEqual(frappe.db.count("UBL TR CurrencyCode"), count)

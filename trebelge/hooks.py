@@ -118,7 +118,7 @@ scheduler_events = {
 
 # before_tests = "trebelge.install.before_tests"
 
-after_migrate = ["trebelge.codelists.load_code_lists"]
+after_migrate = ["trebelge.codelists.load_code_lists", "trebelge.codelists.sync_gib_code_lists"]
 
 # Fixture files live in trebelge/fixtures and are imported on migrate.
 # after_migrate loads any row that is not already in the database.

@@ -2,13 +2,14 @@
 
 Read path: unknown codes are logged and parsing continues.
 Production path: ``validate_for_production`` throws and the document is not produced.
-There is no XML producer in trebelge yet; call this before one is added.
+Code lists are filled on migrate from the fixtures and from GİB's ``UBL-TR_Codelist.xml``.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 
 import frappe
 from frappe import _
@@ -21,6 +22,10 @@ _DOCTYPES: dict[str, tuple[str, str | None]] = {
     "TaxExemptionReasonCode": ("UBL TR TaxExemptionReasonCode", None),
     "WithholdingTaxCode": ("UBL TR Withholdingtaxcode", "code"),
     "UnitCode": ("UBL TR Unitcodes", None),
+    "CurrencyCode": ("UBL TR CurrencyCode", None),
+    "CountryCode": ("UBL TR Country", None),
+    "TaxTypeCode": ("UBL TR TaxTypeCode", None),
+    "PartyIdentificationScheme": ("UBL TR PartyIdentification Scheme", None),
 }
 
 
@@ -83,3 +88,51 @@ def load_code_lists() -> None:
             if frappe.db.exists(doctype, name):
                 continue
             frappe.get_doc(row).insert(ignore_permissions=True)
+
+
+# GİB code list (schematron ``sch:let`` name) -> (DocType, code field)
+GIB_CODE_LISTS: dict[str, tuple[str, str]] = {
+    "ProfileIDType": ("UBL TR ProfileID", "profileid"),
+    "ProfileIDTypeEarchive": ("UBL TR ProfileID", "profileid"),
+    "ProfileIDTypeDespatchAdvice": ("UBL TR ProfileID", "profileid"),
+    "InvoiceTypeCodeList": ("UBL TR InvoiceTypeCode", "invoicetypecode"),
+    "CurrencyCodeList": ("UBL TR CurrencyCode", "currencycode"),
+    "CountryCodeList": ("UBL TR Country", "identificationcode"),
+    "TaxType": ("UBL TR TaxTypeCode", "taxtypecode"),
+    "PartyIdentificationIDType": ("UBL TR PartyIdentification Scheme", "schemeid"),
+}
+# Short name GİB's samples use in TaxScheme/Name.
+TAX_TYPE_SHORT_NAMES = {"0015": "KDV"}
+_LET = re.compile(r'<sch:let\s+name="(\w+)"\s+value="(.*?)"\s*/>', re.S)
+
+
+def gib_code_lists() -> dict[str, list[str]]:
+    """Code lists from GİB's ``UBL-TR_Codelist.xml`` (vendored in ``trebelge/gib``)."""
+    path = os.path.join(os.path.dirname(__file__), "gib", "schematron", "UBL-TR_Codelist.xml")
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    return {
+        match.group(1): [code for code in match.group(2).strip("'").split(",") if code]
+        for match in _LET.finditer(text)
+    }
+
+
+def sync_gib_code_lists() -> None:
+    """Insert codes from GİB's current code list that are not stored yet. Never updates or deletes."""
+    lists = gib_code_lists()
+    countries = {c.code.upper(): c.name for c in frappe.get_all("Country", fields=["name", "code"]) if c.code}
+    currencies = {c.name: c.currency_name for c in frappe.get_all("Currency", fields=["name", "currency_name"])}
+    for list_name, (doctype, field) in GIB_CODE_LISTS.items():
+        existing = set(frappe.get_all(doctype, pluck="name"))
+        for code in lists.get(list_name, []):
+            if code in existing:
+                continue
+            row = {"doctype": doctype, field: code}
+            if doctype == "UBL TR Country":
+                row.update(country=countries.get(code), countryname=countries.get(code))
+            elif doctype == "UBL TR CurrencyCode":
+                row["currencyname"] = currencies.get(code)
+            elif doctype == "UBL TR TaxTypeCode":
+                row["taxtypeshortname"] = TAX_TYPE_SHORT_NAMES.get(code)
+            frappe.get_doc(row).insert(ignore_permissions=True)
+            existing.add(code)
