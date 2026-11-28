@@ -3,10 +3,10 @@
 
 """Sales Invoice -> UBL TR Invoice records (outgoing e-Fatura / e-Arşiv).
 
-Scope: SATIS, IADE, IHRACKAYITLI and ISTISNA invoices with KDV (tax type 0015). The rate of each line
+Scope: SATIS, IADE, IHRACKAYITLI, ISTISNA and TEVKIFAT invoices with KDV (tax type 0015). The rate of each line
 comes from ERPNext's item-wise tax details, so it may come from an Item Tax Template while the
-tax row itself has rate 0; a KDV row may be "On Net Total" or "Actual". Withholding (tevkifat),
-export (IHRACAT) and other taxes come in a later phase and are refused with a clear message.
+tax row itself has rate 0; a KDV row may be "On Net Total" or "Actual". Export (IHRACAT) is
+handled in ``export``; other taxes are refused with a clear message.
 
 The GİB exemption code of a line comes from its Item Tax Template ("GİB Muafiyet Kodu"); the
 code's family sets the invoice type. Export-registered sales (ihraç kayıtlı, code 701): KDV is
@@ -15,6 +15,11 @@ account (+rate and -rate); the e-invoice shows the calculated KDV with the code,
 amount without it. Exemptions (istisna): the line's KDV is 0 % and carries the code; an
 invoice whose lines all carry ISTISNA codes is an ISTISNA invoice. Code 351 ("KDV - İstisna
 Olmayan Diğer") marks a 0 % line on an ordinary SATIS invoice.
+
+Withholding (tevkifat): the Item Tax Template carries the GİB withholding code and percentage
+("GİB Tevkifat Kodu", e.g. 603-70) and, next to the KDV row, a row that takes the withheld part
+off at minus (KDV rate x percentage), e.g. +20 % and -14 %. The invoice is TEVKIFAT: the KDV is
+shown in full, the withheld part in WithholdingTaxTotal, the payable amount without it.
 
 Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
 - line: Price = price list rate; AllowanceCharge = line discount plus the share of the document
@@ -45,6 +50,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
 from trebelge.codelists import validate_for_production
+from trebelge.outgoing import export
 
 UBL_VERSION = "2.1"
 CUSTOMIZATION_ID = "TR1.2"
@@ -57,8 +63,11 @@ RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
 PRECISION = 2
 # The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
 TAX_CHARGE_TYPES = ("On Net Total", "Actual")
+# GİB's identities for unnamed buyers: a Turkish person whose TCKN is not known, a foreign buyer.
+UNNAMED_TAX_IDS = ("11111111111", "2222222222")
 EXPORT_REGISTERED = "IHRACKAYITLI"
 EXEMPT = "ISTISNA"
+WITHHOLDING = "TEVKIFAT"
 SUPPORTED_FAMILIES = (EXPORT_REGISTERED, EXEMPT)
 # Codes not bound to an invoice type that may mark a 0 % KDV line on a SATIS invoice.
 UNBOUND_ZERO_RATE_CODES = {"351"}
@@ -67,7 +76,6 @@ UNSUPPORTED_CODES = {
     "702": "GTİP ve DİİB satır kodu gerekir",
     "703": "ÖTV gerekir",
     "704": "ÖTV gerekir",
-    "301": "mal ihracatı IHRACAT senaryosuyla gönderilir",
     "308": "YATIRIMTESVIK senaryosu gerekir",
     "339": "YATIRIMTESVIK senaryosu gerekir",
     "555": "KDV oran kontrolüne tabi olmayan satış",
@@ -94,8 +102,11 @@ def make_ubl_invoice(
     """
     si: Document = frappe.get_doc("Sales Invoice", sales_invoice)
     exemptions = _exemptions(si)
-    invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions)
-    line_taxes = _line_taxes(si, exemptions)
+    withholdings = _withholdings(si)
+    invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
+    line_taxes = _line_taxes(si, exemptions, withholdings)
+    is_export = profile_id == export.EXPORT_PROFILE
+    gtip = export.gtip_codes(si) if is_export else {}
 
     currency = si.currency
     invoice = frappe.get_doc(
@@ -113,7 +124,8 @@ def make_ubl_invoice(
             "documentcurrencycode": currency,
             "linecountnumeric": len(si.items),
             "accountingsupplierparty": _supplier_party(si),
-            "accountingcustomerparty": _customer_party(si),
+            "accountingcustomerparty": export.gtb_party() if is_export else _customer_party(si),
+            "buyercustomerparty": export.buyer_party(si) if is_export else None,
             "note": [{"note": n} for n in _notes(si)],
         }
     )
@@ -140,7 +152,8 @@ def make_ubl_invoice(
 
     gross_total = allowance_total = 0.0
     for item in si.items:
-        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name])
+        delivery = export.line_delivery(si, item, gtip[item.item_code]) if is_export else None
+        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name], delivery)
         gross_total += gross
         allowance_total += allowance
         invoice.append(
@@ -157,6 +170,10 @@ def make_ubl_invoice(
     invoice.append("taxtotal", {"taxtotal": _tax_total(si, line_taxes)})
     payable = si.rounded_total or si.grand_total
     tax_inclusive = si.grand_total
+    if invoice_type == WITHHOLDING:
+        invoice.append("withholdingtaxtotal", {"taxtotal": _withholding_total(si, line_taxes)})
+        # The withheld KDV is paid by the buyer to the tax office: grand total = net + KDV - withheld.
+        tax_inclusive = flt(si.net_total, PRECISION) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
     if invoice_type == EXPORT_REGISTERED:
         # The KDV is shown but not collected: the payable amount (grand total) excludes it.
         tax_inclusive = flt(si.net_total, PRECISION) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
@@ -178,7 +195,12 @@ def make_ubl_invoice(
 
 
 def _check(
-    si: Document, invoice_id: str, profile_id: str, original_invoice_id: str | None, exemptions: dict[str, dict]
+    si: Document,
+    invoice_id: str,
+    profile_id: str,
+    original_invoice_id: str | None,
+    exemptions: dict[str, dict],
+    withholdings: dict[str, dict],
 ) -> str:
     """Refuse what cannot be sent; return the GİB invoice type."""
     if si.docstatus != 1:
@@ -200,7 +222,15 @@ def _check(
         frappe.throw(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
-    invoice_type = _invoice_type(si, exemptions)
+    invoice_type = _invoice_type(si, exemptions, withholdings)
+    if profile_id == export.EXPORT_PROFILE:
+        export.check(si, exemptions)
+    elif export.is_export(exemptions):
+        frappe.throw(
+            _("Muafiyet kodu {0} (mal ihracatı) yalnız {1} senaryosuyla gönderilir.").format(
+                export.EXPORT_CODE, export.EXPORT_PROFILE
+            )
+        )
     if not si.taxes:
         frappe.throw(
             _(
@@ -225,15 +255,17 @@ def _check(
                 ).format(tax.idx, label)
             )
         negative = [rate < 0 for rate in rates[tax.name]]
-        if any(negative) and (invoice_type != EXPORT_REGISTERED or not all(negative)):
+        if any(negative) and (invoice_type not in (EXPORT_REGISTERED, WITHHOLDING) or not all(negative)):
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta, GİB muafiyet "
-                    "kodu (701) seçili kalem vergi şablonuyla kullanılabilir."
+                    "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta (muafiyet kodu 701) "
+                    "ya da tevkifatta (GİB tevkifat kodu) kullanılabilir."
                 ).format(tax.idx, label)
             )
         if not rates[tax.name]:
             frappe.throw(_("Satır {0} ({1}): kalem bazında KDV bilgisi yok.").format(tax.idx, label))
+    if invoice_type == WITHHOLDING:
+        _check_withholding_rates(si, withholdings)
     for item in si.items:
         exemption = exemptions.get(item.name) or {}
         code = exemption.get("code")
@@ -294,7 +326,67 @@ def _exemptions(si: Document) -> dict[str, dict]:
     }
 
 
-def _invoice_type(si: Document, exemptions: dict[str, dict]) -> str:
+def _withholdings(si: Document) -> dict[str, dict]:
+    """Item row -> {"code", "percent"} from the GİB withholding code of its Item Tax Template."""
+    templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
+    if not templates or not frappe.get_meta("Item Tax Template").has_field("gib_withholding_code"):
+        return {}
+    codes = dict(
+        frappe.get_all(
+            "Item Tax Template",
+            filters={"name": ["in", templates]},
+            fields=["name", "gib_withholding_code"],
+            as_list=True,
+        )
+    )
+    details = {
+        row.name: row
+        for row in frappe.get_all(
+            "UBL TR Withholdingtaxcode",
+            filters={"name": ["in", [code for code in codes.values() if code]]},
+            fields=["name", "code", "percent"],
+        )
+    }
+    return {
+        item.name: {
+            "code": details[codes[item.item_tax_template]].code,
+            "percent": flt(details[codes[item.item_tax_template]].percent),
+        }
+        for item in si.items
+        if codes.get(item.item_tax_template)
+    }
+
+
+def _check_withholding_rates(si: Document, withholdings: dict[str, dict]) -> None:
+    """The template's negative row must take off exactly KDV rate x withholding percentage."""
+    positive: dict[str, float] = defaultdict(float)
+    negative: dict[str, float] = defaultdict(float)
+    for row in si.get("item_wise_tax_details") or []:
+        target = positive if flt(row.rate) > 0 else negative
+        target[row.item_row] += flt(row.rate)
+    for item in si.items:
+        expected = -positive[item.name] * withholdings[item.name]["percent"] / 100 if item.name in withholdings else 0
+        if abs(negative[item.name] - expected) > 0.000001:
+            frappe.throw(
+                _(
+                    "Kalem {0}: tevkifat satırı %{1} olmalı (KDV %{2} x tevkifat %{3}), şablonda %{4}."
+                ).format(
+                    item.idx,
+                    flt(expected, 6),
+                    flt(positive[item.name], 6),
+                    flt((withholdings.get(item.name) or {}).get("percent"), 6),
+                    flt(negative[item.name], 6),
+                )
+            )
+
+
+def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None) -> str:
+    if withholdings:
+        if exemptions:
+            frappe.throw(_("Bir faturada hem tevkifat hem muafiyet kodu olamaz (fatura tipi tek olabilir)."))
+        if si.is_return:
+            frappe.throw(_("Tevkifatlı iade faturaları (TEVKIFATIADE) henüz e-belgeye aktarılamıyor."))
+        return WITHHOLDING
     families_by_code = {e["code"]: e["family"] for e in exemptions.values()}
     for code, family in sorted(families_by_code.items()):
         if code in UNSUPPORTED_CODES:
@@ -325,7 +417,9 @@ def _invoice_type(si: Document, exemptions: dict[str, dict]) -> str:
 # Lines and taxes ---------------------------------------------------------------------------
 
 
-def _line_taxes(si: Document, exemptions: dict[str, dict]) -> dict[str, list[dict]]:
+def _line_taxes(
+    si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None
+) -> dict[str, list[dict]]:
     """Per item row: [{rate, taxable, tax, code, reason}] in the document currency, summing to the
     header. Rows that take the KDV back (negative rate, ihraç kayıtlı) are not KDV of the line."""
     items = {item.name: item for item in si.items}
@@ -371,7 +465,62 @@ def _line_taxes(si: Document, exemptions: dict[str, dict]) -> dict[str, list[dic
             rows[largest]["tax"] = flt(rows[largest]["tax"] + difference, PRECISION)
         for name, row in rows.items():
             line_taxes[name].append(row)
+    if withholdings:
+        _withheld(si, line_taxes, withholdings, deferrals)
     return line_taxes
+
+
+def _withheld(si: Document, line_taxes: dict, withholdings: dict[str, dict], deferrals: set) -> None:
+    """Add the withheld KDV to each line's KDV, summing to the template's minus rows."""
+    for name, taxes in line_taxes.items():
+        withholding = withholdings.get(name)
+        for tax in taxes:
+            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, PRECISION) if withholding else 0.0
+            tax["withholding_code"] = withholding and withholding["code"]
+            tax["withholding_percent"] = withholding and withholding["percent"]
+    header = abs(sum(flt(tax.tax_amount_after_discount_amount, PRECISION) for tax in si.taxes if tax.name in deferrals))
+    rows = [tax for taxes in line_taxes.values() for tax in taxes if tax["withheld"]]
+    difference = flt(header - sum(tax["withheld"] for tax in rows), PRECISION)
+    if abs(difference) > LINE_ROUNDING_TOLERANCE * max(len(rows), 1):
+        frappe.throw(_("Tevkifat satırlarının toplamı kalemlerden {0} farklı.").format(difference))
+    if difference and rows:
+        largest = max(rows, key=lambda tax: tax["withheld"])
+        largest["withheld"] = flt(largest["withheld"] + difference, PRECISION)
+
+
+def _withholding_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
+    groups: dict[tuple, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
+    for taxes in line_taxes.values():
+        for tax in taxes:
+            if not tax.get("withheld"):
+                continue
+            group = groups[(tax["withholding_code"], tax["withholding_percent"])]
+            group["taxable"] += tax["tax"]
+            group["tax"] += tax["withheld"]
+    subtotals = [
+        {
+            "taxsubtotal": _record(
+                "UBL TR TaxSubtotal",
+                {
+                    "taxableamount": flt(t["taxable"], PRECISION),
+                    "taxableamountcurrencyid": si.currency,
+                    "taxamount": flt(t["tax"], PRECISION),
+                    "taxamountcurrencyid": si.currency,
+                    "percent": percent,
+                    "taxtypecode": code,
+                },
+            )
+        }
+        for (code, percent), t in sorted(groups.items())
+    ]
+    return _insert(
+        "UBL TR TaxTotal",
+        {
+            "taxamount": flt(sum(t["tax"] for t in groups.values()), PRECISION),
+            "taxamountcurrencyid": si.currency,
+            "taxsubtotal": subtotals,
+        },
+    )
 
 
 def _price(item: Document) -> tuple[float, float, float]:
@@ -386,7 +535,9 @@ def _price(item: Document) -> tuple[float, float, float]:
     return list_price, gross, flt(gross - net, PRECISION)
 
 
-def _invoice_line(si: Document, item: Document, taxes: list[dict]) -> tuple[str, float, float]:
+def _invoice_line(
+    si: Document, item: Document, taxes: list[dict], delivery: str | None = None
+) -> tuple[str, float, float]:
     currency = si.currency
     price, gross, allowance = _price(item)
     line = frappe.get_doc(
@@ -405,6 +556,8 @@ def _invoice_line(si: Document, item: Document, taxes: list[dict]) -> tuple[str,
             "taxsubtotals": [{"taxsubtotal": _tax_subtotal(t, currency)} for t in taxes],
         }
     )
+    if delivery:
+        line.append("delivery", {"delivery": delivery})
     if allowance:
         line.append(
             "allowancecharge",
@@ -514,21 +667,32 @@ def _supplier_party(si: Document) -> str:
 
 
 def _customer_party(si: Document) -> str:
+    """Buyer of an invoice or delivery note.
+
+    For GİB's placeholder customers (unnamed buyers, see UNNAMED_TAX_IDS) the tax number stays the
+    placeholder, and the buyer's name comes from the contact selected on the document, if any.
+    """
     customer = frappe.get_cached_doc("Customer", si.customer)
     if not si.customer_address:
-        frappe.throw(_("{0} faturasında müşteri adresi seçilmemiş.").format(si.name))
+        frappe.throw(_("{0} belgesinde müşteri adresi seçilmemiş.").format(si.name))
+    name, person = si.customer_name or customer.customer_name, None
+    if (customer.tax_id or "").strip() in UNNAMED_TAX_IDS and si.get("contact_person"):
+        first, last = frappe.db.get_value("Contact", si.contact_person, ["first_name", "last_name"])
+        if first and last:
+            name, person = f"{first} {last}", (first, last)
     return _party(
         tax_id=customer.tax_id,
-        name=si.customer_name or customer.customer_name,
+        name=name,
+        person=person,
         address=si.customer_address,
         tax_office=customer.get("vergi_dairesi"),
-        telephone=si.contact_mobile,
-        email=si.contact_email,
+        telephone=si.get("contact_mobile"),
+        email=si.get("contact_email"),
         label=_("Müşteri {0}").format(si.customer),
     )
 
 
-def _party(*, tax_id, name, address, tax_office, telephone, email, label) -> str:
+def _party(*, tax_id, name, address, tax_office, telephone, email, label, person=None) -> str:
     tax_id = (tax_id or "").strip()
     if not tax_id.isdigit() or len(tax_id) not in (10, 11):
         frappe.throw(_("{0}: vergi numarası 10 haneli VKN ya da 11 haneli TCKN olmalı.").format(label))
@@ -539,7 +703,10 @@ def _party(*, tax_id, name, address, tax_office, telephone, email, label) -> str
         "partyidentification": [{"id": tax_id, "schemeid": scheme}],
     }
     if scheme == "TCKN":
-        first, _sep, family = (name or "").strip().rpartition(" ")
+        if person:
+            first, family = person
+        else:
+            first, _sep, family = (name or "").strip().rpartition(" ")
         if not first or not family:
             frappe.throw(_("{0}: TCKN'li kişi için ad ve soyad gerekli ({1}).").format(label, name))
         values["person"] = _record("UBL TR Person", {"firstname": first, "familyname": family})
@@ -552,21 +719,23 @@ def _party(*, tax_id, name, address, tax_office, telephone, email, label) -> str
 
 def _address(name: str, label: str) -> str:
     address = frappe.get_cached_doc("Address", name)
+    country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
+    # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
+    district = address.county or (address.city if country_code and country_code != "TR" else None)
     missing = [
         _(field)
-        for field, value in (("City", address.city), ("County", address.county), ("Country", address.country))
+        for field, value in (("City", address.city), ("County", district), ("Country", address.country))
         if not value
     ]
     if missing:
         frappe.throw(_("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing)))
-    country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
     if not frappe.db.exists("UBL TR Country", country_code):
         frappe.throw(_("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, address.country))
     return _record(
         "UBL TR Address",
         {
             "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
-            "citysubdivisionname": address.county,
+            "citysubdivisionname": district,
             "cityname": address.city,
             "postalzone": address.pincode,
             "country": country_code,

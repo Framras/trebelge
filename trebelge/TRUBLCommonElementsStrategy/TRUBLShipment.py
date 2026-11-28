@@ -142,11 +142,11 @@ class TRUBLShipment(TRUBLCommonElement):
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
             if len(goodsitem) != 0:
-                document.goodsitem = goodsitem
+                self._set_links(document, "goodsitem", goodsitem)
             if len(shipmentstage) != 0:
-                document.shipmentstage = shipmentstage
+                self._set_links(document, "shipmentstage", shipmentstage)
             if len(transporthandlingunit) != 0:
-                document.transporthandlingunit = transporthandlingunit
+                self._set_links(document, "transporthandlingunit", transporthandlingunit)
             document.save()
 
         # ['SpecialInstructions'] = ('cbc', '', 'Seçimli (0...n)')

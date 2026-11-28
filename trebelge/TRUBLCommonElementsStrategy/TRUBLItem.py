@@ -100,11 +100,11 @@ class TRUBLItem(TRUBLCommonElement):
         if len(additionalitemids) + len(commodityclassifications) + len(iteminstances) != 0:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
             if len(additionalitemids) != 0:
-                document.additionalitemid = additionalitemids
+                self._set_links(document, "additionalitemid", additionalitemids)
             if len(commodityclassifications) != 0:
-                document.commodityclass = commodityclassifications
+                self._set_links(document, "commodityclass", commodityclassifications)
             if len(iteminstances) != 0:
-                document.iteminstance = iteminstances
+                self._set_links(document, "iteminstance", iteminstances)
             document.save()
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)

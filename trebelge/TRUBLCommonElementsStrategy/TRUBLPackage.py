@@ -68,11 +68,11 @@ class TRUBLPackage(TRUBLCommonElement):
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
             if len(containedpackage) != 0:
-                document.containedpackage = containedpackage
+                self._set_links(document, "containedpackage", containedpackage)
             if len(goodsitem) != 0:
-                document.goodsitem = goodsitem
+                self._set_links(document, "goodsitem", goodsitem)
             if len(measurementdimension) != 0:
-                document.measurementdimension = measurementdimension
+                self._set_links(document, "measurementdimension", measurementdimension)
             document.save()
 
         return document

@@ -110,7 +110,7 @@ class TRUBLDelivery(TRUBLCommonElement):
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-            document.deliveryterms = deliveryterms
+            self._set_links(document, "deliveryterms", deliveryterms)
             document.save()
 
         return document

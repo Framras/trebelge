@@ -26,6 +26,13 @@ class TestReadInvoice(IntegrationTestCase):
         self.assertEqual((invoice.id, invoice.profileid), ("GIB2009000000011", "TICARIFATURA"))
         self.assertEqual(len(invoice.invoicelinesummary), 8)
         self.assertTrue(invoice.accountingsupplierparty)
+        # KDV breakdowns are stored (the reader used to drop them): rate per header and line.
+        header = frappe.get_doc("UBL TR TaxTotal", invoice.taxtotal[0].taxtotal)
+        self.assertEqual(
+            [frappe.db.get_value("UBL TR TaxSubtotal", row.taxsubtotal, "percent") for row in header.taxsubtotal], [18]
+        )
+        line = frappe.get_doc("UBL TR InvoiceLine", invoice.invoicelinesummary[0].invoiceline)
+        self.assertEqual([frappe.db.get_value("UBL TR TaxSubtotal", r.taxsubtotal, "percent") for r in line.taxsubtotals], [18])
         count = frappe.db.count("UBL TR Invoice")
         self.assertEqual(read_invoice(xml), name)
         self.assertEqual(frappe.db.count("UBL TR Invoice"), count)
@@ -74,3 +81,23 @@ class TestReadDespatch(DeliveryNoteCase):
     def test_invoice_is_refused(self):
         with self.assertRaises(frappe.ValidationError):
             read_despatch(SAMPLE.read_bytes())
+
+
+class TestGibSamples(IntegrationTestCase):
+    """Every invoice and despatch in GİB's UBL-TR 1.2.1 package is read (incoming documents)."""
+
+    def test_all_gib_samples_are_read(self):
+        from lxml import etree
+
+        sync_gib_code_lists()
+        readers = {"Invoice": read_invoice, "DespatchAdvice": read_despatch}
+        samples = sorted((GIB_DIR / "samples" / "ubltr").glob("*.xml"))
+        self.assertGreaterEqual(len(samples), 33)
+        for path in samples:
+            xml = path.read_bytes()
+            root = etree.fromstring(xml)
+            uuid = root.findtext("{urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2}UUID")
+            # Some samples share a UUID; give each its own so every one is really read.
+            xml = xml.replace(uuid.encode(), str(uuidlib.uuid4()).upper().encode())
+            with self.subTest(path.name):
+                readers[etree.QName(root).localname](xml)

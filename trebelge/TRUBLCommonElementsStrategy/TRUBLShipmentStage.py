@@ -62,7 +62,7 @@ class TRUBLShipmentStage(TRUBLCommonElement):
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-            document.driverperson = driverpeople
+            self._set_links(document, "driverperson", driverpeople)
             document.save()
 
         return document
