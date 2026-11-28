@@ -697,8 +697,8 @@ class TestUnnamedBuyers(SalesInvoiceCase):
         self.assertEqual((party.partyidentification[0].id, party.partyname), ("2222222222", "Ayşe Nur Demir"))
 
 
-class TestExport(ItemTaxTemplateCase):
-    """IHRACAT: to the Ministry of Trade, foreign buyer, GTİP, Incoterm and transport mode per line."""
+class ExportCase(ItemTaxTemplateCase):
+    """A foreign buyer, GTİP on the items and an IHRACAT 301 template; no tests of its own."""
 
     def setUp(self):
         super().setUp()
@@ -752,6 +752,10 @@ class TestExport(ItemTaxTemplateCase):
         }
         values.update(extra)
         return self._invoice(**values)
+
+
+class TestExport(ExportCase):
+    """IHRACAT: to the Ministry of Trade, foreign buyer, GTİP, Incoterm and transport mode per line."""
 
     def test_export_invoice(self):
         from trebelge.outgoing.preview import invoice_profile
