@@ -21,6 +21,17 @@
    "module": "Trebelge",
    "name": "Item Tax Template-gib_withholding_code",
    "options": "UBL TR Withholdingtaxcode"
+  },
+  {
+   "default": "0",
+   "description": "Gelen e-faturadan alış faturası oluşturulurken KDV oranı, tevkifat kodu ve muafiyet koduna göre bu şablon seçilir.",
+   "dt": "Item Tax Template",
+   "fieldname": "gib_purchase_template",
+   "fieldtype": "Check",
+   "insert_after": "gib_withholding_code",
+   "label": "GİB Alış Şablonu",
+   "module": "Trebelge",
+   "name": "Item Tax Template-gib_purchase_template"
   }
  ],
  "custom_perms": [],
