@@ -1,0 +1,269 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""UBL TR Invoice records -> UBL-TR 1.2.1 Invoice XML (unsigned).
+
+Element order follows GİB's UBL-Invoice-2.1.xsd. ``ext:UBLExtensions/.../ext:ExtensionContent``
+is left empty: the integrator puts the e-signature there. ``validate_unsigned`` therefore treats
+exactly that XSD error as expected; every other XSD or schematron finding is an error.
+
+``cac:Signature`` is not stored; it is derived from the supplier party (GİB requires the
+signer's VKN/TCKN and address), with the integrator's signature referenced as ``#Signature``.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import frappe
+from frappe.model.document import Document
+from frappe.utils import flt, getdate
+from lxml import etree
+
+from trebelge.gib_validation import Finding, validate_schematron, validate_xsd
+
+NS_INVOICE = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+NS_CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+NS_CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+NS_EXT = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
+NS_XSI = "http://www.w3.org/2001/XMLSchema-instance"
+NSMAP = {None: NS_INVOICE, "cac": NS_CAC, "cbc": NS_CBC, "ext": NS_EXT, "xsi": NS_XSI}
+SCHEMA_LOCATION = f"{NS_INVOICE} UBL-Invoice-2.1.xsd"
+SIGNATURE_URI = "#Signature"
+EARCHIVE_PROFILE = "EARSIVFATURA"
+
+
+def invoice_xml(invoice_name: str) -> bytes:
+    """Unsigned UBL-TR Invoice XML of a UBL TR Invoice record."""
+    inv = frappe.get_doc("UBL TR Invoice", invoice_name)
+    root = etree.Element(f"{{{NS_INVOICE}}}Invoice", nsmap=NSMAP)
+    root.set(f"{{{NS_XSI}}}schemaLocation", SCHEMA_LOCATION)
+    _sub(_sub(_sub(root, "ext", "UBLExtensions"), "ext", "UBLExtension"), "ext", "ExtensionContent")
+
+    for tag, value in (
+        ("UBLVersionID", inv.ublversionid),
+        ("CustomizationID", inv.customizationid),
+        ("ProfileID", inv.profileid),
+        ("ID", inv.id),
+        ("CopyIndicator", inv.copyindicator),
+        ("UUID", inv.uuid),
+        ("IssueDate", _date(inv.issuedate)),
+        ("IssueTime", str(inv.issuetime) if inv.issuetime else None),
+        ("InvoiceTypeCode", inv.invoicetypecode),
+    ):
+        _cbc(root, tag, value)
+    for note in inv.note:
+        _cbc(root, "Note", note.note)
+    _cbc(root, "DocumentCurrencyCode", inv.documentcurrencycode)
+    _cbc(root, "LineCountNumeric", inv.linecountnumeric)
+
+    if inv.orderreference:
+        order = frappe.get_doc("UBL TR OrderReference", inv.orderreference)
+        element = _cac(root, "OrderReference")
+        _cbc(element, "ID", order.id)
+        _cbc(element, "IssueDate", _date(order.issuedate))
+    for row in inv.billingreference:
+        reference = frappe.get_doc("UBL TR BillingReference", row.billingreference)
+        if reference.invoice:
+            _document_reference(_cac(root, "BillingReference"), "InvoiceDocumentReference", reference.invoice)
+
+    supplier = frappe.get_doc("UBL TR Party", inv.accountingsupplierparty)
+    _signature(root, supplier)
+    _party(_cac(root, "AccountingSupplierParty"), supplier)
+    _party(_cac(root, "AccountingCustomerParty"), frappe.get_doc("UBL TR Party", inv.accountingcustomerparty))
+
+    if inv.paymentterms:
+        terms = frappe.get_doc("UBL TR PaymentTerms", inv.paymentterms)
+        element = _cac(root, "PaymentTerms")
+        _cbc(element, "Note", terms.note)
+        _cbc(element, "PaymentDueDate", _date(terms.paymentduedate))
+    if inv.pricingsourcecurrencycode:
+        element = _cac(root, "PricingExchangeRate")
+        _cbc(element, "SourceCurrencyCode", inv.pricingsourcecurrencycode)
+        _cbc(element, "TargetCurrencyCode", inv.pricingtargetcurrencycode)
+        _cbc(element, "CalculationRate", _number(inv.pricingcalculationrate, 6))
+        _cbc(element, "Date", _date(inv.pricingcurrencydate))
+
+    for row in inv.taxtotal:
+        _tax_total(root, row.taxtotal)
+
+    totals = _cac(root, "LegalMonetaryTotal")
+    for tag, field in (
+        ("LineExtensionAmount", "lineextensionamount"),
+        ("TaxExclusiveAmount", "taxexclusiveamount"),
+        ("TaxInclusiveAmount", "taxinclusiveamount"),
+        ("AllowanceTotalAmount", "allowancetotalamount"),
+        ("PayableRoundingAmount", "payableroundingamount"),
+        ("PayableAmount", "payableamount"),
+    ):
+        optional = tag in ("AllowanceTotalAmount", "PayableRoundingAmount")
+        if optional and not flt(inv.get(field)):
+            continue
+        _amount(totals, tag, inv.get(field), inv.get(f"{field}currencyid"))
+
+    for row in inv.invoicelinesummary:
+        _invoice_line(root, row.invoiceline)
+
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
+
+
+def validate_unsigned(xml: bytes, profile_id: str) -> tuple[list[Finding], list[Finding]]:
+    """(errors, expected) for XML that the integrator has not signed yet."""
+    errors, expected = [], []
+    for finding in validate_xsd(xml):
+        (expected if _is_signature_placeholder(finding) else errors).append(finding)
+    errors += validate_schematron(xml, earchive=profile_id == EARCHIVE_PROFILE)
+    return errors, expected
+
+
+def _is_signature_placeholder(finding: Finding) -> bool:
+    return "ExtensionContent" in finding.message and "Missing child element" in finding.message
+
+
+# Parts ----------------------------------------------------------------------------------------
+
+
+def _signature(root: etree._Element, supplier: Document) -> None:
+    identification = supplier.partyidentification[0]
+    signature = _cac(root, "Signature")
+    _cbc(signature, "ID", identification.id, schemeID="VKN_TCKN")
+    signatory = _cac(signature, "SignatoryParty")
+    _cbc(_cac(signatory, "PartyIdentification"), "ID", identification.id, schemeID=identification.schemeid)
+    _address(_cac(signatory, "PostalAddress"), supplier.postaladdress)
+    _cbc(_cac(_cac(signature, "DigitalSignatureAttachment"), "ExternalReference"), "URI", SIGNATURE_URI)
+
+
+def _party(parent: etree._Element, party: Document) -> None:
+    element = _cac(parent, "Party")
+    for identification in party.partyidentification:
+        _cbc(_cac(element, "PartyIdentification"), "ID", identification.id, schemeID=identification.schemeid)
+    if party.partyname:
+        _cbc(_cac(element, "PartyName"), "Name", party.partyname)
+    _address(_cac(element, "PostalAddress"), party.postaladdress)
+    if party.taxschemename:
+        _cbc(_cac(_cac(element, "PartyTaxScheme"), "TaxScheme"), "Name", party.taxschemename)
+    if party.contact:
+        contact = frappe.get_doc("UBL TR Contact", party.contact)
+        if contact.telephone or contact.electronicmail:
+            element_contact = _cac(element, "Contact")
+            _cbc(element_contact, "Telephone", contact.telephone)
+            _cbc(element_contact, "ElectronicMail", contact.electronicmail)
+    if party.person:
+        person = frappe.get_doc("UBL TR Person", party.person)
+        element_person = _cac(element, "Person")
+        _cbc(element_person, "FirstName", person.firstname)
+        _cbc(element_person, "FamilyName", person.familyname)
+
+
+def _address(element: etree._Element, address_name: str) -> None:
+    address = frappe.get_doc("UBL TR Address", address_name)
+    _cbc(element, "StreetName", address.streetname)
+    _cbc(element, "CitySubdivisionName", address.citysubdivisionname)
+    _cbc(element, "CityName", address.cityname)
+    _cbc(element, "PostalZone", address.postalzone)
+    country = frappe.get_doc("UBL TR Country", address.country)
+    element_country = _cac(element, "Country")
+    _cbc(element_country, "IdentificationCode", country.identificationcode)
+    _cbc(element_country, "Name", country.countryname or country.identificationcode)
+
+
+def _document_reference(parent: etree._Element, tag: str, name: str) -> None:
+    reference = frappe.get_doc("UBL TR DocumentReference", name)
+    element = _cac(parent, tag)
+    _cbc(element, "ID", reference.id)
+    _cbc(element, "IssueDate", _date(reference.issuedate))
+    _cbc(element, "DocumentTypeCode", reference.documenttypecode)
+
+
+def _tax_total(parent: etree._Element, name: str) -> None:
+    total = frappe.get_doc("UBL TR TaxTotal", name)
+    element = _cac(parent, "TaxTotal")
+    _amount(element, "TaxAmount", total.taxamount, total.taxamountcurrencyid)
+    for row in total.taxsubtotal:
+        _tax_subtotal(element, row.taxsubtotal)
+
+
+def _tax_subtotal(parent: etree._Element, name: str) -> None:
+    subtotal = frappe.get_doc("UBL TR TaxSubtotal", name)
+    element = _cac(parent, "TaxSubtotal")
+    _amount(element, "TaxableAmount", subtotal.taxableamount, subtotal.taxableamountcurrencyid)
+    _amount(element, "TaxAmount", subtotal.taxamount, subtotal.taxamountcurrencyid)
+    _cbc(element, "Percent", _number(subtotal.percent, 2))
+    category = _cac(element, "TaxCategory")
+    _cbc(category, "TaxExemptionReasonCode", subtotal.taxexemptionreasoncode)
+    _cbc(category, "TaxExemptionReason", subtotal.taxexemptionreason)
+    scheme = _cac(category, "TaxScheme")
+    _cbc(scheme, "Name", subtotal.taxschemename)
+    _cbc(scheme, "TaxTypeCode", subtotal.taxtypecode)
+
+
+def _invoice_line(parent: etree._Element, name: str) -> None:
+    line = frappe.get_doc("UBL TR InvoiceLine", name)
+    currency = line.lineextensionamountcurrencyid
+    element = _cac(parent, "InvoiceLine")
+    _cbc(element, "ID", line.id)
+    _cbc(element, "Note", line.note)
+    _cbc(element, "InvoicedQuantity", _number(line.invoicedquantity, 6), unitCode=line.invoicedquantityunitcode)
+    _amount(element, "LineExtensionAmount", line.lineextensionamount, currency)
+    for row in line.allowancecharge:
+        charge = frappe.get_doc("UBL TR AllowanceCharge", row.allowancecharge)
+        element_charge = _cac(element, "AllowanceCharge")
+        _cbc(element_charge, "ChargeIndicator", charge.chargeindicator)
+        _cbc(element_charge, "MultiplierFactorNumeric", charge.multiplierfactornumeric)
+        _amount(element_charge, "Amount", charge.amount, charge.amountcurrencyid)
+        if charge.baseamount:
+            _amount(element_charge, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
+    if line.taxsubtotals:
+        tax_total = _cac(element, "TaxTotal")
+        _amount(tax_total, "TaxAmount", line.taxamount, line.taxamountcurrencyid)
+        for row in line.taxsubtotals:
+            _tax_subtotal(tax_total, row.taxsubtotal)
+
+    item = frappe.get_doc("UBL TR Item", line.item)
+    element_item = _cac(element, "Item")
+    _cbc(element_item, "Description", item.description)
+    _cbc(element_item, "Name", item.itemname)
+    if item.sellersitemid:
+        _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
+    _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=6)
+
+
+# Helpers --------------------------------------------------------------------------------------
+
+
+def _sub(parent: etree._Element, prefix: str, tag: str) -> etree._Element:
+    return etree.SubElement(parent, f"{{{NSMAP[prefix]}}}{tag}")
+
+
+def _cac(parent: etree._Element, tag: str) -> etree._Element:
+    return _sub(parent, "cac", tag)
+
+
+def _cbc(parent: etree._Element, tag: str, value, **attributes) -> etree._Element | None:
+    """Add cbc:tag only when there is a value."""
+    if value is None or str(value).strip() == "":
+        return None
+    element = _sub(parent, "cbc", tag)
+    element.text = str(value).strip()
+    for key, attribute in attributes.items():
+        if attribute:
+            element.set(key, str(attribute))
+    return element
+
+
+def _amount(parent: etree._Element, tag: str, value, currency: str, places: int = 2) -> None:
+    _cbc(parent, tag, _number(value, places, minimum=2), currencyID=currency)
+
+
+def _number(value, places: int, minimum: int = 0) -> str:
+    """Fixed-point text with at most ``places`` decimals, at least ``minimum``."""
+    text = f"{Decimal(str(flt(value, places))):.{places}f}"
+    if "." in text:
+        whole, fraction = text.split(".")
+        fraction = fraction.rstrip("0").ljust(minimum, "0")
+        text = f"{whole}.{fraction}" if fraction else whole
+    return text
+
+
+def _date(value) -> str | None:
+    return getdate(value).isoformat() if value else None

@@ -58,7 +58,9 @@ def _address(title: str, link_doctype: str, link_name: str) -> str:
     )
 
 
-class TestSalesInvoiceMapping(IntegrationTestCase):
+class SalesInvoiceCase(IntegrationTestCase):
+    """Company, customer, items and accounts for e-document tests; no tests of its own."""
+
     def setUp(self):
         sync_gib_code_lists()
         self.company = frappe.db.get_value("Company", {}, "name")
@@ -154,6 +156,9 @@ class TestSalesInvoiceMapping(IntegrationTestCase):
         self.assertAlmostEqual(sum(flt(line.lineextensionamount) for line in lines), flt(invoice.taxexclusiveamount), 2)
         return lines
 
+
+
+class TestSalesInvoiceMapping(SalesInvoiceCase):
     def test_try_invoice_with_line_and_document_discount(self):
         si = self._invoice(additional_discount_percentage=5, apply_discount_on="Net Total")
         invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
@@ -231,3 +236,60 @@ class TestSalesInvoiceMapping(IntegrationTestCase):
         )
         with self.assertRaises(frappe.ValidationError):
             make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+
+
+class TestInvoiceXml(SalesInvoiceCase):
+    """The generated XML passes GİB's XSD and schematron (apart from the unsigned placeholder)."""
+
+    def _validated(self, si, invoice_id, profile, original=None):
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        xml = invoice_xml(make_ubl_invoice(si.name, invoice_id, profile, original))
+        errors, expected = validate_unsigned(xml, profile)
+        self.assertEqual(errors, [], xml.decode())
+        self.assertEqual(len(expected), 1)
+        return xml
+
+    def test_try_invoice_xml_is_valid(self):
+        si = self._invoice(additional_discount_percentage=5, apply_discount_on="Net Total")
+        xml = self._validated(si, INVOICE_ID, "TICARIFATURA")
+        self.assertIn(b'<cbc:ID schemeID="VKN_TCKN">1234567890</cbc:ID>', xml)
+
+    def test_foreign_currency_xml_is_valid(self):
+        receivable = _leaf_account(self.company, "Asset", "Receivable", "_Test eBelge Alıcılar EUR", "EUR")
+        si = self._invoice(currency="EUR", conversion_rate=36.123456, debit_to=receivable)
+        xml = self._validated(si, INVOICE_ID, "TICARIFATURA")
+        self.assertIn(b"<cbc:CalculationRate>36.123456</cbc:CalculationRate>", xml)
+
+    def test_earchive_and_return_xml_are_valid(self):
+        from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+        si = self._invoice()
+        self._validated(si, INVOICE_ID, "EARSIVFATURA")
+        credit = make_return_doc("Sales Invoice", si.name)
+        credit.insert()
+        credit.submit()
+        xml = self._validated(credit, RETURN_ID, "TEMELFATURA", INVOICE_ID)
+        self.assertIn(b"<cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode>", xml)
+
+
+class TestPreview(SalesInvoiceCase):
+    def test_preview_returns_valid_xml_and_saves_nothing(self):
+        from trebelge.outgoing.preview import preview_sales_invoice_xml
+
+        si = self._invoice()
+        before = frappe.db.count("UBL TR Invoice")
+        result = preview_sales_invoice_xml(si.name)
+        self.assertEqual(frappe.db.count("UBL TR Invoice"), before)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["profile"], "EARSIVFATURA")  # customer is not an e-Fatura user
+        self.assertIn("<cbc:ProfileID>EARSIVFATURA</cbc:ProfileID>", result["xml"])
+
+    def test_preview_needs_read_permission(self):
+        from trebelge.outgoing.preview import preview_sales_invoice_xml
+
+        si = self._invoice()
+        frappe.set_user("Guest")
+        self.addCleanup(frappe.set_user, "Administrator")
+        with self.assertRaises(frappe.PermissionError):
+            preview_sales_invoice_xml(si.name)
