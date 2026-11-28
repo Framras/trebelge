@@ -1,0 +1,265 @@
+{
+ "source": "GİB UBL-TR Kod Listeleri V1.43 (Temmuz 2026), TEVKİFAT KODLARI LİSTESİ",
+ "codes": [
+  {
+   "code": "601",
+   "name": "Yapim İşleri İle Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlik Ve Etüt-Proje Hizmetleri",
+   "ratio": "4/10"
+  },
+  {
+   "code": "602",
+   "name": "Etüt, Plan-Proje, Danişmanlik, Denetim Ve Benzeri Hizmetler",
+   "ratio": "9/10"
+  },
+  {
+   "code": "603",
+   "name": "Makine, Teçhizat, Demirbaş Ve Taşitlara Ait Tadil, Bakim Ve Onarim Hizmetleri",
+   "ratio": "7/10"
+  },
+  {
+   "code": "604",
+   "name": "Yemek Servis Hizmeti",
+   "ratio": "5/10"
+  },
+  {
+   "code": "605",
+   "name": "Organizasyon Hizmeti",
+   "ratio": "5/10"
+  },
+  {
+   "code": "606",
+   "name": "İşgücü Temin Hizmetleri",
+   "ratio": "9/10"
+  },
+  {
+   "code": "607",
+   "name": "Özel Güvenlik Hizmeti",
+   "ratio": "9/10"
+  },
+  {
+   "code": "608",
+   "name": "Yapi Denetim Hizmetleri",
+   "ratio": "9/10"
+  },
+  {
+   "code": "609",
+   "name": "Fason Olarak Yaptirilan Tekstil Ve Konfeksiyon İşleri, Çanta Ve Ayakkabi Dikim İşleri Ve Bu İşlere Aracilik Hizmetleri",
+   "ratio": "7/10"
+  },
+  {
+   "code": "610",
+   "name": "Turistik Mağazalara Verilen Müşteri Bulma / Götürme Hizmetleri",
+   "ratio": "9/10"
+  },
+  {
+   "code": "611",
+   "name": "Spor Kulüplerinin Yayin, Reklâm Ve İsim Hakki Gelirlerine Konu İşlemleri",
+   "ratio": "9/10"
+  },
+  {
+   "code": "612",
+   "name": "Temizlik Hizmeti",
+   "ratio": "9/10"
+  },
+  {
+   "code": "613",
+   "name": "Çevre Ve Bahçe Bakim Hizmetleri",
+   "ratio": "9/10"
+  },
+  {
+   "code": "614",
+   "name": "Servis Taşimaciliği Hizmeti",
+   "ratio": "5/10"
+  },
+  {
+   "code": "615",
+   "name": "Her Türlü Baski Ve Basim Hizmetleri",
+   "ratio": "7/10"
+  },
+  {
+   "code": "616",
+   "name": "Diğer Hizmetler [Kdvgut-(I/C-2.1.3.2.13)]",
+   "ratio": "5/10"
+  },
+  {
+   "code": "617",
+   "name": "Hurda Metalden Elde Edilen Külçe Teslimleri",
+   "ratio": "7/10"
+  },
+  {
+   "code": "618",
+   "name": "Hurda Metalden Elde Edilenler Dişindaki Bakir, Çinko Demir ; Çelik Alüminyum Ve Kurşun Külçe Teslimleri [Kdvgut-(I/C- 2.1.3.3.1)]",
+   "ratio": "7/10"
+  },
+  {
+   "code": "619",
+   "name": "Bakir, Çinko Ve Alüminyum Ürünlerinin Teslimi",
+   "ratio": "7/10"
+  },
+  {
+   "code": "620",
+   "name": "İstisnadan Vazgeçenlerin Hurda Ve Atik Teslimi",
+   "ratio": "7/10"
+  },
+  {
+   "code": "621",
+   "name": "Metal, Plastik, Lastik, Kauçuk, Kâğit Ve Cam Hurda Ve Atiklardan Elde Edilen Hammadde Teslimi",
+   "ratio": "9/10"
+  },
+  {
+   "code": "622",
+   "name": "Pamuk, Tiftik, Yün Ve Yapaği İle Ham Post Ve Deri Teslimleri",
+   "ratio": "9/10"
+  },
+  {
+   "code": "623",
+   "name": "Ağaç Ve Orman Ürünleri Teslimi",
+   "ratio": "5/10"
+  },
+  {
+   "code": "624",
+   "name": "Yük Taşimaciliği Hizmeti [Kdvgut-(I/C-2.1.3.2.11)]",
+   "ratio": "2/10"
+  },
+  {
+   "code": "625",
+   "name": "Ticari Reklam Hizmetleri [Kdvgut-(I/C-2.1.3.2.15)]",
+   "ratio": "3/10"
+  },
+  {
+   "code": "626",
+   "name": "Diğer Teslimler [Kdvgut-(I/C-2.1.3.3.7.)]",
+   "ratio": "2/10"
+  },
+  {
+   "code": "627",
+   "name": "Demir-Çelik Ürünlerinin Teslimi [Kdvgut-(I/C-2.1.3.3.8)]",
+   "ratio": "5/10"
+  },
+  {
+   "code": "801",
+   "name": "Yapım İşleri ile Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlık ve Etüt-Proje Hizmetleri[KDVGUT-(I/C-2.1.3.2.1)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "802",
+   "name": "Etüt, Plan-Proje, Danışmanlık, Denetim ve Benzeri Hizmetler[KDVGUT-(I/C-2.1.3.2.2)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "803",
+   "name": "Makine, Teçhizat, Demirbaş ve Taşıtlara Ait Tadil, Bakım ve Onarım Hizmetleri[KDVGUT- (I/C-2.1.3.2.3)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "804",
+   "name": "Yemek Servis Hizmeti[KDVGUT-(I/C-2.1.3.2.4)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "805",
+   "name": "Organizasyon Hizmeti[KDVGUT-(I/C-2.1.3.2.4)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "806",
+   "name": "İşgücü Temin Hizmetleri[KDVGUT-(I/C-2.1.3.2.5)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "807",
+   "name": "Özel Güvenlik Hizmeti[KDVGUT-(I/C-2.1.3.2.5)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "808",
+   "name": "Yapı Denetim Hizmetleri[KDVGUT-(I/C-2.1.3.2.6)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "809",
+   "name": "Fason Olarak Yaptırılan Tekstil ve Konfeksiyon İşleri, Çanta ve Ayakkabı Dikim İşleri ve Bu İşlere Aracılık Hizmetleri[KDVGUT- (I/C-2.1.3.2.7)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "810",
+   "name": "Turistik Mağazalara Verilen Müşteri Bulma/ Götürme Hizmetleri[KDVGUT-(I/C-2.1.3.2.8)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "811",
+   "name": "Spor Kulüplerinin Yayın, Reklâm ve İsim Hakkı Gelirlerine Konu İşlemleri[KDVGUT-(I/C-2.1.3.2.9)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "812",
+   "name": "Temizlik Hizmeti[KDVGUT-(I/C-2.1.3.2.10)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "813",
+   "name": "Çevre ve Bahçe Bakım Hizmetleri[KDVGUT-(I/C-2.1.3.2.10)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "814",
+   "name": "Servis Taşımacılığı Hizmeti[KDVGUT-(I/C-2.1.3.2.11)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "815",
+   "name": "Her Türlü Baskı ve Basım Hizmetleri[KDVGUT-(I/C-2.1.3.2.12)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "816",
+   "name": "Hurda Metalden Elde Edilen Külçe Teslimleri[KDVGUT-(I/C- 2.1.3.3.1)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "817",
+   "name": "Hurda Metalden Elde Edilenler Dışındaki Bakır, Çinko, Demir Çelik, Alüminyum ve Kurşun Külçe Teslimi [KDVGUT-(I/C- 2.1.3.3.1)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "818",
+   "name": "Bakır, Çinko, Alüminyum ve Kurşun Ürünlerinin Teslimi[KDVGUT- (I/C-2.1.3.3.2)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "819",
+   "name": "İstisnadan Vazgeçenlerin Hurda ve Atık Teslimi[KDVGUT-(I/C- 2.1.3.3.3)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "820",
+   "name": "Metal, Plastik, Lastik, Kauçuk, Kâğıt ve Cam Hurda ve Atıklardan Elde Edilen Hammadde Teslimi[KDVGUT-(I/C-2.1.3.3.4)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "821",
+   "name": "Pamuk, Tiftik, Yün ve Yapağı İle Ham Post ve Deri Teslimleri[KDVGUT-(I/C-2.1.3.3.5)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "822",
+   "name": "Ağaç ve Orman Ürünleri Teslimi[KDVGUT-(I/C-2.1.3.3.6)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "823",
+   "name": "Yük Taşımacılığı Hizmeti [KDVGUT-(I/C-2.1.3.2.11)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "824",
+   "name": "Ticari Reklam Hizmetleri [KDVGUT-(I/C-2.1.3.2.15)]",
+   "ratio": "10/10"
+  },
+  {
+   "code": "825",
+   "name": "Demir-Çelik Ürünlerinin Teslimi [KDVGUT-(I/C-2.1.3.3.8)]",
+   "ratio": "10/10"
+  }
+ ]
+}

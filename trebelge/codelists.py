@@ -101,7 +101,11 @@ GIB_CODE_LISTS: dict[str, tuple[str, str]] = {
     "TaxType": ("UBL TR TaxTypeCode", "taxtypecode"),
     "PartyIdentificationIDType": ("UBL TR PartyIdentification Scheme", "schemeid"),
     "UnitCodeList": ("UBL TR Unitcodes", "unitcode"),
+    # GİB writes withholding codes into TaxTypeCode under WithholdingTaxTotal.
+    "WithholdingTaxType": ("UBL TR TaxTypeCode", "taxtypecode"),
 }
+# Schemes GİB's rules require but its scheme list does not name (IHRACAT / YOLCUBERABERFATURA buyer).
+EXTRA_PARTY_SCHEMES = ("PARTYTYPE",)
 # Short name GİB's samples use in TaxScheme/Name.
 TAX_TYPE_SHORT_NAMES = {"0015": "KDV"}
 # GİB writes most lists as value="..." but UnitCodeList as value ="...".
@@ -140,6 +144,11 @@ def sync_gib_code_lists() -> None:
                 row["type"] = "GİB UnitCodeList"
             frappe.get_doc(row).insert(ignore_permissions=True)
             existing.add(code)
+    for scheme in EXTRA_PARTY_SCHEMES:
+        if not frappe.db.exists("UBL TR PartyIdentification Scheme", scheme):
+            frappe.get_doc({"doctype": "UBL TR PartyIdentification Scheme", "schemeid": scheme}).insert(
+                ignore_permissions=True
+            )
 
 
 # Official names come from GİB's code list guide (vendored in gib/kod_listeleri); the family
@@ -184,3 +193,37 @@ def sync_tax_exemption_reasons() -> None:
             ).insert(ignore_permissions=True)
         elif name and stored[code].taxexemptionreasoncodename != name:
             frappe.db.set_value("UBL TR TaxExemptionReasonCode", code, "taxexemptionreasoncodename", name)
+
+
+def withholding_codes() -> dict[str, dict]:
+    """Code -> {"code", "name", "ratio"} from GİB's code list guide."""
+    path = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri", "withholding_codes.json")
+    with open(path, encoding="utf-8") as handle:
+        return {row["code"]: row for row in json.load(handle)["codes"]}
+
+
+def sync_withholding_codes() -> None:
+    """Every code / percent pair GİB accepts as a UBL TR Withholdingtaxcode ("603-70"), with the
+    official name (after_migrate)."""
+    official = withholding_codes()
+    stored = {
+        row.name: row.description
+        for row in frappe.get_all("UBL TR Withholdingtaxcode", fields=["name", "description"])
+    }
+    for pair in gib_code_lists().get("WithholdingTaxTypeWithPercent", []):
+        code, percent = pair[:3], int(pair[3:])
+        name = f"{code}-{percent}"
+        description = official.get(code, {}).get("name")
+        if name not in stored:
+            frappe.get_doc(
+                {
+                    "doctype": "UBL TR Withholdingtaxcode",
+                    "withholdingtaxcode": name,
+                    "code": code,
+                    "percent": percent,
+                    "rate": f"{percent // 10}/10",
+                    "description": description,
+                }
+            ).insert(ignore_permissions=True)
+        elif description and stored[name] != description:
+            frappe.db.set_value("UBL TR Withholdingtaxcode", name, "description", description)

@@ -114,7 +114,15 @@ class TRUBLParty(TRUBLCommonElement):
             {"id": p["id"], "schemeid": p.get("schemeid")} for p in partyidentifications
         ]
         values["partylegalentity"] = [{"partylegalentity": entity.name} for entity in partylegalentities]
-        return self._get_frappedoc(self._frappeDoctype, values, False)
+        document = frappe.get_doc({"doctype": self._frappeDoctype, **values})
+        from trebelge.codelists import is_known, warn_on_read
+
+        for p in partyidentifications:
+            if p.get("schemeid") and not is_known("PartyIdentificationScheme", p["schemeid"]):
+                # An unknown scheme (e.g. PROTOCOLNO) is logged and does not stop reading.
+                warn_on_read("PartyIdentificationScheme", p["schemeid"])
+                document.flags.ignore_links = True
+        return document.insert()
 
     def process_elementasdict(self, element: Element, cbcnamespace: str, cacnamespace: str) -> dict:
         pass
