@@ -1,0 +1,441 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""Sales Invoice -> UBL TR Invoice records (outgoing e-Fatura / e-Arşiv).
+
+Scope: SATIS and IADE invoices with KDV (tax type 0015) charged "On Net Total". Withholding
+(tevkifat), exemptions (KDV 0%), export and other taxes come in a later phase and are refused
+with a clear message here.
+
+Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
+- line: Price = price list rate; AllowanceCharge = line discount plus the share of the document
+  discount ERPNext spread onto the line; LineExtensionAmount = net amount;
+- header: LineExtensionAmount = gross (price x quantity), AllowanceTotalAmount = all line
+  discounts, TaxExclusiveAmount = net total, TaxInclusiveAmount = grand total.
+
+Line KDV is in the document currency. ERPNext keeps item-wise tax in company currency, so for
+other currencies it is net amount x rate, rounded; the kuruş difference to the header tax goes
+to the largest line, so the lines always add up to the header.
+
+The invoice number and profile come from the caller (the integrator app), so trebelge stays
+integrator-independent. Records without child tables are reused when an identical one exists,
+as the reader does; records with child tables are always new.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from collections import defaultdict
+
+import frappe
+from frappe import _
+from frappe.model import no_value_fields, table_fields
+from frappe.model.document import Document
+from frappe.utils import flt, get_time
+
+from trebelge.codelists import validate_for_production
+
+UBL_VERSION = "2.1"
+CUSTOMIZATION_ID = "TR1.2"
+KDV = "0015"
+COMPANY_CURRENCY = "TRY"
+# GİB invoice number: 3 characters, 4-digit year, 9-digit sequence.
+INVOICE_ID = re.compile(r"^[A-Z0-9]{3}\d{4}\d{9}$")
+# IADE is not allowed on TICARIFATURA (GİB schematron).
+RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
+PRECISION = 2
+# Largest per-line rounding gap accepted before the lines are reported as inconsistent.
+LINE_ROUNDING_TOLERANCE = 0.01
+
+
+def make_ubl_invoice(
+    sales_invoice: str, invoice_id: str, profile_id: str, original_invoice_id: str | None = None
+) -> str:
+    """Create the UBL TR Invoice for a submitted Sales Invoice and return its name (UUID).
+
+    ``original_invoice_id``: GİB number of the invoice a return is against; required for returns.
+    """
+    si: Document = frappe.get_doc("Sales Invoice", sales_invoice)
+    _check(si, invoice_id, profile_id, original_invoice_id)
+    line_taxes = _line_taxes(si)
+
+    currency = si.currency
+    invoice = frappe.get_doc(
+        {
+            "doctype": "UBL TR Invoice",
+            "uuid": str(uuid.uuid4()).upper(),
+            "ublversionid": UBL_VERSION,
+            "customizationid": CUSTOMIZATION_ID,
+            "profileid": profile_id,
+            "id": invoice_id,
+            "copyindicator": "false",
+            "issuedate": si.posting_date,
+            "issuetime": get_time(si.posting_time).strftime("%H:%M:%S"),
+            "invoicetypecode": "IADE" if si.is_return else "SATIS",
+            "documentcurrencycode": currency,
+            "linecountnumeric": len(si.items),
+            "accountingsupplierparty": _supplier_party(si),
+            "accountingcustomerparty": _customer_party(si),
+            "note": [{"note": n} for n in _notes(si)],
+        }
+    )
+    if currency != COMPANY_CURRENCY:
+        invoice.update(
+            {
+                "pricingsourcecurrencycode": currency,
+                "pricingtargetcurrencycode": COMPANY_CURRENCY,
+                "pricingcalculationrate": si.conversion_rate,
+                "pricingcurrencydate": si.posting_date,
+            }
+        )
+    if si.po_no and si.po_date:
+        invoice.orderreference = _insert("UBL TR OrderReference", {"id": si.po_no, "issuedate": si.po_date})
+    if si.due_date:
+        invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
+    if si.is_return:
+        invoice.append("billingreference", {"billingreference": _return_reference(si, original_invoice_id)})
+
+    gross_total = allowance_total = 0.0
+    for item in si.items:
+        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name])
+        gross_total += gross
+        allowance_total += allowance
+        invoice.append(
+            "invoicelinesummary",
+            {
+                "itemname": item.item_name,
+                "invoiced": f"{abs(item.qty)} {_unit_code(item)}",
+                "price": f"{_price(item)[0]} {currency}",
+                "lineextension": f"{abs(flt(item.net_amount, PRECISION))} {currency}",
+                "invoiceline": line,
+            },
+        )
+
+    invoice.append("taxtotal", {"taxtotal": _tax_total(si, line_taxes)})
+    payable = si.rounded_total or si.grand_total
+    for field, value in (
+        ("lineextensionamount", gross_total),
+        ("allowancetotalamount", allowance_total),
+        ("taxexclusiveamount", si.net_total),
+        ("taxinclusiveamount", si.grand_total),
+        ("payableroundingamount", si.rounding_adjustment),
+        ("payableamount", payable),
+    ):
+        invoice.set(field, abs(flt(value, PRECISION)))
+        invoice.set(f"{field}currencyid", currency)
+    invoice.insert(ignore_permissions=True)
+    return invoice.name
+
+
+# Checks ------------------------------------------------------------------------------------
+
+
+def _check(si: Document, invoice_id: str, profile_id: str, original_invoice_id: str | None) -> None:
+    if si.docstatus != 1:
+        frappe.throw(_("{0} onaylanmamış; e-belgesi oluşturulamaz.").format(si.name))
+    validate_for_production("ProfileID", profile_id)
+    if not INVOICE_ID.match(invoice_id or "") or invoice_id[3:7] != str(si.posting_date)[:4]:
+        frappe.throw(
+            _("Fatura numarası {0} geçersiz: 3 karakter, fatura yılı ve 9 haneli sıra olmalı.").format(
+                invoice_id
+            )
+        )
+    if si.is_return and profile_id not in RETURN_PROFILES:
+        frappe.throw(
+            _("İade faturası {0} senaryosuyla gönderilemez; {1} kullanılmalı.").format(
+                profile_id, ", ".join(RETURN_PROFILES)
+            )
+        )
+    if si.is_return and not INVOICE_ID.match(original_invoice_id or ""):
+        frappe.throw(
+            _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
+        )
+    for tax in si.taxes:
+        if tax.charge_type != "On Net Total" or not flt(tax.rate):
+            frappe.throw(
+                _(
+                    "Satır {0} ({1}): yalnız net toplam üzerinden hesaplanan KDV destekleniyor. "
+                    "Tevkifat, istisna ve diğer vergiler sonraki fazda gelecek."
+                ).format(tax.idx, tax.description or tax.account_head)
+            )
+
+
+# Lines and taxes ---------------------------------------------------------------------------
+
+
+def _line_taxes(si: Document) -> dict[str, list[dict]]:
+    """Per item row: [{rate, taxable, tax}] in the document currency, summing to the header."""
+    items = {item.name: item for item in si.items}
+    taxes = {tax.name: tax for tax in si.taxes}
+    company_currency = si.currency == COMPANY_CURRENCY
+    by_tax: dict[str, dict[str, dict]] = defaultdict(dict)
+    for row in si.get("item_wise_tax_details") or []:
+        item, tax = items.get(row.item_row), taxes.get(row.tax_row)
+        if not item or not tax:
+            continue
+        rate = flt(row.rate)
+        taxable = flt(item.net_amount, PRECISION)
+        amount = flt(row.amount, PRECISION) if company_currency else flt(taxable * rate / 100, PRECISION)
+        by_tax[tax.name][item.name] = {"rate": rate, "taxable": taxable, "tax": amount}
+
+    line_taxes: dict[str, list[dict]] = {name: [] for name in items}
+    for tax in si.taxes:
+        rows = by_tax.get(tax.name, {})
+        if not rows:
+            frappe.throw(_("Satır {0}: kalem bazında KDV bilgisi yok.").format(tax.idx))
+        header = flt(tax.tax_amount_after_discount_amount, PRECISION)
+        difference = flt(header - sum(r["tax"] for r in rows.values()), PRECISION)
+        if abs(difference) > LINE_ROUNDING_TOLERANCE * len(rows):
+            frappe.throw(
+                _("Satır {0}: kalem KDV'leri toplamı başlıktan {1} farklı.").format(tax.idx, difference)
+            )
+        if difference:
+            largest = max(rows, key=lambda name: abs(rows[name]["taxable"]))
+            rows[largest]["tax"] = flt(rows[largest]["tax"] + difference, PRECISION)
+        for name, row in rows.items():
+            line_taxes[name].append(row)
+    return line_taxes
+
+
+def _price(item: Document) -> tuple[float, float, float]:
+    """(unit price, gross amount, allowance) for a line, all positive."""
+    qty = abs(flt(item.qty))
+    net = abs(flt(item.net_amount, PRECISION))
+    list_price = abs(flt(item.price_list_rate))
+    gross = flt(list_price * qty, PRECISION)
+    if not list_price or gross < net:
+        # No price list, or sold above it: no discount on the line.
+        return flt(net / qty, 6) if qty else net, net, 0.0
+    return list_price, gross, flt(gross - net, PRECISION)
+
+
+def _invoice_line(si: Document, item: Document, taxes: list[dict]) -> tuple[str, float, float]:
+    currency = si.currency
+    price, gross, allowance = _price(item)
+    line = frappe.get_doc(
+        {
+            "doctype": "UBL TR InvoiceLine",
+            "id": str(item.idx),
+            "item": _item(item),
+            "invoicedquantity": abs(flt(item.qty)),
+            "invoicedquantityunitcode": _unit_code(item),
+            "priceamount": price,
+            "priceamountcurrencyid": currency,
+            "lineextensionamount": abs(flt(item.net_amount, PRECISION)),
+            "lineextensionamountcurrencyid": currency,
+            "taxamount": abs(sum(t["tax"] for t in taxes)),
+            "taxamountcurrencyid": currency,
+            "taxsubtotals": [{"taxsubtotal": _tax_subtotal(t, currency)} for t in taxes],
+        }
+    )
+    if allowance:
+        line.append(
+            "allowancecharge",
+            {
+                "allowancecharge": _record(
+                    "UBL TR AllowanceCharge",
+                    {
+                        "chargeindicator": "false",
+                        "multiplierfactornumeric": str(flt(allowance / gross, 6)),
+                        "amount": allowance,
+                        "amountcurrencyid": currency,
+                        "baseamount": gross,
+                        "baseamountcurrencyid": currency,
+                    },
+                )
+            },
+        )
+    line.insert(ignore_permissions=True)
+    return line.name, gross, allowance
+
+
+def _tax_subtotal(tax: dict, currency: str) -> str:
+    return _record(
+        "UBL TR TaxSubtotal",
+        {
+            "taxableamount": abs(tax["taxable"]),
+            "taxableamountcurrencyid": currency,
+            "taxamount": abs(tax["tax"]),
+            "taxamountcurrencyid": currency,
+            "percent": tax["rate"],
+            "taxtypecode": KDV,
+            "taxschemename": "KDV",
+        },
+    )
+
+
+def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
+    by_rate: dict[float, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
+    for taxes in line_taxes.values():
+        for tax in taxes:
+            by_rate[tax["rate"]]["rate"] = tax["rate"]
+            by_rate[tax["rate"]]["taxable"] += tax["taxable"]
+            by_rate[tax["rate"]]["tax"] += tax["tax"]
+    subtotals = [
+        {
+            "taxsubtotal": _tax_subtotal(
+                {"rate": rate, "taxable": flt(t["taxable"], PRECISION), "tax": flt(t["tax"], PRECISION)},
+                si.currency,
+            )
+        }
+        for rate, t in sorted(by_rate.items())
+    ]
+    return _insert(
+        "UBL TR TaxTotal",
+        {
+            "taxamount": abs(flt(sum(t["tax"] for t in by_rate.values()), PRECISION)),
+            "taxamountcurrencyid": si.currency,
+            "taxsubtotal": subtotals,
+        },
+    )
+
+
+def _item(item: Document) -> str:
+    sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
+    description = item.description if item.description and item.description != item.item_name else None
+    return _record(
+        "UBL TR Item",
+        {"itemname": item.item_name, "description": description, "sellersitemid": sellers_id},
+    )
+
+
+def _unit_code(item: Document) -> str:
+    code = frappe.db.get_value("UOM", item.uom, "common_code")
+    if not code:
+        frappe.throw(
+            _("{0} biriminin UN/ECE kodu (Common Code) girilmemiş. Satır {1}.").format(item.uom, item.idx)
+        )
+    return _named_record(
+        "UBL TR Unitcodes",
+        code,
+        {"unitcode": code, "unitcodename": item.uom, "type": "UNECE Rec.20"},
+    )
+
+
+# Parties -----------------------------------------------------------------------------------
+
+
+def _supplier_party(si: Document) -> str:
+    from erpnext.setup.doctype.company.company import get_default_company_address
+
+    company = frappe.get_cached_doc("Company", si.company)
+    address = si.company_address or get_default_company_address(si.company)
+    if not address:
+        frappe.throw(_("{0} şirketinin adresi yok.").format(si.company))
+    return _party(
+        tax_id=company.tax_id,
+        name=company.company_name,
+        address=address,
+        tax_office=company.get("vergi_dairesi"),
+        telephone=company.phone_no,
+        email=company.email,
+        label=_("Şirket {0}").format(si.company),
+    )
+
+
+def _customer_party(si: Document) -> str:
+    customer = frappe.get_cached_doc("Customer", si.customer)
+    if not si.customer_address:
+        frappe.throw(_("{0} faturasında müşteri adresi seçilmemiş.").format(si.name))
+    return _party(
+        tax_id=customer.tax_id,
+        name=si.customer_name or customer.customer_name,
+        address=si.customer_address,
+        tax_office=customer.get("vergi_dairesi"),
+        telephone=si.contact_mobile,
+        email=si.contact_email,
+        label=_("Müşteri {0}").format(si.customer),
+    )
+
+
+def _party(*, tax_id, name, address, tax_office, telephone, email, label) -> str:
+    tax_id = (tax_id or "").strip()
+    if not tax_id.isdigit() or len(tax_id) not in (10, 11):
+        frappe.throw(_("{0}: vergi numarası 10 haneli VKN ya da 11 haneli TCKN olmalı.").format(label))
+    scheme = "VKN" if len(tax_id) == 10 else "TCKN"
+    values = {
+        "partyname": name if scheme == "VKN" else None,
+        "postaladdress": _address(address, label),
+        "partyidentification": [{"id": tax_id, "schemeid": scheme}],
+    }
+    if scheme == "TCKN":
+        first, _sep, family = (name or "").strip().rpartition(" ")
+        if not first or not family:
+            frappe.throw(_("{0}: TCKN'li kişi için ad ve soyad gerekli ({1}).").format(label, name))
+        values["person"] = _record("UBL TR Person", {"firstname": first, "familyname": family})
+    if tax_office:
+        values["taxschemename"] = frappe.db.get_value("TR Tax Offices", tax_office, "tax_office_name")
+    if telephone or email:
+        values["contact"] = _record("UBL TR Contact", {"telephone": telephone, "electronicmail": email})
+    return _insert("UBL TR Party", values)
+
+
+def _address(name: str, label: str) -> str:
+    address = frappe.get_cached_doc("Address", name)
+    missing = [
+        _(field)
+        for field, value in (("City", address.city), ("County", address.county), ("Country", address.country))
+        if not value
+    ]
+    if missing:
+        frappe.throw(_("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing)))
+    country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
+    if not frappe.db.exists("UBL TR Country", country_code):
+        frappe.throw(_("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, address.country))
+    return _record(
+        "UBL TR Address",
+        {
+            "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
+            "citysubdivisionname": address.county,
+            "cityname": address.city,
+            "postalzone": address.pincode,
+            "country": country_code,
+        },
+    )
+
+
+# References and notes ----------------------------------------------------------------------
+
+
+def _return_reference(si: Document, original_invoice_id: str) -> str:
+    issue_date = frappe.db.get_value("Sales Invoice", si.return_against, "posting_date")
+    document = _insert(
+        "UBL TR DocumentReference",
+        {"id": original_invoice_id, "issuedate": str(issue_date), "documenttypecode": "IADE"},
+    )
+    return _insert("UBL TR BillingReference", {"invoice": document})
+
+
+def _notes(si: Document) -> list[str]:
+    notes = []
+    if si.in_words:
+        notes.append(_("Yalnız: {0}").format(si.in_words))
+    if si.remarks and si.remarks != "No Remarks":
+        notes.append(si.remarks)
+    return notes
+
+
+# Records -----------------------------------------------------------------------------------
+
+
+def _record(doctype: str, values: dict) -> str:
+    """Name of an identical record of a DocType without child tables, created if missing."""
+    filters = {}
+    for df in frappe.get_meta(doctype).fields:
+        if df.fieldtype in no_value_fields or df.fieldtype in table_fields:
+            continue
+        value = values.get(df.fieldname)
+        filters[df.fieldname] = value if value not in (None, "") else ["is", "not set"]
+    return frappe.db.get_value(doctype, filters, "name") or _insert(doctype, values)
+
+
+def _named_record(doctype: str, name: str, values: dict) -> str:
+    """Record named by its code (code lists, item identifications), created if missing."""
+    if not frappe.db.exists(doctype, name):
+        _insert(doctype, values)
+    return name
+
+
+def _insert(doctype: str, values: dict) -> str:
+    return frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True).name

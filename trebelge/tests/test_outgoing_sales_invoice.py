@@ -1,0 +1,233 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import flt, nowdate
+
+from trebelge.codelists import sync_gib_code_lists
+from trebelge.outgoing.sales_invoice import make_ubl_invoice
+
+YEAR = nowdate()[:4]
+INVOICE_ID = f"ABC{YEAR}000000001"
+RETURN_ID = f"ABC{YEAR}000000002"
+
+
+def _leaf_account(company: str, root_type: str, account_type: str, name: str, currency: str | None = None) -> str:
+    existing = frappe.db.get_value("Account", {"company": company, "account_name": name})
+    if existing:
+        return existing
+    parent = frappe.db.get_value(
+        "Account", {"company": company, "root_type": root_type, "is_group": 1}, "name", order_by="lft desc"
+    )
+    return (
+        frappe.get_doc(
+            {
+                "doctype": "Account",
+                "company": company,
+                "account_name": name,
+                "parent_account": parent,
+                "account_type": account_type,
+                "account_currency": currency,
+                "is_group": 0,
+            }
+        )
+        .insert()
+        .name
+    )
+
+
+def _address(title: str, link_doctype: str, link_name: str) -> str:
+    return (
+        frappe.get_doc(
+            {
+                "doctype": "Address",
+                "address_title": title,
+                "address_type": "Billing",
+                "address_line1": "Cumhuriyet Bulvarı No: 1",
+                "city": "İzmir",
+                "county": "Konak",
+                "country": frappe.db.get_value("Country", {"code": "tr"}),
+                "pincode": "35210",
+                "is_primary_address": 1,
+                "links": [{"link_doctype": link_doctype, "link_name": link_name}],
+            }
+        )
+        .insert()
+        .name
+    )
+
+
+class TestSalesInvoiceMapping(IntegrationTestCase):
+    def setUp(self):
+        sync_gib_code_lists()
+        self.company = frappe.db.get_value("Company", {}, "name")
+        frappe.db.set_value("Company", self.company, "tax_id", "1234567890")
+        self.company_address = _address("_Test eBelge Şirket", "Company", self.company)
+        self.income = _leaf_account(self.company, "Income", "Income Account", "_Test eBelge Satışlar")
+        self.vat = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge Hesaplanan KDV")
+        round_off = _leaf_account(self.company, "Expense", "Round Off", "_Test eBelge Yuvarlama")
+        frappe.db.set_value(
+            "Company",
+            self.company,
+            {
+                "round_off_account": round_off,
+                "round_off_cost_center": frappe.db.get_value("Company", self.company, "cost_center"),
+            },
+        )
+        if not frappe.db.exists("UOM", "_Test eBelge Adet"):
+            frappe.get_doc({"doctype": "UOM", "uom_name": "_Test eBelge Adet", "common_code": "C62"}).insert()
+        for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
+            if not frappe.db.exists("Item", code):
+                frappe.get_doc(
+                    {
+                        "doctype": "Item",
+                        "item_code": code,
+                        "item_group": frappe.db.get_value("Item Group", {"is_group": 0}),
+                        "stock_uom": "_Test eBelge Adet",
+                        "is_stock_item": 0,
+                    }
+                ).insert()
+        self.customer = frappe.get_doc(
+            {
+                "doctype": "Customer",
+                "customer_name": "_Test eBelge Müşteri A.Ş.",
+                "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+                "tax_id": "9876543210",
+            }
+        ).insert()
+        self.customer_address = _address("_Test eBelge Müşteri", "Customer", self.customer.name)
+
+    def _invoice(self, currency: str = "TRY", conversion_rate: float = 1.0, **extra) -> frappe.model.document.Document:
+        si = frappe.get_doc(
+            {
+                "doctype": "Sales Invoice",
+                "company": self.company,
+                "customer": self.customer.name,
+                "customer_address": self.customer_address,
+                "company_address": self.company_address,
+                "currency": currency,
+                "conversion_rate": conversion_rate,
+                "posting_date": nowdate(),
+                "due_date": nowdate(),
+                "disable_rounded_total": 1,
+                "items": [
+                    {
+                        "item_code": "_Test eBelge Kalem 1",
+                        "qty": 3,
+                        "uom": "_Test eBelge Adet",
+                        "price_list_rate": 100,
+                        "discount_percentage": 10,
+                        "rate": 90,
+                        "income_account": self.income,
+                    },
+                    {
+                        "item_code": "_Test eBelge Kalem 2",
+                        "qty": 2,
+                        "uom": "_Test eBelge Adet",
+                        "price_list_rate": 50.25,
+                        "rate": 50.25,
+                        "income_account": self.income,
+                    },
+                ],
+                "taxes": [
+                    {
+                        "charge_type": "On Net Total",
+                        "account_head": self.vat,
+                        "description": "KDV %20",
+                        "rate": 20,
+                    }
+                ],
+                **extra,
+            }
+        )
+        si.insert()
+        si.submit()
+        return si
+
+    def _assert_lines_add_up(self, si, invoice):
+        lines = [frappe.get_doc("UBL TR InvoiceLine", row.invoiceline) for row in invoice.invoicelinesummary]
+        tax_total = frappe.get_doc("UBL TR TaxTotal", invoice.taxtotal[0].taxtotal)
+        self.assertAlmostEqual(sum(flt(line.taxamount) for line in lines), flt(tax_total.taxamount), 2)
+        self.assertAlmostEqual(flt(tax_total.taxamount), abs(flt(si.total_taxes_and_charges)), 2)
+        self.assertAlmostEqual(sum(flt(line.lineextensionamount) for line in lines), flt(invoice.taxexclusiveamount), 2)
+        return lines
+
+    def test_try_invoice_with_line_and_document_discount(self):
+        si = self._invoice(additional_discount_percentage=5, apply_discount_on="Net Total")
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+
+        self.assertEqual((invoice.invoicetypecode, invoice.profileid, invoice.id), ("SATIS", "TICARIFATURA", INVOICE_ID))
+        self.assertEqual(invoice.documentcurrencycode, "TRY")
+        self.assertEqual(invoice.linecountnumeric, 2)
+        # Gross = 3 x 100 + 2 x 50.25; all discounts are line allowances.
+        self.assertAlmostEqual(flt(invoice.lineextensionamount), 400.50, 2)
+        self.assertAlmostEqual(flt(invoice.allowancetotalamount), 400.50 - flt(si.net_total), 2)
+        self.assertAlmostEqual(flt(invoice.taxexclusiveamount), flt(si.net_total), 2)
+        self.assertAlmostEqual(flt(invoice.payableamount), flt(si.grand_total), 2)
+        lines = self._assert_lines_add_up(si, invoice)
+        self.assertEqual(lines[0].invoicedquantityunitcode, "C62")
+        self.assertAlmostEqual(flt(lines[0].priceamount), 100, 6)
+
+        customer = frappe.get_doc("UBL TR Party", invoice.accountingcustomerparty)
+        self.assertEqual(
+            [(p.id, p.schemeid) for p in customer.partyidentification], [("9876543210", "VKN")]
+        )
+        address = frappe.get_doc("UBL TR Address", customer.postaladdress)
+        self.assertEqual((address.cityname, address.citysubdivisionname, address.country), ("İzmir", "Konak", "TR"))
+
+    def test_foreign_currency_invoice_keeps_rate_and_line_tax_in_document_currency(self):
+        receivable = _leaf_account(self.company, "Asset", "Receivable", "_Test eBelge Alıcılar EUR", "EUR")
+        si = self._invoice(currency="EUR", conversion_rate=36.123456, debit_to=receivable)
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+
+        self.assertEqual(invoice.documentcurrencycode, "EUR")
+        self.assertEqual((invoice.pricingsourcecurrencycode, invoice.pricingtargetcurrencycode), ("EUR", "TRY"))
+        self.assertAlmostEqual(flt(invoice.pricingcalculationrate), 36.123456, 6)
+        self._assert_lines_add_up(si, invoice)
+
+    def test_return_references_original_invoice(self):
+        from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+        si = self._invoice()
+        credit = make_return_doc("Sales Invoice", si.name)
+        credit.insert()
+        credit.submit()
+
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_invoice(credit.name, RETURN_ID, "TEMELFATURA")  # original number missing
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_invoice(credit.name, RETURN_ID, "TICARIFATURA", INVOICE_ID)  # not allowed for IADE
+
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(credit.name, RETURN_ID, "TEMELFATURA", INVOICE_ID))
+        self.assertEqual(invoice.invoicetypecode, "IADE")
+        self.assertGreater(flt(invoice.payableamount), 0)
+        reference = frappe.get_doc("UBL TR BillingReference", invoice.billingreference[0].billingreference)
+        document = frappe.get_doc("UBL TR DocumentReference", reference.invoice)
+        self.assertEqual((document.id, document.documenttypecode), (INVOICE_ID, "IADE"))
+        self._assert_lines_add_up(credit, invoice)
+
+    def test_refusals(self):
+        si = self._invoice()
+        for args in (
+            (si.name, "ABC", "TICARIFATURA"),  # malformed number
+            (si.name, f"ABC{int(YEAR) - 1}000000001", "TICARIFATURA"),  # wrong year
+            (si.name, INVOICE_ID, "BOYLE_BIR_SENARYO_YOK"),
+        ):
+            with self.subTest(args=args), self.assertRaises(frappe.ValidationError):
+                make_ubl_invoice(*args)
+
+        frappe.db.set_value("UOM", "_Test eBelge Adet", "common_code", None)
+        self.addCleanup(frappe.db.set_value, "UOM", "_Test eBelge Adet", "common_code", "C62")
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+
+    def test_unsupported_tax_is_refused(self):
+        si = self._invoice(
+            taxes=[
+                {"charge_type": "Actual", "account_head": self.vat, "description": "Sabit", "tax_amount": 10}
+            ]
+        )
+        with self.assertRaises(frappe.ValidationError):
+            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
