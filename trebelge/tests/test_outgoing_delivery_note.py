@@ -141,6 +141,25 @@ class TestDespatchAdvice(DeliveryNoteCase):
         with self.assertRaises(frappe.ValidationError):
             make_ubl_despatch(dn.name, "IRS1999000000001")  # number from another year
 
+    def test_unnamed_buyer_needs_a_contact(self):
+        customer = frappe.db.get_value("Customer", {"tax_id": "11111111111"}) or (
+            frappe.get_doc(
+                {
+                    "doctype": "Customer",
+                    "customer_name": "Muhtelif Müşteriler",
+                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+                    "tax_id": "11111111111",
+                }
+            )
+            .insert()
+            .name
+        )
+        address = _address("_Test eBelge Muhtelif", "Customer", customer)
+        dn = self._delivery_note(transporter=self.transporter.name, customer=customer, customer_address=address)
+        with self.assertRaisesRegex(frappe.ValidationError, "5555555555"):
+            make_ubl_despatch(dn.name, DESPATCH_ID)
+
     def test_unnamed_buyer_takes_the_contact_name(self):
         customer = frappe.db.get_value("Customer", {"tax_id": "11111111111"}) or (
             frappe.get_doc(
