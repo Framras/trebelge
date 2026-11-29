@@ -28,9 +28,13 @@ Mapping follows GİB's TICARIFATURA sample (UBL-TR 1.2.1):
   discounts, TaxExclusiveAmount = net total, TaxInclusiveAmount = grand total.
 
 Line KDV is in the document currency. ERPNext keeps item-wise tax in company currency, so for
-other currencies, and for "Actual" rows whose amount was typed, it is net amount x rate,
-rounded; the kuruş difference to the header tax goes to the largest line, so the lines always
-add up to the header. A larger difference (a typed amount that is not the rate) is refused.
+other currencies it is net amount x rate, rounded; the kuruş difference to the header tax goes
+to the largest line, so the lines always add up to the header.
+
+A KDV row entered as an amount ("Actual") is written as ERPNext booked it: ERPNext spreads the
+amount over the lines by net amount, each line keeps its share, and its percentage is the share
+over the line's net amount (e.g. 10 for 1988.75 on 19887.50). GİB does not tie a line's KDV
+amount to its percentage, so nothing ERPNext allows is refused here.
 
 The invoice number and profile come from the caller (the integrator app), so trebelge stays
 integrator-independent. Records without child tables are reused when an identical one exists,
@@ -84,6 +88,19 @@ UNSUPPORTED_CODES = {
 }
 # Largest per-line rounding gap accepted before the lines are reported as inconsistent.
 LINE_ROUNDING_TOLERANCE = 0.01
+ACTUAL = "Actual"
+
+
+def row_rate(row: Document, tax: Document, item: Document) -> float:
+    """KDV percentage of an item-wise tax row; for an "Actual" row, the line's share over its net
+    amount (both in company currency), since ERPNext stores no rate for typed amounts."""
+    if tax.charge_type != ACTUAL:
+        return flt(row.rate)
+    base = flt(item.base_net_amount)
+    if not base:
+        return 0.0
+    percent = flt(row.amount) / base * 100
+    return float(round(percent)) if abs(percent - round(percent)) < 0.005 else flt(percent, 2)
 
 
 def make_ubl_invoice(
@@ -247,10 +264,14 @@ def _check(
     rates = defaultdict(set)
     item_rates: dict[str, float] = defaultdict(float)
     item_rate_sets: dict[str, set] = defaultdict(set)
+    items = {item.name: item for item in si.items}
+    taxes = {tax.name: tax for tax in si.taxes}
     for row in si.get("item_wise_tax_details") or []:
-        rates[row.tax_row].add(flt(row.rate))
-        item_rates[row.item_row] += flt(row.rate)
-        item_rate_sets[row.item_row].add(flt(row.rate))
+        item, tax = items.get(row.item_row), taxes.get(row.tax_row)
+        rate = row_rate(row, tax, item) if item and tax else flt(row.rate)
+        rates[row.tax_row].add(rate)
+        item_rates[row.item_row] += rate
+        item_rate_sets[row.item_row].add(rate)
     for tax in si.taxes:
         label = tax.description or tax.account_head
         if tax.charge_type not in TAX_CHARGE_TYPES:
@@ -436,13 +457,18 @@ def _line_taxes(
         item, tax = items.get(row.item_row), taxes.get(row.tax_row)
         if not item or not tax:
             continue
-        rate = flt(row.rate)
-        if rate < 0:
+        if flt(row.rate) < 0:
             continue
+        rate = row_rate(row, tax, item)
         taxable = flt(item.net_amount, PRECISION)
-        # ERPNext's own line amount only when it computed it from the rate in company currency.
-        computed = company_currency and tax.charge_type == "On Net Total"
-        amount = flt(row.amount, PRECISION) if computed else flt(taxable * rate / 100, PRECISION)
+        if tax.charge_type == ACTUAL:
+            # The line's share of the typed amount, as ERPNext booked it (company currency).
+            conversion = 1.0 if company_currency else flt(si.conversion_rate) or 1.0
+            amount = flt(flt(row.amount) / conversion, PRECISION)
+        elif company_currency:
+            amount = flt(row.amount, PRECISION)
+        else:
+            amount = flt(taxable * rate / 100, PRECISION)
         exemption = exemptions.get(item.name) or {}
         by_tax[tax.name][item.name] = {
             "rate": rate,
@@ -462,7 +488,7 @@ def _line_taxes(
             frappe.throw(_("Satır {0}: kalem bazında KDV bilgisi yok.").format(tax.idx))
         header = flt(tax.tax_amount_after_discount_amount, PRECISION)
         difference = flt(header - sum(r["tax"] for r in rows.values()), PRECISION)
-        if abs(difference) > LINE_ROUNDING_TOLERANCE * len(rows):
+        if tax.charge_type != ACTUAL and abs(difference) > LINE_ROUNDING_TOLERANCE * len(rows):
             frappe.throw(
                 _("Satır {0}: kalem KDV'leri toplamı başlıktan {1} farklı.").format(tax.idx, difference)
             )
