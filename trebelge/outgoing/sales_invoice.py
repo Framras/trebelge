@@ -14,7 +14,9 @@ calculated but not collected, so the template adds the KDV and takes it back on 
 account (+rate and -rate); the e-invoice shows the calculated KDV with the code, and the payable
 amount without it. Exemptions (istisna): the line's KDV is 0 % and carries the code; an
 invoice whose lines all carry ISTISNA codes is an ISTISNA invoice. Code 351 ("KDV - İstisna
-Olmayan Diğer") marks a 0 % line on an ordinary SATIS invoice.
+Olmayan Diğer") marks a 0 % line on an ordinary SATIS invoice. A line whose KDV comes out 0
+without any code (goods given free, at price 0, under an ordinary rate) gets 351 too: GİB
+requires a reason on every KDV of amount 0.
 
 Withholding (tevkifat): the Item Tax Template carries the GİB withholding code and percentage
 ("GİB Tevkifat Kodu", e.g. 603-70) and, next to the KDV row, a row that takes the withheld part
@@ -89,6 +91,8 @@ UNSUPPORTED_CODES = {
 # Largest per-line rounding gap accepted before the lines are reported as inconsistent.
 LINE_ROUNDING_TOLERANCE = 0.01
 ACTUAL = "Actual"
+# GİB's "KDV - İstisna Olmayan Diğer": the reason for a KDV of amount 0 that is not an exemption.
+NOT_EXEMPT_CODE = "351"
 
 
 def row_rate(row: Document, tax: Document, item: Document) -> float:
@@ -496,10 +500,18 @@ def _line_taxes(
             largest = max(rows, key=lambda name: abs(rows[name]["taxable"]))
             rows[largest]["tax"] = flt(rows[largest]["tax"] + difference, PRECISION)
         for name, row in rows.items():
+            if not row["tax"] and not row["code"]:
+                row["code"], row["reason"] = NOT_EXEMPT_CODE, _not_exempt_reason()
             line_taxes[name].append(row)
     if withholdings:
         _withheld(si, line_taxes, withholdings, deferrals)
     return line_taxes
+
+
+def _not_exempt_reason() -> str:
+    return frappe.db.get_value(
+        "UBL TR TaxExemptionReasonCode", NOT_EXEMPT_CODE, "taxexemptionreasoncodename"
+    ) or "KDV - İstisna Olmayan Diğer"
 
 
 def _withheld(si: Document, line_taxes: dict, withholdings: dict[str, dict], deferrals: set) -> None:
