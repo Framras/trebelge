@@ -299,6 +299,29 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertIn(b"<cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode>", xml)
 
 
+class TestTinyDiscount(SalesInvoiceCase):
+    def test_tiny_discount_ratio_is_a_plain_decimal(self):
+        """1 TL off 100,000 TL: the ratio 0.00001 must not be written as 1e-05 (not an xs:decimal)."""
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        si = self._invoice(
+            items=[
+                {
+                    "item_code": "_Test eBelge Kalem 1",
+                    "qty": 1,
+                    "uom": "_Test eBelge Adet",
+                    "price_list_rate": 100000,
+                    "rate": 99999,
+                    "income_account": self.income,
+                }
+            ]
+        )
+        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        self.assertIn(b"<cbc:MultiplierFactorNumeric>0.00001</cbc:MultiplierFactorNumeric>", xml)
+        errors, _expected = validate_unsigned(xml, "TICARIFATURA")
+        self.assertEqual(errors, [], xml.decode())
+
+
 class TestPreview(SalesInvoiceCase):
     def test_preview_returns_valid_xml_and_saves_nothing(self):
         from trebelge.outgoing.preview import preview_sales_invoice_xml
