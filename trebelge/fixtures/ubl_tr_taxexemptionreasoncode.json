@@ -1,793 +1,1132 @@
 [
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "001",
   "id": "001",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.110068",
+  "name": "001",
+  "taxexemptionreasoncodename": "Diplomatik İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "101",
   "id": "101",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.110817",
+  "name": "101",
+  "taxexemptionreasoncodename": "İhracat İstisnası"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "102",
   "id": "102",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.111288",
+  "name": "102",
+  "taxexemptionreasoncodename": "Diplomatik İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "103",
   "id": "103",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.111708",
+  "name": "103",
+  "taxexemptionreasoncodename": "Askeri Amaçlı İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "104",
   "id": "104",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.112118",
+  "name": "104",
+  "taxexemptionreasoncodename": "Petrol Arama Faaliyetlerinde Bulunanlara Yapılan Teslimler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "105",
   "id": "105",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.112496",
+  "name": "105",
+  "taxexemptionreasoncodename": "Uluslararası Anlaşmadan Doğan İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "106",
   "id": "106",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.112948",
+  "name": "106",
+  "taxexemptionreasoncodename": "Diğer İstisnalar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "107",
   "id": "107",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.113367",
+  "name": "107",
+  "taxexemptionreasoncodename": "7/a Maddesi Kapsamında Yapılan Teslimler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "108",
   "id": "108",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.113766",
+  "name": "108",
+  "taxexemptionreasoncodename": "Geçici 5. Madde Kapsamında Yapılan Teslimler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "151",
   "id": "151",
   "invoicetypecode": "",
-  "list": ""
+  "list": "",
+  "modified": "2026-11-29 20:36:29.114172",
+  "name": "151",
+  "taxexemptionreasoncodename": "ÖTV - İstisna Olmayan Diğer"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "201",
   "id": "201",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.114563",
+  "name": "201",
+  "taxexemptionreasoncodename": "17/1 Kültür ve Eğitim Amacı Taşıyan İşlemler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "202",
   "id": "202",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.114948",
+  "name": "202",
+  "taxexemptionreasoncodename": "17/2-a Sağlık, Çevre Ve Sosyal Yardım Amaçlı İşlemler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "204",
   "id": "204",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.115376",
+  "name": "204",
+  "taxexemptionreasoncodename": "17/2-c Yabancı Diplomatik Organ Ve Hayır Kurumlarının Yapacakları Bağışlarla İlgili Mal Ve Hizmet Alışları"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "205",
   "id": "205",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.115856",
+  "name": "205",
+  "taxexemptionreasoncodename": "17/2-d Taşınmaz Kültür Varlıklarına İlişkin Teslimler ve Mimarlık Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "206",
   "id": "206",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.116267",
+  "name": "206",
+  "taxexemptionreasoncodename": "17/2-e Mesleki Kuruluşların İşlemleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "207",
   "id": "207",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.116702",
+  "name": "207",
+  "taxexemptionreasoncodename": "17/3 Askeri Fabrika, Tersane ve Atölyelerin İşlemleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "208",
   "id": "208",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.117101",
+  "name": "208",
+  "taxexemptionreasoncodename": "17/4-c Birleşme, Devir, Dönüşüm ve Bölünme İşlemleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "209",
   "id": "209",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.117501",
+  "name": "209",
+  "taxexemptionreasoncodename": "17/4-e Banka ve Sigorta Muameleleri Vergisi Kapsamına Giren İşlemler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "211",
   "id": "211",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.117910",
+  "name": "211",
+  "taxexemptionreasoncodename": "17/4-h Zirai Amaçlı Su Teslimleri İle Köy Tüzel Kişiliklerince Yapılan İçme Suyu teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "212",
   "id": "212",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.118305",
+  "name": "212",
+  "taxexemptionreasoncodename": "17/4-ı Serbest Bölgelerde Verilen Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "213",
   "id": "213",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.118725",
+  "name": "213",
+  "taxexemptionreasoncodename": "17/4-j Boru Hattı İle Yapılan Petrol Ve Gaz Taşımacılığı"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "214",
   "id": "214",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.119114",
+  "name": "214",
+  "taxexemptionreasoncodename": "17/4-k Organize Sanayi Bölgelerindeki Arsa ve İşyeri Teslimleri İle Konut Yapı Kooperatiflerinin Üyelerine Konut Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "215",
   "id": "215",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.119512",
+  "name": "215",
+  "taxexemptionreasoncodename": "17/4-l Varlık Yönetim Şirketlerinin İşlemleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "216",
   "id": "216",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.119908",
+  "name": "216",
+  "taxexemptionreasoncodename": "17/4-m Tasarruf Mevduatı Sigorta Fonunun İşlemleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "217",
   "id": "217",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.120274",
+  "name": "217",
+  "taxexemptionreasoncodename": "17/4-n Basın-Yayın ve Enformasyon Genel Müdürlüğüne Verilen Haber Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "218",
   "id": "218",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.120655",
+  "name": "218",
+  "taxexemptionreasoncodename": "KDV 17/4-o md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda Vergisiz Satış Yapılan İşyeri, Depo ve Ardiye Gibi Bağımsız Birimlerin Kiralanması"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "219",
   "id": "219",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.121038",
+  "name": "219",
+  "taxexemptionreasoncodename": "Hazine , Toplu Konut İdaresi Başkanlığı, Belediyeler, il özel idareleri ve yatırım izleme ve koordinasyon başkanlıklarının İşlemleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "220",
   "id": "220",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.121436",
+  "name": "220",
+  "taxexemptionreasoncodename": "17/4-r İki Tam Yıl Süreyle Sahip Olunan Taşınmaz ve İştirak Hisseleri ile 15/7/2023 tarihinden önce kurumların aktifinde kayıtlı Taşınmaz satışı"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "221",
   "id": "221",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.121845",
+  "name": "221",
+  "taxexemptionreasoncodename": "Geçici 15 Konut Yapı Kooperatifleri, Belediyeler ve Sosyal Güvenlik Kuruluşlarına Verilen İnşaat Taahhüt Hizmeti"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "223",
   "id": "223",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.122240",
+  "name": "223",
+  "taxexemptionreasoncodename": "Geçici 20/1 Teknoloji Geliştirme Bölgelerinde Yapılan İşlemler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "225",
   "id": "225",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.122645",
+  "name": "225",
+  "taxexemptionreasoncodename": "Geçici 23 Milli Eğitim Bakanlığına Yapılan Bilgisayar Bağışları İle İlgili Teslimler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "226",
   "id": "226",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.123076",
+  "name": "226",
+  "taxexemptionreasoncodename": "17/2-b Özel Okulları, Üniversite ve Yüksekokullar Tarafından Verilen Bedelsiz Eğitim Ve Öğretim Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "227",
   "id": "227",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.123690",
+  "name": "227",
+  "taxexemptionreasoncodename": "17/2-b Kanunların Gösterdiği Gerek Üzerine Bedelsiz Olarak Yapılan Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "228",
   "id": "228",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.124214",
+  "name": "228",
+  "taxexemptionreasoncodename": "17/2-b Kanunun (17/1) Maddesinde Sayılan Kurum ve Kuruluşlara Bedelsiz Olarak Yapılan Teslimler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "229",
   "id": "229",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.124706",
+  "name": "229",
+  "taxexemptionreasoncodename": "Gıda Bankacılığı Faaliyetinde Bulunan Darülacezeye, Dernek ve Vakıflara Bağışlanan, Gıda, Temizlik, Giyecek ve Yakacak Maddeleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "230",
   "id": "230",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.125206",
+  "name": "230",
+  "taxexemptionreasoncodename": "17/4-g Külçe Altın, Külçe Gümüş Ve Kiymetli Taşlarin Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "231",
   "id": "231",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.125635",
+  "name": "231",
+  "taxexemptionreasoncodename": "17/4-g Metal Plastik, Lastik, Kauçuk, Kağit, Cam Hurda Ve Atıkların Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "232",
   "id": "232",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.126049",
+  "name": "232",
+  "taxexemptionreasoncodename": "17/4-g Döviz, Para, Damga Pulu, Değerli Kağıtlar, Hisse Senedi ve Tahvil Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "233",
   "id": "233",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.126489",
+  "name": "233",
+  "taxexemptionreasoncodename": "2942 Sayılı Kamulaştırma Kanunu Kapsamında Taşınmazların Kamulaştırmayı Yapan Devlet ve Kamu Tüzel Kişilerine Devri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "234",
   "id": "234",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.126930",
+  "name": "234",
+  "taxexemptionreasoncodename": "17/4-ş Konut Finansmanı Amacıyla Teminat Gösterilen ve İpotek Konulan Konutların Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "235",
   "id": "235",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.127346",
+  "name": "235",
+  "taxexemptionreasoncodename": "16/1-c Transit ve Gümrük Antrepo Rejimleri İle Geçici Depolama ve Serbest Bölge Hükümlerinin Uygulandığiı Malların Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "236",
   "id": "236",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.127762",
+  "name": "236",
+  "taxexemptionreasoncodename": "19/2 Usulüne Göre Yürürlüğe Girmiş Uluslararası Anlaşmalar Kapsamındaki İstisnalar (İade Hakkı Tanınmayan)"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "237",
   "id": "237",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.128185",
+  "name": "237",
+  "taxexemptionreasoncodename": "17/4-t 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimlerinden Sonraki Teslim"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "238",
   "id": "238",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.128659",
+  "name": "238",
+  "taxexemptionreasoncodename": "17/4-u Varlıkların Varlık Kiralama Şirketlerine Devri İle Bu Varlıkların Varlık Kiralama Şirketlerince Kiralanması ve Devralınan Kuruma Devri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "239",
   "id": "239",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.129235",
+  "name": "239",
+  "taxexemptionreasoncodename": "17/4-y Taşınmazların Finansal Kiralama Şirketlerine Devri, Finansal Kiralama Şirketi Tarafından Devredene Kiralanması ve Devri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "240",
   "id": "240",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.129644",
+  "name": "240",
+  "taxexemptionreasoncodename": "17/4-z Patentli Veya Faydalı Model Belgeli Buluşa İlişkin Gayri Maddi Hakların Kiralanması, Devri ve Satışı"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "241",
   "id": "241",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.130084",
+  "name": "241",
+  "taxexemptionreasoncodename": "TürkAkım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/b) Maddesinde Yer Alan Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "242",
   "id": "242",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.130565",
+  "name": "242",
+  "taxexemptionreasoncodename": "KDV 17/4-ö md. Gümrük Antrepoları, Geçici Depolama Yerleri ile Gümrüklü Sahalarda, İthalat ve İhracat İşlemlerine konu mallar ile transit rejim kapsamında işlem gören mallar için verilen ardiye, depolama ve terminal hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "250",
   "id": "250",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.131011",
+  "name": "250",
+  "taxexemptionreasoncodename": "Diğerleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "301",
   "id": "301",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.131415",
+  "name": "301",
+  "taxexemptionreasoncodename": "11/1-a Mal İhracatı"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "302",
   "id": "302",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.131835",
+  "name": "302",
+  "taxexemptionreasoncodename": "11/1-a Hizmet İhracatı"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "303",
   "id": "303",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.132228",
+  "name": "303",
+  "taxexemptionreasoncodename": "11/1-a Roaming Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "304",
   "id": "304",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.132625",
+  "name": "304",
+  "taxexemptionreasoncodename": "13/a Deniz Hava ve Demiryolu Taşıma Araçlarının Teslimi İle İnşa, Tadil, Bakım ve Onarımları"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "305",
   "id": "305",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.133022",
+  "name": "305",
+  "taxexemptionreasoncodename": "13/b Deniz ve Hava Taşıma Araçları İçin Liman Ve Hava Meydanlarında Yapılan Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "306",
   "id": "306",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.133499",
+  "name": "306",
+  "taxexemptionreasoncodename": "13/c Petrol Aramaları ve Petrol Boru Hatlarının İnşa ve Modernizasyonuna İlişkin Yapılan Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "307",
   "id": "307",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.133971",
+  "name": "307",
+  "taxexemptionreasoncodename": "13/c Maden Arama, Altın, Gümüş ve Platin Madenleri İçin İşletme, Zenginleştirme Ve Rafinaj Faaliyetlerine İlişkin Teslim Ve Hizmetler[KDVGUT-(II/8-4)]"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "308",
   "id": "308",
   "invoicetypecode": "ISTISNA",
-  "list": "YATIRIMTESVIK"
+  "list": "YATIRIMTESVIK",
+  "modified": "2026-11-29 20:36:29.134447",
+  "name": "308",
+  "taxexemptionreasoncodename": "13/d Teşvikli Yatırım Mallarının Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "309",
   "id": "309",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.134842",
+  "name": "309",
+  "taxexemptionreasoncodename": "13/e Liman Ve Hava Meydanlarının İnşası, Yenilenmesi Ve Genişletilmesi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "310",
   "id": "310",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.135238",
+  "name": "310",
+  "taxexemptionreasoncodename": "13/f Ulusal Güvenlik Amaçlı Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "311",
   "id": "311",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.135631",
+  "name": "311",
+  "taxexemptionreasoncodename": "14/1 Uluslararası Taşımacılık"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "312",
   "id": "312",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.136007",
+  "name": "312",
+  "taxexemptionreasoncodename": "15/a Diplomatik Organ Ve Misyonlara Yapılan Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "313",
   "id": "313",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.136377",
+  "name": "313",
+  "taxexemptionreasoncodename": "15/b Uluslararası Kuruluşlara Yapılan Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "314",
   "id": "314",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.136760",
+  "name": "314",
+  "taxexemptionreasoncodename": "19/2 Usulüne Göre Yürürlüğe Girmiş Uluslar Arası Anlaşmalar Kapsamındaki İstisnalar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "315",
   "id": "315",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.137201",
+  "name": "315",
+  "taxexemptionreasoncodename": "14/3 İhraç Konusu Eşyayı Taşıyan Kamyon, Çekici ve Yarı Romorklara Yapılan Motorin Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "316",
   "id": "316",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.137632",
+  "name": "316",
+  "taxexemptionreasoncodename": "11/1-a Serbest Bölgelerdeki Müşteriler İçin Yapılan Fason Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "317",
   "id": "317",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.138061",
+  "name": "317",
+  "taxexemptionreasoncodename": "17/4-s Engellilerin Eğitimleri, Meslekleri ve Günlük Yaşamlarına İlişkin Araç-Gereç ve Bilgisayar Programları"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "318",
   "id": "318",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.138468",
+  "name": "318",
+  "taxexemptionreasoncodename": "Geçici 29 3996 Sayılı Kanuna Göre Yap-İşlet-Devret Modeli Çerçevesinde Gerçekleştirilecek Projeler, 3359 Sayılı Kanuna Göre Kiralama Karşılığı Yaptırılan Sağlık Tesislerine İlişkin Projeler ve 652 Sayılı Kanun Hükmünde Kararnameye Göre Kiralama Karşılığı Yaptırılan Eğitim Öğretim Tesislerine İlişkin Projelere İlişkin Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "319",
   "id": "319",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.138933",
+  "name": "319",
+  "taxexemptionreasoncodename": "13/g Başbakanlık Merkez Teşkilatına Yapılan Araç Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "320",
   "id": "320",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.139319",
+  "name": "320",
+  "taxexemptionreasoncodename": "Geçici 16 (6111 sayılı K.) İSMEP Kapsamında İstanbul İl Özel İdaresi'ne Bağlı Olarak Faaliyet Gösteren \"İstanbul Proje Koordinasyon Birimi\"ne Yapılacak Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "321",
   "id": "321",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.139708",
+  "name": "321",
+  "taxexemptionreasoncodename": "Geçici 26 Birleşmiş Milletler (BM) ile Kuzey Atlantik Antlaşması Teşkilatı (NATO) Temsilcilikleri ve Bu Teşkilatlara Bağlı Program, Fon ve Özel İhtisas Kuruluşları ile İktisadi İşbirliği ve Kalkınma Teşkilatına (OECD) Resmi Kullanımları İçin Yapılacak Mal Teslimi ve Hizmet İfaları, Bunların Sosyal ve Ekonomik Yardım Amacıyla Bedelsiz Olarak Yapacakları Mal Teslimi ve Hizmet İfaları İle İlgili Bunlara Yapılan Mal Teslimi ve Hizmet İfaları"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "322",
   "id": "322",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.140120",
+  "name": "322",
+  "taxexemptionreasoncodename": "11/1-a Türkiye'de İkamet Etmeyenlere Özel Fatura ile Yapılan Teslimler (Bavul Ticareti)"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "323",
   "id": "323",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.140598",
+  "name": "323",
+  "taxexemptionreasoncodename": "13/ğ 5300 Sayılı Kanuna Göre Düzenlenen Ürün Senetlerinin İhtisas/Ticaret Borsaları Aracılığıyla İlk Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "324",
   "id": "324",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.141067",
+  "name": "324",
+  "taxexemptionreasoncodename": "13/h Türkiye Kızılay Derneğine Yapılan Teslim ve Hizmetler ile Türkiye Kızılay Derneğinin Teslim ve Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "325",
   "id": "325",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.141524",
+  "name": "325",
+  "taxexemptionreasoncodename": "13/ı Yem Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "326",
   "id": "326",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.141932",
+  "name": "326",
+  "taxexemptionreasoncodename": "13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "327",
   "id": "327",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.142340",
+  "name": "327",
+  "taxexemptionreasoncodename": "13/ı Gıda, Tarım ve Hayvancılık Bakanlığı Tarafından Tescil Edilmiş Gübrelerin İçeriğinde Bulunan Hammaddelerin Gübre Üreticilerine Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "328",
   "id": "328",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.142760",
+  "name": "328",
+  "taxexemptionreasoncodename": "13/i Konut veya İşyeri Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "329",
   "id": "329",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.143133",
+  "name": "329",
+  "taxexemptionreasoncodename": "Eğitimde Fırsatları Artırma ve Teknolojiyi İyileştirme Hareketi (FATİH) projesi Kapsamında Milli Eğitim Bakanlığına Yapılacak Mal Teslimi ve Hizmet İfası"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "330",
   "id": "330",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.143513",
+  "name": "330",
+  "taxexemptionreasoncodename": "KDV 13/j md. Organize Sanayi Bölgeleri ile Küçük Sanayi Sitelerinin İnşasına İlişkin Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "331",
   "id": "331",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.143892",
+  "name": "331",
+  "taxexemptionreasoncodename": "KDV 13/m md. Ar-Ge, Yenilik ve Tasarım Faaliyetlerinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "332",
   "id": "332",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.144307",
+  "name": "332",
+  "taxexemptionreasoncodename": "KDV Geçici 39. Md. İmalat Sanayiinde Kullanılmak Üzere Yapılan Yeni Makina ve Teçhizat Teslimlerinde İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "333",
   "id": "333",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.144776",
+  "name": "333",
+  "taxexemptionreasoncodename": "KDV 13/k md. Kapsamında Genel ve Özel Bütçeli Kamu İdarelerine, İl Özel İdarelerine, Belediyelere ve Köylere bağışlanan Tesislerin İnşasına İlişkin İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "334",
   "id": "334",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.145184",
+  "name": "334",
+  "taxexemptionreasoncodename": "KDV 13/l md. Kapsamında Yabancılara Verilen Sağlık Hizmetlerinde İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "335",
   "id": "335",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.145608",
+  "name": "335",
+  "taxexemptionreasoncodename": "KDV 13/n Basılı Kitap ve Süreli Yayınların Teslimleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "336",
   "id": "336",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.146087",
+  "name": "336",
+  "taxexemptionreasoncodename": "Geçici 46 UEFA Müsabakaları Kapsamında Yapılacak Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "337",
   "id": "337",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.146514",
+  "name": "337",
+  "taxexemptionreasoncodename": "Türk Akım Gaz Boru Hattı Projesine İlişkin Anlaşmanın (9/h) Maddesi Kapsamındaki Gaz Taşıma Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "338",
   "id": "338",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.146924",
+  "name": "338",
+  "taxexemptionreasoncodename": "İmalatçıların Mal İhracatları"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "339",
   "id": "339",
   "invoicetypecode": "ISTISNA",
-  "list": "YATIRIMTESVIK"
+  "list": "YATIRIMTESVIK",
+  "modified": "2026-11-29 20:36:29.147354",
+  "name": "339",
+  "taxexemptionreasoncodename": "İmalat Sanayii ile Turizme Yönelik Yatırım Teşvik Belgesi Kapsamındaki İnşaat İşlerine İlişkin Teslim ve Hizmetler"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "340",
   "id": "340",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.147751",
+  "name": "340",
+  "taxexemptionreasoncodename": "Elektrik Motorlu Taşıt Araçlarının Geliştirilmesine Yönelik Mühendislik Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "341",
   "id": "341",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.148164",
+  "name": "341",
+  "taxexemptionreasoncodename": "Afetzedelere Bağışlanacak Konutların İnşasına İlişkin İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "342",
   "id": "342",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.148595",
+  "name": "342",
+  "taxexemptionreasoncodename": "Genel Bütçeli Kamu İdarelerine Bağışlanacak Taşınmazların İnşasına İlişkin İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "343",
   "id": "343",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.149027",
+  "name": "343",
+  "taxexemptionreasoncodename": "Genel Bütçeli Kamu İdarelerine Bağışlanacak Konutların Yabancı Devlet Kurum ve Kuruluşlarına Teslimine İlişkin İstisna"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "344",
   "id": "344",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.149435",
+  "name": "344",
+  "taxexemptionreasoncodename": "13/o Milli Savunma ve İç Güvenlik İhtiyaçlarında Kullanılmak Üzere Taşıt Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "350",
   "id": "350",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:29.149836",
+  "name": "350",
+  "taxexemptionreasoncodename": "Diğerleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "351",
   "id": "351",
   "invoicetypecode": "",
-  "list": ""
+  "list": "",
+  "modified": "2026-11-29 20:36:29.150225",
+  "name": "351",
+  "taxexemptionreasoncodename": "KDV - İstisna Olmayan Diğer"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "501",
   "id": "501",
   "invoicetypecode": "ISTISNA",
-  "list": "ISTISNA"
+  "list": "ISTISNA",
+  "modified": "2026-11-29 20:36:25.216944",
+  "name": "501",
+  "taxexemptionreasoncodename": null
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "555",
   "id": "555",
   "invoicetypecode": "",
-  "list": ""
+  "list": "",
+  "modified": "2026-11-29 20:36:29.150686",
+  "name": "555",
+  "taxexemptionreasoncodename": "KDV Oran Kontrolüne Tabi Olmayan Satışlar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "701",
   "id": "701",
   "invoicetypecode": "IHRACKAYITLI",
-  "list": "IHRACKAYITLI"
+  "list": "IHRACKAYITLI",
+  "modified": "2026-11-29 20:36:29.151192",
+  "name": "701",
+  "taxexemptionreasoncodename": "3065 s. KDV Kanununun 11/1-c md. Kapsamındaki İhraç Kayıtlı Satış"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "702",
   "id": "702",
   "invoicetypecode": "IHRACKAYITLI",
-  "list": "IHRACKAYITLI"
+  "list": "IHRACKAYITLI",
+  "modified": "2026-11-29 20:36:29.151618",
+  "name": "702",
+  "taxexemptionreasoncodename": "DİİB ve Geçici Kabul Rejimi Kapsamındaki Satışlar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "703",
   "id": "703",
   "invoicetypecode": "IHRACKAYITLI",
-  "list": "IHRACKAYITLI"
+  "list": "IHRACKAYITLI",
+  "modified": "2026-11-29 20:36:29.152032",
+  "name": "703",
+  "taxexemptionreasoncodename": "4760 s. ÖTV Kanununun 8/2 Md. Kapsamındaki İhraç Kayıtlı Satış"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "704",
   "id": "704",
   "invoicetypecode": "IHRACKAYITLI",
-  "list": "IHRACKAYITLI"
+  "list": "IHRACKAYITLI",
+  "modified": "2026-11-29 20:36:29.152429",
+  "name": "704",
+  "taxexemptionreasoncodename": "3065 sayılı KDV Kanununun (11/1-c) maddesi ve 4760 s. Ötv Kanununun 8/2. Md. Kapsamındaki İhraç Kayıtlı Satış"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "801",
   "id": "801",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.152894",
+  "name": "801",
+  "taxexemptionreasoncodename": "Milli Piyango, Spor Toto vb. Oyunlar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "802",
   "id": "802",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.153283",
+  "name": "802",
+  "taxexemptionreasoncodename": "At Yarışları ve Diğer Müşterek Bahis ve Talih Oyunları"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "803",
   "id": "803",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.153667",
+  "name": "803",
+  "taxexemptionreasoncodename": "Profesyonel Sanatçıların Yer Aldığı Gösteriler, Konserler, Profesyonel Sporcuların Katıldığı Sportif Faaliyetler, Maçlar, Yarışlar ve Yarışmalar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "804",
   "id": "804",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.154137",
+  "name": "804",
+  "taxexemptionreasoncodename": "Gümrük Depolarında ve Müzayede Mahallerinde Yapılan Satışlar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "805",
   "id": "805",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.154578",
+  "name": "805",
+  "taxexemptionreasoncodename": "Altından Mamül veya Altın İçeren Ziynet Eşyaları İle Sikke Altınların Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "806",
   "id": "806",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.154982",
+  "name": "806",
+  "taxexemptionreasoncodename": "Tütün Mamülleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "807",
   "id": "807",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.155369",
+  "name": "807",
+  "taxexemptionreasoncodename": "Muzır Neşriyat Kapsamındaki Gazete, Dergi vb. Periyodik Yayınlar"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "808",
   "id": "808",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.155747",
+  "name": "808",
+  "taxexemptionreasoncodename": "Gümüşten Mamul veya Gümüş İçeren Ziynet Eşyaları ile Sikke Gümüşlerin Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "809",
   "id": "809",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.156122",
+  "name": "809",
+  "taxexemptionreasoncodename": "Belediyeler Tarafından Yapılan Şehir İçi Yolcu Taşımacılığında Kullanılan Biletlerin ve Kartların Bayiler Tarafından Satışı"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "810",
   "id": "810",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.156517",
+  "name": "810",
+  "taxexemptionreasoncodename": "Ön Ödemeli Elektronik Haberleşme Hizmetleri"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "811",
   "id": "811",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.156979",
+  "name": "811",
+  "taxexemptionreasoncodename": "TŞOF Tarafından Araç Plakaları ile Sürücü Kurslarında Kullanılan Bir Kısım Evrakın Teslimi"
  },
  {
+  "docstatus": 0,
   "doctype": "UBL TR TaxExemptionReasonCode",
-  "name": "812",
   "id": "812",
   "invoicetypecode": "OZELMATRAH",
-  "list": "OZELMATRAH"
+  "list": "OZELMATRAH",
+  "modified": "2026-11-29 20:36:29.157386",
+  "name": "812",
+  "taxexemptionreasoncodename": "KDV Uygulanmadan Alınan İkinci El Motorlu Kara Taşıtı veya Taşınmaz Teslimi"
  }
 ]

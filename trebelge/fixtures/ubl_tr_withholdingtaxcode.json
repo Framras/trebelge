@@ -1,514 +1,706 @@
 [
  {
+  "code": "601",
+  "description": "Yapim İşleri İle Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlik Ve Etüt-Proje Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.160337",
   "name": "601-30",
-  "withholdingtaxcode": "601-30",
-  "code": "601",
   "percent": 30,
-  "rate": "3/10"
+  "rate": "3/10",
+  "withholdingtaxcode": "601-30"
  },
  {
+  "code": "601",
+  "description": "Yapim İşleri İle Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlik Ve Etüt-Proje Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.160865",
   "name": "601-40",
-  "withholdingtaxcode": "601-40",
-  "code": "601",
   "percent": 40,
-  "rate": "4/10"
+  "rate": "4/10",
+  "withholdingtaxcode": "601-40"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "602-90",
-  "withholdingtaxcode": "602-90",
   "code": "602",
+  "description": "Etüt, Plan-Proje, Danişmanlik, Denetim Ve Benzeri Hizmetler",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.161275",
+  "name": "602-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "602-90"
  },
  {
+  "code": "603",
+  "description": "Makine, Teçhizat, Demirbaş Ve Taşitlara Ait Tadil, Bakim Ve Onarim Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.161720",
   "name": "603-50",
-  "withholdingtaxcode": "603-50",
-  "code": "603",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "603-50"
  },
  {
+  "code": "603",
+  "description": "Makine, Teçhizat, Demirbaş Ve Taşitlara Ait Tadil, Bakim Ve Onarim Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.162146",
   "name": "603-70",
-  "withholdingtaxcode": "603-70",
-  "code": "603",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "603-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "604-50",
-  "withholdingtaxcode": "604-50",
   "code": "604",
+  "description": "Yemek Servis Hizmeti",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.162573",
+  "name": "604-50",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "604-50"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "605-50",
-  "withholdingtaxcode": "605-50",
   "code": "605",
+  "description": "Organizasyon Hizmeti",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.163054",
+  "name": "605-50",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "605-50"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "606-90",
-  "withholdingtaxcode": "606-90",
   "code": "606",
+  "description": "İşgücü Temin Hizmetleri",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.163507",
+  "name": "606-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "606-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "607-90",
-  "withholdingtaxcode": "607-90",
   "code": "607",
+  "description": "Özel Güvenlik Hizmeti",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.163973",
+  "name": "607-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "607-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "608-90",
-  "withholdingtaxcode": "608-90",
   "code": "608",
+  "description": "Yapi Denetim Hizmetleri",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.164386",
+  "name": "608-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "608-90"
  },
  {
+  "code": "609",
+  "description": "Fason Olarak Yaptirilan Tekstil Ve Konfeksiyon İşleri, Çanta Ve Ayakkabi Dikim İşleri Ve Bu İşlere Aracilik Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.164782",
   "name": "609-50",
-  "withholdingtaxcode": "609-50",
-  "code": "609",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "609-50"
  },
  {
+  "code": "609",
+  "description": "Fason Olarak Yaptirilan Tekstil Ve Konfeksiyon İşleri, Çanta Ve Ayakkabi Dikim İşleri Ve Bu İşlere Aracilik Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.165168",
   "name": "609-70",
-  "withholdingtaxcode": "609-70",
-  "code": "609",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "609-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "610-90",
-  "withholdingtaxcode": "610-90",
   "code": "610",
+  "description": "Turistik Mağazalara Verilen Müşteri Bulma / Götürme Hizmetleri",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.165571",
+  "name": "610-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "610-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "611-90",
-  "withholdingtaxcode": "611-90",
   "code": "611",
+  "description": "Spor Kulüplerinin Yayin, Reklâm Ve İsim Hakki Gelirlerine Konu İşlemleri",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.166011",
+  "name": "611-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "611-90"
  },
  {
+  "code": "612",
+  "description": "Temizlik Hizmeti",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.166439",
   "name": "612-70",
-  "withholdingtaxcode": "612-70",
-  "code": "612",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "612-70"
  },
  {
+  "code": "612",
+  "description": "Temizlik Hizmeti",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.166809",
   "name": "612-90",
-  "withholdingtaxcode": "612-90",
-  "code": "612",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "612-90"
  },
  {
+  "code": "613",
+  "description": "Çevre Ve Bahçe Bakim Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.167171",
   "name": "613-70",
-  "withholdingtaxcode": "613-70",
-  "code": "613",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "613-70"
  },
  {
+  "code": "613",
+  "description": "Çevre Ve Bahçe Bakim Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.167550",
   "name": "613-90",
-  "withholdingtaxcode": "613-90",
-  "code": "613",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "613-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "614-50",
-  "withholdingtaxcode": "614-50",
   "code": "614",
+  "description": "Servis Taşimaciliği Hizmeti",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.167954",
+  "name": "614-50",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "614-50"
  },
  {
+  "code": "615",
+  "description": "Her Türlü Baski Ve Basim Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.168444",
   "name": "615-50",
-  "withholdingtaxcode": "615-50",
-  "code": "615",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "615-50"
  },
  {
+  "code": "615",
+  "description": "Her Türlü Baski Ve Basim Hizmetleri",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.168932",
   "name": "615-70",
-  "withholdingtaxcode": "615-70",
-  "code": "615",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "615-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "616-50",
-  "withholdingtaxcode": "616-50",
   "code": "616",
+  "description": "Diğer Hizmetler [Kdvgut-(I/C-2.1.3.2.13)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.169354",
+  "name": "616-50",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "616-50"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "617-70",
-  "withholdingtaxcode": "617-70",
   "code": "617",
+  "description": "Hurda Metalden Elde Edilen Külçe Teslimleri",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.169915",
+  "name": "617-70",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "617-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "618-70",
-  "withholdingtaxcode": "618-70",
   "code": "618",
+  "description": "Hurda Metalden Elde Edilenler Dişindaki Bakir, Çinko Demir ; Çelik Alüminyum Ve Kurşun Külçe Teslimleri [Kdvgut-(I/C- 2.1.3.3.1)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.170389",
+  "name": "618-70",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "618-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "619-70",
-  "withholdingtaxcode": "619-70",
   "code": "619",
+  "description": "Bakir, Çinko Ve Alüminyum Ürünlerinin Teslimi",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.170808",
+  "name": "619-70",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "619-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "620-70",
-  "withholdingtaxcode": "620-70",
   "code": "620",
+  "description": "İstisnadan Vazgeçenlerin Hurda Ve Atik Teslimi",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.171207",
+  "name": "620-70",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "620-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "621-90",
-  "withholdingtaxcode": "621-90",
   "code": "621",
+  "description": "Metal, Plastik, Lastik, Kauçuk, Kâğit Ve Cam Hurda Ve Atiklardan Elde Edilen Hammadde Teslimi",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.171612",
+  "name": "621-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "621-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "622-90",
-  "withholdingtaxcode": "622-90",
   "code": "622",
+  "description": "Pamuk, Tiftik, Yün Ve Yapaği İle Ham Post Ve Deri Teslimleri",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.172055",
+  "name": "622-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "622-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "623-50",
-  "withholdingtaxcode": "623-50",
   "code": "623",
+  "description": "Ağaç Ve Orman Ürünleri Teslimi",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.172488",
+  "name": "623-50",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "623-50"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "624-20",
-  "withholdingtaxcode": "624-20",
   "code": "624",
+  "description": "Yük Taşimaciliği Hizmeti [Kdvgut-(I/C-2.1.3.2.11)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.172879",
+  "name": "624-20",
   "percent": 20,
-  "rate": "2/10"
+  "rate": "2/10",
+  "withholdingtaxcode": "624-20"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "625-30",
-  "withholdingtaxcode": "625-30",
   "code": "625",
+  "description": "Ticari Reklam Hizmetleri [Kdvgut-(I/C-2.1.3.2.15)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.173245",
+  "name": "625-30",
   "percent": 30,
-  "rate": "3/10"
+  "rate": "3/10",
+  "withholdingtaxcode": "625-30"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "626-20",
-  "withholdingtaxcode": "626-20",
   "code": "626",
+  "description": "Diğer Teslimler [Kdvgut-(I/C-2.1.3.3.7.)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.173616",
+  "name": "626-20",
   "percent": 20,
-  "rate": "2/10"
+  "rate": "2/10",
+  "withholdingtaxcode": "626-20"
  },
  {
+  "code": "627",
+  "description": "Demir-Çelik Ürünlerinin Teslimi [Kdvgut-(I/C-2.1.3.3.8)]",
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.173988",
   "name": "627-40",
-  "withholdingtaxcode": "627-40",
-  "code": "627",
   "percent": 40,
-  "rate": "4/10"
+  "rate": "4/10",
+  "withholdingtaxcode": "627-40"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "627-50",
-  "withholdingtaxcode": "627-50",
   "code": "627",
+  "description": "Demir-Çelik Ürünlerinin Teslimi [Kdvgut-(I/C-2.1.3.3.8)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.174349",
+  "name": "627-50",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "627-50"
  },
  {
+  "code": "650",
+  "description": null,
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:25.475146",
   "name": "650-20",
-  "withholdingtaxcode": "650-20",
-  "code": "650",
   "percent": 20,
-  "rate": "2/10"
+  "rate": "2/10",
+  "withholdingtaxcode": "650-20"
  },
  {
+  "code": "650",
+  "description": null,
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:25.478315",
   "name": "650-30",
-  "withholdingtaxcode": "650-30",
-  "code": "650",
   "percent": 30,
-  "rate": "3/10"
+  "rate": "3/10",
+  "withholdingtaxcode": "650-30"
  },
  {
+  "code": "650",
+  "description": null,
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:25.481655",
   "name": "650-50",
-  "withholdingtaxcode": "650-50",
-  "code": "650",
   "percent": 50,
-  "rate": "5/10"
+  "rate": "5/10",
+  "withholdingtaxcode": "650-50"
  },
  {
+  "code": "650",
+  "description": null,
+  "docstatus": 0,
   "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:25.485354",
   "name": "650-70",
-  "withholdingtaxcode": "650-70",
-  "code": "650",
   "percent": 70,
-  "rate": "7/10"
+  "rate": "7/10",
+  "withholdingtaxcode": "650-70"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "650-90",
-  "withholdingtaxcode": "650-90",
   "code": "650",
+  "description": null,
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:25.488870",
+  "name": "650-90",
   "percent": 90,
-  "rate": "9/10"
+  "rate": "9/10",
+  "withholdingtaxcode": "650-90"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "801-100",
-  "withholdingtaxcode": "801-100",
   "code": "801",
+  "description": "Yapım İşleri ile Bu İşlerle Birlikte İfa Edilen Mühendislik-Mimarlık ve Etüt-Proje Hizmetleri[KDVGUT-(I/C-2.1.3.2.1)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.174723",
+  "name": "801-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "801-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "802-100",
-  "withholdingtaxcode": "802-100",
   "code": "802",
+  "description": "Etüt, Plan-Proje, Danışmanlık, Denetim ve Benzeri Hizmetler[KDVGUT-(I/C-2.1.3.2.2)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.175143",
+  "name": "802-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "802-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "803-100",
-  "withholdingtaxcode": "803-100",
   "code": "803",
+  "description": "Makine, Teçhizat, Demirbaş ve Taşıtlara Ait Tadil, Bakım ve Onarım Hizmetleri[KDVGUT- (I/C-2.1.3.2.3)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.175566",
+  "name": "803-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "803-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "804-100",
-  "withholdingtaxcode": "804-100",
   "code": "804",
+  "description": "Yemek Servis Hizmeti[KDVGUT-(I/C-2.1.3.2.4)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.175965",
+  "name": "804-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "804-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "805-100",
-  "withholdingtaxcode": "805-100",
   "code": "805",
+  "description": "Organizasyon Hizmeti[KDVGUT-(I/C-2.1.3.2.4)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.176346",
+  "name": "805-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "805-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "806-100",
-  "withholdingtaxcode": "806-100",
   "code": "806",
+  "description": "İşgücü Temin Hizmetleri[KDVGUT-(I/C-2.1.3.2.5)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.176758",
+  "name": "806-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "806-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "807-100",
-  "withholdingtaxcode": "807-100",
   "code": "807",
+  "description": "Özel Güvenlik Hizmeti[KDVGUT-(I/C-2.1.3.2.5)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.177180",
+  "name": "807-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "807-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "808-100",
-  "withholdingtaxcode": "808-100",
   "code": "808",
+  "description": "Yapı Denetim Hizmetleri[KDVGUT-(I/C-2.1.3.2.6)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.177626",
+  "name": "808-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "808-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "809-100",
-  "withholdingtaxcode": "809-100",
   "code": "809",
+  "description": "Fason Olarak Yaptırılan Tekstil ve Konfeksiyon İşleri, Çanta ve Ayakkabı Dikim İşleri ve Bu İşlere Aracılık Hizmetleri[KDVGUT- (I/C-2.1.3.2.7)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.178085",
+  "name": "809-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "809-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "810-100",
-  "withholdingtaxcode": "810-100",
   "code": "810",
+  "description": "Turistik Mağazalara Verilen Müşteri Bulma/ Götürme Hizmetleri[KDVGUT-(I/C-2.1.3.2.8)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.178505",
+  "name": "810-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "810-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "811-100",
-  "withholdingtaxcode": "811-100",
   "code": "811",
+  "description": "Spor Kulüplerinin Yayın, Reklâm ve İsim Hakkı Gelirlerine Konu İşlemleri[KDVGUT-(I/C-2.1.3.2.9)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.178897",
+  "name": "811-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "811-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "812-100",
-  "withholdingtaxcode": "812-100",
   "code": "812",
+  "description": "Temizlik Hizmeti[KDVGUT-(I/C-2.1.3.2.10)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.179275",
+  "name": "812-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "812-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "813-100",
-  "withholdingtaxcode": "813-100",
   "code": "813",
+  "description": "Çevre ve Bahçe Bakım Hizmetleri[KDVGUT-(I/C-2.1.3.2.10)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.179652",
+  "name": "813-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "813-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "814-100",
-  "withholdingtaxcode": "814-100",
   "code": "814",
+  "description": "Servis Taşımacılığı Hizmeti[KDVGUT-(I/C-2.1.3.2.11)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.180249",
+  "name": "814-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "814-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "815-100",
-  "withholdingtaxcode": "815-100",
   "code": "815",
+  "description": "Her Türlü Baskı ve Basım Hizmetleri[KDVGUT-(I/C-2.1.3.2.12)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.180723",
+  "name": "815-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "815-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "816-100",
-  "withholdingtaxcode": "816-100",
   "code": "816",
+  "description": "Hurda Metalden Elde Edilen Külçe Teslimleri[KDVGUT-(I/C- 2.1.3.3.1)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.181129",
+  "name": "816-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "816-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "817-100",
-  "withholdingtaxcode": "817-100",
   "code": "817",
+  "description": "Hurda Metalden Elde Edilenler Dışındaki Bakır, Çinko, Demir Çelik, Alüminyum ve Kurşun Külçe Teslimi [KDVGUT-(I/C- 2.1.3.3.1)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.181530",
+  "name": "817-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "817-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "818-100",
-  "withholdingtaxcode": "818-100",
   "code": "818",
+  "description": "Bakır, Çinko, Alüminyum ve Kurşun Ürünlerinin Teslimi[KDVGUT- (I/C-2.1.3.3.2)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.181930",
+  "name": "818-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "818-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "819-100",
-  "withholdingtaxcode": "819-100",
   "code": "819",
+  "description": "İstisnadan Vazgeçenlerin Hurda ve Atık Teslimi[KDVGUT-(I/C- 2.1.3.3.3)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.182322",
+  "name": "819-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "819-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "820-100",
-  "withholdingtaxcode": "820-100",
   "code": "820",
+  "description": "Metal, Plastik, Lastik, Kauçuk, Kâğıt ve Cam Hurda ve Atıklardan Elde Edilen Hammadde Teslimi[KDVGUT-(I/C-2.1.3.3.4)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.182757",
+  "name": "820-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "820-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "821-100",
-  "withholdingtaxcode": "821-100",
   "code": "821",
+  "description": "Pamuk, Tiftik, Yün ve Yapağı İle Ham Post ve Deri Teslimleri[KDVGUT-(I/C-2.1.3.3.5)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.183248",
+  "name": "821-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "821-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "822-100",
-  "withholdingtaxcode": "822-100",
   "code": "822",
+  "description": "Ağaç ve Orman Ürünleri Teslimi[KDVGUT-(I/C-2.1.3.3.6)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.183692",
+  "name": "822-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "822-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "823-100",
-  "withholdingtaxcode": "823-100",
   "code": "823",
+  "description": "Yük Taşımacılığı Hizmeti [KDVGUT-(I/C-2.1.3.2.11)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.184097",
+  "name": "823-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "823-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "824-100",
-  "withholdingtaxcode": "824-100",
   "code": "824",
+  "description": "Ticari Reklam Hizmetleri [KDVGUT-(I/C-2.1.3.2.15)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.184511",
+  "name": "824-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "824-100"
  },
  {
-  "doctype": "UBL TR Withholdingtaxcode",
-  "name": "825-100",
-  "withholdingtaxcode": "825-100",
   "code": "825",
+  "description": "Demir-Çelik Ürünlerinin Teslimi [KDVGUT-(I/C-2.1.3.3.8)]",
+  "docstatus": 0,
+  "doctype": "UBL TR Withholdingtaxcode",
+  "modified": "2026-11-29 20:36:29.184919",
+  "name": "825-100",
   "percent": 100,
-  "rate": "10/10"
+  "rate": "10/10",
+  "withholdingtaxcode": "825-100"
  }
 ]
