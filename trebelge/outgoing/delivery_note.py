@@ -54,9 +54,31 @@ def make_ubl_despatch(delivery_note: str, despatch_id: str, profile_id: str = DE
     """Create the UBL TR Despatch Advice for a submitted Delivery Note and return its UUID."""
     dn: Document = frappe.get_doc("Delivery Note", delivery_note)
     _check(dn, despatch_id, profile_id)
-    order_lines = _order_line_ids(dn)
+    despatch = new_despatch(
+        dn,
+        despatch_id,
+        profile_id,
+        customer_party=_customer_party(dn),
+        shipment=shipment(
+            dn,
+            delivery_address=dn.shipping_address_name or dn.customer_address,
+            despatch_address=dn.get("dispatch_address_name"),
+            transporter=dn.transporter,
+        ),
+    )
+    if dn.po_no and dn.po_date:
+        despatch.append(
+            "orderreference",
+            {"orderreference": _insert("UBL TR OrderReference", {"id": dn.po_no, "issuedate": dn.po_date})},
+        )
+    add_lines(despatch, dn.items, _order_line_ids(dn))
+    despatch.insert(ignore_permissions=True)
+    return despatch.name
 
-    despatch = frappe.get_doc(
+
+def new_despatch(source: Document, despatch_id: str, profile_id: str, customer_party: str, shipment: str) -> Document:
+    """Unsaved UBL TR Despatch Advice header for a stock document (Delivery Note, Stock Entry)."""
+    return frappe.get_doc(
         {
             "doctype": "UBL TR Despatch Advice",
             "uuid": str(uuid.uuid4()).upper(),
@@ -65,22 +87,23 @@ def make_ubl_despatch(delivery_note: str, despatch_id: str, profile_id: str = DE
             "profileid": profile_id,
             "id": despatch_id,
             "copyindicator": "false",
-            "issuedate": dn.posting_date,
-            "issuetime": _time(dn),
+            "issuedate": source.posting_date,
+            "issuetime": _time(source),
             "despatchadvicetypecode": DESPATCH_TYPE,
-            "linecountnumeric": len(dn.items),
-            "despatchsupplierparty": _supplier_party(dn),
-            "deliverycustomerparty": _customer_party(dn),
-            "shipment": _shipment(dn),
-            "note": [{"note": dn.remarks}] if dn.get("remarks") and dn.remarks != "No Remarks" else [],
+            "linecountnumeric": len(source.items),
+            "despatchsupplierparty": _supplier_party(source),
+            "deliverycustomerparty": customer_party,
+            "shipment": shipment,
+            "note": [{"note": source.remarks}]
+            if source.get("remarks") and source.remarks != "No Remarks"
+            else [],
         }
     )
-    if dn.po_no and dn.po_date:
-        despatch.append(
-            "orderreference",
-            {"orderreference": _insert("UBL TR OrderReference", {"id": dn.po_no, "issuedate": dn.po_date})},
-        )
-    for item in dn.items:
+
+
+def add_lines(despatch: Document, items: list[Document], order_lines: dict[str, str]) -> None:
+    """One DespatchLine per item row; the order line is the row's Sales Order line, else its own."""
+    for item in items:
         unit = _unit_code(item)
         line = _insert(
             "UBL TR DespatchLine",
@@ -98,8 +121,6 @@ def make_ubl_despatch(delivery_note: str, despatch_id: str, profile_id: str = DE
             "despatchline",
             {"itemname": item.item_name, "delivered": f"{abs(flt(item.qty))} {unit}", "despatchline": line},
         )
-    despatch.insert(ignore_permissions=True)
-    return despatch.name
 
 
 # Checks ------------------------------------------------------------------------------------
@@ -113,12 +134,7 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
     if profile_id != DESPATCH_PROFILE:
         frappe.throw(_("Şimdilik yalnız {0} senaryosu destekleniyor.").format(DESPATCH_PROFILE))
     validate_for_production("ProfileID", profile_id)
-    if not INVOICE_ID.match(despatch_id or "") or despatch_id[3:7] != str(dn.posting_date)[:4]:
-        frappe.throw(
-            _("İrsaliye numarası {0} geçersiz: 3 karakter, irsaliye yılı ve 9 haneli sıra olmalı.").format(
-                despatch_id
-            )
-        )
+    check_number(dn, despatch_id)
     tax_id = (frappe.db.get_value("Customer", dn.customer, "tax_id") or "").strip()
     if tax_id == UNNAMED_PERSON and not dn.get("contact_person"):
         frappe.throw(
@@ -128,34 +144,49 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
                 "(5555555555) e-İrsaliyesi olarak gönderilir (GİB e-İrsaliye Kılavuzu 8, 15.37)."
             ).format(dn.name)
         )
-    if not dn.transporter and not dn.driver:
+    check_transport(dn)
+
+
+def check_number(source: Document, despatch_id: str) -> None:
+    if not INVOICE_ID.match(despatch_id or "") or despatch_id[3:7] != str(source.posting_date)[:4]:
         frappe.throw(
-            _("{0}: GİB e-İrsaliyede taşıyıcı (Transporter) veya şoför (Driver) ister.").format(dn.name)
+            _("İrsaliye numarası {0} geçersiz: 3 karakter, irsaliye yılı ve 9 haneli sıra olmalı.").format(
+                despatch_id
+            )
         )
-    if dn.driver and not dn.vehicle_no:
-        frappe.throw(_("{0}: şoför girilen irsaliyede araç plakası (Vehicle No) zorunlu.").format(dn.name))
+
+
+def check_transport(source: Document) -> None:
+    if not source.get("transporter") and not source.get("driver"):
+        frappe.throw(
+            _("{0}: GİB e-İrsaliyede taşıyıcı (Transporter) veya şoför (Driver) ister.").format(source.name)
+        )
+    if source.get("driver") and not source.get("vehicle_no"):
+        frappe.throw(_("{0}: şoför girilen irsaliyede araç plakası (Vehicle No) zorunlu.").format(source.name))
 
 
 # Shipment ----------------------------------------------------------------------------------
 
 
-def _shipment(dn: Document) -> str:
-    delivery_address = dn.shipping_address_name or dn.customer_address
+def shipment(
+    source: Document, delivery_address: str | None, despatch_address: str | None, transporter: str | None
+) -> str:
+    """Shipment: delivery and despatch addresses, carrier and/or driver with plate."""
     if not delivery_address:
-        frappe.throw(_("{0}: teslimat adresi seçilmemiş.").format(dn.name))
-    despatch = {"actualdespatchdate": dn.posting_date, "actualdespatchtime": _time(dn)}
-    if dn.get("dispatch_address_name"):
-        despatch["despatchaddress"] = _address(dn.dispatch_address_name, _("Sevk adresi"))
+        frappe.throw(_("{0}: teslimat adresi seçilmemiş.").format(source.name))
+    despatch = {"actualdespatchdate": source.posting_date, "actualdespatchtime": _time(source)}
+    if despatch_address:
+        despatch["despatchaddress"] = _address(despatch_address, _("Sevk adresi"))
     delivery = {
         "deliveryaddress": _address(delivery_address, _("Teslimat adresi")),
         "despatch": _insert("UBL TR Despatch", despatch),
     }
-    if dn.transporter:
-        delivery["carrierparty"] = _carrier_party(dn.transporter)
-    shipment = {"id": "1", "delivery": _insert("UBL TR Delivery", delivery)}
-    if dn.driver:
-        shipment["shipmentstage"] = [{"shipmentstage": _shipment_stage(dn)}]
-    return _insert("UBL TR Shipment", shipment)
+    if transporter:
+        delivery["carrierparty"] = _carrier_party(transporter)
+    values = {"id": "1", "delivery": _insert("UBL TR Delivery", delivery)}
+    if source.get("driver"):
+        values["shipmentstage"] = [{"shipmentstage": _shipment_stage(source)}]
+    return _insert("UBL TR Shipment", values)
 
 
 def _carrier_party(transporter: str) -> str:
@@ -178,6 +209,7 @@ def _carrier_party(transporter: str) -> str:
 
 
 def _shipment_stage(dn: Document) -> str:
+    """Driver and plate of a Delivery Note, or of a Stock Entry (trebelge's custom fields)."""
     driver = frappe.get_cached_doc("Driver", dn.driver)
     label = _("Şoför {0}").format(dn.driver)
     identity = re.sub(r"\s", "", driver.get("nationality_id") or "").upper()
@@ -217,5 +249,5 @@ def _order_line_ids(dn: Document) -> dict[str, str]:
     }
 
 
-def _time(dn: Document) -> str:
-    return get_time(dn.posting_time).strftime("%H:%M:%S")
+def _time(source: Document) -> str:
+    return get_time(source.posting_time).strftime("%H:%M:%S")

@@ -652,7 +652,7 @@ def _supplier_party(si: Document) -> str:
     from erpnext.setup.doctype.company.company import get_default_company_address
 
     company = frappe.get_cached_doc("Company", si.company)
-    address = si.company_address or get_default_company_address(si.company)
+    address = si.get("company_address") or get_default_company_address(si.company)
     if not address:
         frappe.throw(_("{0} şirketinin adresi yok.").format(si.company))
     return _party(
