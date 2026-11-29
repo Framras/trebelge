@@ -111,7 +111,7 @@ class TestDespatchAdvice(DeliveryNoteCase):
         self.assertIn(b"<cbc:ActualDespatchTime>09:05:07</cbc:ActualDespatchTime>", xml)
 
     def test_visual_template_is_embedded(self):
-        xslt = (GIB_DIR / "samples" / "general.xslt").read_bytes()
+        xslt = (GIB_DIR / "xslt" / "irsaliye.xslt").read_bytes()
         _xml, root = self._xml(self._delivery_note(transporter=self.transporter.name), xslt=xslt)
         self.assertEqual(root.findtext("cac:AdditionalDocumentReference/cbc:DocumentType", namespaces=NS), "XSLT")
 

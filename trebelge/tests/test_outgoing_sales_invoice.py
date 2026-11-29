@@ -376,7 +376,7 @@ class TestEmbeddedXslt(SalesInvoiceCase):
         super().setUp()
         from trebelge.gib_validation import GIB_DIR
 
-        self.xslt = (GIB_DIR / "samples" / "general.xslt").read_bytes()
+        self.xslt = (GIB_DIR / "xslt" / "fatura.xslt").read_bytes()
 
     def test_template_is_embedded_and_invoice_stays_valid(self):
         import base64
