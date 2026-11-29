@@ -54,7 +54,7 @@ app_license = "MIT"
 # ------------
 
 # before_install = "trebelge.install.before_install"
-# after_install = "trebelge.install.after_install"
+# after_install: see _CODE_LIST_SYNC below
 
 # Desk Notifications
 # ------------------
@@ -118,13 +118,16 @@ scheduler_events = {
 
 # before_tests = "trebelge.install.before_tests"
 
-after_migrate = [
+_CODE_LIST_SYNC = [
     "trebelge.codelists.load_code_lists",
     "trebelge.codelists.sync_gib_code_lists",
     "trebelge.codelists.sync_tax_exemption_reasons",
     "trebelge.codelists.sync_withholding_codes",
     "trebelge.codelists.sync_transport_modes",
 ]
+# A new install has the GİB code lists (official names, transport modes) before its first migrate.
+after_install = _CODE_LIST_SYNC
+after_migrate = _CODE_LIST_SYNC
 
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js"],
