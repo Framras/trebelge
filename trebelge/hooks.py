@@ -10,6 +10,9 @@ app_color = "grey"
 app_email = "bilgi@framras.com.tr"
 app_license = "MIT"
 
+# Tax office (vergi_dairesi) on Company, Customer, Supplier and Sales Invoice comes from trtaxoffices.
+required_apps = ["erpnext", "trtaxoffices"]
+
 # Includes in <head>
 # ------------------
 
