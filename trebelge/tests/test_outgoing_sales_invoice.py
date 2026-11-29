@@ -532,6 +532,36 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         errors, _expected = validate_unsigned(invoice_xml(invoice.name), "TICARIFATURA")
         self.assertEqual(errors, [])
 
+    def test_free_goods_line_gets_351(self):
+        """Goods given free (price 0) under an ordinary rate: KDV 0 needs GİB's reason 351."""
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        template = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        kdv = {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0}
+        items = [
+            {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
+            # Given free: the whole list price is discounted, so the line's net amount is 0.
+            {
+                "item_code": "_Test eBelge Kalem 2",
+                "qty": 2,
+                "uom": "_Test eBelge Adet",
+                "price_list_rate": 50.25,
+                "discount_percentage": 100,
+                "rate": 0,
+            },
+        ]
+        for item in items:
+            item.update({"income_account": self.income, "item_tax_template": template})
+        for case, rows in (("mixed", items), ("all free", items[1:])):
+            with self.subTest(case=case):
+                si = self._invoice(items=[dict(row) for row in rows], taxes=[dict(kdv)])
+                invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+                self.assertEqual(invoice.invoicetypecode, "SATIS")
+                xml = invoice_xml(invoice.name)
+                self.assertIn(b"<cbc:TaxExemptionReasonCode>351</cbc:TaxExemptionReasonCode>", xml)
+                errors, _expected = validate_unsigned(xml, "TICARIFATURA")
+                self.assertEqual(errors, [], xml.decode())
+
     def test_export_registered_sale(self):
         from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
 
