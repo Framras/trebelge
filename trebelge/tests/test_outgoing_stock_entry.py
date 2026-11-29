@@ -82,7 +82,7 @@ class StockEntryCase(DeliveryNoteCase):
             "source_warehouse_address": self.depot_address,
             "target_warehouse_address": self.van_address,
             "driver": self.driver.name,
-            "vehicle_no": "35 FIA 35",
+            "vehicle_no": "35 TST 35",
             "items": [
                 {
                     "item_code": ITEM,

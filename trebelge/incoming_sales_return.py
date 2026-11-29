@@ -4,14 +4,14 @@
 """Received return invoice (IADE / TEVKIFATIADE) from a customer -> draft Sales Invoice return.
 
 A customer returning goods sends a return invoice naming the invoice it returns against
-(BillingReference). For FİA that is a sales return: the draft is made with ERPNext's own
+(BillingReference). For the seller that is a sales return: the draft is made with ERPNext's own
 return mapper (``make_sales_return``) from the original Sales Invoice, so prices, item tax
 templates (KDV, withholding) and accounts are the original ones; only the returned lines are
 kept, with the returned quantities.
 
 Return lines are matched to the original invoice's lines, in this order:
 1. the line's buyer item id (BuyersItemIdentification) is the item code (customers often echo
-   the code FİA wrote as seller item id);
+   the code the seller wrote as seller item id);
 2. the line's seller item id is the customer's own code for the item (Item > Customer Items,
    "Ref Code");
 3. the line's seller item id is the item code;

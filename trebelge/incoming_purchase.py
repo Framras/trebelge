@@ -8,7 +8,7 @@
   without such an item is a description line on the company's default expense account. Net
   line amounts become rates. KDV, withholding and exemptions come from the company's Item Tax
   Templates marked "GİB Alış Şablonu", chosen by rate, withholding code and exemption code;
-  the header gets one rate-0 row per tax account of those templates (FİA's setup).
+  the header gets one rate-0 row per tax account of those templates (a common setup).
 - e-İrsaliye (UBL TR Despatch Advice) -> Purchase Receipt: the lines the caller passes (item,
   received and rejected quantity), with the despatch number as the supplier's delivery note.
 
