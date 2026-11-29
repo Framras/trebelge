@@ -3,10 +3,10 @@
 
 """Purchase Invoice return (debit note) -> UBL TR Invoice: the return invoice to the supplier.
 
-In Turkish practice the party that returns goods issues the return invoice. When FİA returns
+In Turkish practice the party that returns goods issues the return invoice. When the company returns
 purchased goods, the ERPNext Purchase Invoice return becomes an e-Fatura (TEMELFATURA, supplier
-registered for e-Fatura) or e-Arşiv invoice from FİA to the supplier:
-- AccountingSupplierParty = FİA, AccountingCustomerParty = the supplier;
+registered for e-Fatura) or e-Arşiv invoice from the company to the supplier:
+- AccountingSupplierParty = the company, AccountingCustomerParty = the supplier;
 - BillingReference = the supplier's invoice being returned: the original Purchase Invoice's
   "Supplier Invoice No" and date, document type IADE;
 - type IADE, or TEVKIFATIADE when lines carry a withholding (Item Tax Template "GİB Tevkifat
