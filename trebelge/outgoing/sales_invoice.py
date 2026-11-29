@@ -73,7 +73,6 @@ SUPPORTED_FAMILIES = (EXPORT_REGISTERED, EXEMPT)
 UNBOUND_ZERO_RATE_CODES = {"351"}
 # Codes that need data or a scenario not supported yet.
 UNSUPPORTED_CODES = {
-    "702": "GTİP ve DİİB satır kodu gerekir",
     "703": "ÖTV gerekir",
     "704": "ÖTV gerekir",
     "308": "YATIRIMTESVIK senaryosu gerekir",
@@ -106,7 +105,8 @@ def make_ubl_invoice(
     invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
     line_taxes = _line_taxes(si, exemptions, withholdings)
     is_export = profile_id == export.EXPORT_PROFILE
-    gtip = export.gtip_codes(si) if is_export else {}
+    is_diib = export.is_diib(exemptions)
+    gtip = export.gtip_codes(si) if is_export or is_diib else {}
 
     currency = si.currency
     invoice = frappe.get_doc(
@@ -152,7 +152,11 @@ def make_ubl_invoice(
 
     gross_total = allowance_total = 0.0
     for item in si.items:
-        delivery = export.line_delivery(si, item, gtip[item.item_code]) if is_export else None
+        delivery = None
+        if is_export:
+            delivery = export.line_delivery(si, item, gtip[item.item_code])
+        elif is_diib:
+            delivery = export.diib_line_delivery(si, item, gtip[item.item_code])
         line, gross, allowance = _invoice_line(si, item, line_taxes[item.name], delivery)
         gross_total += gross
         allowance_total += allowance
@@ -231,6 +235,8 @@ def _check(
                 export.EXPORT_CODE, export.EXPORT_PROFILE
             )
         )
+    if export.is_diib(exemptions):
+        export.check_diib(si)
     if not si.taxes:
         frappe.throw(
             _(
