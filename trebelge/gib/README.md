@@ -6,7 +6,8 @@
 |---|---|---|
 | `xsd/` | GİB [UBL-TR 1.2.1 Paketi](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/UBL-TR1.2.1_Paketi.zip) → `xsdrt/maindoc`, `xsdrt/common` | UBL 2.1 / UBL-TR 1.2.1 |
 | `schematron/` | GİB [e-FaturaPaketi (29)](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaPaketi%20(29).zip) → `schematron/` (`.txt` dosyaları UTF-8'e çevrildi) | 24.08.2026 paketi (`History.txt` son kayıt 20260701; 24.08 düzeltmesi History'ye yazılmamış) |
-| `samples/` | UBL-TR 1.2.1 Paketi → `xml/` içinden iki örnek fatura ve GİB'in örnek görsel şablonu `general.xslt` (testler için) | 12.01.2026 paketi |
+| `samples/` | UBL-TR 1.2.1 Paketi → `xml/` içinden iki örnek fatura (testler için) | 12.01.2026 paketi |
+| `xslt/` | GİB'in standart görsel şablonları: `fatura.xslt` = UBL-TR 1.2.1 Paketi `general.xslt`; `irsaliye.xslt` = paketteki `IDIS_Irsaliye.xml` örneğine gömülü e-İrsaliye şablonu. Şirket kendi şablonunu yüklemediğinde kullanılır (`gib_default_xslt`). | 12.01.2026 paketi |
 | `iso-schematron/` | [ISO Schematron XSLT2 iskeleti](https://github.com/Schematron/schematron), MIT lisansı | master, 2026-11-28 |
 | `compiled/` | `schematron/` dosyalarının XSLT 2'ye derlenmiş hali | `compile_schematron()` çıktısı |
 | `kod_listeleri/` | GİB [UBL-TR 1.2.1 Kılavuzları](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/UBLTR_1.2.1_Kilavuzlar.zip) → `KOD LİSTELERİ/UBL-TR Kod Listeleri - V 1.43.pdf`; `tax_exemption_reasons.json` bu PDF'in 1.8 bölümünden (istisna / muafiyet kodları, resmi adlarıyla). 501 şematronda var, kılavuzda adı yok. | V1.43, Temmuz 2026 |

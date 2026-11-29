@@ -27,7 +27,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, get_time, getdate
 from lxml import etree
 
-from trebelge.gib_validation import Finding, validate_schematron, validate_xsd
+from trebelge.gib_validation import GIB_DIR, Finding, validate_schematron, validate_xsd
 
 NS_INVOICE = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 NS_CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -163,6 +163,16 @@ def check_xslt(xslt: bytes) -> list[str]:
                 )
             )
     return problems
+
+
+# GİB's standard visual templates: the invoice one from the UBL-TR 1.2.1 package, the despatch
+# one taken from the package's e-İrsaliye sample (IDIS_Irsaliye.xml). See gib/README.md.
+_GIB_TEMPLATES = {"invoice": "fatura.xslt", "despatch": "irsaliye.xslt"}
+
+
+def gib_default_xslt(document: str) -> bytes:
+    """GİB's standard visual template for ``document`` ("invoice" or "despatch")."""
+    return (GIB_DIR / "xslt" / _GIB_TEMPLATES[document]).read_bytes()
 
 
 def _is_signature_placeholder(finding: Finding) -> bool:
