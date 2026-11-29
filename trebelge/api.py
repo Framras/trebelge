@@ -1,72 +1,129 @@
-from xml.etree.ElementTree import XMLParser
+"""Customers' and Suppliers' e-Fatura / e-İrsaliye user flags from GİB's user-list file.
+
+GİB publishes every registered e-Fatura / e-İrsaliye user in Turkey (well over a million) as
+``newUserPkList.xml``. Put the file, or the zip GİB serves it in, into the site's private files
+under ``KullaniciListesiXml`` (``newUserPkList.xml`` or ``newUserPkList.zip``). It updates the
+parties' "is_efatura_user" / "is_eirsaliye_user" flags nightly (02:38) or from "TR GIB eBelge
+Company Settings" > the update button, and works without any integrator (an integrator's own
+user check, such as izibiz_erpnext's, may set the same flags).
+
+The file is read as a stream (``get_ebelge_users``), so memory stays flat however large it
+grows, and only the parties' own tax ids are kept (``EbelgeUsers``).
+"""
+
+import os
+import zipfile
+from contextlib import contextmanager
 
 import frappe
+from frappe import _
+from xml.etree.ElementTree import XMLParser
+
 from trebelge.EbelgeUsers import EbelgeUsers
 from trebelge.XMLFileCoR.InvoiceHandler import InvoiceHandler
 
-
-@frappe.whitelist()
-def check_all_ebelge_parties():
-    # Collect our own parties first: the GIB list holds every registered
-    # user in Turkey, so get_ebelge_users() only keeps the tax ids we
-    # actually have to check instead of one dict entry per user.
-    parties_by_type = {}
-    wanted_tax_ids = set()
-    for party_type in ["Customer", "Supplier"]:
-        parties = frappe.get_all(party_type, filters={"tax_id": ["not in", None], "disabled": 0},
-                                 fields={"name", "tax_id", "is_efatura_user", "is_eirsaliye_user"})
-        parties_by_type[party_type] = parties
-        wanted_tax_ids.update(party["tax_id"] for party in parties)
-    ebelge_users = get_ebelge_users(wanted_tax_ids)
-    for party_type, parties in parties_by_type.items():
-        for party in parties:
-            if party["tax_id"] in ebelge_users:
-                if ebelge_users[party["tax_id"]]["is_efatura_user"]:
-                    if party["is_efatura_user"] != 1:
-                        frappe.db.set_value(party_type, party.name,"is_efatura_user", 1)
-                else:
-                    if party["is_efatura_user"] == 1:
-                        frappe.db.set_value(party_type, party.name,"is_efatura_user", 0)
-                if ebelge_users[party["tax_id"]]["is_eirsaliye_user"]:
-                    if party["is_eirsaliye_user"] != 1:
-                        frappe.db.set_value(party_type, party.name,"is_eirsaliye_user", 1)
-                else:
-                    if party["is_eirsaliye_user"] == 1:
-                        frappe.db.set_value(party_type, party.name,"is_eirsaliye_user", 0)
-            else:
-                if party["is_efatura_user"] == 1:
-                    frappe.db.set_value(party_type, party.name,"is_efatura_user", 0)
-                if party["is_eirsaliye_user"] == 1:
-                    frappe.db.set_value(party_type, party.name,"is_eirsaliye_user", 0)
-    return frappe.utils.now_datetime()
+USER_LIST_DIR = ("private", "files", "KullaniciListesiXml")
+USER_LIST_FILES = ("newUserPkList.xml", "newUserPkList.zip")
+SETTINGS_DOCTYPE = "TR GIB eBelge Company Settings"
+PARTY_TYPES = ("Customer", "Supplier")
+FLAGS = ("is_efatura_user", "is_eirsaliye_user")
+CHUNK_SIZE = 1024 * 1024
 
 
-def get_ebelge_users(tax_ids=None):
-    """Stream the GIB registered-users list without loading it into memory.
+def user_list_path() -> str | None:
+    """The site's GİB user-list file (xml, else zip), or None when there is none."""
+    for name in USER_LIST_FILES:
+        path = frappe.get_site_path(*USER_LIST_DIR, name)
+        if os.path.isfile(path):
+            return path
+    return None
 
-    The list (``private/files/KullaniciListesiXml/newUserPkList.xml``) holds
-    every registered e-Fatura/e-Irsaliye user in Turkey, so it grows to
-    hundreds of MB. The old code did ``frappe.read_file(...)`` -- the whole
-    file as one bytes object -- and ``EbelgeUsers`` kept one dict entry per
-    user, which together exhausted the worker's memory once the file grew.
 
-    Now the file is fed to the parser in 1 MiB chunks (``XMLParser.feed``
-    accepts arbitrary chunk boundaries, including mid-character), and only
-    the tax ids in ``tax_ids`` are kept. Memory stays flat regardless of
-    file size; only the result dict grows, and only with wanted users.
+@frappe.whitelist(methods=["POST"])
+def check_all_ebelge_parties(settings: str | None = None) -> str:
+    """Start the update from the file on a worker (the file is too large for a web request)."""
+    frappe.has_permission(SETTINGS_DOCTYPE, "write", doc=settings, throw=True)
+    if not user_list_path():
+        frappe.throw(
+            _("GİB kullanıcı listesi dosyası yok: {0} klasörüne {1} koyun.").format(
+                "/".join(USER_LIST_DIR), _(" ya da ").join(USER_LIST_FILES)
+            ),
+            title=_("e-Belge Kullanıcıları"),
+        )
+    frappe.enqueue(
+        "trebelge.api.update_parties_from_user_list",
+        queue="long",
+        timeout=3600,
+        settings=settings,
+        job_id="trebelge_ebelge_user_list",
+        deduplicate=True,
+        enqueue_after_commit=True,
+    )
+    return _("Güncelleme arka planda başladı; bitince Son Çalışma zamanı yazılır.")
 
-    :param tax_ids: optional iterable of tax ids to keep; None keeps all.
+
+def update_parties_from_user_list(settings: str | None = None) -> dict[str, int]:
+    """Set every enabled party's flags from the file; returns how many parties changed."""
+    path = user_list_path()
+    if not path:
+        return {"changed": 0}
+    parties = {
+        party_type: frappe.get_all(
+            party_type, filters={"tax_id": ["is", "set"], "disabled": 0}, fields=["name", "tax_id", *FLAGS]
+        )
+        for party_type in PARTY_TYPES
+    }
+    users = get_ebelge_users({p.tax_id.strip() for rows in parties.values() for p in rows}, path)
+    changed = 0
+    for party_type, rows in parties.items():
+        for party in rows:
+            found = users.get(party.tax_id.strip(), {})
+            updates = {
+                flag: int(bool(found.get(flag)))
+                for flag in FLAGS
+                if int(party.get(flag) or 0) != int(bool(found.get(flag)))
+            }
+            if updates:
+                frappe.db.set_value(party_type, party.name, updates)
+                changed += 1
+    names = [settings] if settings else frappe.get_all(SETTINGS_DOCTYPE, pluck="name")
+    for name in names:
+        frappe.db.set_value(SETTINGS_DOCTYPE, name, "last_run", frappe.utils.now_datetime())
+    return {"changed": changed}
+
+
+def get_ebelge_users(tax_ids=None, path: str | None = None) -> dict[str, dict[str, bool]]:
+    """Stream the GİB user list: {tax id: {"is_efatura_user", "is_eirsaliye_user"}}.
+
+    The file is fed in 1 MiB chunks to an expat parser whose target (``EbelgeUsers``) builds no
+    tree and keeps only the wanted tax ids, so memory stays flat however large the file grows.
+
+    :param tax_ids: tax ids to keep; None keeps every user (large).
+    :param path: the list (xml, or a zip holding it); the site's file by default.
     """
     wanted = set(tax_ids) if tax_ids else None
+    path = path or user_list_path()
+    if not path:
+        frappe.throw(_("GİB kullanıcı listesi dosyası yok."))
     parser = XMLParser(target=EbelgeUsers(wanted=wanted))
-    file_path = frappe.get_site_path("private", "files", "KullaniciListesiXml", "newUserPkList.xml")
-    with open(file_path, "rb") as f:
-        while True:
-            chunk = f.read(1024 * 1024)
-            if not chunk:
-                break
+    with _open_user_list(path) as source:
+        while chunk := source.read(CHUNK_SIZE):
             parser.feed(chunk)
     return parser.close()
+
+
+@contextmanager
+def _open_user_list(path: str):
+    if not zipfile.is_zipfile(path):
+        with open(path, "rb") as source:
+            yield source
+        return
+    with zipfile.ZipFile(path) as archive:
+        members = [n for n in archive.namelist() if n.lower().endswith(".xml")]
+        if not members:
+            frappe.throw(_("{0} içinde XML dosyası yok.").format(os.path.basename(path)))
+        with archive.open(members[0]) as source:
+            yield source
 
 
 @frappe.whitelist()
