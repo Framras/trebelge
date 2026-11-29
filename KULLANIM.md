@@ -1,0 +1,112 @@
+# trebelge — Kullanım Kılavuzu
+
+trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez; gönderim bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır.
+
+## Kurulum
+
+trebelge, trtaxoffices'i gerektirir (şirket, müşteri ve tedarikçideki vergi dairesi alanı); kurulurken yoksa onu da kurar.
+
+1. `bench --site <site> backup`
+2. `bench --site <site> install-app trebelge`
+3. `bench restart`
+
+Kurulum GİB kod listelerini (muafiyet, tevkifat, birim, taşıma şekli, senaryo, fatura tipi) resmi adlarıyla yükler. Yalnızca alan ekler; standart formların görünümünü değiştirmez.
+
+## Ana veriler
+
+Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML Önizle** adıyla söyler.
+
+| Veri | Nerede | Kural |
+| --- | --- | --- |
+| Şirket adresi | Address (şirkete bağlı, faturada seçili olan) | İlçe (County) dolu olmalı |
+| Şirket vergi dairesi | Company → Vergi Dairesi | İhracat faturası için zorunlu |
+| Müşteri adresi | Faturada seçili müşteri adresi | Her e-faturada zorunlu |
+| Teslimat adresi posta kodu | İrsaliyede seçili teslimat adresi → Postal Code | e-İrsaliyede GİB zorunlu |
+| Birim kodu | UOM → Common Code | Her satır biriminde UN/ECE kodu: Adet C62, Kg KGM, Metre MTR, Saat HUR, parti/şarj 5B |
+| Vergi numarası | Customer / Supplier → Tax ID | Belgenin alıcısı ve göndericisi için |
+| e-Fatura / e-İrsaliye işareti | Customer / Supplier → eFatura kullanıcısı, eIrsaliye kullanıcısı | Senaryoyu belirler; GİB listesinden otomatik dolar |
+| Şoför | Driver → Ad Soyad, TCKN / Pasaport No | e-İrsaliyede şoför ya da taşıyıcıdan biri gerekir |
+| Taşıyıcı | Supplier, "Is Transporter" işaretli; vergi numarası ve adresi dolu | Şoför yerine kullanılabilir |
+| GTİP | Item → Customs Tariff Number | İhracatta 12 hane |
+
+### Kalem vergi şablonları ve GİB kodları
+
+KDV oranı ve GİB kodları Item Tax Template üzerinde tutulur. Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
+
+- **GİB Muafiyet Kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer.
+- **GİB Tevkifat Kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
+- **GİB Alış Şablonu**: gelen e-faturadan alış faturası taslaklaştırılırken seçilecek alış şablonlarını işaretler.
+- İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
+- Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
+
+İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir.
+
+## XML Önizle
+
+Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Numara geçici bir taslak numaradır; gerçek numarayı entegratör verir.
+
+### Senaryo nasıl seçilir
+
+| Durum | Senaryo |
+| --- | --- |
+| Müşteri e-Fatura kullanıcısı | TICARIFATURA |
+| Müşteri e-Fatura kullanıcısı, iade faturası | TEMELFATURA |
+| Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA |
+| Mal ihracatı (muafiyet kodu 301) | IHRACAT; alıcı Ticaret Bakanlığı (GTB) |
+| İrsaliye | TEMELIRSALIYE |
+
+### Özel durumlar
+
+- **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir.
+- **İhraç kayıtlı (701, 702)**: KDV hesaplanır ama tahsil edilmez; e-faturada KDV kodla görünür, ödenecek tutar KDV'sizdir.
+- **İhracat (301)**: Incoterm, GİB taşıma şekli, şirket vergi dairesi ve 12 haneli GTİP gerekir.
+- **Tevkifat**: şablondaki tevkifat koduyla TEVKIFAT tipinde yazılır; tevkif edilen KDV ayrı gösterilir, ödenecek tutar ondan arındırılır.
+- **Bedelsiz mal**: net tutarı 0 olan ve başka kodu olmayan KDV satırına GİB kodu 351 ("KDV - İstisna Olmayan Diğer") otomatik yazılır; fatura SATIS kalır.
+- **Tutar olarak girilen KDV**: KDV satırı "Actual" ise ERPNext'in satırlara dağıttığı tutar olduğu gibi yazılır; oran, tutarın satır net tutarına bölümüdür.
+- **İndirim**: satır indirimi ve fatura altı indirim, satırda indirim (AllowanceCharge) olarak görünür; birim fiyat liste fiyatıdır.
+- **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
+- **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir.
+
+### e-İrsaliye
+
+- **İrsaliye (Delivery Note)**: teslimat adresi (posta kodu dolu), şoför + araç plakası ya da taşıyıcı gerekir. İsimsiz kişiye sevkte irsaliyede alıcı kişi (Contact) seçilir.
+- **Sıcak satış (Stock Entry)**: alıcısı sevk anında bilinmeyen mal araca yüklenirken Material Transfer tipinde stok hareketi yapılır; kaynak ve hedef depo adresi, Şoför ve Araç Plakası alanları dolu olmalıdır. İrsaliye "Muhtelif Müşteriler" (VKN 5555555555) adına yazılır.
+
+## Görsel şablonlar
+
+`trebelge/gib/xslt/` GİB'in standart görsel şablonlarını içerir: `fatura.xslt` ve `irsaliye.xslt`. Şirket kendi şablonunu yüklemediğinde entegratör uygulaması bunları kullanabilir (`gib_default_xslt`). Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
+
+## Gelen belgeler
+
+trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR kayıtlarına yazar. Entegratör uygulaması bunlardan taslak ERPNext belgeleri oluşturur:
+
+- **Alış faturası**: satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. KDV, tevkifat ve muafiyet "GİB Alış Şablonu" işaretli şablonlardan oran ve koda göre seçilir.
+- **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
+- **Alış irsaliyesi**: gelen e-irsaliyeden, teslim alınan ve reddedilen miktarlarla.
+
+Tüm ERPNext belgeleri taslak olarak oluşur; kontrol edip onaylayan kullanıcıdır.
+
+## e-Belge kullanıcıları (GİB listesi dosyası)
+
+Müşteri ve tedarikçilerdeki **eFatura kullanıcısı** ve **eIrsaliye kullanıcısı** işaretleri GİB kullanıcı listesinden güncellenir:
+
+1. GİB portalından indirilen listeyi `private/files/KullaniciListesiXml/` klasörüne `newUserPkList.xml` ya da `newUserPkList.zip` olarak koyun.
+2. Her gece 02:38'de liste arka planda okunur; elle başlatmak için **TR GIB eBelge Company Settings → Initiate eBelge Parties**. Dosya yoksa iş atlanır. Bitiş zamanı **Last Run** alanına yazılır.
+
+Yalnız vergi numarası dolu, aktif cariler değişir. Büyük dosyalar (1–2 GB) parça parça okunur; sunucu belleğini doldurmaz.
+
+## Sık görülen mesajlar
+
+| Mesaj (özet) | Neden | Çözüm |
+| --- | --- | --- |
+| müşteri adresi seçilmemiş | Faturada müşteri adresi yok | Müşteriye adres ekleyip faturada seçin |
+| ilçe / CitySubdivisionName boş | Adreste İlçe (County) boş | Adrese ilçeyi girin |
+| … biriminin UN/ECE kodu (Common Code) girilmemiş | Birimde GİB kodu yok | UOM → Common Code (ör. Adet C62) |
+| KDV %0 ama kalem vergi şablonunda GİB muafiyet kodu seçilmemiş | %0 KDV'li şablonda kod yok | Şablona istisna kodunu, istisna değilse 351'i seçin |
+| faturasında KDV satırı yok | Faturada vergi satırı hiç yok | %0 KDV ve GİB muafiyet kodlu şablon kullanın |
+| Hatalı Posta Kodu (e-İrsaliye) | Teslimat adresinde posta kodu yok | Adrese posta kodunu girin |
+| taşıyıcı (Transporter) veya şoför (Driver) ister | İrsaliyede taşıma bilgisi yok | Şoför + plaka ya da taşıyıcı seçin |
+| TCKN (11 hane) veya pasaport numarası girilmemiş | Şoför kaydında kimlik no eksik | Driver → TCKN / Pasaport No |
+| teslim şekli (Incoterm) / GİB taşıma şekli seçilmeli | İhracat faturasında eksik | Faturada ikisini seçin |
+| GTİP … 12 haneli olarak girilmemiş | Kalemde GTİP eksik | Item → Customs Tariff Number |
+| tedarikçi fatura numarası … (alış iadesi) | Asıl alışta Bill No GİB biçiminde değil | Bill No'yu 16 karakterlik e-fatura numarasıyla girin |
