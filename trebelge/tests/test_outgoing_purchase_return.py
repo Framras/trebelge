@@ -16,7 +16,9 @@ RETURN_ID = f"FIA{YEAR}000000001"
 SUPPLIER_INVOICE = f"TDR{YEAR}000000123"
 
 
-class TestPurchaseReturnInvoice(ItemTaxTemplateCase):
+class PurchaseReturnCase(ItemTaxTemplateCase):
+    """A supplier registered for e-Fatura and purchase accounts; no tests of its own."""
+
     def setUp(self):
         super().setUp()
         name = "_Test eBelge İade Tedarikçi A.Ş."
@@ -70,6 +72,9 @@ class TestPurchaseReturnInvoice(ItemTaxTemplateCase):
         debit_note.submit()
         return debit_note
 
+
+
+class TestPurchaseReturnInvoice(PurchaseReturnCase):
     def _validated(self, name: str, profile: str = "TEMELFATURA") -> etree._Element:
         xml = invoice_xml(make_ubl_purchase_return(name, RETURN_ID, profile))
         errors, _expected = validate_unsigned(xml, profile)
