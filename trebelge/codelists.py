@@ -100,6 +100,8 @@ GIB_CODE_LISTS: dict[str, tuple[str, str]] = {
     "CountryCodeList": ("UBL TR Country", "identificationcode"),
     "TaxType": ("UBL TR TaxTypeCode", "taxtypecode"),
     "PartyIdentificationIDType": ("UBL TR PartyIdentification Scheme", "schemeid"),
+    # DİİB line codes of export-registered sales with code 702.
+    "IhracKayitliPartyIdentificationIDType": ("UBL TR PartyIdentification Scheme", "schemeid"),
     "UnitCodeList": ("UBL TR Unitcodes", "unitcode"),
     # GİB writes withholding codes into TaxTypeCode under WithholdingTaxTotal.
     "WithholdingTaxType": ("UBL TR TaxTypeCode", "taxtypecode"),

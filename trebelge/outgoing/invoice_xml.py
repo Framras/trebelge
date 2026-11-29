@@ -199,8 +199,8 @@ def _signature(root: etree._Element, supplier: Document) -> None:
     _cbc(_cac(_cac(signature, "DigitalSignatureAttachment"), "ExternalReference"), "URI", SIGNATURE_URI)
 
 
-def _party(parent: etree._Element, party: Document) -> None:
-    element = _cac(parent, "Party")
+def _party(parent: etree._Element, party: Document, tag: str = "Party") -> None:
+    element = _cac(parent, tag)
     for identification in party.partyidentification:
         _cbc(_cac(element, "PartyIdentification"), "ID", identification.id, schemeID=identification.schemeid)
     if party.partyname:
@@ -302,7 +302,7 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
 
 
 def _delivery(parent: etree._Element, name: str) -> None:
-    """Line delivery of an export invoice: address, Incoterm, GTİP, transport mode."""
+    """Line delivery: export (address, Incoterm, GTİP, transport mode) or 702 (GTİP, DİİB line code)."""
     delivery = frappe.get_doc("UBL TR Delivery", name)
     element = _cac(parent, "Delivery")
     if delivery.deliveryaddress:
@@ -320,6 +320,15 @@ def _delivery(parent: etree._Element, name: str) -> None:
         for row in shipment.shipmentstage:
             stage = frappe.get_doc("UBL TR ShipmentStage", row.shipmentstage)
             _cbc(_cac(element_shipment, "ShipmentStage"), "TransportModeCode", stage.transportmodecode)
+        for row in shipment.transporthandlingunit:
+            unit = frappe.get_doc("UBL TR TransportHandlingUnit", row.transporthandlingunit)
+            element_unit = _cac(element_shipment, "TransportHandlingUnit")
+            for declaration_row in unit.customsdeclaration:
+                declaration = frappe.get_doc("UBL TR CustomsDeclaration", declaration_row.customsdeclaration)
+                element_declaration = _cac(element_unit, "CustomsDeclaration")
+                _cbc(element_declaration, "ID", declaration.id)
+                if declaration.issuerparty:
+                    _party(element_declaration, frappe.get_doc("UBL TR Party", declaration.issuerparty), "IssuerParty")
 
 
 # Helpers --------------------------------------------------------------------------------------

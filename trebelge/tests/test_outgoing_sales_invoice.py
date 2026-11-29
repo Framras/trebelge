@@ -531,7 +531,7 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
     def test_export_registered_refusals(self):
         for reason, args in (
             ("negative KDV without an export-registered code", ("_Test eBelge IHRACKAYITLI kodsuz", None)),
-            ("702 needs GTİP and DİİB line codes", ("_Test eBelge IHRACKAYITLI 702", "702")),
+            ("702 without DİİB line codes", ("_Test eBelge IHRACKAYITLI 702", "702")),
             (
                 "one line without the code",
                 ("_Test eBelge IHRACKAYITLI 701", "701", self._template("_Test eBelge SATIS %20", (self.vat, 20))),
@@ -809,3 +809,56 @@ class TestExport(ExportCase):
 
         with self.assertRaisesRegex(frappe.ValidationError, "IHRACAT"):
             make_ubl_invoice(si.name, INVOICE_ID, "EARSIVFATURA")
+
+
+class TestDiibExportRegistered(ExportCase):
+    """IHRACKAYITLI with code 702: GTİP and the buyer's DİİB line code on every line."""
+
+    def _diib_invoice(self, codes: tuple[str | None, str | None] = ("12345678901", "12345678902")):
+        deferral = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı KDV")
+        template = self._template("_Test eBelge IHRACKAYITLI 702", (self.vat, 20), (deferral, -20), code="702")
+        items = [
+            {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
+            {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
+        ]
+        for item, code in zip(items, codes, strict=True):
+            item.update({"income_account": self.income, "item_tax_template": template, "gib_diib_line_code": code})
+        return self._invoice(
+            items=items,
+            taxes=[
+                self._kdv(),
+                {"charge_type": "On Net Total", "account_head": deferral, "description": "İhraç kayıtlı", "rate": 0},
+            ],
+        )
+
+    def test_diib_sale(self):
+        root = self._validated_xml(self._diib_invoice())
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "IHRACKAYITLI")
+        self.assertEqual(
+            root.findtext("cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:TaxExemptionReasonCode", namespaces=ns),
+            "702",
+        )
+        shipments = root.findall("cac:InvoiceLine/cac:Delivery/cac:Shipment", ns)
+        self.assertEqual(
+            [s.findtext("cac:GoodsItem/cbc:RequiredCustomsID", namespaces=ns) for s in shipments],
+            ["020622000000", "020622000000"],
+        )
+        ids = [
+            s.find("cac:TransportHandlingUnit/cac:CustomsDeclaration/cac:IssuerParty/cac:PartyIdentification/cbc:ID", ns)
+            for s in shipments
+        ]
+        self.assertEqual([(i.text, i.get("schemeID")) for i in ids], [("12345678901", "ALICIDIBSATIRKOD"), ("12345678902", "ALICIDIBSATIRKOD")])
+        # A domestic buyer: no Ministry, no export buyer.
+        self.assertEqual(
+            root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=ns),
+            "9876543210",
+        )
+
+    def test_diib_needs_line_codes_and_gtip(self):
+        with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):
+            make_ubl_invoice(self._diib_invoice(("12345678901", "123")).name, INVOICE_ID, "TICARIFATURA")
+        frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", None)
+        with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):
+            make_ubl_invoice(self._diib_invoice().name, INVOICE_ID, "TICARIFATURA")
