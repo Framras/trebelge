@@ -14,6 +14,11 @@ GİB sends an export invoice to the Ministry of Trade's customs system, not to t
 - KDV is 0 % with exemption code 301 (11/1-a Mal İhracatı), from the Item Tax Template.
 The Ministry answers with the customs declaration (GÇB) number and export date; the
 integrator reports them with the invoice status.
+
+Export-registered sales under a DİİB or temporary admission (ihraç kayıtlı, code 702) are
+IHRACKAYITLI invoices to the domestic buyer, with KDV as for 701; GİB also wants every line's
+GTİP and the buyer's DİİB line code (Sales Invoice Item "DİİB Satır Kodu", 11 characters) in
+``Delivery/Shipment``, the code as the customs declaration issuer's ALICIDIBSATIRKOD.
 """
 
 from __future__ import annotations
@@ -31,6 +36,9 @@ GTB_ALIAS = "urn:mail:ihracatpk@gtb.gov.tr"
 GTB_NAME = "Ticaret Bakanlığı Gümrükler Genel Müdürlüğü-Bilgi İşlem Dairesi Başkanlığı"
 GTB_TAX_OFFICE = "Ulus"
 GTIP = re.compile(r"^\d{12}$")
+DIIB_CODE = "702"
+DIIB_SCHEME = "ALICIDIBSATIRKOD"
+DIIB_LINE_CODE_LENGTH = 11
 
 
 def is_export(exemptions: dict[str, dict]) -> bool:
@@ -63,6 +71,33 @@ def check(si: Document, exemptions: dict[str, dict]) -> None:
         frappe.throw(
             _("Kalem {0}: malın GTİP'i (Gümrük Tarife Numarası) 12 haneli olarak girilmemiş.").format(
                 ", ".join(missing)
+            )
+        )
+
+
+def is_diib(exemptions: dict[str, dict]) -> bool:
+    return any(e["code"] == DIIB_CODE for e in exemptions.values())
+
+
+def check_diib(si: Document) -> None:
+    """GİB wants the GTİP and the buyer's DİİB line code on every line of a 702 invoice."""
+    tariffs = gtip_codes(si)
+    missing = [str(item.idx) for item in si.items if not GTIP.match(tariffs.get(item.item_code) or "")]
+    if missing:
+        frappe.throw(
+            _("Kalem {0}: malın GTİP'i (Gümrük Tarife Numarası) 12 haneli olarak girilmemiş.").format(
+                ", ".join(missing)
+            )
+        )
+    missing = [
+        str(item.idx)
+        for item in si.items
+        if len((item.get("gib_diib_line_code") or "").strip()) != DIIB_LINE_CODE_LENGTH
+    ]
+    if missing:
+        frappe.throw(
+            _("Kalem {0}: alıcının DİİB satır kodu {1} karakter olarak girilmemiş (muafiyet kodu {2}).").format(
+                ", ".join(missing), DIIB_LINE_CODE_LENGTH, DIIB_CODE
             )
         )
 
@@ -136,3 +171,27 @@ def line_delivery(si: Document, item: Document, gtip: str) -> str:
             "shipment": shipment,
         },
     )
+
+
+def diib_line_delivery(si: Document, item: Document, gtip: str) -> str:
+    """Delivery of one 702 line: GTİP and the buyer's DİİB line code (customs declaration issuer)."""
+    from trebelge.outgoing.sales_invoice import _address, _insert
+
+    issuer = _insert(
+        "UBL TR Party",
+        {
+            "postaladdress": _address(si.customer_address, _("Alıcı {0}").format(si.customer)),
+            "partyidentification": [{"id": item.gib_diib_line_code.strip(), "schemeid": DIIB_SCHEME}],
+        },
+    )
+    declaration = _insert("UBL TR CustomsDeclaration", {"id": str(item.idx), "issuerparty": issuer})
+    unit = _insert("UBL TR TransportHandlingUnit", {"customsdeclaration": [{"customsdeclaration": declaration}]})
+    shipment = _insert(
+        "UBL TR Shipment",
+        {
+            "id": str(item.idx),
+            "goodsitem": [{"goodsitem": _insert("UBL TR GoodsItem", {"requiredcustomsid": gtip})}],
+            "transporthandlingunit": [{"transporthandlingunit": unit}],
+        },
+    )
+    return _insert("UBL TR Delivery", {"shipment": shipment})
