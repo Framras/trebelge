@@ -40,8 +40,8 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
             receiptadvice_.id = self.root.find('./' + self._cbc_ns + 'ID').text
             receiptadvice_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
             receiptadvice_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
-            receiptadvice_.receiptadvicetypecode = self.root.find('./' + self._cbc_ns + 'ReceiptAdviceTypeCode').text
-            receiptadvice_.linecountnumeric = self.root.find('./' + self._cbc_ns + 'LineCountNumeric').text
+            receiptadvice_.receiptadvicetypecode = self.root.findtext('./' + self._cbc_ns + 'ReceiptAdviceTypeCode')
+            receiptadvice_.linecountnumeric = self.root.findtext('./' + self._cbc_ns + 'LineCountNumeric')
             receiptadvice_.insert()
         self._product = frappe.get_doc(self._frappeDoctype, self._uuid)
 
@@ -71,12 +71,10 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
     def build_orderreference(self) -> None:
         # ['OrderReference'] = ('cac', OrderReference(), 'Seçimli (0...n)', 'orderreference')
         orderreferences_: list = self.root.findall('./' + self._cac_ns + 'OrderReference')
-        if len(orderreferences_) != 0:
-            doc_append = self._product.append("orderreference", {})
-            for orderreference_ in orderreferences_:
-                tmp = TRUBLOrderReference().process_element(orderreference_, self._cbc_ns, self._cac_ns)
-                if tmp is not None:
-                    doc_append.orderreference = tmp.name
+        for orderreference_ in orderreferences_:
+            tmp = TRUBLOrderReference().process_element(orderreference_, self._cbc_ns, self._cac_ns)
+            if tmp is not None:
+                self._product.append("orderreference", dict(orderreference=tmp.name))
 
     def build_billingreference(self) -> None:
         pass
@@ -101,12 +99,10 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
         # ['AdditionalDocumentReference'] = ('cac', DocumentReference(), 'Seçimli (0...n)',
         # 'additionaldocumentreference')
         documentreferences_: list = self.root.findall('./' + self._cac_ns + 'AdditionalDocumentReference')
-        if len(documentreferences_) != 0:
-            doc_append = self._product.append("additionaldocumentreference", {})
-            for documentreference_ in documentreferences_:
-                tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
-                if tmp is not None:
-                    doc_append.documentreference = tmp.name
+        for documentreference_ in documentreferences_:
+            tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
+            if tmp is not None:
+                self._product.append("additionaldocumentreference", dict(documentreference=tmp.name))
 
     def build_accountingsupplierparty(self) -> None:
         pass
@@ -160,6 +156,8 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
     def build_shipment(self) -> None:
         # ['Shipment'] = ('cac', Shipment(), 'Zorunlu (1)', 'shipment')
         shipment_: Element = self.root.find('./' + self._cac_ns + 'Shipment')
+        if shipment_ is None:
+            return
         shipment = TRUBLShipment().process_element(shipment_, self._cbc_ns, self._cac_ns)
         if shipment is not None:
             self._product.shipment = shipment.name
@@ -206,11 +204,10 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
     def build_receiptline(self) -> None:
         # ['ReceiptLine'] = ('cac', ReceiptLine(), 'Zorunlu (1...n)', 'receiptline')
         receiptlines_: list = self.root.findall('./' + self._cac_ns + 'ReceiptLine')
-        doc_append = self._product.append("receiptline", {})
         for receiptline_ in receiptlines_:
             tmp = TRUBLReceiptLine().process_element(receiptline_, self._cbc_ns, self._cac_ns)
             if tmp is not None:
-                doc_append.receiptline = tmp.name
+                self._product.append("receiptline", dict(receiptline=tmp.name))
 
     def build_senderparty(self) -> None:
         pass
