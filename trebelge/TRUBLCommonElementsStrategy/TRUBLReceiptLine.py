@@ -47,14 +47,16 @@ class TRUBLReceiptLine(TRUBLCommonElement):
         frappedoc['item'] = tmp.name
         # ['OrderLineReference'] = ('cac', 'OrderLineReference', 'Seçimli (0...1)')
         orderlinereference_: Element = element.find('./' + cacnamespace + 'OrderLineReference')
-        tmp = TRUBLOrderLineReference().process_element(orderlinereference_, cbcnamespace, cacnamespace)
-        if tmp is not None:
-            frappedoc['orderlinereference'] = tmp.name
+        if orderlinereference_ is not None:
+            tmp = TRUBLOrderLineReference().process_element(orderlinereference_, cbcnamespace, cacnamespace)
+            if tmp is not None:
+                frappedoc['orderlinereference'] = tmp.name
         # ['DespatchLineReference'] = ('cac', 'LineReference', 'Seçimli (0...1)')
         linereference_: Element = element.find('./' + cacnamespace + 'DespatchLineReference')
-        tmp = TRUBLLineReference().process_element(linereference_, cbcnamespace, cacnamespace)
-        if tmp is not None:
-            frappedoc['linereference'] = tmp.name
+        if linereference_ is not None:
+            tmp = TRUBLLineReference().process_element(linereference_, cbcnamespace, cacnamespace)
+            if tmp is not None:
+                frappedoc['despatchlinereference'] = tmp.name
         # ['Shipment'] = ('cac', 'Shipment', 'Seçimli (0...n)')
         shipments = list()
         shipments_: list = element.findall('./' + cacnamespace + 'Shipment')
@@ -81,23 +83,20 @@ class TRUBLReceiptLine(TRUBLCommonElement):
                 self._set_links(document, "documentreference", documentreferences)
             document.save()
 
-        # TODO : Optimize this
-        # ['Note'] = ('cbc', '', 'Seçimli (0...n)')
-        notes_: list = element.findall('./' + cbcnamespace + 'Note')
-        if len(notes_) != 0:
-            for note_ in notes_:
-                element_ = note_.text
-                if element_ is not None and element_.strip() != '':
-                    document.append("note", dict(note=element_.strip()))
-                    document.save()
-        # ['RejectReason'] = ('cbc', '', 'Seçimli (0...n)')
-        rejectreasons_: list = element.findall('./' + cbcnamespace + 'RejectReason')
-        if len(rejectreasons_) != 0:
-            for rejectreason_ in rejectreasons_:
-                element_ = rejectreason_.text
-                if element_ is not None and element_.strip() != '':
-                    document.append("rejectreason", dict(note=element_.strip()))
-                    document.save()
+        # ['Note'] = ('cbc', '', 'Seçimli (0...n)'), ['RejectReason'] = ('cbc', '', 'Seçimli (0...n)')
+        # A line with the same values may already be stored (records are shared): add only
+        # the texts it does not have yet.
+        changed = False
+        for tag, table in (('Note', 'note'), ('RejectReason', 'rejectreason')):
+            stored = {row.note for row in document.get(table)}
+            for text_ in element.findall('./' + cbcnamespace + tag):
+                text = (text_.text or '').strip()
+                if text and text not in stored:
+                    document.append(table, dict(note=text))
+                    stored.add(text)
+                    changed = True
+        if changed:
+            document.save()
 
         return document
 
