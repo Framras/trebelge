@@ -1,5 +1,18 @@
 {
- "custom_fields": [],
+ "custom_fields": [
+  {
+   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD).",
+   "dt": "Sales Invoice Item",
+   "fieldname": "gib_diib_line_code",
+   "fieldtype": "Data",
+   "insert_after": "item_tax_template",
+   "label": "DİİB Satır Kodu",
+   "length": 11,
+   "module": "Trebelge",
+   "name": "Sales Invoice Item-gib_diib_line_code",
+   "no_copy": 0
+  }
+ ],
  "custom_perms": [],
  "doctype": "Sales Invoice Item",
  "links": [],
