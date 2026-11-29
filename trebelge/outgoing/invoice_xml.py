@@ -282,7 +282,9 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
         charge = frappe.get_doc("UBL TR AllowanceCharge", row.allowancecharge)
         element_charge = _cac(element, "AllowanceCharge")
         _cbc(element_charge, "ChargeIndicator", charge.chargeindicator)
-        _cbc(element_charge, "MultiplierFactorNumeric", charge.multiplierfactornumeric)
+        if charge.multiplierfactornumeric:
+            # Stored as text; a tiny ratio may read "1e-05", which is not an xs:decimal.
+            _cbc(element_charge, "MultiplierFactorNumeric", _number(charge.multiplierfactornumeric, 6))
         _amount(element_charge, "Amount", charge.amount, charge.amountcurrencyid)
         if charge.baseamount:
             _amount(element_charge, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
