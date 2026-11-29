@@ -12,7 +12,7 @@ from trebelge.tests.test_incoming_purchase import _stock_accounts
 from trebelge.tests.test_outgoing_sales_invoice import YEAR, ItemTaxTemplateCase, _address, _leaf_account
 
 NS = {"cac": NS_CAC, "cbc": NS_CBC}
-RETURN_ID = f"FIA{YEAR}000000001"
+RETURN_ID = f"TST{YEAR}000000001"
 SUPPLIER_INVOICE = f"TDR{YEAR}000000123"
 
 

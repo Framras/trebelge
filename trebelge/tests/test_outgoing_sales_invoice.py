@@ -423,7 +423,7 @@ class TestEmbeddedXslt(SalesInvoiceCase):
 
 
 class ItemTaxTemplateCase(SalesInvoiceCase):
-    """FİA's setup: the rate comes from an Item Tax Template, the KDV row itself has rate 0."""
+    """A common setup: the rate comes from an Item Tax Template, the KDV row itself has rate 0."""
 
     def _template(
         self, title: str, *rates: tuple[str, float], code: str | None = None, withholding: str | None = None
@@ -469,7 +469,7 @@ class ItemTaxTemplateCase(SalesInvoiceCase):
         return xml
 
     def _export_registered(self, title: str, code: str | None, second_template: str | None = None):
-        """FİA's IHRACKAYITLI template: +20 % KDV, taken back -20 % on a deferral account."""
+        """An IHRACKAYITLI template: +20 % KDV, taken back -20 % on a deferral account."""
         deferral = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı KDV")
         template = self._template(title, (self.vat, 20), (deferral, -20), code=code)
         return self._fia_invoice(

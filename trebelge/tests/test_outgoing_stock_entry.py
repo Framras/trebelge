@@ -82,7 +82,7 @@ class StockEntryCase(DeliveryNoteCase):
             "source_warehouse_address": self.depot_address,
             "target_warehouse_address": self.van_address,
             "driver": self.driver.name,
-            "vehicle_no": "35 FIA 35",
+            "vehicle_no": "35 TST 35",
             "items": [
                 {
                     "item_code": ITEM,
@@ -121,7 +121,7 @@ class TestHotSaleDespatch(StockEntryCase):
         self.assertEqual(
             delivery.findtext("cac:Despatch/cac:DespatchAddress/cbc:CitySubdivisionName", namespaces=NS), "Bornova"
         )
-        self.assertEqual(root.findtext(".//cbc:LicensePlateID", namespaces=NS), "35FIA35")
+        self.assertEqual(root.findtext(".//cbc:LicensePlateID", namespaces=NS), "35TST35")
         self.assertEqual(root.findtext(".//cac:DriverPerson/cbc:NationalityID", namespaces=NS), "10000000146")
         line = root.find("cac:DespatchLine", NS)
         self.assertEqual(line.findtext("cbc:DeliveredQuantity", namespaces=NS), "12")
