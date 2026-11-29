@@ -128,6 +128,40 @@ class TestPurchaseReturnInvoice(PurchaseReturnCase):
         self.assertEqual(root.findtext("cac:TaxTotal/cbc:TaxAmount", namespaces=NS), "40.00")
         self.assertEqual(root.findtext("cac:LegalMonetaryTotal/cbc:PayableAmount", namespaces=NS), "240.00")
 
+    def test_return_of_vat_typed_as_amount(self):
+        """KDV typed as an amount on the purchase: the debit note's KDV is written as booked."""
+        pi = frappe.get_doc(
+            {
+                "doctype": "Purchase Invoice",
+                "company": self.company,
+                "supplier": self.supplier,
+                "supplier_address": self.supplier_address,
+                "bill_no": SUPPLIER_INVOICE,
+                "bill_date": nowdate(),
+                "posting_date": nowdate(),
+                "items": [
+                    {
+                        "item_code": "_Test eBelge Kalem 1",
+                        "qty": 2,
+                        "uom": "_Test eBelge Adet",
+                        "rate": 100,
+                        "expense_account": self.expense,
+                    }
+                ],
+                "taxes": [
+                    {"charge_type": "Actual", "account_head": self.input_vat, "description": "KDV", "tax_amount": 40}
+                ],
+            }
+        ).insert()
+        pi.submit()
+        debit_note = make_debit_note(pi.name)
+        debit_note.insert()
+        debit_note.submit()
+        root = self._validated(debit_note.name)
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=NS), "IADE")
+        self.assertEqual(root.findtext("cac:TaxTotal/cbc:TaxAmount", namespaces=NS), "40.00")
+        self.assertEqual(root.findtext("cac:TaxTotal/cac:TaxSubtotal/cbc:Percent", namespaces=NS), "20")
+
     def test_refusals(self):
         template = self._template("_Test eBelge Alış KDV %20", (self.input_vat, 20))
         debit_note = self._purchase(template, self.input_vat)

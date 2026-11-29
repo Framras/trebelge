@@ -230,14 +230,14 @@ class TestSalesInvoiceMapping(SalesInvoiceCase):
         with self.assertRaises(frappe.ValidationError):
             make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
 
-    def test_unsupported_tax_is_refused(self):
+    def test_vat_typed_without_a_rate_is_written_as_booked(self):
+        """KDV entered as an amount with no rate anywhere: each line keeps ERPNext's share."""
         si = self._invoice(
-            taxes=[
-                {"charge_type": "Actual", "account_head": self.vat, "description": "Sabit", "tax_amount": 10}
-            ]
+            taxes=[{"charge_type": "Actual", "account_head": self.vat, "description": "KDV", "tax_amount": 10}]
         )
-        with self.assertRaises(frappe.ValidationError):
-            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        lines = self._assert_lines_add_up(si, invoice)
+        self.assertEqual(flt(sum(flt(line.taxamount) for line in lines), 2), 10)
 
 
 class TestInvoiceXml(SalesInvoiceCase):
@@ -520,11 +520,17 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         )
         self._xml(si)
 
+        # 75 is not 20 % of 370.50: written as booked, each line with its share and percentage.
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
         typed = self._fia_invoice(
             template, {"charge_type": "Actual", "account_head": self.vat, "description": "KDV", "tax_amount": 75}
         )
-        with self.assertRaises(frappe.ValidationError):  # 75 is not 20% of 370.50
-            make_ubl_invoice(typed.name, INVOICE_ID, "TICARIFATURA")
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(typed.name, INVOICE_ID, "TICARIFATURA"))
+        lines = self._assert_lines_add_up(typed, invoice)
+        self.assertEqual(flt(sum(flt(line.taxamount) for line in lines), 2), 75)
+        errors, _expected = validate_unsigned(invoice_xml(invoice.name), "TICARIFATURA")
+        self.assertEqual(errors, [])
 
     def test_export_registered_sale(self):
         from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
