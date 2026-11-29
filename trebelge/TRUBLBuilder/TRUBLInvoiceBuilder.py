@@ -133,63 +133,57 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         # ['BillingReference'] = ('cac', BillingReference(), 'Seçimli (0...n)', 'billingreference')
         billingreferences_: list = self.root.findall('./' + self._cac_ns + 'BillingReference')
         if len(billingreferences_) != 0:
-            doc_append = self._product.append("billingreference", {})
             for billingreference_ in billingreferences_:
                 tmp = TRUBLBillingReference().process_element(billingreference_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.billingreference = tmp.name
+                    self._product.append("billingreference", dict(billingreference=tmp.name))
 
     def build_despatchdocumentreference(self) -> None:
         # ['DespatchDocumentReference'] = ('cac', DocumentReference(), 'Seçimli (0...n)', 'despatchdocumentreference')
         documentreferences_: list = self.root.findall('./' + self._cac_ns + 'DespatchDocumentReference')
         if len(documentreferences_) != 0:
-            doc_append = self._product.append("despatchdocumentreference", {})
             for documentreference_ in documentreferences_:
                 tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.documentreference = tmp.name
+                    self._product.append("despatchdocumentreference", dict(documentreference=tmp.name))
 
     def build_receiptdocumentreference(self) -> None:
         # ['ReceiptDocumentReference'] = ('cac', DocumentReference(), 'Seçimli (0...n)', 'receiptdocumentreference')
         documentreferences_: list = self.root.findall('./' + self._cac_ns + 'ReceiptDocumentReference')
         if len(documentreferences_) != 0:
-            doc_append = self._product.append("receiptdocumentreference", {})
             for documentreference_ in documentreferences_:
                 tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.documentreference = tmp.name
+                    self._product.append("receiptdocumentreference", dict(documentreference=tmp.name))
 
     def build_originatordocumentreference(self) -> None:
         # ['OriginatorDocumentReference'] = ('cac', DocumentReference(), 'Seçimli (0...n)',
         # 'originatordocumentreference')
         documentreferences_: list = self.root.findall('./' + self._cac_ns + 'OriginatorDocumentReference')
         if len(documentreferences_) != 0:
-            doc_append = self._product.append("originatordocumentreference", {})
             for documentreference_ in documentreferences_:
                 tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.documentreference = tmp.name
+                    self._product.append("originatordocumentreference", dict(documentreference=tmp.name))
 
     def build_contractdocumentreference(self) -> None:
         # ['ContractDocumentReference'] = ('cac', DocumentReference(), 'Seçimli (0...n)', 'contractdocumentreference')
         documentreferences_: list = self.root.findall('./' + self._cac_ns + 'ContractDocumentReference')
         if len(documentreferences_) != 0:
-            doc_append = self._product.append("contractdocumentreference", {})
             for documentreference_ in documentreferences_:
                 tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.documentreference = tmp.name
+                    self._product.append("contractdocumentreference", dict(documentreference=tmp.name))
 
     def build_additionaldocumentreference(self) -> None:
         # ['AdditionalDocumentReference'] = ('cac', DocumentReference(), 'Seçimli (0...n)',
         # 'additionaldocumentreference')
         documentreferences_: list = self.root.findall('./' + self._cac_ns + 'AdditionalDocumentReference')
         if len(documentreferences_) != 0:
-            doc_append = self._product.append("additionaldocumentreference", {})
             for documentreference_ in documentreferences_:
                 tmp = TRUBLDocumentReference().process_element(documentreference_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.documentreference = tmp.name
+                    self._product.append("additionaldocumentreference", dict(documentreference=tmp.name))
 
     def build_statementdocumentreference(self) -> None:
         pass
@@ -252,11 +246,10 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         # ['Delivery'] = ('cac', Delivery(), 'Seçimli (0...n)', 'delivery')
         deliveries_: list = self.root.findall('./' + self._cac_ns + 'Delivery')
         if len(deliveries_) != 0:
-            doc_append = self._product.append("delivery", {})
             for delivery_ in deliveries_:
                 tmp = TRUBLDelivery().process_element(delivery_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.delivery = tmp.name
+                    self._product.append("delivery", dict(delivery=tmp.name))
 
     def build_shipment(self) -> None:
         # ['Shipment'] = ('cac', Shipment(), 'Seçimli (0...n)', 'shipment')
@@ -266,11 +259,10 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         # ['PaymentMeans'] = ('cac', PaymentMeans(), 'Seçimli (0...n)', 'paymentmeans')
         paymentmeans_: list = self.root.findall('./' + self._cac_ns + 'PaymentMeans')
         if len(paymentmeans_) != 0:
-            doc_append = self._product.append("paymentmeans", {})
             for payment_means_ in paymentmeans_:
                 tmp = TRUBLPaymentMeans().process_element(payment_means_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.paymentmeans = tmp.name
+                    self._product.append("paymentmeans", dict(paymentmeans=tmp.name))
 
     def build_paymentterms(self) -> None:
         # ['PaymentTerms'] = ('cac', PaymentTerms(), 'Seçimli (0..1)')
@@ -284,11 +276,10 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         # ['AllowanceCharge'] = ('cac', AllowanceCharge(), 'Seçimli (0...n)', 'allowancecharge')
         allowancecharges_: list = self.root.findall('./' + self._cac_ns + 'AllowanceCharge')
         if len(allowancecharges_) != 0:
-            doc_append = self._product.append("allowancecharge", {})
             for allowancecharge_ in allowancecharges_:
                 tmp = TRUBLAllowanceCharge().process_element(allowancecharge_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.allowancecharge = tmp.name
+                    self._product.append("allowancecharge", dict(allowancecharge=tmp.name))
 
     def build_taxexchangerate(self) -> None:
         # ['TaxExchangeRate'] = ('cac', ExchangeRate(), 'Seçimli (0..1)', 'taxexchangerate')
@@ -364,21 +355,19 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
     def build_taxtotal(self) -> None:
         # ['TaxTotal'] = ('cac', TaxTotal(), 'Zorunlu (1...n)', 'taxtotal')
         taxtotals_: list = self.root.findall('./' + self._cac_ns + 'TaxTotal')
-        doc_append = self._product.append("taxtotal", {})
         for taxtotal_ in taxtotals_:
             tmp = TRUBLTaxTotal().process_element(taxtotal_, self._cbc_ns, self._cac_ns)
             if tmp is not None:
-                doc_append.taxtotal = tmp.name
+                self._product.append("taxtotal", dict(taxtotal=tmp.name))
 
     def build_withholdingtaxtotal(self) -> None:
         # ['WithholdingTaxTotal'] = ('cac', TaxTotal(), 'Seçimli (0...n)', 'withholdingtaxtotal')
         withholdingtaxtotals_: list = self.root.findall('./' + self._cac_ns + 'WithholdingTaxTotal')
         if len(withholdingtaxtotals_) != 0:
-            doc_append = self._product.append("withholdingtaxtotal", {})
             for withholdingtaxtotal_ in withholdingtaxtotals_:
                 tmp = TRUBLTaxTotal().process_element(withholdingtaxtotal_, self._cbc_ns, self._cac_ns)
                 if tmp is not None:
-                    doc_append.taxtotal = tmp.name
+                    self._product.append("withholdingtaxtotal", dict(taxtotal=tmp.name))
 
     def build_legalmonetarytotal(self) -> None:
         # ['LegalMonetaryTotal'] = ('cac', MonetaryTotal(), 'Zorunlu (1)', 'legalmonetarytotal')

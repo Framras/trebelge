@@ -33,7 +33,15 @@ TOTAL_TOLERANCE = 0.05
 
 def purchase_invoice_from_ubl(ubl_invoice: str, company: str, supplier: str) -> Document:
     """Insert a draft Purchase Invoice for a received e-Fatura and return it."""
+    from trebelge.incoming_sales_return import RETURN_TYPES
+
     inv = frappe.get_doc("UBL TR Invoice", ubl_invoice)
+    if inv.invoicetypecode in RETURN_TYPES:
+        frappe.throw(
+            _("{0} bir iade faturası ({1}): alış faturası değil, satış iadesi olarak işlenir.").format(
+                inv.id, inv.invoicetypecode
+            )
+        )
     lines = [frappe.get_doc("UBL TR InvoiceLine", row.invoiceline) for row in inv.invoicelinesummary]
     if not lines:
         frappe.throw(_("{0} faturasının satırları okunamamış.").format(inv.id))
