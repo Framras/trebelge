@@ -6,7 +6,7 @@ import uuid as uuidlib
 import frappe
 from lxml import etree
 
-from trebelge.incoming import read_despatch
+from trebelge.incoming import read_despatch, read_receipt
 from trebelge.outgoing.delivery_note import make_ubl_despatch
 from trebelge.outgoing.despatch_xml import despatch_xml
 from trebelge.outgoing.invoice_xml import validate_unsigned
@@ -76,3 +76,44 @@ class TestReceiptAdvice(DeliveryNoteCase):
                 make_ubl_receipt(despatch, RECEIPT_ID, self.company, lines)
         with self.assertRaises(frappe.ValidationError):
             make_ubl_receipt(despatch, "IRY1", self.company, [{"line_id": "1"}, {"line_id": "2"}])
+
+
+class TestReadReceiptAdvice(DeliveryNoteCase):
+    """A receipt advice as a customer sends it back: our writer's XML read with a new UUID."""
+
+    def test_lines_quantities_and_reasons_are_read(self):
+        dn = self._delivery_note(transporter=self.transporter.name)
+        despatch = make_ubl_despatch(dn.name, DESPATCH_ID)
+        name = make_ubl_receipt(
+            despatch,
+            RECEIPT_ID,
+            self.company,
+            [
+                {"line_id": "1", "received": 2, "rejected": 1, "reject_reason": "Ambalaj hasarlı"},
+                {"line_id": "2", "received": 2, "short": 0.5},
+            ],
+            received_date="2026-11-28",
+        )
+        uuid = str(uuidlib.uuid4()).upper()
+        read = read_receipt(receipt_xml(name).replace(name.encode(), uuid.encode()))
+
+        self.assertEqual(read, uuid)
+        receipt = frappe.get_doc("UBL TR Receipt Advice", uuid)
+        self.assertEqual(
+            frappe.db.get_value("UBL TR DocumentReference", receipt.despatchdocumentreference, "id"), DESPATCH_ID
+        )
+        lines = [frappe.get_doc("UBL TR ReceiptLine", row.receiptline) for row in receipt.receiptline]
+        self.assertEqual(
+            [(line.id, line.receivedquantity, line.rejectedquantity, line.shortquantity) for line in lines],
+            [("1", 2, 1, 0), ("2", 2, 0, 0.5)],
+        )
+        self.assertEqual([r.note for r in lines[0].rejectreason], ["Ambalaj hasarlı"])
+        self.assertEqual(
+            frappe.db.get_value("UBL TR LineReference", lines[1].despatchlinereference, "lineid"), "2"
+        )
+        self.assertEqual(read_receipt(receipt_xml(name).replace(name.encode(), uuid.encode())), uuid)
+
+    def test_other_documents_are_refused(self):
+        dn = self._delivery_note(transporter=self.transporter.name)
+        with self.assertRaises(frappe.ValidationError):
+            read_receipt(despatch_xml(make_ubl_despatch(dn.name, DESPATCH_ID)))
