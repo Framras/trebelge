@@ -1,0 +1,42 @@
+{
+ "custom_fields": [
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.purpose=='Material Transfer'",
+   "dt": "Stock Entry",
+   "fieldname": "transport_section",
+   "fieldtype": "Section Break",
+   "insert_after": "target_address_display",
+   "label": "Taşıma (e-İrsaliye)",
+   "module": "Trebelge",
+   "name": "Stock Entry-transport_section"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Sıcak satış e-İrsaliyesinde (Muhtelif Müşteriler) aracı süren şoför.",
+   "dt": "Stock Entry",
+   "fieldname": "driver",
+   "fieldtype": "Link",
+   "insert_after": "transport_section",
+   "label": "Şoför",
+   "module": "Trebelge",
+   "name": "Stock Entry-driver",
+   "options": "Driver"
+  },
+  {
+   "allow_on_submit": 1,
+   "dt": "Stock Entry",
+   "fieldname": "vehicle_no",
+   "fieldtype": "Data",
+   "insert_after": "driver",
+   "label": "Araç Plakası",
+   "module": "Trebelge",
+   "name": "Stock Entry-vehicle_no"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Stock Entry",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
