@@ -20,6 +20,7 @@ from frappe import _
 from xml.etree.ElementTree import XMLParser
 
 from trebelge.EbelgeUsers import EbelgeUsers
+from trebelge.aliases import sync_parties
 from trebelge.XMLFileCoR.InvoiceHandler import InvoiceHandler
 
 USER_LIST_DIR = ("private", "files", "KullaniciListesiXml")
@@ -76,6 +77,8 @@ def update_parties_from_user_list(settings: str | None = None) -> dict[str, int]
     users = get_ebelge_users({p.tax_id.strip() for rows in parties.values() for p in rows}, path)
     changed = 0
     for party_type, rows in parties.items():
+        # Active mailboxes (posta kutusu) per party; a party missing from the list has none.
+        sync_parties(party_type, {p.name: users.get(p.tax_id.strip(), {}).get("aliases", []) for p in rows})
         for party in rows:
             found = users.get(party.tax_id.strip(), {})
             updates = {

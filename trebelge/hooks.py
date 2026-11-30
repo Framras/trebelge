@@ -133,16 +133,29 @@ after_install = _CODE_LIST_SYNC
 after_migrate = _CODE_LIST_SYNC
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js"],
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js"],
+    "Purchase Invoice": "public/js/receiver_alias.js",
     "Customer": "public/js/party.js",
     "Supplier": "public/js/party.js",
 }
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
 doc_events = {
-    "Customer": {"validate": "trebelge.party.guard_ebelge_flags"},
-    "Supplier": {"validate": "trebelge.party.guard_ebelge_flags"},
+    "Customer": {
+        "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
+        "after_insert": "trebelge.aliases.lookup_on_tax_id",
+        "on_update": "trebelge.aliases.lookup_on_tax_id",
+    },
+    "Supplier": {
+        "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
+        "after_insert": "trebelge.aliases.lookup_on_tax_id",
+        "on_update": "trebelge.aliases.lookup_on_tax_id",
+    },
+    # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
+    "Sales Invoice": {"validate": "trebelge.aliases.fill_receiver_alias"},
+    "Purchase Invoice": {"validate": "trebelge.aliases.fill_receiver_alias"},
+    "Delivery Note": {"validate": "trebelge.aliases.fill_receiver_alias"},
 }
 
 # Fixture files live in trebelge/fixtures and are imported on migrate.
