@@ -64,7 +64,7 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 - **Bedelsiz mal**: net tutarı 0 olan ve başka kodu olmayan KDV satırına GİB kodu 351 ("KDV - İstisna Olmayan Diğer") otomatik yazılır; fatura SATIS kalır.
 - **Tutar olarak girilen KDV**: KDV satırı "Actual" ise ERPNext'in satırlara dağıttığı tutar olduğu gibi yazılır; oran, tutarın satır net tutarına bölümüdür.
 - **İndirim**: satır indirimi ve fatura altı indirim, satırda indirim (AllowanceCharge) olarak görünür; birim fiyat liste fiyatıdır.
-- **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde ve Türkçede "Yalnız …" biçiminde yer alır. ERPNext'in belgelerdeki yazıyla tutarı (In Words) da aynı biçimi kullanır.
+- **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde yer alır. Türkçede resmi biçimdedir: "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş" (rakamlar bitişik, büyük İ/I Türkçe kurala göre; dövizde "Yalnız Binikiyüzdoksaniki EUR Kırk Cent"). ERPNext'in belgelerdeki yazıyla tutarı (In Words) da "Yalnız" ile başlar.
 - **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
 - **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları).
 - **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir.
