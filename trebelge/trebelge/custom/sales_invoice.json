@@ -75,6 +75,19 @@
    "module": "Trebelge",
    "name": "Sales Invoice-gib_transport_mode",
    "options": "UBL TR TransportModeCode"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Alıcının GİB posta kutusu. Boşsa carinin varsayılanı kullanılır; belge gönderilene kadar değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice",
+   "fieldname": "efatura_alias",
+   "fieldtype": "Autocomplete",
+   "insert_after": "is_efatura_user",
+   "label": "e-Fatura Posta Kutusu",
+   "module": "Trebelge",
+   "name": "Sales Invoice-efatura_alias",
+   "print_hide": 1
   }
  ],
  "custom_perms": [],

@@ -50,11 +50,16 @@ def _write(directory: str, root: str = "<UserList>", zipped: bool = False) -> st
     return archive
 
 
+LIVE = "2020-01-01T00:00:00"
 EXPECTED = {
-    "4440000001": {"is_efatura_user": True, "is_eirsaliye_user": True},
-    "4440000002": {"is_efatura_user": False, "is_eirsaliye_user": False},
-    "4440000003": {"is_efatura_user": True, "is_eirsaliye_user": False},
-    "4440000004": {"is_efatura_user": False, "is_eirsaliye_user": True},
+    "4440000001": {
+        "is_efatura_user": True,
+        "is_eirsaliye_user": True,
+        "aliases": [("e-Fatura", "urn:mail:pk@x", LIVE), ("e-İrsaliye", "urn:mail:pk@x", LIVE)],
+    },
+    "4440000002": {"is_efatura_user": False, "is_eirsaliye_user": False, "aliases": []},
+    "4440000003": {"is_efatura_user": True, "is_eirsaliye_user": False, "aliases": [("e-Fatura", "urn:mail:pk@x", LIVE)]},
+    "4440000004": {"is_efatura_user": False, "is_eirsaliye_user": True, "aliases": [("e-İrsaliye", "urn:mail:pk@x", LIVE)]},
 }
 
 
