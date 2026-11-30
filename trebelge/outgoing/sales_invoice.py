@@ -147,7 +147,7 @@ def make_ubl_invoice(
             "accountingsupplierparty": _supplier_party(si),
             "accountingcustomerparty": export.gtb_party() if is_export else _customer_party(si),
             "buyercustomerparty": export.buyer_party(si) if is_export else None,
-            "note": [{"note": n} for n in _notes(si)],
+            "note": [{"note": n} for n in _notes(si, line_taxes)],
         }
     )
     if currency != COMPANY_CURRENCY:
@@ -799,11 +799,27 @@ def _return_reference(si: Document, original_invoice_id: str) -> str:
     return _insert("UBL TR BillingReference", {"invoice": document})
 
 
-def _notes(si: Document) -> list[str]:
-    notes = [amount_in_words(si)]
-    if si.remarks and si.remarks != "No Remarks":
-        notes.append(si.remarks)
-    return notes
+def _notes(si: Document, line_taxes: dict[str, list[dict]] | None = None) -> list[str]:
+    """Invoice notes (cbc:Note): the amount in words and the Remarks.
+
+    An app may supply the notes itself through the hook ``trebelge_invoice_notes``: a function
+    ``(invoice, context) -> list[str]``. ``context`` holds "amount_in_words", "remarks" (or None)
+    and "exemptions": item row -> (GİB code, reason) as written on the lines. The last app's
+    hook wins; empty notes are dropped.
+    """
+    words = amount_in_words(si)
+    remarks = si.remarks if si.remarks and si.remarks != "No Remarks" else None
+    hooks = frappe.get_hooks("trebelge_invoice_notes")
+    if not hooks:
+        return [words, remarks] if remarks else [words]
+    exemptions = {
+        name: (tax["code"], tax["reason"])
+        for name, taxes in (line_taxes or {}).items()
+        for tax in taxes
+        if tax.get("code")
+    }
+    context = {"amount_in_words": words, "remarks": remarks, "exemptions": exemptions}
+    return [note for note in frappe.get_attr(hooks[-1])(si, context) if note]
 
 
 def amount_in_words(si: Document) -> str:
