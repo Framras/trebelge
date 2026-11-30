@@ -96,7 +96,16 @@ Müşteri ve tedarikçilerdeki **eFatura kullanıcısı** ve **eIrsaliye kullan�
 1. GİB portalından indirilen listeyi `private/files/KullaniciListesiXml/` klasörüne `newUserPkList.xml` ya da `newUserPkList.zip` olarak koyun.
 2. Her gece 02:38'de liste arka planda okunur; elle başlatmak için **TR GIB eBelge Company Settings → Initiate eBelge Parties**. Dosya yoksa iş atlanır. Bitiş zamanı **Last Run** alanına yazılır.
 
-Yalnız vergi numarası dolu, aktif cariler değişir. Büyük dosyalar (1–2 GB) parça parça okunur; sunucu belleğini doldurmaz.
+Yalnız vergi numarası dolu, aktif cariler değişir.
+
+### Posta kutuları (alıcı etiketi)
+
+GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna (PK etiketi) teslim eder; bir firmanın birden çok posta kutusu olabilir (şubeler, grup şirketleri, entegratör değişimi).
+
+- Cari kartındaki **e-Belge Posta Kutuları** tablosu, GİB listesindeki **aktif** posta kutularını (kapatılma tarihi olmayanları) belge türüne göre tutar. Satırları yalnız GİB listesi yazar; elle eklenemez, silinemez.
+- **Varsayılan**: tek posta kutusu olan türde kendiliğinden işaretlenir. Birden çok varsa müşteride **Sales Manager**, tedarikçide **Purchase Manager** (ya da System Manager) seçer; her tür için bir tane. Varsayılan posta kutusu GİB'de kapatılırsa, tek kalan varsayılan olur; birden çok kalırsa yeniden seçilmesi gerekir (carinin yorumlarına not düşülür).
+- **e-Belge → GİB Listesinde Ara**: tek bir cariyi listede arar (birkaç saniye, arka planda) ve işaretleri ile posta kutularını günceller; bulunamazsa listenin tarihini söyler. Yeni cari kaydedildiğinde ya da vergi numarası değiştiğinde kendiliğinden çalışır.
+- Satış faturası ve alış iadesinde **e-Fatura Posta Kutusu**, irsaliyede **e-İrsaliye Posta Kutusu** alanı carinin varsayılanıyla dolar; yalnız carinin aktif posta kutuları seçilebilir. Belge gönderilene kadar değiştirilebilir. Birden çok posta kutusu olup hiçbiri seçili değilse belge yine onaylanır; yalnız gönderim, seçim yapılana kadar durur. Büyük dosyalar (1–2 GB) parça parça okunur; sunucu belleğini doldurmaz.
 
 ## Sık görülen mesajlar
 

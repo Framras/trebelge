@@ -1,0 +1,354 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""Receiver mailboxes (GİB posta kutusu, PK alias) of Customers and Suppliers.
+
+GİB delivers an e-Fatura or e-İrsaliye to one mailbox of the receiver, and a receiver may have
+several (branches, group companies, two integrators during a switch-over). Each party keeps its
+active mailboxes from GİB's user list in the table "e-Belge Posta Kutuları"; one per document
+type is the default. A document's own mailbox field (e-Fatura / e-İrsaliye Posta Kutusu) takes
+the default unless the user picks another of the party's mailboxes.
+
+- Only GİB's list writes the rows (nightly, or "GİB Listesinde Ara" for one party); a person may
+  change only the Varsayılan tick: Sales Manager on Customers, Purchase Manager on Suppliers, or
+  System Manager.
+- A party with exactly one active mailbox of a type has it as default automatically. When the
+  default mailbox is closed at GİB, the only one left becomes the default; with several left, a
+  manager must choose (a comment on the party says so).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from datetime import datetime
+
+import frappe
+from frappe import _
+from frappe.utils import cint, now_datetime
+
+CHILD = "TR GIB eBelge Alias"
+TABLE = "ebelge_aliases"
+FLAGS = ("is_efatura_user", "is_eirsaliye_user")
+EFATURA, EIRSALIYE = "e-Fatura", "e-İrsaliye"
+DEFAULT_ROLES = {"Customer": ("Sales Manager", "System Manager"), "Supplier": ("Purchase Manager", "System Manager")}
+# Document -> (party type, party field, document type of its mailbox, its mailbox field)
+DOCUMENTS = {
+    "Sales Invoice": ("Customer", "customer", EFATURA, "efatura_alias"),
+    "Purchase Invoice": ("Supplier", "supplier", EFATURA, "efatura_alias"),
+    "Delivery Note": ("Customer", "customer", EIRSALIYE, "eirsaliye_alias"),
+}
+
+
+# Writing the rows from GİB's list -------------------------------------------------------------
+
+
+def sync_parties(party_type: str, found: dict[str, list[tuple[str, str, str | None]]]) -> int:
+    """Rewrite the mailboxes of ``party_type`` parties: {party name: [(type, alias, created)]}.
+
+    Rows are written directly, and only for parties whose set of mailboxes or defaults changes;
+    returns how many parties changed.
+    """
+    if not found or not frappe.get_meta(party_type).has_field(TABLE):
+        return 0
+    current: dict[str, list[dict]] = {}
+    for row in frappe.get_all(
+        CHILD,
+        filters={"parenttype": party_type, "parentfield": TABLE, "parent": ["in", list(found)]},
+        fields=["parent", "document_type", "alias", "is_default", "creation_time"],
+        order_by="idx asc",
+    ):
+        current.setdefault(row.parent, []).append(row)
+    changed = 0
+    for party, aliases in found.items():
+        rows, notes = merge(current.get(party, []), aliases)
+        if _key(rows) != _key(current.get(party, [])):
+            _write(party_type, party, rows)
+            changed += 1
+        for note in notes:
+            _comment(party_type, party, note)
+    return changed
+
+
+def merge(existing: list[dict], aliases: list[tuple[str, str, str | None]]) -> tuple[list[dict], list[str]]:
+    """New rows from GİB's active mailboxes, keeping the defaults that still exist.
+
+    Returns (rows, notes): notes explain a default that moved or must be chosen.
+    """
+    defaults = {(row["document_type"], row["alias"]) for row in existing if cint(row["is_default"])}
+    rows = [
+        {"document_type": kind, "alias": alias, "creation_time": created, "is_default": int((kind, alias) in defaults)}
+        for kind, alias, created in sorted(set(aliases), key=lambda a: (a[0], a[2] or "", a[1]))
+    ]
+    notes = []
+    for kind in (EFATURA, EIRSALIYE):
+        of_kind = [row for row in rows if row["document_type"] == kind]
+        if not of_kind or any(row["is_default"] for row in of_kind):
+            continue
+        had_default = any(k == kind for k, _alias in defaults)
+        if len(of_kind) == 1:
+            of_kind[0]["is_default"] = 1
+            if had_default:
+                notes.append(
+                    _("{0} varsayılan posta kutusu GİB'de kapatıldı; kalan tek posta kutusu {1} varsayılan oldu.").format(
+                        kind, of_kind[0]["alias"]
+                    )
+                )
+        elif had_default:
+            notes.append(
+                _("{0} varsayılan posta kutusu GİB'de kapatıldı; {1} posta kutusundan biri varsayılan seçilmeli.").format(
+                    kind, len(of_kind)
+                )
+            )
+    return rows, notes
+
+
+def _key(rows) -> list[tuple]:
+    return sorted((r.get("document_type"), r.get("alias"), cint(r.get("is_default"))) for r in rows)
+
+
+def _write(party_type: str, party: str, rows: list[dict]) -> None:
+    frappe.db.delete(CHILD, {"parenttype": party_type, "parent": party, "parentfield": TABLE})
+    for idx, row in enumerate(rows, start=1):
+        frappe.get_doc(
+            {
+                "doctype": CHILD,
+                "parenttype": party_type,
+                "parent": party,
+                "parentfield": TABLE,
+                "idx": idx,
+                **row,
+            }
+        ).db_insert()
+    # A form opened before this change must not save its stale rows back: touching the party
+    # makes Frappe ask to reload it.
+    frappe.db.set_value(party_type, party, "modified", now_datetime(), update_modified=False)
+
+
+def _comment(party_type: str, party: str, text: str) -> None:
+    frappe.get_doc(
+        {
+            "doctype": "Comment",
+            "comment_type": "Comment",
+            "reference_doctype": party_type,
+            "reference_name": party,
+            "content": text,
+        }
+    ).insert(ignore_permissions=True)
+
+
+# Guard on Customer / Supplier ---------------------------------------------------------------
+
+
+def guard_aliases(doc, method=None) -> None:
+    """validate: the rows come from GİB; only Varsayılan may change, by the managers."""
+    if not doc.meta.has_field(TABLE):
+        return
+    rows = doc.get(TABLE) or []
+    before = doc.get_doc_before_save()
+    old = before.get(TABLE) if before else []
+    if sorted((r.document_type, r.alias) for r in rows) != sorted((r.document_type, r.alias) for r in old):
+        frappe.throw(
+            _("Posta kutuları GİB kullanıcı listesinden gelir ve elle değiştirilemez; formu yenileyin."),
+            title=_("e-Belge Posta Kutuları"),
+        )
+    if _key(rows) != _key(old):
+        roles = DEFAULT_ROLES.get(doc.doctype, ("System Manager",))
+        if not set(roles) & set(frappe.get_roles()):
+            frappe.throw(
+                _("Varsayılan posta kutusunu yalnız {0} değiştirebilir.").format(" / ".join(_(r) for r in roles)),
+                frappe.PermissionError,
+            )
+    for kind in (EFATURA, EIRSALIYE):
+        if sum(cint(r.is_default) for r in rows if r.document_type == kind) > 1:
+            frappe.throw(_("{0} için yalnız bir varsayılan posta kutusu seçilebilir.").format(kind))
+
+
+# A document's receiver mailbox -----------------------------------------------------------------
+
+
+def party_aliases(party_type: str, party: str, document_type: str) -> list[dict]:
+    if not party:
+        return []
+    return frappe.get_all(
+        CHILD,
+        filters={"parenttype": party_type, "parent": party, "parentfield": TABLE, "document_type": document_type},
+        fields=["alias", "is_default"],
+        order_by="is_default desc, idx asc",
+    )
+
+
+@frappe.whitelist()
+def get_party_aliases(doctype: str, party: str) -> list[str]:
+    """The mailboxes offered on a document of ``doctype`` for ``party`` (default first)."""
+    if doctype not in DOCUMENTS:
+        return []
+    party_type, _field, document_type, _alias_field = DOCUMENTS[doctype]
+    frappe.has_permission(party_type, "read", doc=party, throw=True)
+    return [row.alias for row in party_aliases(party_type, party, document_type)]
+
+
+def receiver_alias(doc, chosen: str | None = None) -> str | None:
+    """The mailbox to send ``doc`` to: the one chosen on it, else the party's default.
+
+    None when the party has no mailbox on record. Refuses a mailbox the party no longer has, and
+    a party with several mailboxes and none chosen.
+    """
+    party_type, party_field, document_type, alias_field = DOCUMENTS[doc.doctype]
+    chosen = chosen if chosen is not None else doc.get(alias_field)
+    aliases = party_aliases(party_type, doc.get(party_field), document_type)
+    if chosen:
+        if aliases and chosen not in {row.alias for row in aliases}:
+            frappe.throw(
+                _("{0} posta kutusu {1} için GİB'de aktif değil; carinin posta kutularından birini seçin.").format(
+                    chosen, doc.get(party_field)
+                ),
+                title=_("Posta Kutusu"),
+            )
+        return chosen
+    default = next((row.alias for row in aliases if cint(row.is_default)), None)
+    if default or not aliases:
+        return default
+    frappe.throw(
+        _("{0} carisinin birden çok {1} posta kutusu var; {2} belgesinde posta kutusunu seçin.").format(
+            doc.get(party_field), document_type, doc.name
+        ),
+        title=_("Posta Kutusu"),
+    )
+
+
+def fill_receiver_alias(doc, method=None) -> None:
+    """validate on Sales Invoice, Purchase Invoice (returns) and Delivery Note: take the default
+    when no mailbox is chosen; refuse one the party does not have. Submit is never blocked for a
+    missing choice: that is asked only when the document is sent."""
+    if doc.doctype not in DOCUMENTS or (doc.doctype == "Purchase Invoice" and not doc.get("is_return")):
+        return
+    _party_type, _party_field, _document_type, alias_field = DOCUMENTS[doc.doctype]
+    if not doc.meta.has_field(alias_field):
+        return
+    if doc.get(alias_field):
+        receiver_alias(doc)  # refuses a mailbox the party does not have
+        return
+    party_type, party_field, document_type, _field = DOCUMENTS[doc.doctype]
+    aliases = party_aliases(party_type, doc.get(party_field), document_type)
+    doc.set(alias_field, next((row.alias for row in aliases if cint(row.is_default)), None))
+
+
+# One party from GİB's list ---------------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["POST"])
+def lookup_party(doctype: str, name: str) -> str:
+    """"GİB Listesinde Ara": refresh one party's flags and mailboxes from the list, in the background."""
+    if doctype not in DEFAULT_ROLES:
+        frappe.throw(_("Desteklenmeyen belge türü."))
+    frappe.has_permission(doctype, "write", doc=name, throw=True)
+    from trebelge.api import user_list_path
+
+    if not user_list_path():
+        frappe.throw(_("GİB kullanıcı listesi dosyası yok."), title=_("GİB Listesi"))
+    enqueue_lookup(doctype, name, frappe.session.user)
+    return _("GİB listesinde aranıyor; bitince form yenilenir.")
+
+
+def enqueue_lookup(doctype: str, name: str, user: str | None = None) -> None:
+    frappe.enqueue(
+        "trebelge.aliases.refresh_party",
+        queue="long",
+        doctype=doctype,
+        name=name,
+        user=user,
+        job_id=f"trebelge_lookup::{doctype}::{name}",
+        deduplicate=True,
+        enqueue_after_commit=True,
+    )
+
+
+def lookup_on_tax_id(doc, method=None) -> None:
+    """after_insert / on_update of Customer and Supplier: look a new party or a new VKN up."""
+    from trebelge.api import user_list_path
+
+    if (doc.get("tax_id") or "").strip() and (method == "after_insert" or doc.has_value_changed("tax_id")):
+        if user_list_path():
+            enqueue_lookup(doc.doctype, doc.name)
+
+
+def refresh_party(doctype: str, name: str, user: str | None = None) -> dict:
+    """Worker: one party's flags and mailboxes from the list; tells ``user`` the result."""
+    from trebelge.api import user_list_path
+
+    tax_id = (frappe.db.get_value(doctype, name, "tax_id") or "").strip()
+    path = user_list_path()
+    found = find_user(tax_id, path) if tax_id and path else None
+    data = found or {"is_efatura_user": False, "is_eirsaliye_user": False, "aliases": []}
+    flags = {flag: int(bool(data.get(flag))) for flag in FLAGS}
+    frappe.db.set_value(doctype, name, flags)
+    sync_parties(doctype, {name: data["aliases"]})
+    if found:
+        counts = {kind: sum(1 for a in data["aliases"] if a[0] == kind) for kind in (EFATURA, EIRSALIYE)}
+        message = _("{0} aktif e-Fatura, {1} e-İrsaliye posta kutusu bulundu.").format(
+            counts[EFATURA], counts[EIRSALIYE]
+        )
+    else:
+        dated = frappe.utils.formatdate(datetime.fromtimestamp(os.path.getmtime(path)).date()) if path else "-"
+        message = _("{0} GİB listesinde ({1} tarihli) bulunamadı.").format(tax_id or name, dated)
+    if user:
+        frappe.publish_realtime(
+            "trebelge_party_lookup", {"doctype": doctype, "name": name, "message": message}, user=user
+        )
+    return {"found": bool(found), "message": message}
+
+
+CHUNK = 64 * 1024 * 1024
+
+
+def find_user(tax_id: str, path: str) -> dict | None:
+    """One user's entry from the list, found by a byte search instead of parsing the whole file
+    (seconds instead of minutes); a zipped list is read through the stream parser."""
+    import zipfile
+
+    from trebelge.api import get_ebelge_users
+
+    if not re.fullmatch(r"\d{10,11}", tax_id):
+        return None
+    if zipfile.is_zipfile(path):
+        return get_ebelge_users({tax_id}, path).get(tax_id)
+    fragment = _user_fragment(path, f"<Identifier>{tax_id}</Identifier>".encode())
+    if not fragment:
+        return None
+    from xml.etree.ElementTree import XMLParser
+
+    from trebelge.EbelgeUsers import EbelgeUsers
+
+    parser = XMLParser(target=EbelgeUsers(wanted={tax_id}))
+    parser.feed(fragment)
+    return parser.close().get(tax_id)
+
+
+def _user_fragment(path: str, needle: bytes) -> bytes | None:
+    """The <User>...</User> element containing ``needle``."""
+    with open(path, "rb") as source:
+        offset, tail = 0, b""
+        while chunk := source.read(CHUNK):
+            buffer = tail + chunk
+            at = buffer.find(needle)
+            if at != -1:
+                position = offset - len(tail) + at
+                break
+            tail = buffer[-len(needle) :]
+            offset += len(chunk)
+        else:
+            return None
+        start = max(0, position - 1024 * 1024)
+        source.seek(start)
+        before = source.read(position - start)
+        begin = before.rfind(b"<User>")
+        if begin == -1:
+            return None
+        rest, after = b"", b""
+        while (end := rest.find(b"</User>")) == -1:
+            after = source.read(1024 * 1024)
+            if not after:
+                return None
+            rest += after
+        return before[begin:] + rest[: end + len(b"</User>")]

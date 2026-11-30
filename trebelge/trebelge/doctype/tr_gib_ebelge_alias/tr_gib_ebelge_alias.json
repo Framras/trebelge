@@ -1,0 +1,57 @@
+{
+  "actions": [],
+  "creation": "2026-12-01 10:00:00.000000",
+  "description": "Active GİB mailboxes (posta kutusu) of a Customer or Supplier, read from GİB's user list.",
+  "doctype": "DocType",
+  "editable_grid": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "document_type",
+    "alias",
+    "is_default",
+    "creation_time"
+  ],
+  "fields": [
+    {
+      "fieldname": "document_type",
+      "fieldtype": "Select",
+      "in_list_view": 1,
+      "label": "Belge Türü",
+      "options": "e-Fatura\ne-İrsaliye",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "alias",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Posta Kutusu",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "default": "0",
+      "fieldname": "is_default",
+      "fieldtype": "Check",
+      "in_list_view": 1,
+      "label": "Varsayılan"
+    },
+    {
+      "fieldname": "creation_time",
+      "fieldtype": "Datetime",
+      "in_list_view": 1,
+      "label": "Başlangıç",
+      "read_only": 1
+    }
+  ],
+  "istable": 1,
+  "links": [],
+  "modified": "2026-12-01 10:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "Trebelge",
+  "name": "TR GIB eBelge Alias",
+  "owner": "Administrator",
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}
