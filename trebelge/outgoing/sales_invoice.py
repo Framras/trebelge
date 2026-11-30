@@ -113,12 +113,15 @@ def make_ubl_invoice(
     profile_id: str,
     original_invoice_id: str | None = None,
     despatch_references: list[tuple[str, object]] | None = None,
+    ettn: str | None = None,
 ) -> str:
     """Create the UBL TR Invoice for a submitted Sales Invoice and return its name (UUID).
 
     ``original_invoice_id``: GİB number of the invoice a return is against; required for returns.
     ``despatch_references``: (number, date) of the e-İrsaliye the goods went with; the caller
     knows them (they are assigned by the integrator).
+    ``ettn``: the UUID to use, when an invoice the integrator already holds is sent again (it
+    must keep its number and ETTN); a new one otherwise.
     """
     si: Document = frappe.get_doc("Sales Invoice", sales_invoice)
     exemptions = _exemptions(si)
@@ -133,7 +136,7 @@ def make_ubl_invoice(
     invoice = frappe.get_doc(
         {
             "doctype": "UBL TR Invoice",
-            "uuid": str(uuid.uuid4()).upper(),
+            "uuid": ettn or str(uuid.uuid4()).upper(),
             "ublversionid": UBL_VERSION,
             "customizationid": CUSTOMIZATION_ID,
             "profileid": profile_id,
@@ -161,6 +164,7 @@ def make_ubl_invoice(
         )
     if si.po_no and si.po_date:
         invoice.orderreference = _insert("UBL TR OrderReference", {"id": si.po_no, "issuedate": si.po_date})
+    add_sending_type(invoice, si, profile_id)
     if si.due_date:
         invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
     if si.is_return:
@@ -820,6 +824,45 @@ def _notes(si: Document, line_taxes: dict[str, list[dict]] | None = None) -> lis
     }
     context = {"amount_in_words": words, "remarks": remarks, "exemptions": exemptions}
     return [note for note in frappe.get_attr(hooks[-1])(si, context) if note]
+
+
+EARCHIVE_PROFILE = "EARSIVFATURA"
+ELECTRONIC, PAPER = "ELEKTRONIK", "KAGIT"
+
+
+def buyer_contact(doc: Document) -> tuple[str | None, str | None]:
+    """(e-mail, mobile) of the invoice's buyer: the invoice's contact, else the party's own."""
+    if doc.doctype == "Purchase Invoice":
+        party_type, party = "Supplier", doc.supplier
+    else:
+        party_type, party = "Customer", doc.customer
+    email = doc.get("contact_email")
+    mobile = doc.get("contact_mobile")
+    if not (email and mobile) and party:
+        own_email, own_mobile = frappe.db.get_value(party_type, party, ["email_id", "mobile_no"]) or (None, None)
+        email, mobile = email or own_email, mobile or own_mobile
+    return (email or "").strip() or None, (mobile or "").strip() or None
+
+
+def sending_type(doc: Document) -> str:
+    """e-Arşiv gönderim şekli: electronic when the buyer has an e-mail or mobile number, else paper."""
+    return ELECTRONIC if any(buyer_contact(doc)) else PAPER
+
+
+def add_sending_type(invoice: Document, doc: Document, profile_id: str) -> None:
+    """e-Arşiv: the gönderim şekli as an AdditionalDocumentReference (SendingType)."""
+    if profile_id != EARCHIVE_PROFILE:
+        return
+    reference = _insert(
+        "UBL TR DocumentReference",
+        {
+            "id": invoice.uuid,
+            "issuedate": str(doc.posting_date),
+            "documenttypecode": "SendingType",
+            "documenttype": sending_type(doc),
+        },
+    )
+    invoice.append("additionaldocumentreference", {"documentreference": reference})
 
 
 def amount_in_words(si: Document) -> str:
