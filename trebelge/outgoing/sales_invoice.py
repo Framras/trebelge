@@ -830,8 +830,41 @@ def amount_in_words(si: Document) -> str:
     from frappe.translate import print_language
     from frappe.utils import money_in_words
 
-    with print_language(company_language(si.company)):
-        return money_in_words(abs(flt(si.rounded_total or si.grand_total, PRECISION)), si.currency)
+    amount = abs(flt(si.rounded_total or si.grand_total, PRECISION))
+    language = company_language(si.company)
+    if language == "tr":
+        return turkish_amount_in_words(amount, si.currency)
+    with print_language(language):
+        return money_in_words(amount, si.currency)
+
+
+def turkish_amount_in_words(amount: float, currency: str) -> str:
+    """Money in words as Turkish documents write it: "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş".
+
+    The number is one word (no spaces between its parts), the currency follows the whole part
+    and its fraction the fractional part, and "İ" / "I" are capitalised the Turkish way.
+    """
+    from num2words import num2words
+
+    whole, fraction = divmod(round(abs(flt(amount, PRECISION)) * 100), 100)
+    unit, fraction_unit = ("TL", "Kuruş") if currency == "TRY" else (
+        currency,
+        frappe.get_cached_value("Currency", currency, "fraction") or "",
+    )
+    parts = ["Yalnız"]
+    if whole or not fraction:
+        parts += [_turkish_capitalize(num2words(int(whole), lang="tr")), unit]
+    if fraction:
+        parts += [_turkish_capitalize(num2words(int(fraction), lang="tr")), fraction_unit]
+    return " ".join(part for part in parts if part)
+
+
+def _turkish_capitalize(word: str) -> str:
+    """Capitalise the first letter the Turkish way: i -> İ, ı -> I."""
+    if not word:
+        return word
+    first = {"i": "İ", "ı": "I"}.get(word[0], word[0].upper())
+    return first + word[1:]
 
 
 def company_language(company: str) -> str:

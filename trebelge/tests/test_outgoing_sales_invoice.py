@@ -382,15 +382,8 @@ class TestAmountInWords(SalesInvoiceCase):
         frappe.db.set_single_value("System Settings", "language", "en")  # must not matter
         si = self._invoice(language="en")
         invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
-        from frappe.translate import print_language
-        from frappe.utils import money_in_words
-
-        # 3 x 90 + 2 x 50.25 = 370.50 net, + 20 % KDV = 444.60; the wording ("Sadece" or "Yalnız")
-        # follows the site's Translation records, the language follows the company.
-        with print_language("tr"):
-            expected = money_in_words(444.60, "TRY")
-        self.assertEqual(invoice.note[0].note, expected)
-        self.assertIn("Dörtyüzkırkdört", expected)
+        # 3 x 90 + 2 x 50.25 = 370.50 net, + 20 % KDV = 444.60, in Turkish (the company's language).
+        self.assertEqual(invoice.note[0].note, "Yalnız Dörtyüzkırkdört TL Altmış Kuruş")
 
     def test_company_language_follows_country(self):
         from trebelge.outgoing.sales_invoice import company_language
