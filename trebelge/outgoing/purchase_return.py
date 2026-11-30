@@ -46,6 +46,7 @@ from trebelge.outgoing.sales_invoice import (
     _tax_total,
     _unit_code,
     _withholdings,
+    add_sending_type,
 )
 
 RETURN = "IADE"
@@ -77,7 +78,9 @@ def original_invoice(pi: Document) -> tuple[str, object]:
     return number, bill_date
 
 
-def make_ubl_purchase_return(purchase_invoice: str, invoice_id: str, profile_id: str) -> str:
+def make_ubl_purchase_return(
+    purchase_invoice: str, invoice_id: str, profile_id: str, ettn: str | None = None
+) -> str:
     """Create the UBL TR Invoice for a submitted Purchase Invoice return and return its UUID."""
     pi: Document = frappe.get_doc("Purchase Invoice", purchase_invoice)
     exemptions = _exemptions(pi)
@@ -92,7 +95,7 @@ def make_ubl_purchase_return(purchase_invoice: str, invoice_id: str, profile_id:
     invoice = frappe.get_doc(
         {
             "doctype": "UBL TR Invoice",
-            "uuid": str(uuid.uuid4()).upper(),
+            "uuid": ettn or str(uuid.uuid4()).upper(),
             "ublversionid": UBL_VERSION,
             "customizationid": CUSTOMIZATION_ID,
             "profileid": profile_id,
@@ -108,6 +111,7 @@ def make_ubl_purchase_return(purchase_invoice: str, invoice_id: str, profile_id:
             "note": [{"note": n} for n in _notes(pi, line_taxes)],
         }
     )
+    add_sending_type(invoice, pi, profile_id)
     if currency != COMPANY_CURRENCY:
         invoice.update(
             {
