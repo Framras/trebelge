@@ -105,7 +105,7 @@ def make_ubl_purchase_return(purchase_invoice: str, invoice_id: str, profile_id:
             "linecountnumeric": len(pi.items),
             "accountingsupplierparty": _supplier_party(pi),
             "accountingcustomerparty": _supplier_as_customer(pi),
-            "note": [{"note": n} for n in _notes(pi)],
+            "note": [{"note": n} for n in _notes(pi, line_taxes)],
         }
     )
     if currency != COMPANY_CURRENCY:
