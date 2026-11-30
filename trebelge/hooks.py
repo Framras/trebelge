@@ -135,6 +135,14 @@ after_migrate = _CODE_LIST_SYNC
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js"],
     "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js"],
+    "Customer": "public/js/party.js",
+    "Supplier": "public/js/party.js",
+}
+
+# e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
+doc_events = {
+    "Customer": {"validate": "trebelge.party.guard_ebelge_flags"},
+    "Supplier": {"validate": "trebelge.party.guard_ebelge_flags"},
 }
 
 # Fixture files live in trebelge/fixtures and are imported on migrate.
