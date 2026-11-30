@@ -35,7 +35,7 @@
    "insert_after": "column_break_21",
    "is_system_generated": 0,
    "is_virtual": 0,
-   "label": "eFatura kullan\u0131c\u0131s\u0131",
+   "label": "eFatura kullanıcısı",
    "length": 0,
    "link_filters": null,
    "mandatory_depends_on": null,
@@ -99,7 +99,7 @@
    "insert_after": "is_efatura_user",
    "is_system_generated": 0,
    "is_virtual": 0,
-   "label": "eIrsaliye kullan\u0131c\u0131s\u0131",
+   "label": "eIrsaliye kullanıcısı",
    "length": 0,
    "link_filters": null,
    "mandatory_depends_on": null,
@@ -127,6 +127,18 @@
    "translatable": 0,
    "unique": 0,
    "width": null
+  },
+  {
+   "description": "GİB kullanıcı listesindeki aktif posta kutuları. Satırları GİB listesi günceller; yalnız Varsayılan değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Customer",
+   "fieldname": "ebelge_aliases",
+   "fieldtype": "Table",
+   "insert_after": "is_eirsaliye_user",
+   "label": "e-Belge Posta Kutuları",
+   "module": "Trebelge",
+   "name": "Customer-ebelge_aliases",
+   "options": "TR GIB eBelge Alias"
   }
  ],
  "custom_perms": [],
