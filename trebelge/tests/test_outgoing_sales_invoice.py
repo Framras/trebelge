@@ -947,3 +947,44 @@ class TestDiibExportRegistered(ExportCase):
         frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", None)
         with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):
             make_ubl_invoice(self._diib_invoice().name, INVOICE_ID, "TICARIFATURA")
+
+
+class TestEArchiveSendingType(SalesInvoiceCase):
+    """e-Arşiv carries its gönderim şekli as AdditionalDocumentReference SendingType."""
+
+    NS = {
+        "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+        "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+    }
+
+    def _sending_type(self, si, profile="EARSIVFATURA"):
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        xml = invoice_xml(make_ubl_invoice(si.name, INVOICE_ID, profile))
+        if profile == "EARSIVFATURA":
+            errors, _expected = validate_unsigned(xml, profile)
+            self.assertEqual(errors, [], xml.decode())
+        root = etree.fromstring(xml)
+        return [
+            ref.findtext("cbc:DocumentType", namespaces=self.NS)
+            for ref in root.findall("cac:AdditionalDocumentReference", self.NS)
+            if ref.findtext("cbc:DocumentTypeCode", namespaces=self.NS) == "SendingType"
+        ]
+
+    def test_paper_without_contact_details(self):
+        self.assertEqual(self._sending_type(self._invoice()), ["KAGIT"])
+
+    def test_electronic_with_customer_email_or_mobile(self):
+        frappe.db.set_value("Customer", self.customer.name, "email_id", "alici@example.com")
+        self.assertEqual(self._sending_type(self._invoice()), ["ELEKTRONIK"])
+        frappe.db.set_value("Customer", self.customer.name, {"email_id": None, "mobile_no": "5321234567"})
+        self.assertEqual(self._sending_type(self._invoice()), ["ELEKTRONIK"])
+
+    def test_only_on_e_archive(self):
+        self.assertEqual(self._sending_type(self._invoice(), "TICARIFATURA"), [])
+
+    def test_resend_keeps_the_ettn(self):
+        si = self._invoice()
+        first = make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+        frappe.delete_doc("UBL TR Invoice", first, force=True, ignore_permissions=True)
+        self.assertEqual(make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA", ettn=first), first)
