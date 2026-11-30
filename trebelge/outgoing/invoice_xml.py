@@ -81,6 +81,13 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
 
     if xslt:
         _embedded_xslt(root, inv, xslt)
+    for row in inv.additionaldocumentreference:
+        reference = frappe.get_doc("UBL TR DocumentReference", row.documentreference)
+        element = _cac(root, "AdditionalDocumentReference")
+        _cbc(element, "ID", reference.id)
+        _cbc(element, "IssueDate", _date(reference.issuedate))
+        _cbc(element, "DocumentTypeCode", reference.documenttypecode)
+        _cbc(element, "DocumentType", reference.documenttype)
 
     supplier = frappe.get_doc("UBL TR Party", inv.accountingsupplierparty)
     _signature(root, supplier)
