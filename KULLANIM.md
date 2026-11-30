@@ -66,6 +66,7 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 - **İndirim**: satır indirimi ve fatura altı indirim, satırda indirim (AllowanceCharge) olarak görünür; birim fiyat liste fiyatıdır.
 - **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde ve Türkçede "Yalnız …" biçiminde yer alır. ERPNext'in belgelerdeki yazıyla tutarı (In Words) da aynı biçimi kullanır.
 - **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
+- **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları).
 - **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir.
 
 ### e-İrsaliye

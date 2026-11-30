@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import flt, nowdate
@@ -8,7 +10,7 @@ from lxml import etree
 
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
-from trebelge.outgoing.sales_invoice import make_ubl_invoice
+from trebelge.outgoing.sales_invoice import amount_in_words, make_ubl_invoice
 
 YEAR = nowdate()[:4]
 INVOICE_ID = f"ABC{YEAR}000000001"
@@ -160,6 +162,12 @@ class SalesInvoiceCase(IntegrationTestCase):
 
 
 
+def _notes_hook(invoice, context):
+    """Test hook for ``trebelge_invoice_notes``: records its context, returns its own notes."""
+    _notes_hook.context = context
+    return [context["amount_in_words"], "", f"Fatura {invoice.name}", context["remarks"]]
+
+
 class TestSalesInvoiceMapping(SalesInvoiceCase):
     def test_try_invoice_with_line_and_document_discount(self):
         si = self._invoice(additional_discount_percentage=5, apply_discount_on="Net Total")
@@ -280,6 +288,31 @@ class TestInvoiceXml(SalesInvoiceCase):
         si = self._invoice(additional_discount_percentage=5, apply_discount_on="Net Total")
         xml = self._validated(si, INVOICE_ID, "TICARIFATURA")
         self.assertIn(b'<cbc:ID schemeID="VKN_TCKN">1234567890</cbc:ID>', xml)
+
+    def test_notes_default_to_amount_in_words_and_remarks(self):
+        si = self._invoice(remarks="Sipariş 42")
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        notes = [row.note for row in invoice.note]
+        self.assertEqual(len(notes), 2)
+        self.assertEqual(notes[0], amount_in_words(si))
+        self.assertEqual(notes[1], "Sipariş 42")
+
+    def test_notes_hook_supplies_the_notes(self):
+        si = self._invoice(remarks="Sipariş 42")
+        original = frappe.get_hooks
+
+        def get_hooks(hook=None, *args, **kwargs):
+            if hook == "trebelge_invoice_notes":
+                return ["trebelge.tests.test_outgoing_sales_invoice._notes_hook"]
+            return original(hook, *args, **kwargs)
+
+        with patch.object(frappe, "get_hooks", side_effect=get_hooks):
+            invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        notes = [row.note for row in invoice.note]
+        context = _notes_hook.context
+        self.assertEqual(notes, [context["amount_in_words"], f"Fatura {si.name}", "Sipariş 42"])
+        self.assertEqual(context["remarks"], "Sipariş 42")
+        self.assertIsInstance(context["exemptions"], dict)
 
     def test_foreign_currency_xml_is_valid(self):
         receivable = _leaf_account(self.company, "Asset", "Receivable", "_Test eBelge Alıcılar EUR", "EUR")
