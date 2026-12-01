@@ -92,7 +92,9 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 ## Görsel şablonlar
 
-`trebelge/gib/xslt/` GİB'in standart görsel şablonlarını içerir: `fatura.xslt` ve `irsaliye.xslt`. Şirket kendi şablonunu yüklemediğinde entegratör uygulaması bunları kullanabilir (`gib_default_xslt`). Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
+Her serinin şablonu **TR GIB eBelge Company Settings → Seriler** tablosunda seçilir; boş bırakılırsa GİB'in standart şablonu kullanılır (`trebelge/gib/xslt/fatura.xslt`, `irsaliye.xslt`). Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
+
+Görünüm (PDF Önizle, gelen belgenin görünümü) şu sırayla üretilir: belgenin şablonu; şablon yoksa ya da hata verirse GİB'in standart şablonu (belgede not düşülür); GİB şablonu olmayan irsaliye yanıtında özet tablo. Şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır.
 
 ## Gelen belgeler
 
