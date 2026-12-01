@@ -104,6 +104,8 @@ trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR k
 
 Tüm ERPNext belgeleri taslak olarak oluşur; kontrol edip onaylayan kullanıcıdır.
 
+Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır.
+
 ## e-Belge kullanıcıları (GİB listesi dosyası)
 
 Müşteri ve tedarikçilerdeki **eFatura kullanıcısı** ve **eIrsaliye kullanıcısı** işaretleri GİB kullanıcı listesinden güncellenir:
