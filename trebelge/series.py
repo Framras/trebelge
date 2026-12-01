@@ -213,7 +213,8 @@ def preview_pdf(doctype: str, name: str) -> None:
 
     html = render_html(doc)
     frappe.local.response.filename = f"{name} - e-Belge önizleme.pdf"
-    frappe.local.response.filecontent = get_pdf(html)
+    # GİB's templates are wider than A4 portrait: shrink to the page instead of cutting the right side.
+    frappe.local.response.filecontent = get_pdf(html, options={"page-size": "A4"}, smart_shrinking=True)
     frappe.local.response.type = "pdf"
 
 
