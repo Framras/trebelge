@@ -98,6 +98,8 @@ Müşteri ve tedarikçilerdeki **eFatura kullanıcısı** ve **eIrsaliye kullan�
 
 Yalnız vergi numarası dolu, aktif cariler değişir.
 
+**TR GIB eBelge Company Settings → GİB Listesinde Firmamız**: şirketin kendi kaydını listede arar ve gösterir: GİB'deki unvan, tür, hesap türü, ilk kayıt tarihi ve açılış/kapanış tarihleriyle tüm posta kutuları (kapanmış olanlar dahil). Entegratör değişiminde hangi posta kutusunun hangi entegratörde olduğunu görmek için kullanılır. GİB listesi yalnız posta kutularını (PK) içerir; gönderici birim (GB) etiketleri listede yoktur.
+
 ### Posta kutuları (alıcı etiketi)
 
 GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna (PK etiketi) teslim eder; bir firmanın birden çok posta kutusu olabilir (şubeler, grup şirketleri, entegratör değişimi).
