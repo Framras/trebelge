@@ -135,7 +135,8 @@ after_migrate = _CODE_LIST_SYNC
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
     "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
-    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js"],
+    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js"],
+    "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
     "Supplier": "public/js/party.js",
 }
@@ -159,7 +160,11 @@ doc_events = {
         "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
     },
     "Purchase Invoice": {
-        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "validate": [
+            "trebelge.aliases.fill_receiver_alias",
+            "trebelge.series.fill_series",
+            "trebelge.incoming_purchase.warn_ebelge_differences",
+        ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
     },

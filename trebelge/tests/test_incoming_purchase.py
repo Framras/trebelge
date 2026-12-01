@@ -3,6 +3,8 @@
 
 import uuid as uuidlib
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import flt
 
@@ -135,6 +137,39 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
 
         self.assertEqual(getdate(pi.due_date), getdate(stated))
+
+    def test_rows_show_the_senders_item_and_only_exact_codes_match(self):
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+
+        matched, unmatched = pi.items[0], pi.items[1]
+        self.assertEqual(matched.item_code, "_Test eBelge Kalem 1")  # exact supplier part number
+        self.assertFalse(unmatched.item_code)  # no exact code: left to the user
+        for row in pi.items:
+            self.assertTrue(row.ebelge_item)
+            self.assertEqual((flt(row.ebelge_rate), flt(row.ebelge_qty)), (flt(row.rate), flt(row.qty)))
+        self.assertIn("_Test eBelge Kalem 1", matched.ebelge_item)
+
+    def test_buyer_code_matches_an_item_code_exactly(self):
+        lines = [frappe._dict(name="L1", item="I1")]
+        with patch.object(frappe.db, "get_value") as get_value, patch.object(frappe, "get_all") as get_all:
+            get_value.side_effect = lambda doctype, name, field=None, **kw: (
+                {"sellersitemid": None, "buyersitemid": "B1"} if doctype == "UBL TR Item" else "_Test eBelge Kalem 1"
+            )
+            get_all.side_effect = lambda doctype, **kw: ["_Test eBelge Kalem 1"] if doctype == "Item" else []
+            from trebelge.incoming_purchase import _items_by_part_no
+
+            self.assertEqual(_items_by_part_no(self.supplier, lines), {"L1": "_Test eBelge Kalem 1"})
+
+    def test_changed_price_is_pointed_out_not_refused(self):
+        from trebelge.incoming_purchase import warn_ebelge_differences
+
+        doc = frappe._dict(items=[frappe._dict(idx=1, ebelge_item="X — Y", ebelge_rate=10, ebelge_qty=2, rate=12, qty=2)])
+        with patch.object(frappe, "msgprint") as msgprint:
+            warn_ebelge_differences(doc)
+        self.assertIn("Satır 1", msgprint.call_args.args[0])
 
     def test_withholding_invoice(self):
         withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge Sorumlu Sıfatıyla KDV")
