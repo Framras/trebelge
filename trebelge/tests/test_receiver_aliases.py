@@ -190,3 +190,59 @@ class TestPartyMailboxes(IntegrationTestCase):
         si.efatura_alias = "urn:mail:old@x"
         with self.assertRaises(frappe.ValidationError):
             aliases.fill_receiver_alias(si)
+
+
+class TestCompanyDetails(UnitTestCase):
+    LIST = (
+        b'<?xml version="1.0" encoding="UTF-8"?><UserList>'
+        b"<User><Identifier>1111111111</Identifier><Title>Baska</Title></User>"
+        b"<User><Identifier>7777777777</Identifier><Title>Bizim Firma</Title><Type>OZEL</Type>"
+        b"<FirstCreationTime>2020-01-02T13:52:21</FirstCreationTime><AccountType>OZELENTEGRASYON</AccountType>"
+        b'<Documents><Document type="Invoice">'
+        b"<Alias><Name>urn:mail:yeni@x</Name><CreationTime>2024-01-01T00:00:00</CreationTime></Alias>"
+        b"<Alias><Name>urn:mail:eski@y</Name><CreationTime>2020-01-02T00:00:00</CreationTime>"
+        b"<DeletionTime>2023-12-31T00:00:00</DeletionTime></Alias>"
+        b"</Document></Documents></User></UserList>"
+    )
+
+    def _check(self, details):
+        self.assertEqual((details["title"], details["type"], details["account_type"]), ("Bizim Firma", "OZEL", "OZELENTEGRASYON"))
+        self.assertEqual(
+            [(m["alias"], m["active"], m["deletion_time"]) for m in details["mailboxes"]],
+            [("urn:mail:yeni@x", True, None), ("urn:mail:eski@y", False, "2023-12-31T00:00:00")],
+        )
+
+    def test_plain_and_zipped_list(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "newUserPkList.xml")
+            with open(path, "wb") as handle:
+                handle.write(self.LIST)
+            self._check(aliases.user_details("7777777777", path))
+            self.assertIsNone(aliases.user_details("2222222222", path))
+            archive = os.path.join(directory, "newUserPkList.zip")
+            with zipfile.ZipFile(archive, "w") as handle:
+                handle.write(path, "newUserPkList.xml")
+            self._check(aliases.user_details("7777777777", archive))
+
+
+class TestCompanyDetailsJob(IntegrationTestCase):
+    def test_details_are_sent_to_the_user(self):
+        company = frappe.db.get_value("Company", {}, "name")
+        settings = frappe.db.get_value(aliases.SETTINGS_DOCTYPE, {"company": company}) or frappe.get_doc(
+            {"doctype": aliases.SETTINGS_DOCTYPE, "company": company}
+        ).insert().name
+        frappe.db.set_value("Company", company, "tax_id", "7777777777")
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "newUserPkList.xml")
+            with open(path, "wb") as handle:
+                handle.write(TestCompanyDetails.LIST)
+            with patch.object(api, "user_list_path", return_value=path), patch.object(aliases.frappe, "enqueue") as enqueue:
+                aliases.company_details(settings)
+                self.assertEqual(enqueue.call_args.args[0], "trebelge.aliases.publish_company_details")
+                with patch.object(aliases.frappe, "publish_realtime") as publish:
+                    result = aliases.publish_company_details(settings, "Administrator")
+        self.assertEqual(result["details"]["title"], "Bizim Firma")
+        self.assertEqual(publish.call_args.args[0], "trebelge_company_details")
+        self.assertEqual(publish.call_args.kwargs["user"], "Administrator")
