@@ -88,6 +88,19 @@
    "module": "Trebelge",
    "name": "Sales Invoice-efatura_alias",
    "print_hide": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Belgenin gönderileceği seri. Boşsa belge türünün varsayılan serisi; belge gönderilene kadar değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice",
+   "fieldname": "ebelge_series",
+   "fieldtype": "Autocomplete",
+   "insert_after": "efatura_alias",
+   "label": "e-Belge Serisi",
+   "module": "Trebelge",
+   "name": "Sales Invoice-ebelge_series",
+   "print_hide": 1
   }
  ],
  "custom_perms": [],

@@ -133,9 +133,9 @@ after_install = _CODE_LIST_SYNC
 after_migrate = _CODE_LIST_SYNC
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js"],
-    "Purchase Invoice": "public/js/receiver_alias.js",
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
+    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js"],
     "Customer": "public/js/party.js",
     "Supplier": "public/js/party.js",
 }
@@ -153,9 +153,21 @@ doc_events = {
         "on_update": "trebelge.aliases.lookup_on_tax_id",
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
-    "Sales Invoice": {"validate": "trebelge.aliases.fill_receiver_alias"},
-    "Purchase Invoice": {"validate": "trebelge.aliases.fill_receiver_alias"},
-    "Delivery Note": {"validate": "trebelge.aliases.fill_receiver_alias"},
+    "Sales Invoice": {
+        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        # The mailbox and the series stay editable after submit (until sent): checked there too.
+        "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+    },
+    "Purchase Invoice": {
+        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        # The mailbox and the series stay editable after submit (until sent): checked there too.
+        "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+    },
+    "Delivery Note": {
+        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        # The mailbox and the series stay editable after submit (until sent): checked there too.
+        "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+    },
 }
 
 # Fixture files live in trebelge/fixtures and are imported on migrate.

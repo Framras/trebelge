@@ -76,6 +76,19 @@
    "module": "Trebelge",
    "name": "Delivery Note-eirsaliye_alias",
    "print_hide": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Belgenin gönderileceği seri. Boşsa belge türünün varsayılan serisi; belge gönderilene kadar değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Delivery Note",
+   "fieldname": "ebelge_series",
+   "fieldtype": "Autocomplete",
+   "insert_after": "eirsaliye_alias",
+   "label": "e-Belge Serisi",
+   "module": "Trebelge",
+   "name": "Delivery Note-ebelge_series",
+   "print_hide": 1
   }
  ],
  "custom_perms": [],
