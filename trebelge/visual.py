@@ -1,0 +1,121 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""Visual (HTML / PDF) of UBL-TR documents: outgoing previews and received documents.
+
+A received document is shown with the sender's own template, embedded in it as an
+AdditionalDocumentReference of DocumentType XSLT, as GİB requires; GİB's standard template is
+used when there is none or it cannot be applied. A template comes from outside, so it runs with
+every file and network access denied.
+"""
+
+from __future__ import annotations
+
+import base64
+
+import frappe
+from frappe import _
+from lxml import etree
+
+NS = {
+    "cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+    "cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
+}
+# No document(), no xsl:result-document, no network: a template may only transform the XML.
+ACCESS = etree.XSLTAccessControl.DENY_ALL
+PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=True)
+GIB_KIND = {"Invoice": "invoice", "DespatchAdvice": "despatch"}
+
+
+def transform(xslt: bytes, root) -> str:
+    """Apply ``xslt`` to the parsed document ``root`` with all file and network access denied."""
+    stylesheet = etree.XSLT(etree.fromstring(xslt, PARSER), access_control=ACCESS)
+    return str(stylesheet(root))
+
+
+def embedded_xslt(root) -> bytes | None:
+    """The sender's template embedded in a UBL document, or None."""
+    for reference in root.findall("cac:AdditionalDocumentReference", NS):
+        kind = (reference.findtext("cbc:DocumentType", namespaces=NS) or "").strip().upper()
+        data = reference.find("cac:Attachment/cbc:EmbeddedDocumentBinaryObject", NS)
+        name = (data.get("filename") or "").lower() if data is not None else ""
+        if data is not None and data.text and (kind == "XSLT" or name.endswith(".xslt")):
+            try:
+                return base64.b64decode("".join(data.text.split()))
+            except ValueError:
+                return None
+    return None
+
+
+def render_received(xml: bytes) -> str:
+    """HTML of a received e-document: the sender's template, else GİB's standard one, else (for an
+    irsaliye yanıtı, which has no GİB template) a plain summary."""
+    from trebelge.outgoing.invoice_xml import gib_default_xslt
+
+    root = etree.fromstring(xml, PARSER)
+    kind = etree.QName(root).localname
+    own = embedded_xslt(root)
+    note = None
+    if own:
+        try:
+            return transform(own, root)
+        except (etree.XSLTParseError, etree.XSLTApplyError, etree.XMLSyntaxError) as e:
+            note = _("Gönderenin şablonu uygulanamadı ({0}); GİB'in standart şablonu kullanıldı.").format(e)
+    if kind in GIB_KIND:
+        html = transform(gib_default_xslt(GIB_KIND[kind]), root)
+    else:
+        html = summary(root)
+    return _with_note(html, note) if note else html
+
+
+def summary(root) -> str:
+    """A plain view of a document without a template (e.g. ReceiptAdvice): header and lines."""
+    esc = frappe.utils.escape_html
+    head = [
+        (_("Belge"), etree.QName(root).localname),
+        (_("Numara"), root.findtext("cbc:ID", namespaces=NS)),
+        (_("ETTN"), root.findtext("cbc:UUID", namespaces=NS)),
+        (_("Tarih"), root.findtext("cbc:IssueDate", namespaces=NS)),
+        (_("İrsaliye"), root.findtext("cac:DespatchDocumentReference/cbc:ID", namespaces=NS)),
+    ]
+    rows = "".join(f"<tr><th>{esc(k)}</th><td>{esc(v or '')}</td></tr>" for k, v in head)
+    lines = ""
+    for line in root.findall("cac:ReceiptLine", NS):
+        values = [
+            line.findtext("cbc:ID", namespaces=NS),
+            line.findtext("cac:Item/cbc:Name", namespaces=NS),
+            line.findtext("cbc:ReceivedQuantity", namespaces=NS),
+            line.findtext("cbc:ShortQuantity", namespaces=NS),
+            line.findtext("cbc:RejectedQuantity", namespaces=NS),
+            line.findtext("cbc:OversupplyQuantity", namespaces=NS),
+            line.findtext("cbc:RejectReason", namespaces=NS),
+        ]
+        lines += "<tr>" + "".join(f"<td>{esc(v or '')}</td>" for v in values) + "</tr>"
+    labels = [_("Satır"), _("Mal"), _("Teslim Alınan"), _("Eksik"), _("Reddedilen"), _("Fazla"), _("Red Gerekçesi")]
+    header = "".join(f"<th>{esc(label)}</th>" for label in labels)
+    return (
+        '<html><body style="font-family:sans-serif;font-size:12px">'
+        f'<table border="1" cellpadding="4" style="border-collapse:collapse">{rows}</table><br>'
+        f'<table border="1" cellpadding="4" style="border-collapse:collapse"><tr>{header}</tr>{lines}</table>'
+        "</body></html>"
+    )
+
+
+def _with_note(html: str, note: str) -> str:
+    banner = (
+        '<div style="border:1px solid #c80;color:#c80;font:12px sans-serif;padding:4px;margin:4px 0">'
+        f"{frappe.utils.escape_html(note)}</div>"
+    )
+    lower = html.lower()
+    at = lower.find("<body")
+    if at == -1:
+        return banner + html
+    end = lower.find(">", at) + 1
+    return html[:end] + banner + html[end:]
+
+
+def pdf(html: str) -> bytes:
+    """A4 PDF; GİB's templates are wider than A4 portrait, so they are shrunk to the page."""
+    from frappe.utils.pdf import get_pdf
+
+    return get_pdf(html, options={"page-size": "A4"}, smart_shrinking=True)
