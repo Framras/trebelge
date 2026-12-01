@@ -831,17 +831,23 @@ ELECTRONIC, PAPER = "ELEKTRONIK", "KAGIT"
 
 
 def buyer_contact(doc: Document) -> tuple[str | None, str | None]:
-    """(e-mail, mobile) of the invoice's buyer: the invoice's contact, else the party's own."""
+    """(e-mail, mobile) of the invoice's buyer.
+
+    E-mail, in this order: the billing address's e-mail (the invoice's address, else the party's
+    default billing address), the party's default e-mail, the invoice contact's e-mail. Mobile: the
+    invoice contact's, else the party's.
+    """
     if doc.doctype == "Purchase Invoice":
-        party_type, party = "Supplier", doc.supplier
+        party_type, party, address_field, primary_field = "Supplier", doc.supplier, "supplier_address", "supplier_primary_address"
     else:
-        party_type, party = "Customer", doc.customer
-    email = doc.get("contact_email")
-    mobile = doc.get("contact_mobile")
-    if not (email and mobile) and party:
-        own_email, own_mobile = frappe.db.get_value(party_type, party, ["email_id", "mobile_no"]) or (None, None)
-        email, mobile = email or own_email, mobile or own_mobile
-    return (email or "").strip() or None, (mobile or "").strip() or None
+        party_type, party, address_field, primary_field = "Customer", doc.customer, "customer_address", "customer_primary_address"
+    own = frappe.db.get_value(party_type, party, ["email_id", "mobile_no", primary_field], as_dict=True) if party else None
+    own = own or frappe._dict()
+    address = doc.get(address_field) or own.get(primary_field)
+    address_email = frappe.db.get_value("Address", address, "email_id") if address else None
+    email = next((e.strip() for e in (address_email, own.email_id, doc.get("contact_email")) if (e or "").strip()), None)
+    mobile = next((m.strip() for m in (doc.get("contact_mobile"), own.mobile_no) if (m or "").strip()), None)
+    return email, mobile
 
 
 def sending_type(doc: Document) -> str:
