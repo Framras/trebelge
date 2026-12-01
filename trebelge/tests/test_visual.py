@@ -58,3 +58,12 @@ class TestReceivedVisual(UnitTestCase):
         html = visual.render_received(xml)
         self.assertIn("IRY2026000000001", html)
         self.assertIn("Parca", html)
+
+
+class TestFallback(UnitTestCase):
+    def test_failing_template_falls_back_to_gib(self):
+        root = etree.fromstring(_with_template(None))
+        broken = XSL.replace(b"{0}", b'<xsl:template match="/"><xsl:value-of select="nosuchfn()"/></xsl:template>')
+        html = visual.render(broken, root)
+        self.assertIn("E-FATURA", html.upper())
+        self.assertIn("standart", html)

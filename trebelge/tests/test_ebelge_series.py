@@ -73,3 +73,16 @@ class TestCompanySeries(SalesInvoiceCase):
         series.preview_pdf("Sales Invoice", si.name)
         self.assertEqual(frappe.local.response.type, "pdf")
         self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))
+
+    def test_preview_with_a_failing_template_uses_gibs(self):
+        broken = (
+            b'<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">'
+            b'<xsl:template match="/"><xsl:value-of select="nosuchfn()"/></xsl:template></xsl:stylesheet>'
+        )
+        url = frappe.get_doc({"doctype": "File", "file_name": "broken.xslt", "content": broken, "is_private": 1}).save().file_url
+        settings = self._settings(("e-Arşiv", "FAR", 1))
+        settings.series[0].xslt = url
+        settings.save()
+        html = series.render_html(self._invoice())
+        self.assertIn("standart", html)
+        self.assertIn("ÖNİZLEME", html)
