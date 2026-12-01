@@ -77,6 +77,20 @@
    "module": "Trebelge",
    "name": "Purchase Invoice-efatura_alias",
    "print_hide": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:doc.is_return",
+   "description": "Belgenin gönderileceği seri. Boşsa belge türünün varsayılan serisi; belge gönderilene kadar değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice",
+   "fieldname": "ebelge_series",
+   "fieldtype": "Autocomplete",
+   "insert_after": "efatura_alias",
+   "label": "e-Belge Serisi",
+   "module": "Trebelge",
+   "name": "Purchase Invoice-ebelge_series",
+   "print_hide": 1
   }
  ],
  "custom_perms": [],

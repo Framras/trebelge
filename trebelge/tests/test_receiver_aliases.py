@@ -246,3 +246,9 @@ class TestCompanyDetailsJob(IntegrationTestCase):
         self.assertEqual(result["details"]["title"], "Bizim Firma")
         self.assertEqual(publish.call_args.args[0], "trebelge_company_details")
         self.assertEqual(publish.call_args.kwargs["user"], "Administrator")
+
+    def test_mailbox_changed_after_submit_is_checked(self):
+        from trebelge import hooks
+
+        for doctype in ("Sales Invoice", "Purchase Invoice", "Delivery Note"):
+            self.assertIn("trebelge.aliases.fill_receiver_alias", hooks.doc_events[doctype]["before_update_after_submit"])

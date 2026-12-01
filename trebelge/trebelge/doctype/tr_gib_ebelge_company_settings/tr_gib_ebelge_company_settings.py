@@ -1,12 +1,11 @@
-# -*- coding: utf-8 -*-
 # Copyright (c) 2019, Framras AS-Izmir and contributors
 # For license information, please see license.txt
 
-from __future__ import unicode_literals
-
-# import frappe
 from frappe.model.document import Document
+
+from trebelge.series import validate_series
 
 
 class TRGIBeBelgeCompanySettings(Document):
-    pass
+    def validate(self):
+        validate_series(self)
