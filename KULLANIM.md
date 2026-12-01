@@ -98,7 +98,7 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR kayıtlarına yazar. Entegratör uygulaması bunlardan taslak ERPNext belgeleri oluşturur:
 
-- **Alış faturası**: satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. KDV, tevkifat ve muafiyet "GİB Alış Şablonu" işaretli şablonlardan oran ve koda göre seçilir.
+- **Alış faturası**: tedarikçi fatura no ve tarihi e-faturadan gelir; vade, e-faturada vade tarihi varsa odur, yoksa tedarikçinin ödeme koşulu fatura tarihinden sayılır (geç gelen fatura reddedilmez). Satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. KDV, tevkifat ve muafiyet "GİB Alış Şablonu" işaretli şablonlardan oran ve koda göre seçilir.
 - **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
 - **Alış irsaliyesi**: gelen e-irsaliyeden, teslim alınan ve reddedilen miktarlarla.
 
