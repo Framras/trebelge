@@ -95,7 +95,8 @@ def purchase_receipt_from_ubl(
 ) -> Document:
     """Insert a draft Purchase Receipt for a received e-İrsaliye.
 
-    ``lines``: ``{"item_code", "received_qty", "rejected_qty", "unit"}`` per despatch line.
+    ``lines``: ``{"item_code", "received_qty", "rejected_qty", "unit"}`` per despatch line, and
+    optionally the sender's ``ebelge_item`` and ``delivered_qty`` (shown read-only on the row).
     """
     despatch = frappe.get_doc("UBL TR Despatch Advice", ubl_despatch)
     missing = [str(i) for i, line in enumerate(lines, start=1) if not line.get("item_code")]
@@ -117,13 +118,16 @@ def purchase_receipt_from_ubl(
         received, rejected = flt(line.get("received_qty")), flt(line.get("rejected_qty"))
         if not received and not rejected:
             continue
+        uom = _uom(line.get("unit"))
         row = {
             "item_code": line["item_code"],
             "received_qty": received + rejected,
             "qty": received,
             "rejected_qty": rejected,
+            "ebelge_item": line.get("ebelge_item"),
+            "ebelge_qty": flt(line.get("delivered_qty")) or None,
+            "ebelge_uom": _unit_label(line.get("unit"), uom),
         }
-        uom = _uom(line.get("unit"))
         if uom:
             row["uom"] = uom
         if rejected:
@@ -141,13 +145,18 @@ def purchase_receipt_from_ubl(
 def _invoice_item(line: Document, item_code: str | None, template: str | None, company: str) -> dict:
     qty = flt(line.invoicedquantity) or 1
     item = frappe.get_doc("UBL TR Item", line.item)
+    uom = _uom(line.invoicedquantityunitcode)
     row = {
         "qty": qty,
         "rate": flt(flt(line.lineextensionamount) / qty, 6),
         "item_tax_template": template,
         "description": item.description or item.itemname,
+        # What the sender wrote, kept read-only on the row: the user matches the ERPNext item by it.
+        "ebelge_item": ebelge_item_label(item),
+        "ebelge_qty": qty,
+        "ebelge_uom": _unit_label(line.invoicedquantityunitcode, uom),
     }
-    uom = _uom(line.invoicedquantityunitcode)
+    row["ebelge_rate"] = row["rate"]
     if item_code:
         row["item_code"] = item_code
         if uom:
@@ -172,22 +181,54 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
     return row
 
 
+def ebelge_item_label(item: Document) -> str:
+    """The sender's item as it reads on the e-document: "seller code — name (buyer code ...)"."""
+    def identification(name):
+        return frappe.db.get_value("UBL TR ItemIdentification", name, "id") if name else None
+
+    seller = identification(item.sellersitemid)
+    buyer = identification(item.buyersitemid)
+    parts = [p for p in (seller, item.itemname) if p]
+    label = " — ".join(parts) or _("(adsız kalem)")
+    if buyer:
+        label += " " + _("(alıcı kodu {0})").format(buyer)
+    return label[:140]
+
+
+def _unit_label(unit_code: str | None, uom: str | None) -> str | None:
+    if not unit_code:
+        return None
+    return f"{unit_code} ({uom})" if uom and uom != unit_code else unit_code
+
+
 def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
-    """Invoice line -> Item whose Item Supplier part number is the line's seller item id."""
-    part_nos = {}
+    """Invoice line -> ERPNext Item, matched only on an exact code: the item whose Item Supplier part
+    number is the line's seller item id, else the item whose code is the line's buyer item id. A line
+    without an exact match is left to the user, who sees the sender's item on the row."""
+    seller_ids, buyer_ids = {}, {}
     for line in lines:
-        seller_id = frappe.db.get_value("UBL TR Item", line.item, "sellersitemid")
-        if seller_id:
-            part_nos[line.name] = frappe.db.get_value("UBL TR ItemIdentification", seller_id, "id") or seller_id
-    if not part_nos:
-        return {}
-    rows = frappe.get_all(
-        "Item Supplier",
-        filters={"supplier": supplier, "supplier_part_no": ["in", list(set(part_nos.values()))]},
-        fields=["parent", "supplier_part_no"],
-    )
-    by_part = {row.supplier_part_no: row.parent for row in rows}
-    return {name: by_part[part] for name, part in part_nos.items() if part in by_part}
+        item = frappe.db.get_value("UBL TR Item", line.item, ["sellersitemid", "buyersitemid"], as_dict=True) or {}
+        for source, target in ((item.get("sellersitemid"), seller_ids), (item.get("buyersitemid"), buyer_ids)):
+            if source:
+                code = frappe.db.get_value("UBL TR ItemIdentification", source, "id") or source
+                if code:
+                    target[line.name] = code
+    matched = {}
+    if seller_ids:
+        rows = frappe.get_all(
+            "Item Supplier",
+            filters={"supplier": supplier, "supplier_part_no": ["in", list(set(seller_ids.values()))]},
+            fields=["parent", "supplier_part_no"],
+        )
+        by_part = {row.supplier_part_no: row.parent for row in rows}
+        matched = {name: by_part[code] for name, code in seller_ids.items() if code in by_part}
+    rest = {name: code for name, code in buyer_ids.items() if name not in matched}
+    if rest:
+        existing = set(
+            frappe.get_all("Item", filters={"name": ["in", list(set(rest.values()))], "disabled": 0}, pluck="name")
+        )
+        matched.update({name: code for name, code in rest.items() if code in existing})
+    return matched
 
 
 def items_by_part_no_for_despatch(supplier: str, ubl_despatch: str) -> dict[str, str]:
@@ -341,4 +382,25 @@ def _set_due_date(pi, inv) -> None:
         pi.due_date = max(getdate(stated), getdate(inv.issuedate))
         return
     pi.due_date = get_due_date(inv.issuedate, "Supplier", pi.supplier, pi.company, inv.issuedate) or inv.issuedate
+
+
+def warn_ebelge_differences(doc, method=None) -> None:
+    """validate on Purchase Invoice: a row drafted from an e-document whose price or quantity no
+    longer matches the e-document is pointed out (never refused: the user may correct on purpose)."""
+    rows = []
+    for row in doc.get("items") or []:
+        if not row.get("ebelge_item"):
+            continue
+        if (row.get("ebelge_rate") and abs(flt(row.rate) - flt(row.ebelge_rate)) > 0.005) or (
+            row.get("ebelge_qty") and abs(flt(row.qty) - flt(row.ebelge_qty)) > 0.000001
+        ):
+            rows.append(str(row.idx))
+    if rows:
+        frappe.msgprint(
+            _("Satır {0}: miktar ya da birim fiyat e-belgedekinden farklı (e-Belge alanlarına bakın).").format(
+                ", ".join(rows)
+            ),
+            indicator="orange",
+            title=_("e-Belge"),
+        )
 

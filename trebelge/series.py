@@ -221,7 +221,7 @@ def render_html(doc) -> str:
     """The e-document's visual (HTML) from its UBL-TR XML and its series' template."""
     from lxml import etree
 
-    from trebelge.visual import transform
+    from trebelge.visual import render
 
     row = document_series(doc)
     number = placeholder(row, doc.posting_date)
@@ -232,10 +232,8 @@ def render_html(doc) -> str:
         xml = _xml(doc, number, xslt)
     finally:
         frappe.db.rollback(save_point=savepoint)
-    try:
-        html = transform(xslt, etree.fromstring(xml))
-    except (etree.XSLTParseError, etree.XSLTApplyError, etree.XMLSyntaxError) as e:
-        frappe.throw(_("{0} serisinin şablonu uygulanamadı: {1}").format(row.prefix, e), title=_("Önizleme"))
+    # A template that fails falls back to GİB's standard one (with a note), as on every visual.
+    html = render(xslt, etree.fromstring(xml))
     banner = PREVIEW_BANNER.format(
         frappe.utils.escape_html(
             _("ÖNİZLEME – gönderilmedi. Numara {0} geçicidir; gerçek numarayı entegratör verir.").format(number)

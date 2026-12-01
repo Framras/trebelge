@@ -33,6 +33,23 @@ def transform(xslt: bytes, root) -> str:
     return str(stylesheet(root))
 
 
+def render(xslt: bytes | None, root, kind: str | None = None) -> str:
+    """HTML of the parsed document ``root`` with ``xslt``; when that is missing or fails, GİB's
+    standard template for the document (with a note saying so), and a plain summary for a document
+    GİB has no template for. Used for every visual: previews, received documents, attachments."""
+    from trebelge.outgoing.invoice_xml import gib_default_xslt
+
+    kind = kind or etree.QName(root).localname
+    note = None
+    if xslt:
+        try:
+            return transform(xslt, root)
+        except (etree.XSLTParseError, etree.XSLTApplyError, etree.XMLSyntaxError) as e:
+            note = _("Şablon uygulanamadı ({0}); GİB'in standart şablonu kullanıldı.").format(e)
+    html = transform(gib_default_xslt(GIB_KIND[kind]), root) if kind in GIB_KIND else summary(root)
+    return _with_note(html, note) if note else html
+
+
 def embedded_xslt(root) -> bytes | None:
     """The sender's template embedded in a UBL document, or None."""
     for reference in root.findall("cac:AdditionalDocumentReference", NS):
@@ -48,24 +65,9 @@ def embedded_xslt(root) -> bytes | None:
 
 
 def render_received(xml: bytes) -> str:
-    """HTML of a received e-document: the sender's template, else GİB's standard one, else (for an
-    irsaliye yanıtı, which has no GİB template) a plain summary."""
-    from trebelge.outgoing.invoice_xml import gib_default_xslt
-
+    """HTML of a received e-document: the sender's embedded template, else GİB's standard one."""
     root = etree.fromstring(xml, PARSER)
-    kind = etree.QName(root).localname
-    own = embedded_xslt(root)
-    note = None
-    if own:
-        try:
-            return transform(own, root)
-        except (etree.XSLTParseError, etree.XSLTApplyError, etree.XMLSyntaxError) as e:
-            note = _("Gönderenin şablonu uygulanamadı ({0}); GİB'in standart şablonu kullanıldı.").format(e)
-    if kind in GIB_KIND:
-        html = transform(gib_default_xslt(GIB_KIND[kind]), root)
-    else:
-        html = summary(root)
-    return _with_note(html, note) if note else html
+    return render(embedded_xslt(root), root)
 
 
 def summary(root) -> str:
