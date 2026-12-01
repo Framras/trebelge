@@ -1,10 +1,58 @@
 // Copyright (c) 2019, Framras AS-Izmir and contributors
 // For license information, please see license.txt
 
-frappe.ui.form.on('TR GIB eBelge Company Settings', {
-	initiate_ebelge_parties: function(frm) {
+frappe.ui.form.on("TR GIB eBelge Company Settings", {
+	setup(frm) {
+		frappe.realtime.on("trebelge_company_details", (data) => {
+			if (data.settings === frm.doc.name) show_company_details(data);
+		});
+	},
+	refresh(frm) {
+		if (!frm.is_new() && frm.doc.company) {
+			frm.add_custom_button(__("GİB Listesinde Firmamız"), () =>
+				frappe
+					.xcall("trebelge.aliases.company_details", { settings: frm.doc.name })
+					.then((message) => frappe.show_alert({ message, indicator: "blue" }))
+			);
+		}
+	},
+	initiate_ebelge_parties: function (frm) {
 		frappe
 			.xcall("trebelge.api.check_all_ebelge_parties", { settings: frm.doc.name })
 			.then((message) => frappe.show_alert({ message: message, indicator: "blue" }));
-	}
+	},
 });
+
+function show_company_details(data) {
+	const esc = frappe.utils.escape_html;
+	const when = (value) => (value ? esc(frappe.datetime.str_to_user(value.replace("T", " "))) : "");
+	let html;
+	if (!data.details) {
+		html = `<p>${esc(__("{0} ({1}) GİB listesinde bulunamadı.", [data.company, data.tax_id]))}</p>`;
+	} else {
+		const d = data.details;
+		const rows = d.mailboxes
+			.map(
+				(m) => `<tr class="${m.active ? "" : "text-muted"}">
+					<td>${esc(m.document_type || "")}</td><td>${esc(m.alias || "")}</td>
+					<td>${when(m.creation_time)}</td><td>${when(m.deletion_time)}</td>
+					<td>${m.active ? __("Aktif") : __("Kapalı")}</td></tr>`
+			)
+			.join("");
+		html = `<table class="table table-bordered table-sm">
+				<tr><th>${__("VKN / TCKN")}</th><td>${esc(d.identifier || "")}</td></tr>
+				<tr><th>${__("Unvan")}</th><td>${esc(d.title || "")}</td></tr>
+				<tr><th>${__("Tür")}</th><td>${esc(d.type || "")}</td></tr>
+				<tr><th>${__("Hesap Türü")}</th><td>${esc(d.account_type || "")}</td></tr>
+				<tr><th>${__("İlk Kayıt")}</th><td>${when(d.first_creation_time)}</td></tr>
+			</table>
+			<table class="table table-bordered table-sm">
+				<thead><tr><th>${__("Belge")}</th><th>${__("Posta Kutusu")}</th><th>${__("Açılış")}</th>
+				<th>${__("Kapanış")}</th><th>${__("Durum")}</th></tr></thead><tbody>${rows}</tbody>
+			</table>`;
+	}
+	if (data.list_date) {
+		html += `<p class="text-muted small">${esc(__("GİB listesi tarihi: {0}", [data.list_date]))}</p>`;
+	}
+	new frappe.ui.Dialog({ title: __("GİB Listesinde Firmamız"), size: "large", fields: [{ fieldtype: "HTML", options: html }] }).show();
+}

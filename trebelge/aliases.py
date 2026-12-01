@@ -352,3 +352,109 @@ def _user_fragment(path: str, needle: bytes) -> bytes | None:
                 return None
             rest += after
         return before[begin:] + rest[: end + len(b"</User>")]
+
+
+# The company's own entry -----------------------------------------------------------------------
+
+SETTINGS_DOCTYPE = "TR GIB eBelge Company Settings"
+GIB_DOCUMENT_TYPES = {"Invoice": EFATURA, "DespatchAdvice": EIRSALIYE}
+
+
+@frappe.whitelist(methods=["POST"])
+def company_details(settings: str) -> str:
+    """"GİB Listesinde Firmamız": the company's own entry in GİB's list, shown when found."""
+    frappe.has_permission(SETTINGS_DOCTYPE, "read", doc=settings, throw=True)
+    from trebelge.api import user_list_path
+
+    company = frappe.db.get_value(SETTINGS_DOCTYPE, settings, "company")
+    if not (frappe.db.get_value("Company", company, "tax_id") or "").strip():
+        frappe.throw(_("{0} şirketinin vergi numarası (Tax ID) girilmemiş.").format(company))
+    if not user_list_path():
+        frappe.throw(_("GİB kullanıcı listesi dosyası yok."), title=_("GİB Listesi"))
+    frappe.enqueue(
+        "trebelge.aliases.publish_company_details",
+        queue="long",
+        settings=settings,
+        user=frappe.session.user,
+        job_id=f"trebelge_company_details::{settings}",
+        deduplicate=True,
+    )
+    return _("GİB listesinde aranıyor; bulununca gösterilir.")
+
+
+def publish_company_details(settings: str, user: str) -> dict:
+    """Worker: find the company and send its entry to ``user``'s open form."""
+    from trebelge.api import user_list_path
+
+    company = frappe.db.get_value(SETTINGS_DOCTYPE, settings, "company")
+    tax_id = (frappe.db.get_value("Company", company, "tax_id") or "").strip()
+    path = user_list_path()
+    details = user_details(tax_id, path) if path else None
+    result = {
+        "settings": settings,
+        "company": company,
+        "tax_id": tax_id,
+        "list_date": frappe.utils.formatdate(datetime.fromtimestamp(os.path.getmtime(path)).date()) if path else None,
+        "details": details,
+    }
+    frappe.publish_realtime("trebelge_company_details", result, user=user)
+    return result
+
+
+def user_details(tax_id: str, path: str) -> dict | None:
+    """Everything GİB's list says about one user: title, type, account type, first registration
+    and every mailbox with its opening and closing time (closed ones included)."""
+    from xml.etree.ElementTree import fromstring
+    import zipfile
+
+    if not re.fullmatch(r"\d{10,11}", tax_id or ""):
+        return None
+    if zipfile.is_zipfile(path):
+        user = _zipped_user(tax_id, path)
+    else:
+        fragment = _user_fragment(path, f"<Identifier>{tax_id}</Identifier>".encode())
+        user = fromstring(fragment) if fragment else None
+    if user is None:
+        return None
+    mailboxes = []
+    for document in user.iter("Document"):
+        kind = GIB_DOCUMENT_TYPES.get(document.get("type"), document.get("type"))
+        for alias in document.iter("Alias"):
+            closed = alias.findtext("DeletionTime")
+            mailboxes.append(
+                {
+                    "document_type": kind,
+                    "alias": alias.findtext("Name"),
+                    "creation_time": alias.findtext("CreationTime"),
+                    "deletion_time": closed,
+                    "active": not closed,
+                }
+            )
+    mailboxes.sort(key=lambda m: (not m["active"], m["document_type"], m["creation_time"] or ""))
+    return {
+        "identifier": user.findtext("Identifier"),
+        "title": user.findtext("Title"),
+        "type": user.findtext("Type"),
+        "account_type": user.findtext("AccountType"),
+        "first_creation_time": user.findtext("FirstCreationTime"),
+        "mailboxes": mailboxes,
+    }
+
+
+def _zipped_user(tax_id: str, path: str):
+    """One <User> from a zipped list, streamed (the archive cannot be searched by bytes)."""
+    import zipfile
+    from xml.etree.ElementTree import iterparse
+
+    with zipfile.ZipFile(path) as archive:
+        member = next((n for n in archive.namelist() if n.lower().endswith(".xml")), None)
+        if not member:
+            return None
+        with archive.open(member) as source:
+            for _event, element in iterparse(source):
+                if element.tag.rsplit("}", 1)[-1] != "User":
+                    continue
+                if (element.findtext("Identifier") or "").strip() == tax_id:
+                    return element
+                element.clear()
+    return None
