@@ -988,3 +988,33 @@ class TestEArchiveSendingType(SalesInvoiceCase):
         first = make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
         frappe.delete_doc("UBL TR Invoice", first, force=True, ignore_permissions=True)
         self.assertEqual(make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA", ettn=first), first)
+
+
+class TestEArchiveRecipient(SalesInvoiceCase):
+    """The e-Arşiv e-mail: billing address first, then the customer's default, then the contact."""
+
+    def test_billing_address_email_comes_first(self):
+        from trebelge.outgoing.sales_invoice import buyer_contact
+
+        frappe.db.set_value("Customer", self.customer.name, "email_id", "musteri@example.com")
+        si = self._invoice()
+        self.assertEqual(buyer_contact(si)[0], "musteri@example.com")  # address has no e-mail
+        frappe.db.set_value("Address", si.customer_address, "email_id", "fatura@example.com")
+        self.assertEqual(buyer_contact(si)[0], "fatura@example.com")
+
+    def test_default_billing_address_when_the_invoice_has_none(self):
+        from trebelge.outgoing.sales_invoice import buyer_contact
+
+        si = self._invoice()
+        frappe.db.set_value("Address", si.customer_address, "email_id", "fatura@example.com")
+        frappe.db.set_value("Customer", self.customer.name, "customer_primary_address", si.customer_address)
+        si.customer_address = None
+        self.assertEqual(buyer_contact(si)[0], "fatura@example.com")
+
+    def test_contact_email_is_the_last_fallback(self):
+        from trebelge.outgoing.sales_invoice import buyer_contact
+
+        si = self._invoice()
+        frappe.db.set_value("Customer", self.customer.name, "email_id", None)
+        si.contact_email = "kisi@example.com"
+        self.assertEqual(buyer_contact(si)[0], "kisi@example.com")
