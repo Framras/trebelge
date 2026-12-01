@@ -90,6 +90,52 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         self.assertEqual((flt(pi.net_total), flt(pi.total_taxes_and_charges), flt(pi.grand_total)), (370.5, 74.1, 444.6))
         self.assertFalse(frappe.get_all("Comment", filters={"reference_name": pi.name, "comment_type": "Comment"}))
 
+    def _late(self, ubl: str, days: int = 60) -> str:
+        """The received invoice dated ``days`` ago (it arrives late)."""
+        from frappe.utils import add_days, nowdate
+
+        frappe.db.set_value("UBL TR Invoice", ubl, "issuedate", add_days(nowdate(), -days))
+        return add_days(nowdate(), -days)
+
+    def test_late_invoice_counts_the_terms_from_its_date(self):
+        from frappe.utils import add_days, getdate
+
+        terms = "_Test eBelge 30 Gün"
+        if not frappe.db.exists("Payment Terms Template", terms):
+            frappe.get_doc(
+                {
+                    "doctype": "Payment Terms Template",
+                    "template_name": terms,
+                    "terms": [{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date", "credit_days": 30}],
+                }
+            ).insert()
+        frappe.db.set_value("Supplier", self.supplier, "payment_terms", terms)
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+        frappe.db.set_value("UBL TR Invoice", ubl, "paymentterms", None)
+        issued = self._late(ubl)
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)  # refused before: due date past the terms
+
+        self.assertEqual(getdate(pi.due_date), getdate(add_days(issued, 30)))
+
+    def test_stated_due_date_wins(self):
+        from frappe.utils import add_days, getdate
+
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+        issued = self._late(ubl)
+        stated = add_days(issued, 75)
+        terms = frappe.db.get_value("UBL TR Invoice", ubl, "paymentterms")
+        if terms:
+            frappe.db.set_value("UBL TR PaymentTerms", terms, "paymentduedate", stated)
+        else:
+            self.skipTest("the sample invoice has no payment terms")
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+
+        self.assertEqual(getdate(pi.due_date), getdate(stated))
+
     def test_withholding_invoice(self):
         withheld = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge Sorumlu Sıfatıyla KDV")
         self._purchase_template("_Test eBelge Alış %20 603-70", (self.input_vat, 20), (withheld, -14), withholding="603-70")

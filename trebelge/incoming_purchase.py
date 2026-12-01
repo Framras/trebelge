@@ -22,7 +22,7 @@ from collections import defaultdict
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, nowdate
+from frappe.utils import flt, getdate, nowdate
 
 KDV = "0015"
 PRECISION = 2
@@ -61,6 +61,7 @@ def purchase_invoice_from_ubl(ubl_invoice: str, company: str, supplier: str) -> 
             "currency": inv.documentcurrencycode,
         }
     )
+    _set_due_date(pi, inv)
     if inv.documentcurrencycode != frappe.get_cached_value("Company", company, "default_currency"):
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
@@ -319,3 +320,25 @@ def _tax_accounts(templates: set[str]) -> list[tuple[str, str]]:
         order_by="tax_type",
     )
     return [(row.tax_type, row.tax_type) for row in accounts]
+
+
+def _set_due_date(pi, inv) -> None:
+    """Due date of a purchase invoice drafted from an e-invoice, counted from the invoice's date.
+
+    The draft is posted today, but an invoice may arrive late: ERPNext would count the supplier's
+    payment terms from today and then refuse a due date past the terms counted from the
+    supplier's invoice date. The e-invoice's own due date wins when it states one (the supplier's
+    default terms are then not applied); otherwise the terms are counted from the invoice date.
+    """
+    from erpnext.accounts.party import get_due_date
+
+    stated = None
+    if inv.get("paymentterms"):
+        stated = frappe.db.get_value("UBL TR PaymentTerms", inv.paymentterms, "paymentduedate")
+    if stated:
+        pi.ignore_default_payment_terms_template = 1
+        pi.payment_terms_template = None
+        pi.due_date = max(getdate(stated), getdate(inv.issuedate))
+        return
+    pi.due_date = get_due_date(inv.issuedate, "Supplier", pi.supplier, pi.company, inv.issuedate) or inv.issuedate
+
