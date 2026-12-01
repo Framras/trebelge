@@ -98,13 +98,14 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR kayıtlarına yazar. Entegratör uygulaması bunlardan taslak ERPNext belgeleri oluşturur:
 
+- **Kalem eşleştirme**: satır yalnız kod birebir tutuyorsa ERPNext kalemine bağlanır (kalemin tedarikçi parça numarası = gönderenin kodu, ya da gönderenin yazdığı alıcı kodu = ERPNext kalem kodu). Diğer satırlarda kalemi kullanıcı seçer; her satırda salt okunur **e-Belge Kalemi**, **e-Belge Miktarı**, **e-Belge Birimi** ve **e-Belge Birim Fiyatı** gönderenin yazdığını gösterir. Kalem seçilince e-belgedeki fiyat ve miktar geri yazılır; kaydederken e-belgeden farklı satırlar uyarılır (engellenmez).
 - **Alış faturası**: tedarikçi fatura no ve tarihi e-faturadan gelir; vade, e-faturada vade tarihi varsa odur, yoksa tedarikçinin ödeme koşulu fatura tarihinden sayılır (geç gelen fatura reddedilmez). Satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. KDV, tevkifat ve muafiyet "GİB Alış Şablonu" işaretli şablonlardan oran ve koda göre seçilir.
 - **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
 - **Alış irsaliyesi**: gelen e-irsaliyeden, teslim alınan ve reddedilen miktarlarla.
 
 Tüm ERPNext belgeleri taslak olarak oluşur; kontrol edip onaylayan kullanıcıdır.
 
-Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır.
+Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır. Her görünümde (önizleme, gelen belge) şablon hata verirse GİB'in standart şablonu kullanılır ve belgede not düşülür.
 
 ## e-Belge kullanıcıları (GİB listesi dosyası)
 

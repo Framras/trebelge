@@ -1,0 +1,51 @@
+{
+ "custom_fields": [
+  {
+   "columns": 2,
+   "description": "Gönderenin e-belgedeki kalem kodu ve adı. ERPNext kalemini buna bakarak seçin.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Receipt Item",
+   "fieldname": "ebelge_item",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "insert_after": "item_name",
+   "label": "e-Belge Kalemi",
+   "module": "Trebelge",
+   "name": "Purchase Receipt Item-ebelge_item",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Purchase Receipt Item",
+   "fieldname": "ebelge_qty",
+   "fieldtype": "Float",
+   "insert_after": "ebelge_item",
+   "label": "e-Belge Miktarı",
+   "module": "Trebelge",
+   "name": "Purchase Receipt Item-ebelge_qty",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Purchase Receipt Item",
+   "fieldname": "ebelge_uom",
+   "fieldtype": "Data",
+   "insert_after": "ebelge_qty",
+   "label": "e-Belge Birimi",
+   "module": "Trebelge",
+   "name": "Purchase Receipt Item-ebelge_uom",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Purchase Receipt Item",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
