@@ -10,7 +10,9 @@
     "initiate_ebelge_parties",
     "last_run",
     "ublversionid",
-    "customizationid"
+    "customizationid",
+    "series_section",
+    "series"
   ],
   "fields": [
     {
@@ -36,13 +38,25 @@
       "fieldname": "ublversionid",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "UBL Versiyon Numaras\u0131"
+      "label": "UBL Versiyon Numarası"
     },
     {
       "fieldname": "customizationid",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "\u00d6zelle\u015ftirme Numaras\u0131"
+      "label": "Özelleştirme Numarası"
+    },
+    {
+      "fieldname": "series_section",
+      "fieldtype": "Section Break",
+      "label": "e-Belge Serileri"
+    },
+    {
+      "fieldname": "series",
+      "fieldtype": "Table",
+      "label": "Seriler",
+      "options": "TR GIB eBelge Series",
+      "description": "Her belge türü için bir ya da daha çok seri; her türde biri varsayılan. Belgede seçilmezse varsayılan kullanılır."
     }
   ],
   "index_web_pages_for_search": 1,
