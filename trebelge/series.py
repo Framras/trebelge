@@ -209,18 +209,19 @@ def preview_pdf(doctype: str, name: str) -> None:
     doc.check_permission("read")
     if doctype == "Purchase Invoice" and not doc.is_return:
         frappe.throw(_("Alış faturasının e-belgesi yalnız iade için gönderilir."))
-    from frappe.utils.pdf import get_pdf
+    from trebelge.visual import pdf
 
     html = render_html(doc)
     frappe.local.response.filename = f"{name} - e-Belge önizleme.pdf"
-    # GİB's templates are wider than A4 portrait: shrink to the page instead of cutting the right side.
-    frappe.local.response.filecontent = get_pdf(html, options={"page-size": "A4"}, smart_shrinking=True)
+    frappe.local.response.filecontent = pdf(html)
     frappe.local.response.type = "pdf"
 
 
 def render_html(doc) -> str:
     """The e-document's visual (HTML) from its UBL-TR XML and its series' template."""
     from lxml import etree
+
+    from trebelge.visual import transform
 
     row = document_series(doc)
     number = placeholder(row, doc.posting_date)
@@ -232,8 +233,7 @@ def render_html(doc) -> str:
     finally:
         frappe.db.rollback(save_point=savepoint)
     try:
-        transform = etree.XSLT(etree.fromstring(xslt, etree.XMLParser(resolve_entities=False, no_network=True)))
-        html = str(transform(etree.fromstring(xml)))
+        html = transform(xslt, etree.fromstring(xml))
     except (etree.XSLTParseError, etree.XSLTApplyError, etree.XMLSyntaxError) as e:
         frappe.throw(_("{0} serisinin şablonu uygulanamadı: {1}").format(row.prefix, e), title=_("Önizleme"))
     banner = PREVIEW_BANNER.format(
