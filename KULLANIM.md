@@ -41,6 +41,21 @@ KDV oranı ve GİB kodları Item Tax Template üzerinde tutulur. Fatura tipi (SA
 
 İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir.
 
+## e-Belge serileri
+
+**TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı) için bir ya da daha çok seri tanımlanır:
+
+| Alan | Ne girilir |
+| --- | --- |
+| Seri Öneki | 3 karakter (büyük harf/rakam); her önek yalnız bir seride. e-Fatura ve e-Arşiv ayrı seri kullanmalıdır |
+| Başlangıç Sayacı | Serinin ilk sıra numarası; entegratör portalındaki sayaçla aynı. Numarayı entegratör verir; bu sayacın altında bir numara gelirse belgeye uyarı düşülür |
+| Şablon (XSLT) | Serinin görsel şablonu (en fazla 1 MB, görseller 60 KB); boşsa GİB'in standart şablonu |
+| Varsayılan | Her türde bir seri; ilk satır kendiliğinden varsayılan olur |
+
+Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşsa belgenin türünün (müşteri e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv; irsaliyede e-İrsaliye) varsayılan serisi kullanılır; yalnız o türlerin serileri seçilebilir, belge gönderilene kadar değiştirilebilir.
+
+**e-Belge → PDF Önizle** (irsaliyede **e-İrsaliye → PDF Önizle**): belge, gönderilecek XML'iyle ve serisinin şablonuyla PDF olarak açılır. Hiçbir şey kaydedilmez ya da gönderilmez; numara serinin öneki, yıl ve başlangıç sayacıdır ve "ÖNİZLEME" olarak işaretlidir.
+
 ## XML Önizle
 
 Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Numara geçici bir taslak numaradır; gerçek numarayı entegratör verir.

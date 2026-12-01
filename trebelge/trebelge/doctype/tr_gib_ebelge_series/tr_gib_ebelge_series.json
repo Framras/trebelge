@@ -1,0 +1,72 @@
+{
+  "actions": [],
+  "creation": "2026-12-01 16:00:00.000000",
+  "doctype": "DocType",
+  "editable_grid": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "document_type",
+    "prefix",
+    "start_counter",
+    "xslt",
+    "is_default",
+    "description"
+  ],
+  "fields": [
+    {
+      "fieldname": "document_type",
+      "fieldtype": "Select",
+      "in_list_view": 1,
+      "label": "Belge Türü",
+      "options": "e-Fatura\ne-Arşiv\ne-İrsaliye\nİrsaliye Yanıtı",
+      "reqd": 1
+    },
+    {
+      "description": "GİB belge numarasının ilk 3 karakteri (büyük harf veya rakam), ör. FIA.",
+      "fieldname": "prefix",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Seri Öneki",
+      "length": 3,
+      "reqd": 1
+    },
+    {
+      "default": "1",
+      "description": "Serinin ilk sıra numarası (entegratör portalındaki sayaçla aynı). Numarayı entegratör verir; bunun altında bir numara gelirse uyarılır.",
+      "fieldname": "start_counter",
+      "fieldtype": "Int",
+      "in_list_view": 1,
+      "label": "Başlangıç Sayacı",
+      "non_negative": 1
+    },
+    {
+      "description": "Görsel şablon (XSLT, en fazla 1 MB, içindeki her görsel en fazla 60 KB). Boşsa GİB'in standart şablonu.",
+      "fieldname": "xslt",
+      "fieldtype": "Attach",
+      "in_list_view": 1,
+      "label": "Şablon (XSLT)"
+    },
+    {
+      "default": "0",
+      "fieldname": "is_default",
+      "fieldtype": "Check",
+      "in_list_view": 1,
+      "label": "Varsayılan"
+    },
+    {
+      "fieldname": "description",
+      "fieldtype": "Data",
+      "label": "Açıklama"
+    }
+  ],
+  "istable": 1,
+  "links": [],
+  "modified": "2026-12-01 16:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "Trebelge",
+  "name": "TR GIB eBelge Series",
+  "owner": "Administrator",
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}
