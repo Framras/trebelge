@@ -1,0 +1,23 @@
+{
+ "app": "trebelge",
+ "creation": "2026-12-02 13:47:09.999904",
+ "docstatus": 0,
+ "doctype": "Dock",
+ "idx": 0,
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "email-envelope-soft",
+   "link_to": "e-Belge",
+   "link_type": "Sidebar",
+   "title": "e-Belge"
+  }
+ ],
+ "modified": "2026-12-02 13:47:28.363003",
+ "modified_by": "Administrator",
+ "name": "trebelge",
+ "owner": "Administrator",
+ "standard": 1,
+ "user": ""
+}
