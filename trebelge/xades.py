@@ -28,6 +28,7 @@ from lxml import etree
 
 DS = "http://www.w3.org/2000/09/xmldsig#"
 XADES = "http://uri.etsi.org/01903/v1.3.2#"
+XADES141 = "http://uri.etsi.org/01903/v1.4.1#"
 EXT = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
 CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
@@ -95,6 +96,113 @@ def signature_timestamp(xml: bytes) -> bytes:
     if imprint != hashlib.sha256(_c14n(signature.find(_ds("SignatureValue")))).digest():
         raise SignatureError("Zaman damgası imza değerine ait değil.")
     return token
+
+
+def archive(xml: bytes, chain: list[bytes], crls: list[bytes], stamp) -> bytes:
+    """Turn the XAdES-T signature in ``xml`` into XAdES-A (ETSI TS 101 903 v1.4.1): references to
+    and values of the signing certificate's ``chain`` (its issuers up to the root) and ``crls``,
+    then an ArchiveTimeStamp over the whole signature (``stamp(data)`` as in sign_timestamped)."""
+    from cryptography import x509
+
+    root = etree.fromstring(xml)
+    signature = root.find(f".//{_ds('Signature')}")
+    signature_id = signature.get("Id")
+    unsigned = signature.find(f".//{_xades('UnsignedSignatureProperties')}")
+    if unsigned is None or unsigned.find(_xades("SignatureTimeStamp")) is None:
+        raise SignatureError("İmzada zaman damgası yok (XAdES-T değil).")
+    if unsigned.find(f"{{{XADES141}}}ArchiveTimeStamp") is not None:
+        raise SignatureError("İmza zaten arşiv imzası (XAdES-A).")
+
+    refs = etree.SubElement(
+        etree.SubElement(unsigned, _xades("CompleteCertificateRefs"), Id=f"CompleteCertificateRefs_{signature_id}"),
+        _xades("CertRefs"),
+    )
+    for der in chain:
+        certificate = x509.load_der_x509_certificate(der)
+        cert = etree.SubElement(refs, _xades("Cert"))
+        _digest(etree.SubElement(cert, _xades("CertDigest")), der)
+        issuer_serial = etree.SubElement(cert, _xades("IssuerSerial"))
+        etree.SubElement(issuer_serial, _ds("X509IssuerName")).text = certificate.issuer.rfc4514_string()
+        etree.SubElement(issuer_serial, _ds("X509SerialNumber")).text = str(certificate.serial_number)
+
+    crl_refs = etree.SubElement(
+        etree.SubElement(unsigned, _xades("CompleteRevocationRefs"), Id=f"CompleteRevocationRefs_{signature_id}"),
+        _xades("CRLRefs"),
+    )
+    for der in crls:
+        crl = x509.load_der_x509_crl(der)
+        ref = etree.SubElement(crl_refs, _xades("CRLRef"))
+        _digest(etree.SubElement(ref, _xades("DigestAlgAndValue")), der)
+        identifier = etree.SubElement(ref, _xades("CRLIdentifier"))
+        etree.SubElement(identifier, _xades("Issuer")).text = crl.issuer.rfc4514_string()
+        etree.SubElement(identifier, _xades("IssueTime")).text = crl.last_update_utc.isoformat()
+        try:
+            number = crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number
+            etree.SubElement(identifier, _xades("Number")).text = str(number)
+        except x509.ExtensionNotFound:
+            pass
+
+    values = etree.SubElement(unsigned, _xades("CertificateValues"), Id=f"CertificateValues_{signature_id}")
+    signing = base64.b64decode("".join(signature.findtext(f"{_ds('KeyInfo')}/{_ds('X509Data')}/{_ds('X509Certificate')}").split()))
+    for der in [signing, *chain]:
+        etree.SubElement(values, _xades("EncapsulatedX509Certificate")).text = _b64(der)
+    revocations = etree.SubElement(
+        etree.SubElement(unsigned, _xades("RevocationValues"), Id=f"RevocationValues_{signature_id}"), _xades("CRLValues")
+    )
+    for der in crls:
+        etree.SubElement(revocations, _xades("EncapsulatedCRLValue")).text = _b64(der)
+
+    data = _archive_input(root, signature)
+    timestamp = etree.SubElement(
+        unsigned, f"{{{XADES141}}}ArchiveTimeStamp", Id=f"ArchiveTimeStamp_{signature_id}", nsmap={"xades141": XADES141}
+    )
+    etree.SubElement(timestamp, _ds("CanonicalizationMethod"), Algorithm=C14N_WITH_COMMENTS)
+    etree.SubElement(timestamp, _xades("EncapsulatedTimeStamp")).text = _b64(stamp(data))
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def archive_timestamp(xml: bytes) -> bytes:
+    """The DER token of a signature's ArchiveTimeStamp, once it is checked to cover the signature
+    as it stands."""
+    from asn1crypto import cms
+
+    root = etree.fromstring(xml)
+    signature = root.find(f".//{_ds('Signature')}")
+    timestamp = signature.find(f".//{{{XADES141}}}ArchiveTimeStamp")
+    if timestamp is None:
+        raise SignatureError("Arşiv zaman damgası yok.")
+    token = base64.b64decode("".join(timestamp.findtext(_xades("EncapsulatedTimeStamp")).split()))
+    info = cms.ContentInfo.load(token)["content"]["encap_content_info"]["content"].parsed
+    if info["message_imprint"]["hashed_message"].native != hashlib.sha256(_archive_input(root, signature, timestamp)).digest():
+        raise SignatureError("Arşiv zaman damgası imzaya ait değil.")
+    return token
+
+
+def _archive_input(root, signature, until=None) -> bytes:
+    """What an ArchiveTimeStamp covers (TS 101 903 v1.4.1 §8.2.1): each signed reference's data,
+    SignedInfo, SignatureValue and KeyInfo, the unsigned signature properties before it, and any
+    other ds:Object, canonicalized and concatenated."""
+    parts = []
+    for reference in signature.findall(f"{_ds('SignedInfo')}/{_ds('Reference')}"):
+        uri = reference.get("URI")
+        parts.append(_without_signature(root) if uri == "" else _c14n(root.xpath("//*[@Id=$id]", id=uri.lstrip("#"))[0]))
+    for tag in ("SignedInfo", "SignatureValue", "KeyInfo"):
+        node = signature.find(_ds(tag))
+        if node is not None:
+            parts.append(_c14n(node))
+    for prop in signature.find(f".//{_xades('UnsignedSignatureProperties')}"):
+        if prop is until:
+            break
+        parts.append(_c14n(prop))
+    for obj in signature.findall(_ds("Object")):
+        if obj.find(_xades("QualifyingProperties")) is None:
+            parts.append(_c14n(obj))
+    return b"".join(parts)
+
+
+def _digest(parent, der: bytes) -> None:
+    etree.SubElement(parent, _ds("DigestMethod"), Algorithm=SHA256)
+    etree.SubElement(parent, _ds("DigestValue")).text = _b64(hashlib.sha256(der).digest())
 
 
 def _sign_into(root, content, signature_id: str, signer, role: str | None, signing_time: datetime | None):
