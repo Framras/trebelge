@@ -113,6 +113,10 @@ def portal_package(sales_invoice: str) -> dict:
     if not is_portal(doc.company):
         frappe.throw(_("{0} için Entegratör GİB Portal değil.").format(doc.company), title=_("GİB Portal"))
 
+    from trebelge.direct import EFATURA, sends_directly
+
+    if sends_directly(doc.company, EFATURA):
+        frappe.throw(_("{0} e-Faturayı Doğrudan Entegrasyonla gönderiyor.").format(doc.company), title=_("GİB Portal"))
     number = (doc.get(NUMBER_FIELD) or "").strip()
     if number:
         existing = frappe.db.get_value(

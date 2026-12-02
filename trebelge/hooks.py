@@ -128,7 +128,9 @@ scheduler_events = {
         "38 02 * * *":
             [
                 "trebelge.tasks.every_day_at_02_38"
-            ]
+            ],
+        # Doğrudan Entegrasyon: status of the zarfs sent to GİB
+        "*/10 * * * *": ["trebelge.direct.check_open"],
     }
 }
 
