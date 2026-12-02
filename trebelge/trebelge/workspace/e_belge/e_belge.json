@@ -1,0 +1,207 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003ee-Belge\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\\u0131\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\\u0131z Sat\\u0131\\u015f Faturalar\\u0131\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sat\\u0131\\u015f Faturas\\u0131\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130rsaliye\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Al\\u0131\\u015f Faturas\\u0131\", \"col\": 3}}, {\"id\": \"sp1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\\u0130B Kod Listeleri\", \"col\": 4}}]",
+ "creation": "2026-12-02 16:45:39.634651",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "mail",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "e-Belge",
+ "link_type": "DocType",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Cariler",
+   "link_count": 3,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "M\u00fc\u015fteri",
+   "link_count": 0,
+   "link_to": "Customer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Tedarik\u00e7i",
+   "link_count": 0,
+   "link_to": "Supplier",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Adres",
+   "link_count": 0,
+   "link_to": "Address",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "G\u0130B Kod Listeleri",
+   "link_count": 9,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Senaryo (ProfileID)",
+   "link_count": 0,
+   "link_to": "UBL TR ProfileID",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Fatura Tipi",
+   "link_count": 0,
+   "link_to": "UBL TR InvoiceTypeCode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Vergi T\u00fcr\u00fc",
+   "link_count": 0,
+   "link_to": "UBL TR TaxTypeCode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Muafiyet Kodu",
+   "link_count": 0,
+   "link_to": "UBL TR TaxExemptionReasonCode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Tevkifat Kodu",
+   "link_count": 0,
+   "link_to": "UBL TR Withholdingtaxcode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Birim Kodu",
+   "link_count": 0,
+   "link_to": "UBL TR Unitcodes",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Ta\u015f\u0131ma \u015eekli",
+   "link_count": 0,
+   "link_to": "UBL TR TransportModeCode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Para Birimi",
+   "link_count": 0,
+   "link_to": "UBL TR CurrencyCode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "\u00dclke",
+   "link_count": 0,
+   "link_to": "UBL TR Country",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-02 16:45:50.965372",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "e-Belge",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 0.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "e-Belge Ayarlar\u0131",
+   "link_to": "TR GIB eBelge Company Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "format": "{} numaras\u0131z",
+   "label": "Numaras\u0131z Sat\u0131\u015f Faturalar\u0131",
+   "link_to": "Sales Invoice",
+   "stats_filter": "{\"docstatus\": 1, \"fatura_no\": [\"is\", \"not set\"]}",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Sat\u0131\u015f Faturas\u0131",
+   "link_to": "Sales Invoice",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "\u0130rsaliye",
+   "link_to": "Delivery Note",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Al\u0131\u015f Faturas\u0131",
+   "link_to": "Purchase Invoice",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "e-Belge",
+ "type": "Workspace"
+}
