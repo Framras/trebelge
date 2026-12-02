@@ -45,10 +45,6 @@ class GibPortal(Integrator):
         return {}
 
 
-def is_portal(company: str) -> bool:
-    return frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "integrator") == NAME
-
-
 def warn_portal_prefix(settings) -> None:
     """Company settings: with GİB Portal, an e-Fatura series without the FYS prefix is warned about."""
     if settings.get("integrator") != NAME:
@@ -110,13 +106,10 @@ def portal_package(sales_invoice: str) -> dict:
     doc.check_permission("write")
     if doc.docstatus != 1:
         frappe.throw(_("Yalnız onaylanmış faturalar GİB Portalına hazırlanır."), title=_("GİB Portal"))
-    if not is_portal(doc.company):
-        frappe.throw(_("{0} için Entegratör GİB Portal değil.").format(doc.company), title=_("GİB Portal"))
 
-    from trebelge.direct import EFATURA, sends_directly
+    from trebelge.integrators import may_send
 
-    if sends_directly(doc.company, EFATURA):
-        frappe.throw(_("{0} e-Faturayı Doğrudan Entegrasyonla gönderiyor.").format(doc.company), title=_("GİB Portal"))
+    may_send(doc.company, series.EFATURA, NAME, doc.doctype, throw=True)
     number = (doc.get(NUMBER_FIELD) or "").strip()
     if number:
         existing = frappe.db.get_value(
