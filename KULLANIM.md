@@ -242,8 +242,12 @@ doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır
   Ortamı**) ve durumu 10 dakikada bir sorulur: GİB işleyince rapor ve faturaları **Tamamlandı**
   olur. GİB raporu reddederse rapor **Hata** olur, hata kodu ve açıklaması raporda görünür;
   faturaları bir sonraki gecenin raporuna girer. GİB'e ulaşılamazsa gönderim tekrar denenir.
-  Şimdilik yalnız GİB test ortamı tanımlıdır (canlı adresi GİB izin verince eklenir); e-Arşiv
-  iptali sonraki adımda gelecek. O zamana kadar canlıda açmayın.
+  **İptal:** düzenlenmiş e-Arşiv faturanın satış faturası ERPNext'te iptal edilince kayda **İptal
+  Tarihi** yazılır; fatura, iptal gününün raporunda "faturaIptal" olarak bildirilir (aynı gün
+  düzenlenip iptal edilen fatura aynı raporda hem düzenlenmiş hem iptal olarak yer alır). Kayıtta
+  **İptal Raporu**, raporda **İptal Sayısı** görünür. Henüz düzenlenmemiş (kuyruktaki) faturanın
+  iptali bildirilmez. Şimdilik yalnız GİB test ortamı tanımlıdır (canlı adresi GİB izin verince
+  eklenir); o zamana kadar canlıda açmayın.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.
