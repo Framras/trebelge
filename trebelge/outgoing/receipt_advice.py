@@ -32,13 +32,13 @@ QUANTITIES = ("received", "short", "rejected", "oversupply")
 
 
 def make_ubl_receipt(
-    despatch: str, receipt_id: str, company: str, lines: list[dict], received_date=None
+    despatch: str, receipt_id: str, company: str, lines: list[dict], received_date=None, ettn: str | None = None
 ) -> str:
     """Create the UBL TR Receipt Advice answering ``despatch`` and return its UUID.
 
     ``lines``: one dict per despatch line, ``{"line_id", "received", "short", "rejected",
     "oversupply", "reject_reason"}``; quantities default to 0. Every despatch line must be
-    answered.
+    answered. ``ettn``: the answer's ETTN when it is sent again.
     """
     advice = frappe.get_doc("UBL TR Despatch Advice", despatch)
     despatch_lines = _despatch_lines(advice)
@@ -50,7 +50,7 @@ def make_ubl_receipt(
     receipt = frappe.get_doc(
         {
             "doctype": "UBL TR Receipt Advice",
-            "uuid": str(uuid.uuid4()).upper(),
+            "uuid": ettn or str(uuid.uuid4()).upper(),
             "ublversionid": UBL_VERSION,
             "customizationid": CUSTOMIZATION_ID,
             "profileid": advice.profileid,

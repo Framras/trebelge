@@ -1,13 +1,18 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""Incoming e-Fatura of Doğrudan Entegrasyon ("TR GIB Gelen Fatura").
+"""Incoming e-Fatura ("TR GIB Gelen Fatura") and e-İrsaliye ("TR GIB Gelen Irsaliye") of Doğrudan
+Entegrasyon.
 
 The posta kutusu (trebelge.postbox) stores each invoice of a checked zarf here. A TICARIFATURA is
 answered with KABUL or RED within 8 days of its arrival: the application response is built from
 the invoice, signed with the company's Sunucu İmzası and sent from our posta kutusu (PK) to the
 supplier's gönderici birimi (GB) in a POSTBOXENVELOPE. Merkez's system response to that zarf
 comes back to the posta kutusu; a failure makes the invoice answerable again.
+
+An e-İrsaliye is answered with an İrsaliye Yanıtı (ReceiptAdvice: received, short, rejected and
+oversupplied quantities per line) within 7 days of its actual despatch date; it is numbered in
+the company's İrsaliye Yanıtı series, signed and sent the same way, from our e-İrsaliye PK.
 """
 
 from __future__ import annotations
@@ -23,6 +28,8 @@ from lxml import etree
 from trebelge import zarf
 
 DOCTYPE = "TR GIB Gelen Fatura"
+DESPATCH_DOCTYPE = "TR GIB Gelen Irsaliye"
+RECEIPT_DAYS = 7
 ANSWER_PROFILE = "TICARIFATURA"
 ANSWER_DAYS = 8
 ANSWER_STATUS = {"KABUL": "Kabul Edildi", "RED": "Reddedildi"}
@@ -91,28 +98,12 @@ def answer_invoice(name: str, answer: str, description: str | None = None) -> st
 
 def send_answer(name: str) -> None:
     """Sign and send a queued KABUL / RED to Merkez (background job)."""
-    from trebelge import direct, signing, xades
-    from trebelge.integrators import SETTINGS_DOCTYPE
-
     doc = frappe.get_doc(DOCTYPE, name)
     if doc.status != "Yanıt Kuyrukta":
         return
     try:
-        settings = frappe.db.get_value(
-            SETTINGS_DOCTYPE, {"company": doc.company}, ["efatura_postbox_alias", "direct_environment"], as_dict=True
-        )
-        company_tax_id = (frappe.get_cached_value("Company", doc.company, "tax_id") or "").strip()
         unsigned = application_response(_invoice_xml(doc), doc.answer, doc.answer_description)
-        with signing.server_signer(doc.company) as signer:
-            signed = xades.sign(unsigned, signer)
-        envelope = zarf.build(
-            [signed],
-            zarf.POSTBOX,
-            zarf.Party(settings.efatura_postbox_alias, company_tax_id, frappe.get_cached_value("Company", doc.company, "company_name")),
-            zarf.Party(doc.sender_alias, doc.sender_vkn, doc.supplier_name or ""),
-        )
-        file_name, data, md5 = zarf.package(envelope)
-        direct.send_document(direct.MERKEZ[settings.direct_environment or "Test"], file_name, data, md5)
+        signed, envelope_id = _send_postbox(doc, unsigned, "efatura_postbox_alias")
     except Exception as e:
         frappe.log_error(title=_("Doğrudan Entegrasyon yanıtı: {0}").format(doc.name))
         doc.update({"status": "Alındı", "answer": None, "answer_error": str(e) or type(e).__name__})
@@ -122,30 +113,59 @@ def send_answer(name: str) -> None:
         {
             "status": ANSWER_STATUS[doc.answer],
             "answered_on": now_datetime(),
-            "answer_envelope_id": envelope.instance_id,
+            "answer_envelope_id": envelope_id,
             "answer_error": None,
         }
     )
     doc.save(ignore_permissions=True)
+    _attach(doc, f"{doc.invoice_number}-{doc.answer}.xml", signed)
+
+
+def _send_postbox(doc, unsigned: bytes, postbox_alias: str) -> tuple[bytes, str]:
+    """Sign ``unsigned`` with the company's Sunucu İmzası and send it in a POSTBOXENVELOPE from our
+    posta kutusu (``postbox_alias``) to the sender of ``doc``; returns the signed XML and zarf ID."""
+    from trebelge import direct, signing, xades
+    from trebelge.integrators import SETTINGS_DOCTYPE
+
+    settings = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": doc.company}, [postbox_alias, "direct_environment"], as_dict=True)
+    company = frappe.get_cached_value("Company", doc.company, ["tax_id", "company_name"], as_dict=True)
+    with signing.server_signer(doc.company) as signer:
+        signed = xades.sign(unsigned, signer)
+    envelope = zarf.build(
+        [signed],
+        zarf.POSTBOX,
+        zarf.Party((settings.get(postbox_alias) or "").strip(), (company.tax_id or "").strip(), company.company_name),
+        zarf.Party(doc.sender_alias, doc.sender_vkn, doc.supplier_name or ""),
+    )
+    file_name, data, md5 = zarf.package(envelope)
+    direct.send_document(direct.MERKEZ[settings.direct_environment or "Test"], file_name, data, md5)
+    return signed, envelope.instance_id
+
+
+def _attach(doc, file_name: str, content: bytes) -> None:
     frappe.get_doc(
         {
             "doctype": "File",
-            "file_name": f"{doc.invoice_number}-{doc.answer}.xml",
-            "attached_to_doctype": DOCTYPE,
+            "file_name": file_name,
+            "attached_to_doctype": doc.doctype,
             "attached_to_name": doc.name,
             "is_private": 1,
-            "content": signed,
+            "content": content,
         }
     ).insert(ignore_permissions=True)
 
 
 def answer_failed(envelope_id: str, code: int, description: str) -> bool:
-    """Merkez refused the zarf of one of our answers: the invoice may be answered again."""
-    name = frappe.db.get_value(DOCTYPE, {"answer_envelope_id": envelope_id})
-    if not name:
+    """Merkez refused the zarf of one of our answers (KABUL / RED or İrsaliye Yanıtı): the
+    document may be answered again."""
+    if name := frappe.db.get_value(DOCTYPE, {"answer_envelope_id": envelope_id}):
+        doc = frappe.get_doc(DOCTYPE, name)
+        doc.update({"status": "Alındı", "answer": None, "answer_error": f"{code} {description}"})
+    elif name := frappe.db.get_value(DESPATCH_DOCTYPE, {"answer_envelope_id": envelope_id}):
+        doc = frappe.get_doc(DESPATCH_DOCTYPE, name)
+        doc.update({"status": "Alındı", "answer_envelope_id": None, "answer_error": f"{code} {description}"})
+    else:
         return False
-    doc = frappe.get_doc(DOCTYPE, name)
-    doc.update({"status": "Alındı", "answer": None, "answer_error": f"{code} {description}"})
     doc.save(ignore_permissions=True)
     return True
 
@@ -260,3 +280,167 @@ def _cbc(parent, tag: str, text: str | None):
     node = etree.SubElement(parent, f"{{{CBC}}}{tag}")
     node.text = text
     return node
+
+
+# e-İrsaliye --------------------------------------------------------------------------------------
+
+
+def store_despatches(received: zarf.Zarf, envelope: str, company: str, ubl_despatches: list[str]) -> None:
+    """One TR GIB Gelen Irsaliye for each despatch of a received zarf (already read by trebelge),
+    its lines preset as fully received."""
+    from trebelge.incoming_purchase import items_by_part_no_for_despatch
+
+    for document, ubl_despatch in zip(received.documents, ubl_despatches, strict=True):
+        root = etree.fromstring(document)
+        sender = root.find(f"{{{CAC}}}DespatchSupplierParty/{{{CAC}}}Party")
+        tax_id = _party_id(sender)
+        supplier = frappe.db.get_value("Supplier", {"tax_id": tax_id, "disabled": 0}) if tax_id else None
+        items = items_by_part_no_for_despatch(supplier, ubl_despatch) if supplier else {}
+        lines = []
+        for line in root.findall(f"{{{CAC}}}DespatchLine"):
+            quantity = line.find(f"{{{CBC}}}DeliveredQuantity")
+            line_id = (line.findtext(f"{{{CBC}}}ID") or "").strip()
+            lines.append(
+                {
+                    "line_id": line_id,
+                    "item_name": line.findtext(f"{{{CAC}}}Item/{{{CBC}}}Name"),
+                    "item_code": items.get(line_id),
+                    "delivered_qty": flt(quantity.text) if quantity is not None else 0,
+                    "received_qty": flt(quantity.text) if quantity is not None else 0,
+                    "unit": quantity.get("unitCode") if quantity is not None else None,
+                }
+            )
+        frappe.get_doc(
+            {
+                "doctype": DESPATCH_DOCTYPE,
+                "uuid": ubl_despatch,
+                "company": company,
+                "despatch_number": root.findtext(f"{{{CBC}}}ID"),
+                "issue_date": root.findtext(f"{{{CBC}}}IssueDate"),
+                "despatch_date": root.findtext(
+                    f"{{{CAC}}}Shipment/{{{CAC}}}Delivery/{{{CAC}}}Despatch/{{{CBC}}}ActualDespatchDate"
+                ),
+                "profile_id": root.findtext(f"{{{CBC}}}ProfileID"),
+                "supplier_name": _party_name(sender),
+                "sender_vkn": tax_id,
+                "supplier": supplier,
+                "sender_alias": received.sender.alias,
+                "envelope_id": envelope,
+                "ubl_despatch": ubl_despatch,
+                "received_on": now_datetime(),
+                "status": "Alındı",
+                "lines": lines,
+            }
+        ).insert(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_receipt(name: str) -> str:
+    """Queue the İrsaliye Yanıtı to an incoming e-İrsaliye: numbered now (kept for every later
+    attempt), signed and sent on a worker."""
+    from trebelge import portal, series
+
+    doc = frappe.get_doc(DESPATCH_DOCTYPE, name)
+    doc.check_permission("write")
+    if doc.status != "Alındı":
+        frappe.throw(_("{0} durumundaki irsaliyeye yanıt gönderilemez.").format(doc.status))
+    if not doc.lines:
+        frappe.throw(_("İrsaliyenin satırları yok."))
+    deadline = add_days(get_datetime(doc.despatch_date or doc.issue_date), RECEIPT_DAYS + 1)  # through the 7th day
+    if now_datetime() >= deadline:
+        frappe.throw(
+            _("İrsaliye yanıtı süresi doldu (fiili sevk tarihinden itibaren 7 gün: {0}).").format(
+                frappe.format(doc.despatch_date or doc.issue_date, {"fieldtype": "Date"})
+            )
+        )
+    if not doc.receipt_number:
+        from trebelge.integrators import SETTINGS_DOCTYPE
+
+        frappe.db.get_value(SETTINGS_DOCTYPE, {"company": doc.company}, "name", for_update=True)
+        today = now_datetime()
+        doc.receipt_number = portal.next_number(doc.company, series.get_series(doc.company, series.RECEIPT), today.year, DESPATCH_DOCTYPE)
+        doc.receipt_uuid = str(uuid.uuid4()).upper()
+    doc.update({"status": "Yanıt Kuyrukta", "answer_error": None})
+    doc.save(ignore_permissions=True)
+    frappe.enqueue("trebelge.incoming_direct.process_receipt", queue="long", name=doc.name, enqueue_after_commit=True)
+    return doc.status
+
+
+def process_receipt(name: str) -> None:
+    """Build, check, sign and send a queued İrsaliye Yanıtı (background job)."""
+    from trebelge.outgoing.invoice_xml import validate_unsigned
+    from trebelge.outgoing.receipt_advice import make_ubl_receipt
+    from trebelge.outgoing.receipt_xml import receipt_xml
+
+    doc = frappe.get_doc(DESPATCH_DOCTYPE, name)
+    if doc.status != "Yanıt Kuyrukta":
+        return
+    savepoint = "trebelge_direct_receipt"
+    frappe.db.savepoint(savepoint)
+    try:
+        if frappe.db.exists("UBL TR Receipt Advice", doc.receipt_uuid):  # left from an earlier attempt
+            frappe.delete_doc("UBL TR Receipt Advice", doc.receipt_uuid, force=True, ignore_permissions=True)
+        lines = [
+            {
+                "line_id": line.line_id,
+                "received": flt(line.received_qty),
+                "short": flt(line.short_qty),
+                "rejected": flt(line.rejected_qty),
+                "oversupply": flt(line.oversupply_qty),
+                "reject_reason": line.reject_reason,
+            }
+            for line in doc.lines
+        ]
+        ubl = make_ubl_receipt(doc.ubl_despatch, doc.receipt_number, doc.company, lines, ettn=doc.receipt_uuid)
+        xml = receipt_xml(ubl)
+        problems, _expected = validate_unsigned(xml, doc.profile_id or "TEMELIRSALIYE")
+        if problems:
+            frappe.throw("<br>".join(frappe.utils.escape_html(f.message) for f in problems), title=_("GİB doğrulama hataları"))
+        signed, envelope_id = _send_postbox(doc, xml, "eirsaliye_postbox_alias")
+    except Exception as e:
+        frappe.db.rollback(save_point=savepoint)
+        frappe.log_error(title=_("Doğrudan Entegrasyon irsaliye yanıtı: {0}").format(doc.name))
+        doc.reload()
+        doc.update({"status": "Alındı", "answer_error": str(e) or type(e).__name__})
+        doc.save(ignore_permissions=True)
+        return
+    doc.update({"status": "Yanıtlandı", "answered_on": now_datetime(), "answer_envelope_id": envelope_id, "answer_error": None})
+    doc.save(ignore_permissions=True)
+    _attach(doc, f"{doc.receipt_number}.xml", signed)
+
+
+@frappe.whitelist(methods=["POST"])
+def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> str:
+    """A draft Purchase Receipt from the incoming e-İrsaliye, linked to it; returns its name."""
+    from trebelge.incoming_purchase import purchase_receipt_from_ubl
+
+    doc = frappe.get_doc(DESPATCH_DOCTYPE, name)
+    doc.check_permission("write")
+    frappe.has_permission("Purchase Receipt", "create", throw=True)
+    if doc.purchase_receipt and frappe.db.exists("Purchase Receipt", {"name": doc.purchase_receipt, "docstatus": ["<", 2]}):
+        frappe.throw(_("Bu e-irsaliyeden zaten alış irsaliyesi oluşturuldu: {0}.").format(doc.purchase_receipt))
+    supplier = doc.supplier or frappe.db.get_value("Supplier", {"tax_id": doc.sender_vkn, "disabled": 0})
+    if not supplier:
+        frappe.throw(_("Gönderen ({0}) bir tedarikçiyle eşleşmedi; VKN/TCKN'si bu olan tedarikçiyi oluşturun.").format(doc.sender_vkn))
+    if any(flt(line.rejected_qty) for line in doc.lines) and not rejected_warehouse:
+        frappe.throw(_("Reddedilen miktar var; red deposunu seçin."))
+    pr = purchase_receipt_from_ubl(
+        doc.ubl_despatch,
+        doc.company,
+        supplier,
+        [
+            {
+                "item_code": line.item_code,
+                "received_qty": line.received_qty,
+                "rejected_qty": line.rejected_qty,
+                "unit": line.unit,
+                "ebelge_item": line.item_name,
+                "delivered_qty": line.delivered_qty,
+            }
+            for line in doc.lines
+        ],
+        rejected_warehouse=rejected_warehouse,
+    )
+    doc.update({"supplier": supplier, "purchase_receipt": pr.name})
+    doc.save(ignore_permissions=True)
+    return pr.name
