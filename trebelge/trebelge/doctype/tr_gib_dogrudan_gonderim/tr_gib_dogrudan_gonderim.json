@@ -2,7 +2,7 @@
  "actions": [],
  "allow_bulk_edit": 0,
  "allow_rename": 0,
- "autoname": "field:sales_invoice",
+ "autoname": "hash",
  "creation": "2026-12-02 17:01:10.761635",
  "description": "Bir satış faturasının GİB'e Doğrudan Entegrasyonla gönderimi: numarası, ETTN'si, son zarfı ve durumu.",
  "doctype": "DocType",
@@ -10,6 +10,8 @@
  "engine": "InnoDB",
  "field_order": [
   "sales_invoice",
+  "delivery_note",
+  "document_type",
   "company",
   "customer",
   "column_break_1",
@@ -41,8 +43,24 @@
    "label": "Satış Faturası",
    "options": "Sales Invoice",
    "read_only": 1,
-   "reqd": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "options": "Delivery Note",
+   "label": "İrsaliye",
+   "read_only": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Data",
+   "label": "Belge Türü",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "company",
@@ -96,7 +114,7 @@
    "fieldname": "invoice_number",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Fatura No",
+   "label": "Belge No",
    "read_only": 1
   },
   {
@@ -187,11 +205,11 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-02 18:30:00.000000",
+ "modified": "2026-12-02 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Dogrudan Gonderim",
- "naming_rule": "By fieldname",
+ "naming_rule": "Random",
  "owner": "Administrator",
  "permissions": [
   {
