@@ -17,6 +17,10 @@ It serves the same two operations as Merkez (EFatura.wsdl, Ek-3):
     invoices are stored as UBL TR Invoice and listed as TR GIB Gelen Fatura, and a system
     response (1200, or the failure code) is sent back to Merkez.
   - SYSTEMENVELOPE: the answers to the zarfs we sent (trebelge.direct) update their records.
+  - SENDERENVELOPE of e-İrsaliye: stored as UBL TR Despatch Advice and listed as TR GIB Gelen
+    Irsaliye, to be answered with an İrsaliye Yanıtı.
+  - POSTBOXENVELOPE of İrsaliye Yanıtı: the customer's answer to an e-İrsaliye we sent, kept on
+    its TR GIB Dogrudan Gonderim (KABUL, RED or KISMİ KABUL, with the totals).
   - POSTBOXENVELOPE: KABUL / RED to the invoices we sent. Signatures and schematron are checked
     as for invoices; the first answer to an invoice is kept on its TR GIB Dogrudan Gonderim.
 - ``getApplicationResponse``: Merkez asks for the system response of a zarf it delivered.
@@ -36,7 +40,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import flt, now_datetime
 from lxml import etree
 from werkzeug.wrappers import Response
 
@@ -237,9 +241,12 @@ def process(record: str) -> None:
         _finish(doc, received, code, detail)
         return
     if received.type == zarf.SENDER and received.element_type == "DESPATCHADVICE":
+        from trebelge import incoming_direct
         from trebelge.incoming import read_despatch
 
-        doc.documents = "\n".join(read_despatch(document) for document in received.documents)
+        ubl_despatches = [read_despatch(document) for document in received.documents]
+        incoming_direct.store_despatches(received, doc.name, doc.company, ubl_despatches)
+        doc.documents = "\n".join(ubl_despatches)
     elif received.type == zarf.SENDER:
         from trebelge import incoming_direct
 
@@ -248,6 +255,8 @@ def process(record: str) -> None:
         doc.documents = "\n".join(ubl_invoices)
     elif received.type == zarf.POSTBOX and received.element_type == "APPLICATIONRESPONSE":
         doc.documents = "\n".join(_answers(received))
+    elif received.type == zarf.POSTBOX and received.element_type == "RECEIPTADVICE":
+        doc.documents = "\n".join(_receipts(received))
     _finish(doc, received, 1200, zarf.STATUS[1200])
 
 
@@ -304,6 +313,56 @@ def _answers(received: zarf.Zarf) -> list[str]:
             }
         ).insert(ignore_permissions=True)
         answered.append(ettn)
+    return answered
+
+
+def _receipts(received: zarf.Zarf) -> list[str]:
+    """İrsaliye Yanıtı from our customers to the e-İrsaliye we sent: the first one counts, and only
+    from the customer it was sent to. Returns the ETTNs answered."""
+    answered = []
+    for document in received.documents:
+        root = etree.fromstring(document)
+        # The answered e-İrsaliye by its number (as UBL-TR gives it), else by its ETTN.
+        reference = (root.findtext(f"{{{zarf.CAC}}}DespatchDocumentReference/{{{zarf.CBC}}}ID") or "").strip()
+        sender = (
+            root.findtext(f"{{{zarf.CAC}}}DeliveryCustomerParty/{{{zarf.CAC}}}Party/{{{zarf.CAC}}}PartyIdentification/{{{zarf.CBC}}}ID")
+            or ""
+        ).strip()
+        name = reference and (
+            frappe.db.get_value(direct.RECORD, {"invoice_number": reference, "delivery_note": ["is", "set"]})
+            or frappe.db.get_value(direct.RECORD, {"ettn": reference, "delivery_note": ["is", "set"]})
+        )
+        if not name:
+            continue
+        sent = frappe.get_doc(direct.RECORD, name)
+        if sent.answer or sender != (frappe.db.get_value("Customer", sent.customer, "tax_id") or "").strip():
+            continue
+        totals = dict.fromkeys(("Received", "Short", "Rejected", "Oversupply"), 0.0)
+        for line in root.findall(f"{{{zarf.CAC}}}ReceiptLine"):
+            for kind in totals:
+                totals[kind] += flt(line.findtext(f"{{{zarf.CBC}}}{kind}Quantity"))
+        if not (totals["Short"] or totals["Rejected"]):
+            answer = "KABUL"
+        elif not totals["Received"]:
+            answer = "RED"
+        else:
+            answer = "KISMİ KABUL"
+        note = _("Kabul: {0}, Eksik: {1}, Red: {2}, Fazla: {3}").format(
+            *(frappe.format(totals[kind], {"fieldtype": "Float"}) for kind in totals)
+        )
+        sent.update({"answer": answer, "answer_note": note, "answered_at": now_datetime()})
+        sent.save(ignore_permissions=True)
+        frappe.get_doc(
+            {
+                "doctype": "File",
+                "file_name": f"{sent.invoice_number}-YANIT.xml",
+                "attached_to_doctype": direct.RECORD,
+                "attached_to_name": sent.name,
+                "is_private": 1,
+                "content": document,
+            }
+        ).insert(ignore_permissions=True)
+        answered.append(sent.ettn)
     return answered
 
 
