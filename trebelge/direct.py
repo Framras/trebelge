@@ -77,6 +77,8 @@ def validate_direct(settings) -> None:
         frappe.throw(_("Doğrudan Entegrasyon için Sunucu İmzası (mali mühür) gerekir."), title=_("Doğrudan Entegrasyon"))
     if not (settings.get("efatura_sender_alias") or "").strip():
         frappe.throw(_("Doğrudan Entegrasyon için e-Fatura Gönderici Etiketi (GB) gerekir."), title=_("Doğrudan Entegrasyon"))
+    if not (settings.get("efatura_postbox_alias") or "").strip():
+        frappe.throw(_("Doğrudan Entegrasyon için e-Fatura Posta Kutusu Etiketi (PK) gerekir."), title=_("Doğrudan Entegrasyon"))
 
 
 def outcome(code: int | None) -> str:

@@ -171,14 +171,14 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
 
 Entegratör seçimi değildir: **TR GIB eBelge Company Settings → Doğrudan Entegrasyon** bölümünde
 belge türü başına açılır. Açılan tür GİB'e trebelge'den gider; diğerleri seçili Entegratörle
-gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). Şimdilik e-Fatura gönderilir;
-gelen belgeler (posta kutusu), uygulama yanıtı ve e-İrsaliye sonraki adımlarda gelecek.
+gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). e-Fatura gönderilir ve alınır
+(posta kutusu, aşağıda); uygulama yanıtı (KABUL/RED) ve e-İrsaliye sonraki adımlarda gelecek.
 
 - **Ön koşullar (GİB):** GİB'e Doğrudan Entegrasyon başvurusu (BİS Raporu, Test Tanım Formu),
   sabit Türkiye IP'si, güvenilir SSL sertifikası; GİB yalnız formda bildirilen IP'den gelen
   çağrıyı kabul eder. Test bitince Canlı Tanım Formu (canlı IP test IP'sinden farklı olmalı).
-- **Ayarlar:** "e-Fatura Doğrudan Entegrasyonla" ve **GİB Ortamı** (Test / Canlı). Sunucu İmzası
-  ve e-Fatura Gönderici Etiketi (GB) dolu olmalı.
+- **Ayarlar:** "e-Fatura Doğrudan Entegrasyonla" ve **GİB Ortamı** (Test / Canlı). Sunucu İmzası,
+  e-Fatura Gönderici Etiketi (GB) ve e-Fatura Posta Kutusu Etiketi (PK) dolu olmalı.
 - **Gönderim:** onaylanmış bir e-Fatura'da **e-Belge → GİB'e Doğrudan Gönder**. Fatura ilk kez
   gönderilirken numarasını (GİB Portal'daki kuralla, seriden) ve ETTN'sini alır; numara Fatura No
   alanına yazılır. Fatura arka planda GİB XSD ve şematronla denetlenir, mali mühürle imzalanır,
@@ -189,6 +189,18 @@ gelen belgeler (posta kutusu), uygulama yanıtı ve e-İrsaliye sonraki adımlar
 - Yanıtı kaybolan bir gönderim yeniden denendiğinde GİB zarfı tanırsa (2001) fatura ikinci kez
   gönderilmez, takip edilir.
 - e-Fatura doğrudan gönderilirken GİB Portal paketi hazırlanmaz.
+- **Posta kutusu (alma):** GİB'e Tanım Formunda bildirilecek adres
+  `https://<site>/api/method/trebelge.postbox.efatura`. Yalnız GİB'in IP'leri çağırabilir: site
+  ayarına `"trebelge_gib_ips": ["<GİB IP'si ya da ağı>", …]` yazılır (boşsa her çağrı reddedilir;
+  değiştirdikten sonra web sunucusunu yeniden başlatın). Ters vekil sunucu (nginx) arkasında
+  `X-Forwarded-For` başlığını vekil sunucu yazmalıdır, dışarıdan geleni değil.
+- **Gelen zarflar:** **TR GIB Gelen Zarf** listesi. GİB'in teslim ettiği her zarf saklanır ve
+  arka planda denetlenir: zarf ve GİB şeması, her faturanın imzası (GİB imzayı denetlemez),
+  şematron, alıcının posta kutusu etiketi ile VKN'si. Geçen faturalar UBL TR Invoice olarak
+  kaydedilir. GİB'e sistem yanıtı gider: **1200** ya da hata kodu (ör. 1177 geçersiz imza, 1181
+  adres bulunamadı); tek bir hatalı fatura bütün zarfı geçersiz kılar. Yanıt iletilemezse 10
+  dakikada bir yeniden denenir.
+- Gönderdiğimiz faturalara alıcıdan gelen sistem yanıtı (1200) kaydı **Tamamlandı** yapar.
 
 ### Posta kutuları (alıcı etiketi)
 
@@ -224,3 +236,5 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | Doğrudan Entegrasyon için Sunucu İmzası / Gönderici Etiketi gerekir | Ayarda eksik | Sunucu İmzasını ve e-Fatura GB etiketini girin |
 | … carisinin e-Fatura posta kutusu yok | Müşterinin GİB'de e-Fatura posta kutusu kayıtlı değil | e-Belge → GİB Listesinde Ara; e-Fatura kullanıcısı değilse e-Arşiv düzenlenir |
 | (Doğrudan) 1163 … daha önce kayıtlı olan bir faturayı içermektedir | Aynı fatura GİB'de zaten var | Faturanın GİB'deki durumunu kontrol edin; yeniden göndermeyin |
+| (Posta kutusu) 1177 GEÇERSİZ İMZA / 1150 şematron | Gelen faturanın imzası ya da içeriği hatalı | Gönderen düzeltip yeniden gönderir; zarf bizde Hata olarak kalır |
+| (Posta kutusu) 1181 ADRES BULUNAMADI | Zarf, ayardaki PK etiketi ya da VKN ile eşleşmiyor | e-Fatura Posta Kutusu Etiketini ve şirket VKN'sini kontrol edin |

@@ -1,0 +1,226 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 0,
+ "allow_rename": 0,
+ "autoname": "field:envelope_id",
+ "creation": "2026-12-02 17:28:46.791050",
+ "description": "GİB Merkezinin Doğrudan Entegrasyon posta kutusuna teslim ettiği bir zarf ve verilen sistem yanıtı.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "envelope_id",
+  "envelope_type",
+  "element_type",
+  "document_count",
+  "company",
+  "column_break_1",
+  "status",
+  "status_code",
+  "status_description",
+  "section_parties",
+  "sender_alias",
+  "sender_tax_id",
+  "sender_title",
+  "column_break_2",
+  "receiver_alias",
+  "receiver_tax_id",
+  "section_response",
+  "documents",
+  "response_sent",
+  "error",
+  "system_response"
+ ],
+ "fields": [
+  {
+   "fieldname": "envelope_id",
+   "fieldtype": "Data",
+   "label": "Zarf ID",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "envelope_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Zarf Türü",
+   "read_only": 1
+  },
+  {
+   "fieldname": "element_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Belge Türü",
+   "read_only": 1
+  },
+  {
+   "fieldname": "document_count",
+   "fieldtype": "Int",
+   "label": "Belge Sayısı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Şirket",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Alındı",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Durum",
+   "options": "Alındı\nİşlendi\nHata",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status_code",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Durum Kodu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status_description",
+   "fieldtype": "Data",
+   "label": "Durum Açıklaması",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_parties",
+   "fieldtype": "Section Break",
+   "label": "Taraflar"
+  },
+  {
+   "fieldname": "sender_alias",
+   "fieldtype": "Data",
+   "label": "Gönderici Etiketi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender_tax_id",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Gönderici VKN/TCKN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender_title",
+   "fieldtype": "Data",
+   "label": "Gönderici Unvanı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receiver_alias",
+   "fieldtype": "Data",
+   "label": "Alıcı Etiketi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receiver_tax_id",
+   "fieldtype": "Data",
+   "label": "Alıcı VKN/TCKN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_response",
+   "fieldtype": "Section Break",
+   "label": "Sistem Yanıtı"
+  },
+  {
+   "fieldname": "documents",
+   "fieldtype": "Small Text",
+   "label": "Belgeler (ETTN)",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "response_sent",
+   "fieldtype": "Check",
+   "label": "Sistem Yanıtı GİB'e İletildi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Hata",
+   "read_only": 1
+  },
+  {
+   "fieldname": "system_response",
+   "fieldtype": "Code",
+   "label": "Sistem Yanıtı Zarfı",
+   "options": "XML",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "in_create": 1,
+ "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-02 17:28:46.791050",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "TR GIB Gelen Zarf",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
