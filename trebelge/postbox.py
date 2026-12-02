@@ -14,8 +14,8 @@ It serves the same two operations as Merkez (EFatura.wsdl, Ek-3):
   processes it:
   - SENDERENVELOPE (invoices to one of our companies): the zarf is checked as Merkez checks it,
     every invoice's XAdES signature is verified (Merkez does not) and GİB's schematron run; the
-    invoices are stored as UBL TR Invoice, and a system response (1200, or the failure code) is
-    sent back to Merkez.
+    invoices are stored as UBL TR Invoice and listed as TR GIB Gelen Fatura, and a system
+    response (1200, or the failure code) is sent back to Merkez.
   - SYSTEMENVELOPE: the answers to the zarfs we sent (trebelge.direct) update their records.
   - POSTBOXENVELOPE: KABUL / RED to the invoices we sent. Signatures and schematron are checked
     as for invoices; the first answer to an invoice is kept on its TR GIB Dogrudan Gonderim.
@@ -237,7 +237,11 @@ def process(record: str) -> None:
         _finish(doc, received, code, detail)
         return
     if received.type == zarf.SENDER:
-        doc.documents = "\n".join(_store_invoices(received))
+        from trebelge import incoming_direct
+
+        ubl_invoices = _store_invoices(received)
+        incoming_direct.store(received, doc.name, doc.company, ubl_invoices)
+        doc.documents = "\n".join(ubl_invoices)
     elif received.type == zarf.POSTBOX:
         doc.documents = "\n".join(_answers(received))
     _finish(doc, received, 1200, zarf.STATUS[1200])
@@ -306,6 +310,10 @@ def _system_responses(received: zarf.Zarf) -> None:
     for line in zarf.responses(received):
         name = frappe.db.get_value(direct.RECORD, {"envelope_id": line.envelope_id})
         if not name:
+            if direct.outcome(line.code) == "Hata":  # perhaps the zarf of one of our KABUL / RED
+                from trebelge import incoming_direct
+
+                incoming_direct.answer_failed(line.envelope_id, line.code, line.description)
             continue
         sent = frappe.get_doc(direct.RECORD, name)
         if from_receiver and line.code == 1200:
