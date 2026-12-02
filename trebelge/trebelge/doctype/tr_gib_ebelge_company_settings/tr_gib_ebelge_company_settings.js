@@ -26,6 +26,13 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 					.xcall("trebelge.aliases.company_details", { settings: frm.doc.name })
 					.then((message) => frappe.show_alert({ message, indicator: "blue" }))
 			);
+			if (frm.doc.server_signing) {
+				frm.add_custom_button(__("Sunucu İmzasını Dene"), () =>
+					frappe
+						.xcall("trebelge.signing.test_server_signature", { settings: frm.doc.name })
+						.then((d) => show_signature_test(d))
+				);
+			}
 			frm.add_custom_button(__("Gönderici Etiketlerini Doldur"), () =>
 				frappe
 					.xcall("trebelge.sender_aliases.fill_sender_aliases", { settings: frm.doc.name })
@@ -72,4 +79,21 @@ function show_company_details(data) {
 		html += `<p class="text-muted small">${esc(__("GİB listesi tarihi: {0}", [data.list_date]))}</p>`;
 	}
 	new frappe.ui.Dialog({ title: __("GİB Listesinde Firmamız"), size: "large", fields: [{ fieldtype: "HTML", options: html }] }).show();
+}
+
+function show_signature_test(d) {
+	const esc = frappe.utils.escape_html;
+	const row = (label, value) => `<tr><th>${label}</th><td>${esc(value || "")}</td></tr>`;
+	frappe.msgprint({
+		title: __("Sunucu İmzası"),
+		indicator: d.matches_company ? "green" : "orange",
+		message: `<p>${
+			d.matches_company
+				? __("Test belgesi imzalandı ve doğrulandı; sertifika şirketin vergi numarasını taşıyor.")
+				: __("Test belgesi imzalandı ve doğrulandı, ancak sertifikadaki vergi numarası şirketinkiyle aynı değil.")
+		}</p><table class="table table-bordered table-sm">
+			${row(__("Sertifika"), d.subject)}${row(__("VKN / TCKN"), d.tax_id)}${row(__("Yayıncı"), d.issuer)}
+			${row(__("Seri No"), d.serial_number)}${row(__("Geçerlilik"), `${d.valid_from} – ${d.valid_until}`)}
+		</table>`,
+	});
 }

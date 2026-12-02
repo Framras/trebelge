@@ -16,6 +16,12 @@
     "column_break_sender",
     "efatura_sender_alias",
     "eirsaliye_sender_alias",
+    "signing_section",
+    "server_signing",
+    "pkcs11_library",
+    "column_break_signing",
+    "pkcs11_token",
+    "pkcs11_pin",
     "series_section",
     "series"
   ],
@@ -78,6 +84,43 @@
       "label": "e-İrsaliye Gönderici Etiketi (GB)"
     },
     {
+      "fieldname": "signing_section",
+      "fieldtype": "Section Break",
+      "label": "İmza (Mali Mühür)",
+      "description": "Özel entegratörle gönderimde imzayı entegratör atar; GİB Portal ve Doğrudan Entegrasyon şirketin kendi imzasını ister."
+    },
+    {
+      "fieldname": "server_signing",
+      "fieldtype": "Check",
+      "label": "Sunucu İmzası (PKCS#11)",
+      "description": "Mali mühür kartı sunucudaki okuyucuda ya da HSM'de."
+    },
+    {
+      "fieldname": "pkcs11_library",
+      "fieldtype": "Data",
+      "label": "PKCS#11 Kütüphanesi",
+      "depends_on": "server_signing",
+      "mandatory_depends_on": "server_signing",
+      "description": "Kart sürücüsünün sunucudaki yolu, ör. /usr/lib/libakisp11.so"
+    },
+    {
+      "fieldname": "column_break_signing",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "pkcs11_token",
+      "fieldtype": "Data",
+      "label": "Kart Etiketi",
+      "depends_on": "server_signing",
+      "description": "Birden çok kart takılıysa; boş: ilk kart."
+    },
+    {
+      "fieldname": "pkcs11_pin",
+      "fieldtype": "Password",
+      "label": "Kart PIN",
+      "depends_on": "server_signing"
+    },
+    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -92,7 +135,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-02 12:00:00.000000",
+  "modified": "2026-12-02 13:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",

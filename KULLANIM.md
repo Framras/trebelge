@@ -131,6 +131,18 @@ Yalnız vergi numarası dolu, aktif cariler değişir.
 
 Alandaki etiket hâlâ aktifse korunur; değilse en yeni aktif etiket yazılır; aktif etiket yoksa alan olduğu gibi kalır. Sonuç bir mesajla gösterilir.
 
+### İmza (mali mühür)
+
+Özel entegratörle gönderimde imzayı entegratör atar; şirketin kendi imzası yalnız **GİB Portal** ve **Doğrudan Entegrasyon** yöntemlerinde gerekir (bu yöntemler sonraki adımlarda gelecek).
+
+**Sunucu İmzası (PKCS#11)** — mali mühür kartı sunucuya takılı okuyucuda ya da bir HSM'de:
+
+1. Kart sürücüsünü (ör. AKİS) sunucuya kurun; Python paketi `PyKCS11` trebelge ile gelir (`bench setup requirements`).
+2. **TR GIB eBelge Company Settings → İmza**: **Sunucu İmzası** işaretleyin, **PKCS#11 Kütüphanesi** alanına sürücünün yolunu (ör. `/usr/lib/libakisp11.so`), **Kart PIN** alanına PIN'i girin; birden çok kart takılıysa **Kart Etiketi**.
+3. **Sunucu İmzasını Dene**: küçük bir test belgesini kartla imzalar, imzayı doğrular ve sertifikanın sahibini, VKN/TCKN'sini, geçerlilik tarihlerini gösterir; sertifikadaki numara şirketin vergi numarasıyla aynı değilse uyarır. PIN hiçbir yere yazılmaz.
+
+İmza GİB'in imzalı örnekleriyle aynı yapıdadır: XAdES-BES, belgeye gömülü (enveloped), SHA-256, imza zamanı, imzalayan sertifika ve "Tedarikçi" rolüyle.
+
 ### Posta kutuları (alıcı etiketi)
 
 GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna (PK etiketi) teslim eder; bir firmanın birden çok posta kutusu olabilir (şubeler, grup şirketleri, entegratör değişimi).
