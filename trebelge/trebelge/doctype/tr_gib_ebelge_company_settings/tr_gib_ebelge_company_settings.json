@@ -11,6 +11,11 @@
     "last_run",
     "ublversionid",
     "customizationid",
+    "integrator_section",
+    "integrator",
+    "column_break_sender",
+    "efatura_sender_alias",
+    "eirsaliye_sender_alias",
     "series_section",
     "series"
   ],
@@ -47,6 +52,32 @@
       "label": "Özelleştirme Numarası"
     },
     {
+      "fieldname": "integrator_section",
+      "fieldtype": "Section Break",
+      "label": "Entegratör ve Gönderici Etiketleri"
+    },
+    {
+      "fieldname": "integrator",
+      "fieldtype": "Select",
+      "label": "Entegratör",
+      "description": "Kurulu entegratör uygulamalarından biri; boş: yalnız GİB dosyaları."
+    },
+    {
+      "fieldname": "column_break_sender",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "efatura_sender_alias",
+      "fieldtype": "Data",
+      "label": "e-Fatura Gönderici Etiketi (GB)",
+      "description": "\"Gönderici Etiketlerini Doldur\" GİB listesinden, sonra entegratörden doldurur."
+    },
+    {
+      "fieldname": "eirsaliye_sender_alias",
+      "fieldtype": "Data",
+      "label": "e-İrsaliye Gönderici Etiketi (GB)"
+    },
+    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -61,7 +92,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2021-10-30 17:48:13.276217",
+  "modified": "2026-12-02 12:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
