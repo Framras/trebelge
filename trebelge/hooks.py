@@ -13,6 +13,17 @@ app_license = "MIT"
 # Tax office (vergi_dairesi) on Company, Customer, Supplier and Sales Invoice comes from trtaxoffices.
 required_apps = ["erpnext", "trtaxoffices"]
 
+# On the apps screen; its rail (dock/trebelge) and menu (trebelge/sidebar/e_belge) were made in
+# Manage Dock / the sidebar editor and exported. Integrator apps mount their menus on this rail.
+add_to_apps_screen = [
+    {
+        "name": "trebelge",
+        "logo": "/assets/trebelge/images/ebelge-logo.svg",
+        "title": "e-Belge",
+        "route": "/desk/e-belge",
+    }
+]
+
 # Integration methods built into trebelge, by id (integrator apps add theirs the same way;
 # see trebelge.integrators for the conventions).
 trebelge_integrators = {"gib_portal": "trebelge.portal.GibPortal"}
