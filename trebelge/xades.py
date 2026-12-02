@@ -33,6 +33,13 @@ CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
 C14N_WITH_COMMENTS = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"
 RSA_SHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+# ECDSA keys (KamuSM's mali mühür "Sürüm 3" certificates are P-384) sign with the hash that
+# matches the curve; the XMLDSig signature value is the raw r||s.
+ECDSA = {
+    "secp256r1": ("http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256", "sha256"),
+    "secp384r1": ("http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384", "sha384"),
+    "secp521r1": ("http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512", "sha512"),
+}
 SHA256 = "http://www.w3.org/2001/04/xmlenc#sha256"
 ENVELOPED = "http://www.w3.org/2000/09/xmldsig#enveloped-signature"
 SIGNED_PROPERTIES_TYPE = "http://uri.etsi.org/01903#SignedProperties"
@@ -56,13 +63,13 @@ def sign(xml: bytes, signer, role: str = SUPPLIER_ROLE, signing_time: datetime |
     signature_id = _signature_id(root)
     der = signer.certificate()
     certificate = x509.load_der_x509_certificate(der)
-    public = certificate.public_key().public_numbers()
+    method, hash_name = signature_method(certificate)
     properties_id = f"SignedProperties_{signature_id}"
 
     signature = etree.SubElement(content, _ds("Signature"), Id=signature_id, nsmap={"ds": DS, "xades": XADES})
     info = etree.SubElement(signature, _ds("SignedInfo"))
     etree.SubElement(info, _ds("CanonicalizationMethod"), Algorithm=C14N_WITH_COMMENTS)
-    etree.SubElement(info, _ds("SignatureMethod"), Algorithm=RSA_SHA256)
+    etree.SubElement(info, _ds("SignatureMethod"), Algorithm=method)
     document_reference = etree.SubElement(info, _ds("Reference"), URI="")
     etree.SubElement(etree.SubElement(document_reference, _ds("Transforms")), _ds("Transform"), Algorithm=ENVELOPED)
     etree.SubElement(document_reference, _ds("DigestMethod"), Algorithm=SHA256)
@@ -75,9 +82,12 @@ def sign(xml: bytes, signer, role: str = SUPPLIER_ROLE, signing_time: datetime |
     value = etree.SubElement(signature, _ds("SignatureValue"))
 
     key_info = etree.SubElement(signature, _ds("KeyInfo"))
-    rsa = etree.SubElement(etree.SubElement(key_info, _ds("KeyValue")), _ds("RSAKeyValue"))
-    etree.SubElement(rsa, _ds("Modulus")).text = _b64(_int_bytes(public.n))
-    etree.SubElement(rsa, _ds("Exponent")).text = _b64(_int_bytes(public.e))
+    if method == RSA_SHA256:
+        # As in GİB's samples; an EC key is given by its certificate alone.
+        public = certificate.public_key().public_numbers()
+        rsa = etree.SubElement(etree.SubElement(key_info, _ds("KeyValue")), _ds("RSAKeyValue"))
+        etree.SubElement(rsa, _ds("Modulus")).text = _b64(_int_bytes(public.n))
+        etree.SubElement(rsa, _ds("Exponent")).text = _b64(_int_bytes(public.e))
     x509_data = etree.SubElement(key_info, _ds("X509Data"))
     etree.SubElement(x509_data, _ds("X509SubjectName")).text = certificate.subject.rfc4514_string()
     etree.SubElement(x509_data, _ds("X509Certificate")).text = _b64(der)
@@ -102,7 +112,7 @@ def sign(xml: bytes, signer, role: str = SUPPLIER_ROLE, signing_time: datetime |
 
     document_digest.text = _b64(hashlib.sha256(_without_signature(root)).digest())
     properties_digest.text = _b64(hashlib.sha256(_c14n(properties)).digest())
-    value.text = _b64(signer.sign(_c14n(info)))
+    value.text = _b64(signer.sign(_c14n(info), hash_name))
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
 
 
@@ -134,16 +144,36 @@ def verify(xml: bytes) -> dict:
             raise SignatureError(f"Özet uyuşmuyor: {uri or 'belge'}")
     der = base64.b64decode("".join(signature.findtext(f".//{_ds('X509Certificate')}").split()))
     certificate = x509.load_der_x509_certificate(der)
+    method = info.find(_ds("SignatureMethod")).get("Algorithm")
+    value = base64.b64decode("".join(signature.findtext(_ds("SignatureValue")).split()))
     try:
-        certificate.public_key().verify(
-            base64.b64decode("".join(signature.findtext(_ds("SignatureValue")).split())),
-            _c14n(info),
-            padding.PKCS1v15(),
-            hashes.SHA256(),
-        )
+        if method == RSA_SHA256:
+            certificate.public_key().verify(value, _c14n(info), padding.PKCS1v15(), hashes.SHA256())
+        else:
+            from cryptography.hazmat.primitives.asymmetric import ec
+            from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+
+            hash_name = next((h for m, h in ECDSA.values() if m == method), None)
+            if not hash_name:
+                raise SignatureError(f"Desteklenmeyen imza yöntemi: {method}")
+            half = len(value) // 2
+            value_der = encode_dss_signature(int.from_bytes(value[:half], "big"), int.from_bytes(value[half:], "big"))
+            certificate.public_key().verify(value_der, _c14n(info), ec.ECDSA(getattr(hashes, hash_name.upper())()))
     except InvalidSignature as e:
         raise SignatureError("İmza değeri doğrulanamadı.") from e
     return certificate_details(certificate)
+
+
+def signature_method(certificate) -> tuple[str, str]:
+    """(XMLDSig SignatureMethod, hash name) for the certificate's key: RSA or ECDSA."""
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+
+    key = certificate.public_key()
+    if isinstance(key, rsa.RSAPublicKey):
+        return RSA_SHA256, "sha256"
+    if isinstance(key, ec.EllipticCurvePublicKey) and key.curve.name in ECDSA:
+        return ECDSA[key.curve.name]
+    raise SignatureError(f"Desteklenmeyen anahtar türü: {type(key).__name__}")
 
 
 def certificate_details(certificate) -> dict:
