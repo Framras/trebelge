@@ -19,6 +19,7 @@ class FakeIntegrator(Integrator):
     label = "Deneme Entegratör"
     sent: list = []
     asked: list = []
+    asked_status: list = []
     held: dict = {}
     lose_answer = False
     status = Status("Tamamlandı", "1300", "Başarıyla tamamlandı")
@@ -35,7 +36,8 @@ class FakeIntegrator(Integrator):
         FakeIntegrator.asked.append(outgoing.ettn)
         return FakeIntegrator.held.get(outgoing.ettn)
 
-    def invoice_status(self, document_type, ettn):
+    def invoice_status(self, document_type, profile, ettn):
+        FakeIntegrator.asked_status.append((document_type, profile, ettn))
         return FakeIntegrator.status
 
 
@@ -49,7 +51,7 @@ class TestOrtakGönderim(test_direct.DirectCase):
         registered.start()
         self.addCleanup(registered.stop)
         super().setUp()
-        FakeIntegrator.sent, FakeIntegrator.asked, FakeIntegrator.held = [], [], {}
+        FakeIntegrator.sent, FakeIntegrator.asked, FakeIntegrator.held, FakeIntegrator.asked_status = [], [], {}, []
         FakeIntegrator.lose_answer = False
         FakeIntegrator.status = Status("Tamamlandı", "1300", "Başarıyla tamamlandı")
         self.settings = self._settings(direct_efatura=0, integrator="deneme")
@@ -84,6 +86,7 @@ class TestOrtakGönderim(test_direct.DirectCase):
         sending.check_open()
         record.reload()
         self.assertEqual((record.status, record.status_code), ("Tamamlandı", "1300"))
+        self.assertEqual(FakeIntegrator.asked_status, [("e-Fatura", record.profile_id, record.ettn)])
         with self.assertRaisesRegex(frappe.ValidationError, "zaten gönderimde"):
             self._queue(si)
 
