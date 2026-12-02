@@ -8,8 +8,9 @@ Every night ``prepare_reports`` makes, for each company and each past day with i
 ("Düzenlendi") e-Arşiv invoices not yet reported, a "TR GIB e-Arsiv Raporu": GİB's
 ``eArsivRaporu`` with one ``fatura`` per invoice, read from the signed invoice as it was issued
 (numbers, totals, taxes, buyer, gönderim şekli, the SHA-256 of the signed file and the URL where
-GİB can fetch it), checked against GİB's eArsiv.xsd and schematron. The report must reach GİB by
-the end of the following day, signed XAdES-A with a timestamp; signing and sending follow.
+GİB can fetch it), checked against GİB's eArsiv.xsd and schematron, and signed in ``baslik`` with the mali mühür
+and a zaman damgası (XAdES-T; trebelge.timestamp). The report must reach GİB by the end of the
+following day, signed XAdES-A; the archive parts of the signature and sending follow.
 
 GİB fetches each invoice's XML from ``faturaUrl``: ``invoice`` below, a guest endpoint that
 serves the signed XML for its ETTN and a key derived from the site's encryption key.
@@ -78,9 +79,9 @@ def prepare(company: str, day, records: list[str]) -> str:
     report_id = str(uuid.uuid4())
     entries = [invoice_entry(direct._kept(frappe.get_doc(direct.RECORD, name), _file(name))) for name in records]
     xml = build(company, report_id, getdate(day), entries)
-    problems = validate(xml)
-    if problems:
-        frappe.throw("<br>".join(frappe.utils.escape_html(p) for p in problems), title=_("e-Arşiv raporu doğrulama hataları"))
+    _check(validate(xml))
+    xml = sign(company, xml, report_id)
+    _check(validate(xml, signed=True))
     report = frappe.get_doc(
         {"doctype": REPORT, "report_id": report_id, "company": company, "report_date": day, "invoice_count": len(entries), "status": "Hazırlandı"}
     ).insert(ignore_permissions=True)
@@ -99,6 +100,29 @@ def prepare(company: str, day, records: list[str]) -> str:
     return report.name
 
 
+def sign(company: str, xml: bytes, report_id: str) -> bytes:
+    """The report signed in ``baslik`` with the company's mali mühür and a zaman damgası. GİB
+    refuses a report whose signer is not the preparer (code 167), so that is checked first."""
+    from trebelge import signing, timestamp, xades
+    from cryptography import x509
+
+    tax_id = (frappe.get_cached_value("Company", company, "tax_id") or "").strip()
+    with signing.server_signer(company) as signer:
+        holder = xades.certificate_details(x509.load_der_x509_certificate(signer.certificate()))["tax_id"]
+        if (holder or "").strip() != tax_id:
+            frappe.throw(
+                _("Mali mühür {0} adına; e-Arşiv raporunu hazırlayan {1} ({2}).").format(holder, company, tax_id), title=_("İmza")
+            )
+        return xades.sign_timestamped(
+            xml, "/earsiv:eArsivRaporu/earsiv:baslik", f"Signature_{report_id}", signer, lambda data: timestamp.stamp(company, data)
+        )
+
+
+def _check(problems: list[str]) -> None:
+    if problems:
+        frappe.throw("<br>".join(frappe.utils.escape_html(p) for p in problems), title=_("e-Arşiv raporu doğrulama hataları"))
+
+
 def _file(record: str) -> str:
     from trebelge import direct
 
@@ -109,8 +133,8 @@ def _file(record: str) -> str:
 
 
 def build(company: str, report_id: str, day, entries: list[etree._Element]) -> bytes:
-    """The unsigned ``eArsivRaporu`` of one day (one period, one part). The XAdES-A signature goes
-    into ``baslik`` when it is signed."""
+    """The unsigned ``eArsivRaporu`` of one day (one period, one part); ``sign`` puts the signature
+    at the end of ``baslik``."""
     tax_id = (frappe.get_cached_value("Company", company, "tax_id") or "").strip()
     root = etree.Element(_e("eArsivRaporu"), nsmap={"earsiv": EARSIV, "ds": DS})
     header = etree.SubElement(root, _e("baslik"))

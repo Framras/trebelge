@@ -52,15 +52,55 @@ class SignatureError(Exception):
 
 def sign(xml: bytes, signer, role: str = SUPPLIER_ROLE, signing_time: datetime | None = None) -> bytes:
     """``xml`` with GİB's XAdES-BES signature made by ``signer`` (certificate() + sign(data))."""
-    from cryptography import x509
-
     root = etree.fromstring(xml)
     content = root.find(f"{{{EXT}}}UBLExtensions/{{{EXT}}}UBLExtension/{{{EXT}}}ExtensionContent")
     if content is None:
         raise SignatureError("ext:UBLExtensions/ext:UBLExtension/ext:ExtensionContent yok.")
     if len(content):
         raise SignatureError("Belge zaten imzalı (ext:ExtensionContent dolu).")
-    signature_id = _signature_id(root)
+    _sign_into(root, content, _signature_id(root), signer, role, signing_time)
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def sign_timestamped(xml: bytes, container: str, signature_id: str, signer, stamp, signing_time: datetime | None = None) -> bytes:
+    """``xml`` with an enveloped XAdES-T signature (XAdES-BES plus a SignatureTimeStamp) at the
+    end of the element at the XPath ``container``. ``stamp(data)`` returns the DER RFC 3161 token
+    over SHA-256 of ``data``: here the canonical ds:SignatureValue (ETSI TS 101 903 §7.3)."""
+    root = etree.fromstring(xml)
+    [content] = root.xpath(container, namespaces=root.nsmap | {"ds": DS})
+    signature = _sign_into(root, content, signature_id, signer, None, signing_time)
+    value = signature.find(_ds("SignatureValue"))
+    value.set("Id", f"SignatureValue_{signature_id}")
+    qualifying = signature.find(f"{_ds('Object')}/{_xades('QualifyingProperties')}")
+    unsigned = etree.SubElement(etree.SubElement(qualifying, _xades("UnsignedProperties")), _xades("UnsignedSignatureProperties"))
+    timestamp = etree.SubElement(unsigned, _xades("SignatureTimeStamp"), Id=f"SignatureTimeStamp_{signature_id}")
+    etree.SubElement(timestamp, _ds("CanonicalizationMethod"), Algorithm=C14N_WITH_COMMENTS)
+    etree.SubElement(timestamp, _xades("EncapsulatedTimeStamp")).text = _b64(stamp(_c14n(value)))
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def signature_timestamp(xml: bytes) -> bytes:
+    """The DER token of a signature's SignatureTimeStamp, once it is checked to cover the
+    signature value."""
+    from asn1crypto import cms
+
+    root = etree.fromstring(xml)
+    signature = root.find(f".//{_ds('Signature')}")
+    encapsulated = signature.findtext(f".//{_xades('SignatureTimeStamp')}/{_xades('EncapsulatedTimeStamp')}")
+    if not encapsulated:
+        raise SignatureError("Zaman damgası yok.")
+    token = base64.b64decode("".join(encapsulated.split()))
+    info = cms.ContentInfo.load(token)["content"]["encap_content_info"]["content"].parsed
+    imprint = info["message_imprint"]["hashed_message"].native
+    if imprint != hashlib.sha256(_c14n(signature.find(_ds("SignatureValue")))).digest():
+        raise SignatureError("Zaman damgası imza değerine ait değil.")
+    return token
+
+
+def _sign_into(root, content, signature_id: str, signer, role: str | None, signing_time: datetime | None):
+    """Append the enveloped XAdES-BES ``ds:Signature`` over the document to ``content``."""
+    from cryptography import x509
+
     der = signer.certificate()
     certificate = x509.load_der_x509_certificate(der)
     method, hash_name = signature_method(certificate)
@@ -107,13 +147,14 @@ def sign(xml: bytes, signer, role: str = SUPPLIER_ROLE, signing_time: datetime |
     issuer_serial = etree.SubElement(cert, _xades("IssuerSerial"))
     etree.SubElement(issuer_serial, _ds("X509IssuerName")).text = certificate.issuer.rfc4514_string()
     etree.SubElement(issuer_serial, _ds("X509SerialNumber")).text = str(certificate.serial_number)
-    claimed = etree.SubElement(etree.SubElement(signature_properties, _xades("SignerRole")), _xades("ClaimedRoles"))
-    etree.SubElement(claimed, _xades("ClaimedRole")).text = role
+    if role:
+        claimed = etree.SubElement(etree.SubElement(signature_properties, _xades("SignerRole")), _xades("ClaimedRoles"))
+        etree.SubElement(claimed, _xades("ClaimedRole")).text = role
 
     document_digest.text = _b64(hashlib.sha256(_without_signature(root)).digest())
     properties_digest.text = _b64(hashlib.sha256(_c14n(properties)).digest())
     value.text = _b64(signer.sign(_c14n(info), hash_name))
-    return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+    return signature
 
 
 def verify(xml: bytes) -> dict:
