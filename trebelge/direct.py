@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""Doğrudan Entegrasyon: the company sends its e-Fatura to GİB's Merkez itself.
+"""Doğrudan Entegrasyon: the company sends its e-Fatura and e-İrsaliye to GİB's Merkez itself.
 
 It is built into trebelge and is not an Entegratör: it is switched on per document type on
 "TR GIB eBelge Company Settings" (section "Doğrudan Entegrasyon"), and the types left off keep
@@ -9,9 +9,11 @@ going through the chosen Entegratör (e.g. e-Fatura direct, e-Arşiv with İzibi
 
 Sending (Entegrasyon Kılavuzu v1.10, Ek-3 Yazılım Standartları v1.4):
 
-- "GİB'e Doğrudan Gönder" on a submitted e-Fatura gives it its number (same rule as the GİB
-  Portal: after the highest of its series and year in "Fatura No") and an ETTN, both kept for
-  every later attempt, and queues it.
+- "GİB'e Doğrudan Gönder" on a submitted e-Fatura (Sales Invoice) or e-İrsaliye (Delivery Note)
+  gives it its number (same rule as the GİB Portal: after the highest of its series and year in
+  "Fatura No" / "İrsaliye No") and an ETTN, both kept for every later attempt, and queues it.
+  The same zarf and web service carry both (Ek-1 v1.5); an e-İrsaliye to a customer who is not
+  an e-İrsaliye user goes to GİB's virtual receiver.
 - The background job builds the UBL-TR XML, checks it against GİB's XSD and schematron, signs
   it with the company's mali mühür (Sunucu İmzası), puts it in a zarf (trebelge.zarf) and calls
   Merkez's ``sendDocument``. The zarf ID is kept until GİB answers for it, so a send whose answer
@@ -38,6 +40,17 @@ from trebelge.integrators import SETTINGS_DOCTYPE
 
 RECORD = "TR GIB Dogrudan Gonderim"
 EFATURA = "e-Fatura"
+EIRSALIYE = "e-İrsaliye"
+# Which settings switch sends which document type, made from which doctype.
+DIRECT = {(EFATURA, "Sales Invoice"): "direct_efatura", (EIRSALIYE, "Delivery Note"): "direct_eirsaliye"}
+# The gönderici birimi (GB) and posta kutusu (PK) aliases each switch needs.
+ALIASES = {
+    "direct_efatura": ("efatura_sender_alias", "efatura_postbox_alias"),
+    "direct_eirsaliye": ("eirsaliye_sender_alias", "eirsaliye_postbox_alias"),
+}
+# GİB's virtual receiver of e-İrsaliye to customers outside the e-İrsaliye system.
+VIRTUAL_RECEIVER = ("urn:mail:irsaliyepk@gib.gov.tr", "3900892152")
+PLACEHOLDER_TAX_IDS = ("11111111111", "2222222222", "5555555555")
 MERKEZ = {
     "Test": "https://merkeztest.efatura.gov.tr/EFaturaMerkez/services/EFatura",
     "Canlı": "https://merkez.efatura.gov.tr/EFaturaMerkez/services/EFatura",
@@ -62,23 +75,27 @@ class GibFault(Exception):
 
 def sends_directly(company: str, document_type: str, doctype: str = "Sales Invoice") -> bool:
     """Does ``company`` send ``document_type`` made from ``doctype`` by Doğrudan Entegrasyon (not
-    by its Entegratör)? So far only e-Fatura from Sales Invoices; purchase returns still go
-    through the Entegratör."""
-    if document_type != EFATURA or doctype != "Sales Invoice":
-        return False
-    return bool(cint(frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "direct_efatura")))
+    by its Entegratör)? e-Fatura from Sales Invoices and e-İrsaliye from Delivery Notes; purchase
+    returns and e-İrsaliye from Stock Entries still go through the Entegratör."""
+    switch = DIRECT.get((document_type, doctype))
+    return bool(switch and cint(frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, switch)))
 
 
 def validate_direct(settings) -> None:
-    """Company settings: Doğrudan Entegrasyon needs the company's own signature and mailbox."""
-    if not settings.get("direct_efatura"):
+    """Company settings: Doğrudan Entegrasyon needs the company's own signature and, per document
+    type, its gönderici birimi (GB) and posta kutusu (PK)."""
+    switches = [switch for switch in ALIASES if settings.get(switch)]
+    if not switches:
         return
     if not settings.get("server_signing"):
         frappe.throw(_("Doğrudan Entegrasyon için Sunucu İmzası (mali mühür) gerekir."), title=_("Doğrudan Entegrasyon"))
-    if not (settings.get("efatura_sender_alias") or "").strip():
-        frappe.throw(_("Doğrudan Entegrasyon için e-Fatura Gönderici Etiketi (GB) gerekir."), title=_("Doğrudan Entegrasyon"))
-    if not (settings.get("efatura_postbox_alias") or "").strip():
-        frappe.throw(_("Doğrudan Entegrasyon için e-Fatura Posta Kutusu Etiketi (PK) gerekir."), title=_("Doğrudan Entegrasyon"))
+    meta = frappe.get_meta(settings.doctype)
+    for switch in switches:
+        for field in ALIASES[switch]:
+            if not (settings.get(field) or "").strip():
+                frappe.throw(
+                    _("Doğrudan Entegrasyon için {0} gerekir.").format(_(meta.get_label(field))), title=_("Doğrudan Entegrasyon")
+                )
 
 
 def outcome(code: int | None) -> str:
@@ -95,45 +112,80 @@ def outcome(code: int | None) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def send_sales_invoice(sales_invoice: str) -> str:
-    """"GİB'e Doğrudan Gönder": number the e-Fatura (first time) and queue it; returns the record."""
-    from trebelge import portal, series
+    """"GİB'e Doğrudan Gönder" on an e-Fatura: number it (first time) and queue it; returns the record."""
+    from trebelge import series
 
     si = frappe.get_doc("Sales Invoice", sales_invoice)
-    si.check_permission("submit")
-    if si.docstatus != 1:
-        frappe.throw(_("Yalnız onaylanmış faturalar gönderilebilir."), title=_("Doğrudan Entegrasyon"))
-    if not sends_directly(si.company, EFATURA):
-        frappe.throw(_("{0} e-Faturayı Doğrudan Entegrasyonla göndermiyor.").format(si.company), title=_("Doğrudan Entegrasyon"))
+    _may_queue(si, EFATURA)
     if series.document_type(si) != series.EFATURA:
         frappe.throw(_("Yalnız e-Fatura Doğrudan Entegrasyonla gönderilir; bu fatura e-Arşiv."), title=_("Doğrudan Entegrasyon"))
+    return _queue(si, EFATURA, "sales_invoice")
 
-    name = frappe.db.exists(RECORD, si.name)
+
+@frappe.whitelist(methods=["POST"])
+def send_delivery_note(delivery_note: str) -> str:
+    """"GİB'e Doğrudan Gönder" on a Delivery Note's e-İrsaliye; returns the record."""
+    dn = frappe.get_doc("Delivery Note", delivery_note)
+    _may_queue(dn, EIRSALIYE)
+    if dn.is_return:
+        frappe.throw(_("İade irsaliyesi e-İrsaliye olarak gönderilmez."), title=_("Doğrudan Entegrasyon"))
+    return _queue(dn, EIRSALIYE, "delivery_note")
+
+
+def _may_queue(source, document_type: str) -> None:
+    source.check_permission("submit")
+    if source.docstatus != 1:
+        frappe.throw(_("Yalnız onaylanmış belgeler gönderilebilir."), title=_("Doğrudan Entegrasyon"))
+    if not sends_directly(source.company, document_type, source.doctype):
+        frappe.throw(
+            _("{0} {1} belgelerini Doğrudan Entegrasyonla göndermiyor.").format(source.company, document_type),
+            title=_("Doğrudan Entegrasyon"),
+        )
+
+
+def _queue(source, document_type: str, link_field: str) -> str:
+    """Number the document (first time; the number and ETTN are kept for every later attempt),
+    give it a zarf ID when it needs a new one, and queue it."""
+    from trebelge import portal, series
+
+    name = frappe.db.get_value(RECORD, {link_field: source.name})
     record = frappe.get_doc(RECORD, name) if name else frappe.new_doc(RECORD)
     if name and record.status != "Hata":
-        frappe.throw(_("{0} zaten gönderimde: {1}.").format(si.name, _(record.status)), title=_("Doğrudan Entegrasyon"))
+        frappe.throw(_("{0} zaten gönderimde: {1}.").format(source.name, _(record.status)), title=_("Doğrudan Entegrasyon"))
 
     if not record.invoice_number:
-        if (si.get(portal.NUMBER_FIELD) or "").strip():
+        number_field = portal.NUMBER_FIELDS[source.doctype]
+        if (source.get(number_field) or "").strip():
             frappe.throw(
-                _("Bu faturanın numarası zaten var ({0}); başka yoldan gönderilmiş olabilir.").format(si.get(portal.NUMBER_FIELD).strip()),
+                _("Bu belgenin numarası zaten var ({0}); başka yoldan gönderilmiş olabilir.").format(source.get(number_field).strip()),
                 title=_("Doğrudan Entegrasyon"),
             )
         # One number at a time per company: lock its settings until this request ends.
-        frappe.db.get_value(SETTINGS_DOCTYPE, {"company": si.company}, "name", for_update=True)
-        record.invoice_number = portal.next_number(si.company, series.document_series(si), cint(str(si.posting_date)[:4]))
+        frappe.db.get_value(SETTINGS_DOCTYPE, {"company": source.company}, "name", for_update=True)
+        year = cint(str(source.posting_date)[:4])
+        record.invoice_number = portal.next_number(source.company, series.document_series(source), year, source.doctype)
         record.ettn = str(uuid.uuid4()).upper()
-        si.db_set(portal.NUMBER_FIELD, record.invoice_number)
+        source.db_set(number_field, record.invoice_number)
     if not record.envelope_id or outcome(record.status_code) == "Hata":
         # A zarf GİB refused is not sent again; a zarf whose fate is unknown is (GİB tells).
         record.envelope_id, record.status_code, record.status_description = str(uuid.uuid4()), None, None
-    record.update({"sales_invoice": si.name, "company": si.company, "customer": si.customer, "status": "Kuyrukta", "error": None})
+    record.update(
+        {
+            link_field: source.name,
+            "document_type": document_type,
+            "company": source.company,
+            "customer": source.customer,
+            "status": "Kuyrukta",
+            "error": None,
+        }
+    )
     record.save(ignore_permissions=True)
     frappe.enqueue("trebelge.direct.process", queue="long", record=record.name, enqueue_after_commit=True)
     return record.name
 
 
 def process(record: str) -> None:
-    """Build, sign and send one queued e-Fatura (background job)."""
+    """Build, sign and send one queued e-Fatura or e-İrsaliye (background job)."""
     doc = frappe.get_doc(RECORD, record)
     if doc.status != "Kuyrukta":
         return
@@ -162,15 +214,18 @@ def process(record: str) -> None:
 def _send(doc) -> None:
     from trebelge import zarf
 
-    si = frappe.get_doc("Sales Invoice", doc.sales_invoice)
-    settings = frappe.get_doc(SETTINGS_DOCTYPE, frappe.db.get_value(SETTINGS_DOCTYPE, {"company": si.company}))
-    signed = _signed_invoice(si, doc.invoice_number, doc.ettn)
-    receiver = _receiver(si)
-    company = frappe.get_cached_value("Company", si.company, ["tax_id", "company_name"], as_dict=True)
+    if doc.delivery_note:
+        source = frappe.get_doc("Delivery Note", doc.delivery_note)
+        signed, receiver, sender_alias = _signed_despatch(source, doc.invoice_number, doc.ettn), _despatch_receiver(source), "eirsaliye_sender_alias"
+    else:
+        source = frappe.get_doc("Sales Invoice", doc.sales_invoice)
+        signed, receiver, sender_alias = _signed_invoice(source, doc.invoice_number, doc.ettn), _receiver(source), "efatura_sender_alias"
+    settings = frappe.get_doc(SETTINGS_DOCTYPE, frappe.db.get_value(SETTINGS_DOCTYPE, {"company": source.company}))
+    company = frappe.get_cached_value("Company", source.company, ["tax_id", "company_name"], as_dict=True)
     built = zarf.build(
         [signed],
         zarf.SENDER,
-        zarf.Party(settings.efatura_sender_alias.strip(), (company.tax_id or "").strip(), company.company_name),
+        zarf.Party(settings.get(sender_alias).strip(), (company.tax_id or "").strip(), company.company_name),
         receiver,
         instance_id=doc.envelope_id,
     )
@@ -187,6 +242,38 @@ def _send(doc) -> None:
     )
     doc.save(ignore_permissions=True)
     _keep(doc, f"{doc.invoice_number}.xml", signed)
+
+
+def _signed_despatch(dn, number: str, ettn: str) -> bytes:
+    from trebelge import series, signing, xades
+    from trebelge.outgoing.delivery_note import DESPATCH_PROFILE, make_ubl_despatch
+    from trebelge.outgoing.despatch_xml import despatch_xml
+    from trebelge.outgoing.invoice_xml import validate_unsigned
+
+    if frappe.db.exists("UBL TR Despatch Advice", ettn):  # left from an earlier attempt
+        frappe.delete_doc("UBL TR Despatch Advice", ettn, force=True, ignore_permissions=True)
+    ubl = make_ubl_despatch(dn.name, number, ettn=ettn)
+    xml = despatch_xml(ubl, xslt=series.series_template(series.document_series(dn)))
+    problems, _expected = validate_unsigned(xml, DESPATCH_PROFILE)
+    if problems:
+        frappe.throw("<br>".join(frappe.utils.escape_html(f.message) for f in problems), title=_("GİB doğrulama hataları"))
+    with signing.server_signer(dn.company) as signer:
+        return xades.sign(xml, signer)
+
+
+def _despatch_receiver(dn):
+    """The customer's e-İrsaliye posta kutusu; GİB's virtual receiver for a customer outside the
+    e-İrsaliye system."""
+    from trebelge import aliases, zarf
+
+    tax_id, registered = frappe.db.get_value("Customer", dn.customer, ["tax_id", "is_eirsaliye_user"])
+    tax_id = (tax_id or "").strip()
+    if not registered or tax_id in PLACEHOLDER_TAX_IDS:
+        return zarf.Party(*VIRTUAL_RECEIVER)
+    alias = aliases.receiver_alias(dn)
+    if not alias:
+        frappe.throw(_("{0} carisinin e-İrsaliye posta kutusu yok.").format(dn.customer), title=_("Posta Kutusu"))
+    return zarf.Party(alias, tax_id, dn.customer_name)
 
 
 def _signed_invoice(si, number: str, ettn: str) -> bytes:

@@ -172,7 +172,8 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
 Entegratör seçimi değildir: **TR GIB eBelge Company Settings → Doğrudan Entegrasyon** bölümünde
 belge türü başına açılır. Açılan tür GİB'e trebelge'den gider; diğerleri seçili Entegratörle
 gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). e-Fatura gönderilir ve alınır
-(posta kutusu, aşağıda); KABUL/RED her iki yönde çalışır. e-İrsaliye sonraki adımlarda gelecek.
+(posta kutusu, aşağıda); KABUL/RED her iki yönde çalışır. İrsaliyeden (Delivery Note) e-İrsaliye de
+doğrudan gönderilir; gelen e-İrsaliyeye İrsaliye Yanıtı vermek sonraki adımda gelecek.
 
 - **Ön koşullar (GİB):** GİB'e Doğrudan Entegrasyon başvurusu (BİS Raporu, Test Tanım Formu),
   sabit Türkiye IP'si, güvenilir SSL sertifikası; GİB yalnız formda bildirilen IP'den gelen
@@ -205,6 +206,14 @@ gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). e-Fatura gö
   (GB) gelir. İmzası ve şematronu denetlenir; yalnız faturayı gönderdiğimiz müşterinin (VKN)
   yanıtı ve faturaya gelen **ilk** yanıt geçerlidir. **TR GIB Dogrudan Gonderim** kaydında **Yanıt**,
   açıklaması ve zamanı görünür; yanıt belgesi kayda eklenir. Gönderim durumu değişmez.
+- **e-İrsaliye:** ayarlarda "e-İrsaliye Doğrudan Entegrasyonla" seçilir; e-İrsaliye Gönderici
+  Etiketi (GB) ve e-İrsaliye Posta Kutusu Etiketi (PK) dolu olmalı. Onaylı irsaliyede
+  **e-İrsaliye → GİB'e Doğrudan Gönder**: numara serinin sırasıyla **İrsaliye No** alanına yazılır,
+  imzalanıp aynı zarf ve web servisiyle gönderilir; durum aynı **TR GIB Dogrudan Gonderim**
+  listesinde izlenir. e-İrsaliye kullanıcısı olmayan müşteriye giden irsaliye GİB'in sanal
+  alıcısına gider. Stok Hareketinden düzenlenen e-İrsaliye Entegratörle gider; iade irsaliyesi
+  e-İrsaliye olarak gönderilmez.
+  Gelen e-İrsaliye posta kutusunda denetlenip saklanır (UBL TR Despatch Advice).
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.
