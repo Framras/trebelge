@@ -234,8 +234,11 @@ doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır
   imzalı XML'inin adresi (faturaUrl) yer alır; GİB bu adresten faturayı indirebilir, bu yüzden site
   internetten erişilebilir olmalıdır. Rapor mali mühürle ve zaman damgasıyla imzalanır: ayarlarda
   **Zaman Damgası** bölümüne servisin adresi (RFC 3161) ve, istiyorsa, kullanıcı adı ile şifresi
-  girilir. Mali mühür şirketin VKN'sine ait olmalıdır. Arşiv imzası (XAdES-A), GİB'e gönderim ve
-  iptal sonraki adımlarda gelecek; o zamana kadar canlıda açmayın.
+  girilir. Mali mühür şirketin VKN'sine ait olmalıdır. İmza GİB'in istediği arşiv imzasıdır
+  (XAdES-A): mühürün sertifika zinciri ve güncel iptal listeleri (CRL) sertifikadaki adreslerden
+  alınıp imzaya eklenir, üstüne ikinci bir zaman damgası basılır; sunucu bu adreslere
+  erişebilmelidir. Mühür iptal edilmişse rapor imzalanmaz. GİB'e gönderim ve iptal sonraki
+  adımlarda gelecek; o zamana kadar canlıda açmayın.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.
