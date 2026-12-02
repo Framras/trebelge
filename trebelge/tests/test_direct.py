@@ -12,7 +12,7 @@ import frappe
 from frappe.utils import cint
 from lxml import etree
 
-from trebelge import direct, portal, series, xades, zarf
+from trebelge import direct, integrators, portal, series, xades, zarf
 from trebelge.tests.test_outgoing_sales_invoice import SalesInvoiceCase
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -184,3 +184,15 @@ class TestDoğrudanEntegrasyon(SalesInvoiceCase):
         self._settings(direct_efatura=0)
         with self.assertRaisesRegex(frappe.ValidationError, "göndermiyor"):
             direct.send_sales_invoice(si.name)
+
+    def test_may_send_is_the_one_answer_for_every_integrator(self):
+        self._settings(integrator=portal.NAME)
+        # e-Fatura from a Sales Invoice goes direct: no integrator may send it.
+        self.assertFalse(integrators.may_send(self.company, "e-Fatura", portal.NAME, "Sales Invoice"))
+        with self.assertRaisesRegex(frappe.ValidationError, "Doğrudan Entegrasyonla"):
+            integrators.may_send(self.company, "e-Fatura", portal.NAME, "Sales Invoice", throw=True)
+        # Other types and purchase returns stay with the chosen integrator, and only with it.
+        self.assertTrue(integrators.may_send(self.company, "e-Arşiv", portal.NAME, "Sales Invoice"))
+        self.assertTrue(integrators.may_send(self.company, "e-Fatura", portal.NAME, "Purchase Invoice"))
+        with self.assertRaisesRegex(frappe.ValidationError, "Entegratör baska değil"):
+            integrators.may_send(self.company, "e-Arşiv", "baska", "Sales Invoice", throw=True)
