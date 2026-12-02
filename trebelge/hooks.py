@@ -15,12 +15,13 @@ required_apps = ["erpnext", "trtaxoffices"]
 
 # On the apps screen; its rail (dock/trebelge) and menu (trebelge/sidebar/e_belge) were made in
 # Manage Dock / the sidebar editor and exported. Integrator apps mount their menus on this rail.
+# The route is the menu's first entry: /desk/<menu> alone is only the menu's prefix, not a page.
 add_to_apps_screen = [
     {
         "name": "trebelge",
         "logo": "/assets/trebelge/images/ebelge-logo.svg",
         "title": "e-Belge",
-        "route": "/desk/e-belge",
+        "route": "/desk/tr-gib-ebelge-company-settings",
     }
 ]
 
