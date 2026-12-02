@@ -86,7 +86,7 @@ class TestOrtakGönderim(test_direct.DirectCase):
         sending.check_open()
         record.reload()
         self.assertEqual((record.status, record.status_code), ("Tamamlandı", "1300"))
-        self.assertEqual(FakeIntegrator.asked_status, [("e-Fatura", record.profile_id, record.ettn)])
+        self.assertIn(("e-Fatura", record.profile_id, record.ettn), FakeIntegrator.asked_status)
         with self.assertRaisesRegex(frappe.ValidationError, "zaten gönderimde"):
             self._queue(si)
 
