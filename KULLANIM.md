@@ -1,6 +1,6 @@
 # trebelge — Kullanım Kılavuzu
 
-trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez; gönderim bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır.
+trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez. Gönderim ya bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır ya da **GİB Portal** yöntemiyle: trebelge imzalı paketi hazırlar, siz GİB'in e-Fatura Portalına yüklersiniz (aşağıda).
 
 ## Kurulum
 
@@ -48,7 +48,7 @@ KDV oranı ve GİB kodları Item Tax Template üzerinde tutulur. Fatura tipi (SA
 | Alan | Ne girilir |
 | --- | --- |
 | Seri Öneki | 3 karakter (büyük harf/rakam); her önek yalnız bir seride. e-Fatura ve e-Arşiv ayrı seri kullanmalıdır |
-| Başlangıç Sayacı | Serinin ilk sıra numarası; entegratör portalındaki sayaçla aynı. Numarayı entegratör verir; bu sayacın altında bir numara gelirse belgeye uyarı düşülür |
+| Başlangıç Sayacı | Serinin ilk sıra numarası; entegratör portalındaki sayaçla aynı. Numarayı entegratör verir; bu sayacın altında bir numara gelirse belgeye uyarı düşülür. GİB Portal yönteminde numarayı trebelge verir (aşağıda) |
 | Şablon (XSLT) | Serinin görsel şablonu (en fazla 1 MB, görseller 60 KB); boşsa GİB'in standart şablonu |
 | Varsayılan | Her türde bir seri; ilk satır kendiliğinden varsayılan olur |
 
@@ -122,7 +122,7 @@ Yalnız vergi numarası dolu, aktif cariler değişir.
 
 ### Entegratör ve gönderici etiketleri (GB)
 
-**TR GIB eBelge Company Settings → Entegratör**: kurulu entegratör uygulamalarından biri (ör. izibiz_erpnext kuruluysa "İzibiz"); boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile tanıtır.
+**TR GIB eBelge Company Settings → Entegratör**: şirketin e-belgeyi GİB'e nasıl ilettiği. **GİB Portal** trebelge ile gelir; diğerleri kurulu entegratör uygulamalarıdır (ör. izibiz_erpnext kuruluysa "İzibiz"). Boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile tanıtır.
 
 **Gönderici Etiketlerini Doldur** (arka planda):
 
@@ -133,12 +133,12 @@ Alandaki etiket hâlâ aktifse korunur; değilse en yeni aktif etiket yazılır;
 
 ### İmza (mali mühür)
 
-Özel entegratörle gönderimde imzayı entegratör atar; şirketin kendi imzası yalnız **GİB Portal** ve **Doğrudan Entegrasyon** yöntemlerinde gerekir (bu yöntemler sonraki adımlarda gelecek).
+Özel entegratörle gönderimde imzayı entegratör atar; şirketin kendi imzası yalnız **GİB Portal** ve **Doğrudan Entegrasyon** yöntemlerinde gerekir (GİB Portal hazır; Doğrudan Entegrasyon sonraki adımlarda gelecek).
 
 **Sunucu İmzası (PKCS#11)** — mali mühür kartı sunucuya takılı okuyucuda ya da bir HSM'de:
 
 1. Kart sürücüsünü (ör. AKİS) sunucuya kurun; Python paketi `python-pkcs11` trebelge ile gelir (`bench setup requirements`).
-2. **TR GIB eBelge Company Settings → İmza**: **Sunucu İmzası** işaretleyin, **PKCS#11 Kütüphanesi** alanına sürücünün yolunu (ör. `/usr/lib/libakisp11.so`), **Kart PIN** alanına PIN'i girin; birden çok kart takılıysa **Kart Etiketi**.
+2. **TR GIB eBelge Company Settings → İmza**: **Sunucu İmzası** işaretleyin, **PKCS#11 Kütüphanesi** alanına sürücünün yolunu (ör. `/usr/lib/libakisp11.so`), **Kart PIN** alanına PIN'i girin; birden çok kart takılıysa **Kart Etiketi**. Kart birkaç yanlış PIN denemesinden sonra kilitlenir: "Kart PIN'i kabul edilmedi" mesajında yeniden denemeden önce PIN'i kontrol edin.
 3. **Sunucu İmzasını Dene**: küçük bir test belgesini kartla imzalar, imzayı doğrular ve sertifikanın sahibini, VKN/TCKN'sini, geçerlilik tarihlerini gösterir; sertifikadaki numara şirketin vergi numarasıyla aynı değilse uyarır. PIN hiçbir yere yazılmaz.
 
 İmza GİB'in imzalı örnekleriyle aynı yapıdadır: XAdES-BES, belgeye gömülü (enveloped), SHA-256 özetler, imza zamanı, imzalayan sertifika ve "Tedarikçi" rolüyle. RSA anahtarlı kartlar RSA-SHA256, KamuSM'nin "Sürüm 3" mali mühürleri (eliptik eğri, P-384) ECDSA-SHA384 ile imzalar. Kartta birden çok sertifika varsa imzaya izin veren (anahtar kullanımı: dijital imza) seçilir. AKİS kartlarda kütüphane yolu `/usr/lib/libakisp11.so`'dur.
@@ -152,13 +152,18 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
 - **Seri:** Seriler tablosunda bir e-Fatura serisi; önek ve başlangıç sayacını siz girersiniz.
   GİB Portalı yalnız **FYS** önekini kabul ediyor (hesabınızdaki "Fatura Ön Eki" değil); başka
   önek girilirse uyarı verilir.
-- **Numara:** o önek ve yıl için **Fatura No** alanlarındaki en büyük numaranın bir fazlası; o
-  önekle daha önce hiç numara yoksa başlangıç sayacı. Elle ya da başka yoldan verilmiş numaralar
+- **Numara:** o önek ve yıl için **Fatura No** alanlarındaki en büyük numaranın bir fazlası; ama
+  önekin ilk yılında başlangıç sayacından küçük değil (portalda elle verdiğiniz son numaranın bir
+  fazlasını girin). Elle ya da başka yoldan verilmiş numaralar
   da sayılır. Her yeni yıl 1'den başlar. Verilen numara faturanın Fatura No alanına yazılır.
 - **İmza:** Sunucu İmzası (mali mühür kartı sunucuda) gerekir.
 - **ZIP** faturaya eklenir; düğmeye yeniden basmak aynı dosyayı verir, yeni numara almaz.
 - Fatura No'su dolu bir faturaya paket hazırlanmaz (başka yoldan gönderilmiş olabilir).
 - **e-Arşiv** faturaları GİB e-Arşiv Portalına XML olarak yüklenemez; orada elle düzenlenir.
+- Fatura, imzalanmadan önce GİB XSD ve şematron kurallarıyla denetlenir; hata varsa paket
+  hazırlanmaz, numara verilmez.
+- **GİB test portalı** yalnız GİB'in test kullanıcılarını tanır (ör. 3333333300); gerçek
+  şirketinizle orada deneme yapılamaz ("fatura tarihinde e-fatura kullanıcısı değil").
 
 ### Posta kutuları (alıcı etiketi)
 
@@ -184,3 +189,9 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | teslim şekli (Incoterm) / GİB taşıma şekli seçilmeli | İhracat faturasında eksik | Faturada ikisini seçin |
 | GTİP … 12 haneli olarak girilmemiş | Kalemde GTİP eksik | Item → Customs Tariff Number |
 | tedarikçi fatura numarası … (alış iadesi) | Asıl alışta Bill No GİB biçiminde değil | Bill No'yu 16 karakterlik e-fatura numarasıyla girin |
+| Kart PIN'i kabul edilmedi | Yanlış PIN | PIN'i kontrol edin; birkaç yanlış denemede kart kilitlenir |
+| Takılı mali mühür kartı ya da token bulunamadı | Okuyucu ya da kart sunucuda görünmüyor | Kartı takın; okuyucu sürücüsünü ve `pcscd` servisini kontrol edin |
+| Bu faturanın numarası zaten var | Fatura No dolu | Fatura başka yoldan gönderilmiş olabilir; kontrol edin |
+| e-Arşiv faturaları GİB Portalına XML olarak yüklenemez | Müşteri e-Fatura kullanıcısı değil | e-Arşiv Portalında elle düzenleyin |
+| (GİB Portalı) fatura numarası 'FYS' öneki ile başlamalıdır | Seri öneki FYS değil | e-Fatura serisinin önekini FYS yapın |
+| (GİB Portalı) kullanıcı fatura tarihinde e-fatura kullanıcısı değil | Gönderen ya da alıcı o tarihte GİB'de kayıtlı değil (test portalında yalnız test kullanıcıları) | VKN'leri ve fatura tarihini kontrol edin |
