@@ -35,7 +35,12 @@ NAME = "gib_portal"
 PORTAL_PREFIX = "FYS"
 NUMBER_FIELD = "fatura_no"  # Sales Invoice → Fatura No (trtaxoffices)
 # Where each document keeps its GİB number (fields from trtaxoffices).
-NUMBER_FIELDS = {"Sales Invoice": NUMBER_FIELD, "Delivery Note": "custom_irsaliye_no"}
+NUMBER_FIELDS = {
+    "Sales Invoice": NUMBER_FIELD,
+    "Delivery Note": "custom_irsaliye_no",
+    # İrsaliye Yanıtı sent by Doğrudan Entegrasyon: numbered on the incoming despatch it answers.
+    "TR GIB Gelen Irsaliye": "receipt_number",
+}
 
 
 class GibPortal(Integrator):

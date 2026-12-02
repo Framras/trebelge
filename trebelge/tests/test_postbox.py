@@ -313,12 +313,39 @@ class TestPostaKutusu(DirectCase):
 
 
 class TestPostaKutusuEİrsaliye(test_direct.TestDoğrudanEİrsaliye):
-    """An e-İrsaliye delivered to our e-İrsaliye posta kutusu (PK) is checked, kept and answered."""
+    """e-İrsaliye through the posta kutusu: an incoming one is listed and answered with an
+    İrsaliye Yanıtı; the customer's İrsaliye Yanıtı to ours is kept on its sending record."""
 
     test_settings_need_the_irsaliye_mailboxes = None
     test_despatch_is_numbered_signed_and_sent_to_the_customers_mailbox_or_gibs_virtual_receiver = None
 
-    def test_incoming_despatch_reaches_our_company_and_is_stored(self):
+    def setUp(self):
+        super().setUp()
+        self.settings = self._settings(
+            direct_eirsaliye=1,
+            eirsaliye_sender_alias="urn:mail:irsaliyegb@deneme.com.tr",
+            eirsaliye_postbox_alias="urn:mail:irsaliyepk@deneme.com.tr",
+            series_rows=[
+                {"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1},
+                {"document_type": "e-İrsaliye", "prefix": "DIR", "is_default": 1, "start_counter": 1},
+                {"document_type": "İrsaliye Yanıtı", "prefix": "IYN", "is_default": 1, "start_counter": 1},
+            ],
+        )
+        patcher = patch.dict(frappe.conf, {"trebelge_gib_ips": [GIB_IP]})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _deliver_and_process(self, received: zarf.Zarf) -> MerkezStub:
+        file_name, data, _md5 = zarf.package(received)
+        with patch("frappe.enqueue"):
+            status, answer = postbox.handle("application/soap+xml", _send_request(file_name, data), GIB_IP)
+        self.assertEqual(status, 200, answer)
+        merkez = MerkezStub()
+        with patch("trebelge.direct.requests.post", side_effect=merkez):
+            postbox.process(received.instance_id)
+        return merkez
+
+    def _incoming_despatch(self):
         dn = self._delivery_note(transporter=self.transporter.name)
         ettn = str(uuid.uuid4()).upper()
         with patch("trebelge.signing.server_signer", return_value=SoftwareSigner()):
@@ -326,17 +353,118 @@ class TestPostaKutusuEİrsaliye(test_direct.TestDoğrudanEİrsaliye):
         frappe.delete_doc("UBL TR Despatch Advice", ettn, force=True)
         ours = zarf.Party(self.settings.eirsaliye_postbox_alias, "1234567890")
         received = zarf.build([signed], zarf.SENDER, SUPPLIER, ours)
-        file_name, data, _md5 = zarf.package(received)
-        with (
-            patch.dict(frappe.conf, {"trebelge_gib_ips": [GIB_IP]}),
-            patch("frappe.enqueue"),
-        ):
-            status, _answer = postbox.handle("application/soap+xml", _send_request(file_name, data), GIB_IP)
-        self.assertEqual(status, 200)
-        merkez = MerkezStub()
-        with patch("trebelge.direct.requests.post", side_effect=merkez):
-            postbox.process(received.instance_id)
+        merkez = self._deliver_and_process(received)
         record = frappe.get_doc(postbox.RECORD, received.instance_id)
         self.assertEqual((record.status, record.company, record.element_type), ("İşlendi", self.company, "DESPATCHADVICE"))
-        self.assertTrue(frappe.db.exists("UBL TR Despatch Advice", ettn))
-        self.assertEqual(len(merkez.sent), 1)
+        self.assertEqual(len(merkez.sent), 1)  # the system response
+        return frappe.get_doc(incoming_direct.DESPATCH_DOCTYPE, ettn)
+
+    def _process_receipt(self, name, post):
+        with (
+            patch("trebelge.signing.server_signer", return_value=SoftwareSigner()),
+            patch("trebelge.direct.requests.post", side_effect=post),
+        ):
+            incoming_direct.process_receipt(name)
+        return frappe.get_doc(incoming_direct.DESPATCH_DOCTYPE, name)
+
+    def test_incoming_despatch_is_listed_and_answered_with_a_signed_receipt_advice(self):
+        despatch = self._incoming_despatch()
+        self.assertEqual((despatch.status, despatch.despatch_number, despatch.sender_alias), ("Alındı", "DIR2026000000001", SUPPLIER.alias))
+        self.assertEqual([(line.delivered_qty, line.received_qty) for line in despatch.lines], [(3, 3), (2.5, 2.5)])
+
+        despatch.lines[1].update({"received_qty": 1.5, "rejected_qty": 1, "reject_reason": "Hasarlı"})
+        despatch.save()
+        with patch("frappe.enqueue") as enqueue:
+            self.assertEqual(incoming_direct.send_receipt(despatch.name), "Yanıt Kuyrukta")
+        enqueue.assert_called_once()
+        despatch.reload()
+        number = f"IYN{frappe.utils.now_datetime().year}000000001"
+        self.assertEqual(despatch.receipt_number, number)
+
+        # Merkez is not reached: the answer can be sent again with the same number and ETTN.
+        despatch = self._process_receipt(despatch.name, lambda *a, **k: (_ for _ in ()).throw(ConnectionError("bağlantı yok")))
+        self.assertEqual((despatch.status, despatch.receipt_number, despatch.answer_error), ("Alındı", number, "bağlantı yok"))
+        ettn = despatch.receipt_uuid
+        with patch("frappe.enqueue"):
+            incoming_direct.send_receipt(despatch.name)
+        merkez = MerkezStub()
+        despatch = self._process_receipt(despatch.name, merkez)
+        self.assertEqual((despatch.status, despatch.receipt_uuid), ("Yanıtlandı", ettn))
+        [(_url, file_name, content, _headers)] = merkez.sent
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            sent = zarf.read(archive.read(file_name.replace(".zip", ".xml")))
+        self.assertEqual((sent.type, sent.element_type), (zarf.POSTBOX, "RECEIPTADVICE"))
+        self.assertEqual((sent.sender.alias, sent.receiver.alias), (self.settings.eirsaliye_postbox_alias, SUPPLIER.alias))
+        self.assertEqual(zarf.validate(zarf.to_xml(sent)), [])
+        [receipt] = sent.documents
+        self.assertEqual(xades.verify(receipt)["serial_number"], "4242")
+        self.assertIn(f"<cbc:ID>{number}</cbc:ID>".encode(), receipt)
+        self.assertIn(b"Hasarl", receipt)
+        with self.assertRaisesRegex(frappe.ValidationError, "Yanıtlandı"):
+            incoming_direct.send_receipt(despatch.name)
+
+    def test_receipt_closes_7_days_after_the_actual_despatch(self):
+        despatch = self._incoming_despatch()
+        despatch.db_set("despatch_date", frappe.utils.add_days(frappe.utils.nowdate(), -8))
+        with self.assertRaisesRegex(frappe.ValidationError, "7 gün"):
+            incoming_direct.send_receipt(despatch.name)
+
+    def test_customers_receipt_advice_to_our_despatch_is_kept(self):
+        from trebelge.outgoing.receipt_advice import make_ubl_receipt
+        from trebelge.outgoing.receipt_xml import receipt_xml
+
+        frappe.db.set_value("Customer", self.customer.name, "is_eirsaliye_user", 1)
+        dn = self._delivery_note(transporter=self.transporter.name, eirsaliye_alias="urn:mail:irsaliyepk@musteri.com.tr")
+        sent = self._send(dn, MerkezStub())
+        # The customer's answer: 3 received, 2.5 of the second line rejected.
+        ubl = make_ubl_receipt(
+            sent.ettn,  # our UBL TR Despatch Advice
+            "IYN2026000000009",
+            self.company,
+            [
+                {"line_id": "1", "received": 3},
+                {"line_id": "2", "rejected": 2.5, "reject_reason": "Hasarlı"},
+            ],
+        )
+        receipt = receipt_xml(ubl)
+        frappe.delete_doc("UBL TR Receipt Advice", ubl, force=True)
+        customer = zarf.Party("urn:mail:irsaliyepk@musteri.com.tr", "9876543210")
+        our_gb = zarf.Party(self.settings.eirsaliye_sender_alias, "1234567890")
+        # make_ubl_receipt answers for our company; here the customer is the one answering.
+        root = etree.fromstring(receipt)
+        root.find(
+            f"{{{zarf.CAC}}}DeliveryCustomerParty/{{{zarf.CAC}}}Party/{{{zarf.CAC}}}PartyIdentification/{{{zarf.CBC}}}ID"
+        ).text = customer.tax_id
+        signed = xades.sign(etree.tostring(root), SoftwareSigner("9876543210"))
+        envelope = zarf.build([signed], zarf.POSTBOX, customer, our_gb)
+        self._deliver_and_process(envelope)
+        self.assertEqual(frappe.db.get_value(postbox.RECORD, envelope.instance_id, "documents"), sent.ettn)
+        answered = frappe.get_doc(direct.RECORD, sent.name)
+        self.assertEqual(answered.answer, "KISMİ KABUL")
+        self.assertIn("Red: 2", answered.answer_note)
+        self.assertTrue(frappe.db.exists("File", {"attached_to_name": sent.name, "file_name": f"{sent.invoice_number}-YANIT.xml"}))
+
+    def test_purchase_receipt_draft_from_the_incoming_despatch(self):
+        despatch = self._incoming_despatch()
+        with self.assertRaisesRegex(frappe.ValidationError, "tedarikçi"):
+            incoming_direct.make_purchase_receipt(despatch.name)
+        supplier = frappe.db.get_value("Supplier", {"tax_id": despatch.sender_vkn}) or frappe.get_doc(
+            {
+                "doctype": "Supplier",
+                "supplier_name": "_Test Doğrudan Tedarikçi",
+                "supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}),
+                "tax_id": despatch.sender_vkn,
+            }
+        ).insert().name
+        for line, item in zip(despatch.lines, ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"), strict=True):
+            line.item_code = item
+        despatch.lines[1].update({"received_qty": 1.5, "rejected_qty": 1, "reject_reason": "Hasarlı"})
+        despatch.save()
+        with self.assertRaisesRegex(frappe.ValidationError, "red deposunu"):
+            incoming_direct.make_purchase_receipt(despatch.name)
+        warehouse = frappe.db.get_value("Warehouse", {"company": self.company, "is_group": 0})
+        name = incoming_direct.make_purchase_receipt(despatch.name, rejected_warehouse=warehouse)
+        pr = frappe.get_doc("Purchase Receipt", name)
+        self.assertEqual((pr.supplier, pr.docstatus), (supplier, 0))
+        self.assertEqual([(row.qty, row.rejected_qty) for row in pr.items], [(3, 0), (1.5, 1)])
+        self.assertEqual(frappe.db.get_value(incoming_direct.DESPATCH_DOCTYPE, despatch.name, "purchase_receipt"), name)

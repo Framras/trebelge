@@ -173,7 +173,7 @@ Entegratör seçimi değildir: **TR GIB eBelge Company Settings → Doğrudan En
 belge türü başına açılır. Açılan tür GİB'e trebelge'den gider; diğerleri seçili Entegratörle
 gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). e-Fatura gönderilir ve alınır
 (posta kutusu, aşağıda); KABUL/RED her iki yönde çalışır. İrsaliyeden (Delivery Note) e-İrsaliye de
-doğrudan gönderilir; gelen e-İrsaliyeye İrsaliye Yanıtı vermek sonraki adımda gelecek.
+doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır.
 
 - **Ön koşullar (GİB):** GİB'e Doğrudan Entegrasyon başvurusu (BİS Raporu, Test Tanım Formu),
   sabit Türkiye IP'si, güvenilir SSL sertifikası; GİB yalnız formda bildirilen IP'den gelen
@@ -213,7 +213,17 @@ doğrudan gönderilir; gelen e-İrsaliyeye İrsaliye Yanıtı vermek sonraki ad�
   listesinde izlenir. e-İrsaliye kullanıcısı olmayan müşteriye giden irsaliye GİB'in sanal
   alıcısına gider. Stok Hareketinden düzenlenen e-İrsaliye Entegratörle gider; iade irsaliyesi
   e-İrsaliye olarak gönderilmez.
-  Gelen e-İrsaliye posta kutusunda denetlenip saklanır (UBL TR Despatch Advice).
+- **Gelen e-İrsaliye:** e-İrsaliye posta kutusuna (PK) gelen irsaliye denetlenip **TR GIB Gelen
+  Irsaliye** listesine (menüde "Gelen Doğrudan İrsaliyeler") düşer; satırlar tamamı kabul edilmiş
+  olarak gelir. Satırlarda kabul / eksik / red / fazla miktarları girip **İrsaliye Yanıtı Gönder**:
+  yanıt **İrsaliye Yanıtı** serisinden numaralanır, imzalanıp PK'mızdan gönderenin GB etiketine
+  gider. Süre fiili sevk tarihinden itibaren **7 gün**dür. Gönderilemezse ya da GİB zarfı
+  reddederse irsaliye yeniden **Alındı** olur; aynı numara ve ETTN ile tekrar gönderilir.
+  **Alış İrsaliyesi Taslağı** satırlardaki kalem ve miktarlarla taslak alış irsaliyesi oluşturur
+  (reddedilen miktar varsa red deposu sorulur).
+- **Müşterinin İrsaliye Yanıtı:** gönderdiğimiz e-İrsaliyeye müşterinin yanıtı GB'mize gelir;
+  **TR GIB Dogrudan Gonderim** kaydında **Yanıt** (KABUL, RED ya da KISMİ KABUL) ve toplam
+  miktarlar görünür, yanıt belgesi kayda eklenir. İlk yanıt geçerlidir.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.

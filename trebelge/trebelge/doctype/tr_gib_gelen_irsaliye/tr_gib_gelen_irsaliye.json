@@ -1,0 +1,282 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 0,
+ "autoname": "field:uuid",
+ "creation": "2026-12-02 18:12:38.701044",
+ "description": "Doğrudan Entegrasyon posta kutusuna gelen e-İrsaliye.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "despatch_number",
+  "issue_date",
+  "despatch_date",
+  "supplier_name",
+  "supplier",
+  "purchase_receipt",
+  "column_break_doc",
+  "status",
+  "company",
+  "profile_id",
+  "section_lines",
+  "lines",
+  "section_ids",
+  "uuid",
+  "sender_vkn",
+  "sender_alias",
+  "column_break_ids",
+  "envelope_id",
+  "ubl_despatch",
+  "received_on",
+  "section_answer",
+  "receipt_number",
+  "receipt_uuid",
+  "column_break_answer",
+  "answered_on",
+  "answer_envelope_id",
+  "answer_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "despatch_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "İrsaliye No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "İrsaliye Tarihi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "despatch_date",
+   "fieldtype": "Date",
+   "label": "Fiili Sevk Tarihi",
+   "read_only": 1,
+   "description": "İrsaliye yanıtı bu tarihten itibaren 7 gün içinde verilir."
+  },
+  {
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Gönderen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Tedarikçi",
+   "options": "Supplier",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_receipt",
+   "fieldtype": "Link",
+   "label": "Alış İrsaliyesi",
+   "options": "Purchase Receipt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_doc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Alındı",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Durum",
+   "options": "Alındı\nYanıt Kuyrukta\nYanıtlandı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Şirket",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "profile_id",
+   "fieldtype": "Data",
+   "label": "Senaryo",
+   "read_only": 1
+  },
+  {
+   "description": "Yanıt göndermeden önce kabul edilen, eksik, reddedilen ve fazla miktarları girin.",
+   "fieldname": "section_lines",
+   "fieldtype": "Section Break",
+   "label": "Satırlar"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Satırlar",
+   "options": "TR GIB Gelen Irsaliye Satiri"
+  },
+  {
+   "fieldname": "section_ids",
+   "fieldtype": "Section Break",
+   "label": "Kimlikler"
+  },
+  {
+   "fieldname": "uuid",
+   "fieldtype": "Data",
+   "label": "ETTN",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "sender_vkn",
+   "fieldtype": "Data",
+   "label": "Gönderen VKN/TCKN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender_alias",
+   "fieldtype": "Data",
+   "label": "Gönderen Etiketi (GB)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ids",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "envelope_id",
+   "fieldtype": "Link",
+   "label": "Gelen Zarf",
+   "options": "TR GIB Gelen Zarf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ubl_despatch",
+   "fieldtype": "Link",
+   "label": "UBL TR Despatch Advice",
+   "options": "UBL TR Despatch Advice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Datetime",
+   "label": "Alınma Zamanı",
+   "read_only": 1
+  },
+  {
+   "description": "İrsaliye yanıtı fiili sevk tarihinden itibaren 7 gün içinde gönderilir.",
+   "fieldname": "section_answer",
+   "fieldtype": "Section Break",
+   "label": "İrsaliye Yanıtımız"
+  },
+  {
+   "fieldname": "receipt_number",
+   "fieldtype": "Data",
+   "label": "Yanıt No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receipt_uuid",
+   "fieldtype": "Data",
+   "label": "Yanıt ETTN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_answer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "answered_on",
+   "fieldtype": "Datetime",
+   "label": "Yanıt Zamanı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "answer_envelope_id",
+   "fieldtype": "Data",
+   "label": "Yanıt Zarfı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "answer_error",
+   "fieldtype": "Small Text",
+   "label": "Yanıt Hatası",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "in_create": 1,
+ "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-02 18:12:38.701044",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "TR GIB Gelen Irsaliye",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "despatch_number",
+ "track_changes": 1
+}
