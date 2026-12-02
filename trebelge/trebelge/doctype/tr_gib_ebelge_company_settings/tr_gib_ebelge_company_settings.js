@@ -6,12 +6,29 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 		frappe.realtime.on("trebelge_company_details", (data) => {
 			if (data.settings === frm.doc.name) show_company_details(data);
 		});
+		frappe.realtime.on("trebelge_sender_aliases", (data) => {
+			if (data.settings !== frm.doc.name) return;
+			frappe.msgprint({ title: __("Gönderici Etiketleri"), message: data.messages.map(frappe.utils.escape_html).join("<br>") });
+			frm.reload_doc();
+		});
+	},
+	onload(frm) {
+		// The integrators come from the installed apps' hooks (trebelge.integrators).
+		frappe.xcall("trebelge.integrators.integrator_names").then((names) => {
+			const current = frm.doc.integrator && !names.includes(frm.doc.integrator) ? [frm.doc.integrator] : [];
+			frm.set_df_property("integrator", "options", ["", ...names, ...current]);
+		});
 	},
 	refresh(frm) {
 		if (!frm.is_new() && frm.doc.company) {
 			frm.add_custom_button(__("GİB Listesinde Firmamız"), () =>
 				frappe
 					.xcall("trebelge.aliases.company_details", { settings: frm.doc.name })
+					.then((message) => frappe.show_alert({ message, indicator: "blue" }))
+			);
+			frm.add_custom_button(__("Gönderici Etiketlerini Doldur"), () =>
+				frappe
+					.xcall("trebelge.sender_aliases.fill_sender_aliases", { settings: frm.doc.name })
 					.then((message) => frappe.show_alert({ message, indicator: "blue" }))
 			);
 		}
