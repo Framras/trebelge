@@ -1,0 +1,209 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""GİB's e-signature on a UBL-TR document: an enveloped XAdES-BES ``ds:Signature``.
+
+The shape follows the signed samples in GİB's e-Fatura package (``1_TEMEL_FATURA.xml``):
+
+- inside the first ``ext:UBLExtension/ext:ExtensionContent``, which the writer leaves empty;
+- ``Id`` taken from the document's ``cac:Signature/.../cbc:URI`` ("#Signature_…");
+- SignedInfo: inclusive C14N with comments, RSA-SHA256; one reference to the whole document
+  (enveloped-signature transform) and one to the XAdES SignedProperties, both SHA-256;
+- KeyInfo: the RSA public key and the X.509 certificate;
+- SignedProperties: signing time, the signing certificate (SHA-256 digest, issuer, serial) and
+  the claimed role ("Tedarikçi" for the supplier).
+
+The private key never comes here: a ``Signer`` (trebelge.signing) signs the bytes, so a mali
+mühür card, an HSM or the user's own PC can do it.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import hashlib
+from datetime import datetime
+
+from lxml import etree
+
+DS = "http://www.w3.org/2000/09/xmldsig#"
+XADES = "http://uri.etsi.org/01903/v1.3.2#"
+EXT = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
+CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+C14N_WITH_COMMENTS = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"
+RSA_SHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+SHA256 = "http://www.w3.org/2001/04/xmlenc#sha256"
+ENVELOPED = "http://www.w3.org/2000/09/xmldsig#enveloped-signature"
+SIGNED_PROPERTIES_TYPE = "http://uri.etsi.org/01903#SignedProperties"
+SUPPLIER_ROLE = "Tedarikçi"
+
+
+class SignatureError(Exception):
+    pass
+
+
+def sign(xml: bytes, signer, role: str = SUPPLIER_ROLE, signing_time: datetime | None = None) -> bytes:
+    """``xml`` with GİB's XAdES-BES signature made by ``signer`` (certificate() + sign(data))."""
+    from cryptography import x509
+
+    root = etree.fromstring(xml)
+    content = root.find(f"{{{EXT}}}UBLExtensions/{{{EXT}}}UBLExtension/{{{EXT}}}ExtensionContent")
+    if content is None:
+        raise SignatureError("ext:UBLExtensions/ext:UBLExtension/ext:ExtensionContent yok.")
+    if len(content):
+        raise SignatureError("Belge zaten imzalı (ext:ExtensionContent dolu).")
+    signature_id = _signature_id(root)
+    der = signer.certificate()
+    certificate = x509.load_der_x509_certificate(der)
+    public = certificate.public_key().public_numbers()
+    properties_id = f"SignedProperties_{signature_id}"
+
+    signature = etree.SubElement(content, _ds("Signature"), Id=signature_id, nsmap={"ds": DS, "xades": XADES})
+    info = etree.SubElement(signature, _ds("SignedInfo"))
+    etree.SubElement(info, _ds("CanonicalizationMethod"), Algorithm=C14N_WITH_COMMENTS)
+    etree.SubElement(info, _ds("SignatureMethod"), Algorithm=RSA_SHA256)
+    document_reference = etree.SubElement(info, _ds("Reference"), URI="")
+    etree.SubElement(etree.SubElement(document_reference, _ds("Transforms")), _ds("Transform"), Algorithm=ENVELOPED)
+    etree.SubElement(document_reference, _ds("DigestMethod"), Algorithm=SHA256)
+    document_digest = etree.SubElement(document_reference, _ds("DigestValue"))
+    properties_reference = etree.SubElement(
+        info, _ds("Reference"), Id=f"SignedPropertiesReference_{signature_id}", Type=SIGNED_PROPERTIES_TYPE, URI=f"#{properties_id}"
+    )
+    etree.SubElement(properties_reference, _ds("DigestMethod"), Algorithm=SHA256)
+    properties_digest = etree.SubElement(properties_reference, _ds("DigestValue"))
+    value = etree.SubElement(signature, _ds("SignatureValue"))
+
+    key_info = etree.SubElement(signature, _ds("KeyInfo"))
+    rsa = etree.SubElement(etree.SubElement(key_info, _ds("KeyValue")), _ds("RSAKeyValue"))
+    etree.SubElement(rsa, _ds("Modulus")).text = _b64(_int_bytes(public.n))
+    etree.SubElement(rsa, _ds("Exponent")).text = _b64(_int_bytes(public.e))
+    x509_data = etree.SubElement(key_info, _ds("X509Data"))
+    etree.SubElement(x509_data, _ds("X509SubjectName")).text = certificate.subject.rfc4514_string()
+    etree.SubElement(x509_data, _ds("X509Certificate")).text = _b64(der)
+
+    qualifying = etree.SubElement(
+        etree.SubElement(signature, _ds("Object")), _xades("QualifyingProperties"), Target=f"#{signature_id}"
+    )
+    properties = etree.SubElement(qualifying, _xades("SignedProperties"), Id=properties_id)
+    signature_properties = etree.SubElement(properties, _xades("SignedSignatureProperties"))
+    etree.SubElement(signature_properties, _xades("SigningTime")).text = (signing_time or _now()).isoformat(
+        timespec="milliseconds"
+    )
+    cert = etree.SubElement(etree.SubElement(signature_properties, _xades("SigningCertificate")), _xades("Cert"))
+    cert_digest = etree.SubElement(cert, _xades("CertDigest"))
+    etree.SubElement(cert_digest, _ds("DigestMethod"), Algorithm=SHA256)
+    etree.SubElement(cert_digest, _ds("DigestValue")).text = _b64(hashlib.sha256(der).digest())
+    issuer_serial = etree.SubElement(cert, _xades("IssuerSerial"))
+    etree.SubElement(issuer_serial, _ds("X509IssuerName")).text = certificate.issuer.rfc4514_string()
+    etree.SubElement(issuer_serial, _ds("X509SerialNumber")).text = str(certificate.serial_number)
+    claimed = etree.SubElement(etree.SubElement(signature_properties, _xades("SignerRole")), _xades("ClaimedRoles"))
+    etree.SubElement(claimed, _xades("ClaimedRole")).text = role
+
+    document_digest.text = _b64(hashlib.sha256(_without_signature(root)).digest())
+    properties_digest.text = _b64(hashlib.sha256(_c14n(properties)).digest())
+    value.text = _b64(signer.sign(_c14n(info)))
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def verify(xml: bytes) -> dict:
+    """Check a signed UBL-TR document: both digests and the signature value.
+
+    Returns the signer's certificate details; raises ``SignatureError`` on any mismatch.
+    """
+    from cryptography import x509
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    root = etree.fromstring(xml)
+    signature = root.find(f".//{{{DS}}}Signature")
+    if signature is None:
+        raise SignatureError("İmza yok.")
+    info = signature.find(_ds("SignedInfo"))
+    for reference in info.findall(_ds("Reference")):
+        uri = reference.get("URI")
+        if uri == "":
+            data = _without_signature(root)
+        else:
+            targets = root.xpath("//*[@Id=$id]", id=uri.lstrip("#"))
+            if len(targets) != 1:
+                raise SignatureError(f"İmza referansı bulunamadı: {uri}")
+            data = _c14n(targets[0])
+        if _b64(hashlib.sha256(data).digest()) != "".join((reference.findtext(_ds("DigestValue")) or "").split()):
+            raise SignatureError(f"Özet uyuşmuyor: {uri or 'belge'}")
+    der = base64.b64decode("".join(signature.findtext(f".//{_ds('X509Certificate')}").split()))
+    certificate = x509.load_der_x509_certificate(der)
+    try:
+        certificate.public_key().verify(
+            base64.b64decode("".join(signature.findtext(_ds("SignatureValue")).split())),
+            _c14n(info),
+            padding.PKCS1v15(),
+            hashes.SHA256(),
+        )
+    except InvalidSignature as e:
+        raise SignatureError("İmza değeri doğrulanamadı.") from e
+    return certificate_details(certificate)
+
+
+def certificate_details(certificate) -> dict:
+    """Subject, the VKN/TCKN in its serialNumber attribute (2.5.4.5), issuer, validity."""
+    from cryptography.x509.oid import NameOID
+
+    serial = certificate.subject.get_attributes_for_oid(NameOID.SERIAL_NUMBER)
+    return {
+        "subject": certificate.subject.rfc4514_string(),
+        "tax_id": serial[0].value if serial else None,
+        "issuer": certificate.issuer.rfc4514_string(),
+        "serial_number": str(certificate.serial_number),
+        "valid_from": certificate.not_valid_before_utc.isoformat(),
+        "valid_until": certificate.not_valid_after_utc.isoformat(),
+    }
+
+
+def _signature_id(root) -> str:
+    """The Id the document's cac:Signature points at ("#Signature_…"), else "Signature"."""
+    uri = root.findtext(f"{{{CAC}}}Signature/{{{CAC}}}DigitalSignatureAttachment/{{{CAC}}}ExternalReference/{{{CBC}}}URI")
+    return (uri or "#Signature").strip().lstrip("#")
+
+
+def _without_signature(root) -> bytes:
+    """The enveloped-signature transform: the whole document without ds:Signature, C14N."""
+    document = copy.deepcopy(root)
+    signature = document.find(f".//{{{DS}}}Signature")
+    parent, tail = signature.getparent(), signature.tail or ""
+    previous = signature.getprevious()
+    if previous is not None:
+        previous.tail = (previous.tail or "") + tail
+    else:
+        parent.text = (parent.text or "") + tail
+    parent.remove(signature)
+    return _c14n(etree.ElementTree(document))
+
+
+def _c14n(node) -> bytes:
+    return etree.tostring(node, method="c14n", exclusive=False, with_comments=True)
+
+
+def _now() -> datetime:
+    from zoneinfo import ZoneInfo
+
+    from frappe.utils import get_system_timezone
+
+    return datetime.now(ZoneInfo(get_system_timezone()))
+
+
+def _ds(tag: str) -> str:
+    return f"{{{DS}}}{tag}"
+
+
+def _xades(tag: str) -> str:
+    return f"{{{XADES}}}{tag}"
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def _int_bytes(value: int) -> bytes:
+    return value.to_bytes((value.bit_length() + 7) // 8, "big")

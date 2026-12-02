@@ -5,9 +5,11 @@ from frappe.model.document import Document
 
 from trebelge.integrators import validate_integrator
 from trebelge.series import validate_series
+from trebelge.signing import validate_signing
 
 
 class TRGIBeBelgeCompanySettings(Document):
     def validate(self):
         validate_series(self)
         validate_integrator(self)
+        validate_signing(self)
