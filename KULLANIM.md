@@ -137,11 +137,11 @@ Alandaki etiket hâlâ aktifse korunur; değilse en yeni aktif etiket yazılır;
 
 **Sunucu İmzası (PKCS#11)** — mali mühür kartı sunucuya takılı okuyucuda ya da bir HSM'de:
 
-1. Kart sürücüsünü (ör. AKİS) sunucuya kurun; Python paketi `PyKCS11` trebelge ile gelir (`bench setup requirements`).
+1. Kart sürücüsünü (ör. AKİS) sunucuya kurun; Python paketi `python-pkcs11` trebelge ile gelir (`bench setup requirements`).
 2. **TR GIB eBelge Company Settings → İmza**: **Sunucu İmzası** işaretleyin, **PKCS#11 Kütüphanesi** alanına sürücünün yolunu (ör. `/usr/lib/libakisp11.so`), **Kart PIN** alanına PIN'i girin; birden çok kart takılıysa **Kart Etiketi**.
 3. **Sunucu İmzasını Dene**: küçük bir test belgesini kartla imzalar, imzayı doğrular ve sertifikanın sahibini, VKN/TCKN'sini, geçerlilik tarihlerini gösterir; sertifikadaki numara şirketin vergi numarasıyla aynı değilse uyarır. PIN hiçbir yere yazılmaz.
 
-İmza GİB'in imzalı örnekleriyle aynı yapıdadır: XAdES-BES, belgeye gömülü (enveloped), SHA-256, imza zamanı, imzalayan sertifika ve "Tedarikçi" rolüyle.
+İmza GİB'in imzalı örnekleriyle aynı yapıdadır: XAdES-BES, belgeye gömülü (enveloped), SHA-256 özetler, imza zamanı, imzalayan sertifika ve "Tedarikçi" rolüyle. RSA anahtarlı kartlar RSA-SHA256, KamuSM'nin "Sürüm 3" mali mühürleri (eliptik eğri, P-384) ECDSA-SHA384 ile imzalar. Kartta birden çok sertifika varsa imzaya izin veren (anahtar kullanımı: dijital imza) seçilir. AKİS kartlarda kütüphane yolu `/usr/lib/libakisp11.so`'dur.
 
 ### Posta kutuları (alıcı etiketi)
 
