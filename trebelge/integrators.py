@@ -10,10 +10,13 @@ Company Settings" → Entegratör::
     trebelge_integrators = {"izibiz": "izibiz_erpnext.integrator.Izibiz"}
 
 Conventions: the app is ``<integrator>_erpnext`` and its id the integrator's name in lower case
-(letters, digits, "_"; ids never change once used); the class sets ``label``, the name users see. trebelge's own methods are
-``gib_portal`` (GİB Portal) and ``gib_direct`` (Doğrudan Entegrasyon). An id registered by two
-apps is refused: which one sends would be a guess. A company without an integrator works from
-GİB's files alone.
+(letters, digits, "_"; ids never change once used); the class sets ``label``, the name users see. trebelge's own method is
+``gib_portal`` (GİB Portal). An id registered by two apps is refused: which one sends would be a
+guess. A company without an integrator works from GİB's files alone.
+
+Before sending anything an integrator asks ``may_send``: it is the one place that knows which
+document types the company sends by Doğrudan Entegrasyon (trebelge.direct, not an integrator)
+and which integrator is chosen, so an e-document is never issued by two routes.
 """
 
 from __future__ import annotations
@@ -91,6 +94,25 @@ def get_integrator(company: str) -> Integrator | None:
     if not path:
         frappe.throw(_("{0} entegratörü kurulu değil.").format(name), title=_("Entegratör"))
     return frappe.get_attr(path)(company)
+
+
+def may_send(company: str, document_type: str, integrator: str, doctype: str, throw: bool = False) -> bool:
+    """May ``integrator`` (its id) send ``company``'s ``document_type`` ("e-Fatura", "e-Arşiv",
+    "e-İrsaliye", "İrsaliye Yanıtı") made from a ``doctype`` (e.g. "Sales Invoice")?
+
+    No when the company sends that type by Doğrudan Entegrasyon, or when another integrator (or
+    none) is chosen. With ``throw`` the reason is raised instead of returning False."""
+    from trebelge.direct import sends_directly
+
+    name = label(integrator, integrators()[integrator]) if integrator in integrators() else integrator
+    reason = None
+    if sends_directly(company, document_type, doctype):
+        reason = _("{0} {1} belgelerini Doğrudan Entegrasyonla gönderiyor; {2} ile gönderilmez.").format(company, document_type, name)
+    elif frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "integrator") != integrator:
+        reason = _("{0} için Entegratör {1} değil; {1} ile gönderilmez.").format(company, name)
+    if reason and throw:
+        frappe.throw(reason, title=_("Entegratör"))
+    return not reason
 
 
 def labels_to_ids() -> None:
