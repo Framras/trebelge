@@ -129,8 +129,12 @@ scheduler_events = {
             [
                 "trebelge.tasks.every_day_at_02_38"
             ],
-        # Doğrudan Entegrasyon: status of the zarfs sent to GİB
-        "*/10 * * * *": ["trebelge.direct.check_open", "trebelge.postbox.resend_responses"],
+        # Doğrudan Entegrasyon: status of the zarfs sent to GİB; sending the e-Arşiv reports
+        "*/10 * * * *": [
+            "trebelge.direct.check_open",
+            "trebelge.postbox.resend_responses",
+            "trebelge.earsiv_report.send_reports",
+        ],
         # Doğrudan Entegrasyon: the daily e-Arşiv report of the previous days
         "15 0 * * *": ["trebelge.earsiv_report.prepare_reports"],
     }

@@ -237,8 +237,13 @@ doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır
   girilir. Mali mühür şirketin VKN'sine ait olmalıdır. İmza GİB'in istediği arşiv imzasıdır
   (XAdES-A): mühürün sertifika zinciri ve güncel iptal listeleri (CRL) sertifikadaki adreslerden
   alınıp imzaya eklenir, üstüne ikinci bir zaman damgası basılır; sunucu bu adreslere
-  erişebilmelidir. Mühür iptal edilmişse rapor imzalanmaz. GİB'e gönderim ve iptal sonraki
-  adımlarda gelecek; o zamana kadar canlıda açmayın.
+  erişebilmelidir. Mühür iptal edilmişse rapor imzalanmaz. Hazırlanan rapor 10 dakika içinde GİB'in
+  e-Arşiv servisine gönderilir (istek de aynı mali mühürle imzalanır; ortam ayarlardaki **GİB
+  Ortamı**) ve durumu 10 dakikada bir sorulur: GİB işleyince rapor ve faturaları **Tamamlandı**
+  olur. GİB raporu reddederse rapor **Hata** olur, hata kodu ve açıklaması raporda görünür;
+  faturaları bir sonraki gecenin raporuna girer. GİB'e ulaşılamazsa gönderim tekrar denenir.
+  Şimdilik yalnız GİB test ortamı tanımlıdır (canlı adresi GİB izin verince eklenir); e-Arşiv
+  iptali sonraki adımda gelecek. O zamana kadar canlıda açmayın.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.

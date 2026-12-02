@@ -132,8 +132,8 @@
       "label": "GİB Ortamı",
       "options": "Test\nCanlı",
       "default": "Test",
-      "depends_on": "direct_efatura",
-      "mandatory_depends_on": "direct_efatura"
+      "depends_on": "eval:doc.direct_efatura || doc.direct_eirsaliye || doc.direct_earsiv",
+      "mandatory_depends_on": "eval:doc.direct_efatura || doc.direct_eirsaliye || doc.direct_earsiv"
     },
     {
       "fieldname": "efatura_postbox_alias",
@@ -231,7 +231,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-03 10:00:00.000000",
+  "modified": "2026-12-03 12:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
