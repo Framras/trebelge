@@ -1,19 +1,116 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-from unittest.mock import patch
+import hashlib
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock, patch
 
 import frappe
+from asn1crypto import algos, cms, core, tsp
+from asn1crypto import x509 as asn1_x509
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.x509.oid import NameOID
 from frappe.utils import add_days, getdate
 from lxml import etree
 
-from trebelge import direct, earsiv_report
+from trebelge import direct, earsiv_report, timestamp, xades
 from trebelge.tests import test_direct
+from trebelge.tests.test_signing import SoftwareSigner
 
 E = f"{{{earsiv_report.EARSIV}}}"
 
 
+class TimestampService:
+    """A stand-in RFC 3161 service: answers a TimeStampReq with a token signed by its own key.
+    ``nonce`` / ``imprint`` replace those values in the token, to make a wrong answer."""
+
+    def __init__(self, status: str = "granted", nonce: int | None = None, imprint: bytes | None = None):
+        self.status, self.nonce, self.imprint = status, nonce, imprint
+        self.requests: list[bytes] = []
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Deneme Zaman Damgası")])
+        now = datetime.now(UTC)
+        self.certificate = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(self.key.public_key())
+            .serial_number(77)
+            .not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=30))
+            .sign(self.key, hashes.SHA256())
+        )
+
+    def __call__(self, url, data, headers, auth, timeout):
+        self.requests.append(data)
+        request = tsp.TimeStampReq.load(data)
+        if self.status != "granted":
+            # A refusal carries no token; asn1crypto will not build one without it, so by hand.
+            status = tsp.PKIStatusInfo({"status": self.status}).dump()
+            return MagicMock(status_code=200, content=bytes([0x30, len(status)]) + status)
+        imprint = request["message_imprint"]
+        info = tsp.TSTInfo(
+            {
+                "version": "v1",
+                "policy": "1.2.3.4",
+                "message_imprint": {
+                    "hash_algorithm": {"algorithm": "sha256"},
+                    "hashed_message": self.imprint or imprint["hashed_message"].native,
+                },
+                "serial_number": 1,
+                "gen_time": datetime.now(UTC),
+                "nonce": self.nonce if self.nonce is not None else request["nonce"].native,
+            }
+        )
+        attributes = cms.CMSAttributes(
+            [
+                {"type": "content_type", "values": ["tst_info"]},
+                {"type": "message_digest", "values": [hashlib.sha256(info.dump()).digest()]},
+            ]
+        )
+        certificate = asn1_x509.Certificate.load(self.certificate.public_bytes(serialization.Encoding.DER))
+        signer = cms.SignerInfo(
+            {
+                "version": "v1",
+                "sid": cms.SignerIdentifier(
+                    {"issuer_and_serial_number": {"issuer": certificate.issuer, "serial_number": certificate.serial_number}}
+                ),
+                "digest_algorithm": {"algorithm": "sha256"},
+                "signed_attrs": attributes,
+                "signature_algorithm": algos.SignedDigestAlgorithm({"algorithm": "rsassa_pkcs1v15"}),
+                "signature": self.key.sign(attributes.dump(), padding.PKCS1v15(), hashes.SHA256()),
+            }
+        )
+        token = cms.ContentInfo(
+            {
+                "content_type": "signed_data",
+                "content": {
+                    "version": "v3",
+                    "digest_algorithms": [{"algorithm": "sha256"}],
+                    "encap_content_info": {"content_type": "tst_info", "content": core.ParsableOctetString(info.dump())},
+                    "certificates": [certificate],
+                    "signer_infos": [signer],
+                },
+            }
+        )
+        response = tsp.TimeStampResp({"status": {"status": "granted"}, "time_stamp_token": token})
+        return MagicMock(status_code=200, content=response.dump())
+
+
 class TestEArşivRaporu(test_direct.EArşivCase):
+    def setUp(self):
+        super().setUp()
+        self.service = TimestampService()
+        for target, value in (
+            ("trebelge.timestamp.requests.post", self.service),
+            ("trebelge.signing.server_signer", MagicMock(return_value=SoftwareSigner())),
+        ):
+            patcher = patch(target, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def _issued(self):
         si = self._invoice()
         si.submit()
@@ -41,8 +138,13 @@ class TestEArşivRaporu(test_direct.EArşivCase):
         file = frappe.get_doc("File", {"attached_to_doctype": earsiv_report.REPORT, "attached_to_name": name})
         xml = file.get_content()
         xml = xml.encode() if isinstance(xml, str) else xml
-        self.assertEqual(earsiv_report.validate(xml), [])
+        self.assertEqual(earsiv_report.validate(xml, signed=True), [])
+        # Signed in baslik with the mali mühür and stamped over the signature value.
+        self.assertEqual(xades.verify(xml)["tax_id"], "1234567890")
+        self.assertTrue(xades.signature_timestamp(xml))
+        self.assertEqual(len(self.service.requests), 1)
         root = etree.fromstring(xml)
+        self.assertEqual(root.find(f"{E}baslik/{{{xades.DS}}}Signature").get("Id"), f"Signature_{report.report_id}")
         self.assertEqual(root.findtext(f"{E}baslik/{E}raporNo"), report.report_id)
         self.assertEqual(root.findtext(f"{E}baslik/{E}mukellef/{E}vkn"), frappe.db.get_value("Company", self.company, "tax_id"))
         self.assertEqual(sorted(e.findtext(f"{E}faturaNo") for e in root.findall(f"{E}fatura")), sorted(reported))
@@ -66,3 +168,42 @@ class TestEArşivRaporu(test_direct.EArşivCase):
     def test_gibs_schematron_runs(self):
         empty = earsiv_report.build(self.company, "229ABF7D-16EF-498A-8FCE-0CAC221459CC", getdate(), [])
         self.assertTrue(any("faturaIptal" in problem for problem in earsiv_report.validate(empty)))
+
+    def test_report_signed_by_another_taxpayer_is_refused(self):
+        _si, record = self._issued()
+        with (
+            patch("trebelge.signing.server_signer", return_value=SoftwareSigner(tax_id="9876543210")),
+            self.assertRaisesRegex(frappe.ValidationError, "9876543210"),
+        ):
+            earsiv_report.prepare(self.company, getdate(), [record.name])
+        self.assertEqual(self.service.requests, [])
+
+
+class TestZamanDamgası(test_direct.EArşivCase):
+    def _stamp(self, service, data=b"rapor"):
+        with patch("trebelge.timestamp.requests.post", service):
+            return timestamp.stamp(self.company, data)
+
+    def test_token_is_checked_against_the_request(self):
+        token = cms.ContentInfo.load(self._stamp(TimestampService()))
+        info = token["content"]["encap_content_info"]["content"].parsed
+        self.assertEqual(info["message_imprint"]["hashed_message"].native, hashlib.sha256(b"rapor").digest())
+        for service, message in (
+            (TimestampService(status="rejection"), "verilmedi"),
+            (TimestampService(nonce=1), "nonce"),
+            (TimestampService(imprint=b"x" * 32), "başka bir veriye"),
+        ):
+            with self.subTest(message), self.assertRaisesRegex(timestamp.TimestampError, message):
+                self._stamp(service)
+
+    def test_forged_token_is_refused(self):
+        service = TimestampService()
+        other = TimestampService()
+        service.certificate = other.certificate  # signed with a key the enclosed certificate does not match
+        with self.assertRaisesRegex(timestamp.TimestampError, "imzası"):
+            self._stamp(service)
+
+    def test_service_must_be_set(self):
+        self.settings.db_set("tsa_url", "")
+        with self.assertRaisesRegex(timestamp.TimestampError, "Zaman Damgası Servisi"):
+            self._stamp(TimestampService())
