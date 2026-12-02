@@ -11,7 +11,7 @@ from unittest.mock import patch
 import frappe
 from lxml import etree
 
-from trebelge import direct, postbox, xades, zarf
+from trebelge import direct, incoming_direct, postbox, xades, zarf
 from trebelge.gib_validation import validate_schematron, validate_xsd
 from trebelge.tests.test_direct import POSTBOX, DirectCase, MerkezStub
 from trebelge.tests.test_signing import SoftwareSigner
@@ -220,3 +220,92 @@ class TestPostaKutusu(DirectCase):
         forged = red.replace(b"Fiyat fark", b"Fiyat FARK")
         record, merkez = self._process(self._deliver(zarf.build([forged], zarf.POSTBOX, customer, our_gb)))
         self.assertEqual((record.status, record.status_code), ("Hata", 1177))
+
+    def _received_invoice(self):
+        received, ettn = self._incoming()
+        self._process(self._deliver(received))
+        return frappe.get_doc(incoming_direct.DOCTYPE, ettn)
+
+    def _send_answer(self, name, post):
+        with (
+            patch("trebelge.signing.server_signer", return_value=SoftwareSigner("9876543210")),
+            patch("trebelge.direct.requests.post", side_effect=post),
+        ):
+            incoming_direct.send_answer(name)
+        return frappe.get_doc(incoming_direct.DOCTYPE, name)
+
+    def test_incoming_invoice_is_listed_and_answered_with_a_signed_red(self):
+        invoice = self._received_invoice()
+        self.assertEqual((invoice.status, invoice.profile_id, invoice.sender_alias), ("Alındı", "TICARIFATURA", SUPPLIER.alias))
+        self.assertEqual((invoice.company, invoice.sender_vkn, invoice.supplier_name), (self.company, "1234567890", invoice.supplier_name))
+        with self.assertRaisesRegex(frappe.ValidationError, "gerekçe"):
+            incoming_direct.answer_invoice(invoice.name, "RED")
+        with patch("frappe.enqueue") as enqueue:
+            self.assertEqual(incoming_direct.answer_invoice(invoice.name, "RED", "Fiyat farkı"), "Yanıt Kuyrukta")
+        enqueue.assert_called_once()
+
+        merkez = MerkezStub()
+        invoice = self._send_answer(invoice.name, merkez)
+        self.assertEqual((invoice.status, invoice.answer), ("Reddedildi", "RED"))
+        sent = self._answer_sent(merkez)
+        self.assertEqual((sent.type, sent.sender.alias, sent.receiver.alias), (zarf.POSTBOX, POSTBOX, SUPPLIER.alias))
+        self.assertEqual(sent.instance_id, invoice.answer_envelope_id)
+        [answer] = sent.documents
+        self.assertEqual(xades.verify(answer)["serial_number"], "4242")
+        self.assertEqual(([f.message for f in validate_xsd(answer)], validate_schematron(answer)), ([], []))
+        self.assertIn(f"<cbc:ID>{invoice.uuid}</cbc:ID>".encode(), answer)
+        self.assertIn(b"<cbc:ResponseCode>RED</cbc:ResponseCode>", answer)
+        with self.assertRaisesRegex(frappe.ValidationError, "Reddedildi"):
+            incoming_direct.answer_invoice(invoice.name, "KABUL")
+
+        # Merkez refuses the zarf of our answer: the invoice may be answered again.
+        ours = zarf.Zarf(sent.instance_id, zarf.POSTBOX, sent.sender, sent.receiver, "APPLICATIONRESPONSE", "")
+        refusal = zarf.Zarf(**{**zarf.system_response(ours, 1150).__dict__, "sender": zarf.Party(postbox.MERKEZ_ALIAS, "3900383669")})
+        self._process(self._deliver(refusal))
+        invoice.reload()
+        self.assertEqual((invoice.status, invoice.answer), ("Alındı", None))
+        self.assertIn("1150", invoice.answer_error)
+
+    def test_answers_close_after_8_days_and_a_failed_send_can_be_retried(self):
+        invoice = self._received_invoice()
+        with patch("frappe.enqueue"):
+            incoming_direct.answer_invoice(invoice.name, "KABUL")
+        invoice = self._send_answer(invoice.name, lambda *a, **k: (_ for _ in ()).throw(ConnectionError("bağlantı yok")))
+        self.assertEqual((invoice.status, invoice.answer, invoice.answer_error), ("Alındı", None, "bağlantı yok"))
+        frappe.db.set_value(incoming_direct.DOCTYPE, invoice.name, "received_on", frappe.utils.add_days(frappe.utils.now_datetime(), -9))
+        with self.assertRaisesRegex(frappe.ValidationError, "8 gün"):
+            incoming_direct.answer_invoice(invoice.name, "KABUL")
+
+    def test_purchase_invoice_draft_from_the_incoming_invoice(self):
+        invoice = self._received_invoice()
+        with self.assertRaisesRegex(frappe.ValidationError, "tedarikçi"):
+            incoming_direct.make_purchase_invoice(invoice.name)
+        supplier = frappe.get_doc(
+            {
+                "doctype": "Supplier",
+                "supplier_name": "_Test Doğrudan Tedarikçi",
+                "supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}),
+                "tax_id": invoice.sender_vkn,
+            }
+        ).insert()
+        from trebelge.tests.test_incoming_purchase import _leaf_account, _stock_accounts
+
+        vat = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İndirilecek KDV")
+        frappe.db.set_value("Company", self.company, "default_expense_account", _leaf_account(self.company, "Expense", "", "_Test eBelge Gider"))
+        frappe.clear_document_cache("Company", self.company)
+        _stock_accounts(self.company)
+        if not frappe.db.exists("Item Tax Template", {"title": "_Test Doğrudan Alış KDV 20", "company": self.company}):
+            frappe.get_doc(
+                {
+                    "doctype": "Item Tax Template",
+                    "title": "_Test Doğrudan Alış KDV 20",
+                    "company": self.company,
+                    "gib_purchase_template": 1,
+                    "taxes": [{"tax_type": vat, "tax_rate": 20}],
+                }
+            ).insert()
+        name = incoming_direct.make_purchase_invoice(invoice.name)
+        self.assertEqual(frappe.db.get_value("Purchase Invoice", name, ["supplier", "docstatus"]), (supplier.name, 0))
+        self.assertEqual(frappe.db.get_value(incoming_direct.DOCTYPE, invoice.name, "purchase_invoice"), name)
+        with self.assertRaisesRegex(frappe.ValidationError, "zaten"):
+            incoming_direct.make_purchase_invoice(invoice.name)
