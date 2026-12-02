@@ -36,8 +36,9 @@ TEST_DOCUMENT = (
 
 class Signer:
     """A certificate and its private key: ``certificate()`` gives the DER certificate,
-    ``sign(data)`` an RSA PKCS#1 v1.5 SHA-256 signature over ``data``. Use it as a context
-    manager so a device session is opened and closed around the signing."""
+    ``sign(data, hash_name)`` the XMLDSig signature value over ``data``: RSA PKCS#1 v1.5, or for
+    an EC key the raw r||s of ECDSA (trebelge.xades picks the hash for the key). Use it as a
+    context manager so a device session is opened and closed around the signing."""
 
     def __enter__(self):
         return self
@@ -48,70 +49,104 @@ class Signer:
     def certificate(self) -> bytes:
         raise NotImplementedError
 
-    def sign(self, data: bytes) -> bytes:
+    def sign(self, data: bytes, hash_name: str = "sha256") -> bytes:
         raise NotImplementedError
 
 
 class Pkcs11Signer(Signer):
-    """A mali mühür card or HSM through its PKCS#11 library (e.g. the card maker's driver)."""
+    """A mali mühür card or HSM through its PKCS#11 library (e.g. AKİS: /usr/lib/libakisp11.so).
+
+    Uses python-pkcs11: it starts the library with C_Initialize(NULL), which AKİS accepts (it
+    refuses the locking arguments other bindings pass)."""
 
     def __init__(self, library: str, pin: str, token_label: str | None = None):
         self.library, self.pin, self.token_label = library, pin, (token_label or "").strip() or None
         self.session = None
+        self._found = None
 
     def __enter__(self):
-        import PyKCS11
+        import pkcs11
+        from pkcs11 import exceptions
 
-        lib = PyKCS11.PyKCS11Lib()
         try:
-            lib.load(self.library)
-        except PyKCS11.PyKCS11Error as e:
-            frappe.throw(_("PKCS#11 kütüphanesi yüklenemedi: {0}").format(self.library), title=_("İmza"), exc=e.__class__)
-        slots = lib.getSlotList(tokenPresent=True)
+            lib = pkcs11.lib(self.library)
+        except (exceptions.PKCS11Error, OSError, RuntimeError):
+            frappe.throw(_("PKCS#11 kütüphanesi yüklenemedi: {0}").format(self.library), title=_("İmza"))
+        tokens = [slot.get_token() for slot in lib.get_slots(token_present=True)]
         if self.token_label:
-            slots = [s for s in slots if lib.getTokenInfo(s).label.strip() == self.token_label]
-        if not slots:
+            tokens = [token for token in tokens if token.label.strip() == self.token_label]
+        if not tokens:
             frappe.throw(_("Takılı mali mühür kartı ya da token bulunamadı."), title=_("İmza"))
-        self._lib = lib  # the session needs the library loaded while it lives
-        self.session = lib.openSession(slots[0], PyKCS11.CKF_SERIAL_SESSION)
         try:
-            self.session.login(self.pin)
-        except PyKCS11.PyKCS11Error:
-            self.session.closeSession()
-            self.session = None
+            self.session = tokens[0].open(user_pin=self.pin)
+        except exceptions.PinLocked:
+            frappe.throw(_("Kartın PIN'i kilitlenmiş."), title=_("İmza"))
+        except (exceptions.PinIncorrect, exceptions.PinLenRange, exceptions.PinInvalid):
             frappe.throw(_("Kart PIN'i kabul edilmedi."), title=_("İmza"))
         return self
 
     def __exit__(self, *exc):
         if self.session is not None:
             try:
-                self.session.logout()
+                self.session.close()
             finally:
-                self.session.closeSession()
-                self.session = None
+                self.session, self._found = None, None
         return False
 
     def _key_and_certificate(self):
-        import PyKCS11
+        """The signing key and its certificate (same CKA_ID), found once per session. Each search
+        is read to the end before the next starts: a card runs one search at a time."""
+        from pkcs11 import Attribute, ObjectClass
 
-        keys = self.session.findObjects([(PyKCS11.CKA_CLASS, PyKCS11.CKO_PRIVATE_KEY), (PyKCS11.CKA_SIGN, True)])
+        if self._found:
+            return self._found
+        keys = list(self.session.get_objects({Attribute.CLASS: ObjectClass.PRIVATE_KEY, Attribute.SIGN: True}))
+        certificates = list(self.session.get_objects({Attribute.CLASS: ObjectClass.CERTIFICATE}))
+        by_id = {bytes(c[Attribute.ID]): bytes(c[Attribute.VALUE]) for c in certificates}
         for key in keys:
-            key_id = self.session.getAttributeValue(key, [PyKCS11.CKA_ID])[0]
-            certificates = self.session.findObjects(
-                [(PyKCS11.CKA_CLASS, PyKCS11.CKO_CERTIFICATE), (PyKCS11.CKA_ID, key_id)]
-            )
-            if certificates:
-                return key, bytes(self.session.getAttributeValue(certificates[0], [PyKCS11.CKA_VALUE])[0])
+            certificate = by_id.get(bytes(key[Attribute.ID]))
+            # A card may also hold an encryption certificate; only a signing one will do.
+            if certificate and _may_sign(certificate):
+                self._found = key, certificate
+                return self._found
         frappe.throw(_("Kartta imza anahtarı ile sertifikası bulunamadı."), title=_("İmza"))
 
     def certificate(self) -> bytes:
         return self._key_and_certificate()[1]
 
-    def sign(self, data: bytes) -> bytes:
-        import PyKCS11
+    def sign(self, data: bytes, hash_name: str = "sha256") -> bytes:
+        """The hash is computed here and only the raw operation runs on the card (cards such as
+        AKİS offer ECDSA and RSA_PKCS without a built-in hash)."""
+        import hashlib
 
-        key = self._key_and_certificate()[0]
-        return bytes(self.session.sign(key, data, PyKCS11.Mechanism(PyKCS11.CKM_SHA256_RSA_PKCS, None)))
+        from cryptography import x509
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from pkcs11 import Mechanism
+
+        key, certificate = self._key_and_certificate()
+        digest = hashlib.new(hash_name, data).digest()
+        if isinstance(x509.load_der_x509_certificate(certificate).public_key(), ec.EllipticCurvePublicKey):
+            return bytes(key.sign(digest, mechanism=Mechanism.ECDSA))  # raw r||s, as XMLDSig wants
+        return bytes(key.sign(DIGEST_INFO[hash_name] + digest, mechanism=Mechanism.RSA_PKCS))
+
+
+# DER prefixes of PKCS#1 DigestInfo, for RSA_PKCS on an already computed hash.
+DIGEST_INFO = {
+    "sha256": bytes.fromhex("3031300d060960864801650304020105000420"),
+    "sha384": bytes.fromhex("3041300d060960864801650304020205000430"),
+    "sha512": bytes.fromhex("3051300d060960864801650304020305000440"),
+}
+
+
+def _may_sign(der: bytes) -> bool:
+    """Does the certificate's key usage allow signing (digitalSignature or nonRepudiation)?"""
+    from cryptography import x509
+
+    try:
+        usage = x509.load_der_x509_certificate(der).extensions.get_extension_for_class(x509.KeyUsage).value
+    except x509.ExtensionNotFound:
+        return True
+    return usage.digital_signature or usage.content_commitment
 
 
 def server_signer(company: str) -> Pkcs11Signer:
