@@ -118,7 +118,18 @@ Müşteri ve tedarikçilerdeki **eFatura kullanıcısı** ve **eIrsaliye kullan�
 
 Yalnız vergi numarası dolu, aktif cariler değişir.
 
-**TR GIB eBelge Company Settings → GİB Listesinde Firmamız**: şirketin kendi kaydını listede arar ve gösterir: GİB'deki unvan, tür, hesap türü, ilk kayıt tarihi ve açılış/kapanış tarihleriyle tüm posta kutuları (kapanmış olanlar dahil). Entegratör değişiminde hangi posta kutusunun hangi entegratörde olduğunu görmek için kullanılır. GİB listesi yalnız posta kutularını (PK) içerir; gönderici birim (GB) etiketleri listede yoktur.
+**TR GIB eBelge Company Settings → GİB Listesinde Firmamız**: şirketin kendi kaydını listede arar ve gösterir: GİB'deki unvan, tür, hesap türü, ilk kayıt tarihi ve açılış/kapanış tarihleriyle tüm posta kutuları (kapanmış olanlar dahil). Entegratör değişiminde hangi posta kutusunun hangi entegratörde olduğunu görmek için kullanılır. GİB listesi yalnız posta kutularını (PK) içerir; gönderici birim (GB) etiketleri GİB'in ayrı gönderici listesindedir (aşağıda).
+
+### Entegratör ve gönderici etiketleri (GB)
+
+**TR GIB eBelge Company Settings → Entegratör**: kurulu entegratör uygulamalarından biri (ör. izibiz_erpnext kuruluysa "İzibiz"); boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile tanıtır.
+
+**Gönderici Etiketlerini Doldur** (arka planda):
+
+1. GİB gönderici listesini (`newUserGbList.xml` ya da `.zip`, alıcı listesiyle aynı klasörde) okur ve şirketin aktif GB etiketlerini **e-Fatura Gönderici Etiketi (GB)** ve **e-İrsaliye Gönderici Etiketi (GB)** alanlarına yazar.
+2. Entegratör seçiliyse entegratöre de sorar; entegratörün aktif etiketi farklıysa onu yazar, aynıysa dokunmaz.
+
+Alandaki etiket hâlâ aktifse korunur; değilse en yeni aktif etiket yazılır; aktif etiket yoksa alan olduğu gibi kalır. Sonuç bir mesajla gösterilir.
 
 ### Posta kutuları (alıcı etiketi)
 
