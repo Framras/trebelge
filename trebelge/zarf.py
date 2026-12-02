@@ -190,6 +190,65 @@ def package(zarf: Zarf) -> tuple[str, bytes, str]:
     return f"{zarf.instance_id}.zip", data, hashlib.md5(data).hexdigest()
 
 
+APR = "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2"
+
+
+def system_response(answered: Zarf, code: int, description: str | None = None) -> Zarf:
+    """The SYSTEMENVELOPE answering ``answered`` with status ``code`` (Ek-2): from its receiver
+    back to its sender, one ApplicationResponse (S_APR) whose line gives the code. System
+    responses need not be signed."""
+    now = now_datetime()
+    cac = lambda parent, tag: etree.SubElement(parent, f"{{{CAC}}}{tag}")  # noqa: E731
+    cbc = lambda parent, tag, text: _text(etree.SubElement(parent, f"{{{CBC}}}{tag}"), text)  # noqa: E731
+    root = etree.Element(f"{{{APR}}}ApplicationResponse", nsmap={None: APR, "cac": CAC, "cbc": CBC, "xsi": XSI})
+    root.set(f"{{{XSI}}}schemaLocation", f"{APR} UBL-ApplicationResponse-2.1.xsd")
+    for tag, value in (
+        ("UBLVersionID", "2.1"),
+        ("CustomizationID", "TR1.2"),
+        ("ProfileID", "UBL-TR-PROFILE-1"),
+        ("ID", str(uuid.uuid4())),
+        ("UUID", str(uuid.uuid4())),
+        ("IssueDate", now.strftime("%Y-%m-%d")),
+        ("IssueTime", now.strftime("%H:%M:%S")),
+    ):
+        cbc(root, tag, value)
+    for tag, party in (("SenderParty", answered.receiver), ("ReceiverParty", answered.sender)):
+        node = cac(root, tag)
+        cbc(cac(node, "PartyIdentification"), "ID", party.tax_id).set("schemeID", "TCKN" if len(party.tax_id) == 11 else "VKN")
+        address = cac(node, "PostalAddress")  # required by the schema; as in GİB's sample, only the country
+        for field in ("CitySubdivisionName", "CityName"):
+            cbc(address, field, "")
+        country = cac(address, "Country")
+        cbc(country, "IdentificationCode", "TR")
+        cbc(country, "Name", "Türkiye")
+    response = cac(root, "DocumentResponse")
+    header = cac(response, "Response")
+    cbc(header, "ReferenceID", str(uuid.uuid4()))
+    cbc(header, "ResponseCode", "S_APR")
+    cbc(header, "Description", "SystemApplicationResponse")
+    reference = cac(response, "DocumentReference")
+    cbc(reference, "ID", answered.instance_id)
+    cbc(reference, "IssueDate", now.strftime("%Y-%m-%d"))
+    cbc(reference, "DocumentTypeCode", answered.type)
+    cbc(reference, "DocumentType", answered.type)
+    line = cac(response, "LineResponse")
+    line_reference = cac(line, "LineReference")
+    cbc(line_reference, "LineID", "0")
+    cbc(cac(line_reference, "DocumentReference"), "ID", answered.instance_id).getparent().append(
+        _text(etree.Element(f"{{{CBC}}}IssueDate"), now.strftime("%Y-%m-%d"))
+    )
+    line_response = cac(line, "Response")
+    cbc(line_response, "ReferenceID", str(uuid.uuid4()))
+    cbc(line_response, "ResponseCode", str(code))
+    cbc(line_response, "Description", description or STATUS[code])
+    return build([etree.tostring(root)], SYSTEM, answered.receiver, answered.sender)
+
+
+def _text(node, text: str):
+    node.text = text
+    return node
+
+
 # Reading ----------------------------------------------------------------------------------------
 
 

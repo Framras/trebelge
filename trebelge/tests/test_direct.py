@@ -65,7 +65,12 @@ class MerkezStub:
         return _soap(f'<ns2:documentResponse xmlns:ns2="http://gib.gov.tr/vedop3/eFatura"><msg>ZARF BASARIYLA ALINDI</msg><hash>{hashlib.md5(content).hexdigest()}</hash></ns2:documentResponse>')
 
 
-class TestDoğrudanEntegrasyon(SalesInvoiceCase):
+POSTBOX = "urn:mail:defaultpk@deneme.com.tr"
+
+
+class DirectCase(SalesInvoiceCase):
+    """A company sending e-Fatura by Doğrudan Entegrasyon; no tests of its own."""
+
     def setUp(self):
         super().setUp()
         frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 1)
@@ -79,6 +84,7 @@ class TestDoğrudanEntegrasyon(SalesInvoiceCase):
                 "company": self.company,
                 "integrator": integrator,
                 "efatura_sender_alias": "urn:mail:defaultgb@gib.gov.tr",
+                "efatura_postbox_alias": POSTBOX,
                 "server_signing": 1,
                 "pkcs11_library": "/usr/lib/libdeneme.so",
                 "direct_efatura": direct_efatura,
@@ -109,6 +115,8 @@ class TestDoğrudanEntegrasyon(SalesInvoiceCase):
             direct.process(record)
         return frappe.get_doc(direct.RECORD, record)
 
+
+class TestDoğrudanEntegrasyon(DirectCase):
     def test_on_for_efatura_only_and_needs_signature_and_mailbox(self):
         self.assertTrue(direct.sends_directly(self.company, "e-Fatura"))
         self.assertFalse(direct.sends_directly(self.company, "e-Arşiv"))
@@ -116,6 +124,8 @@ class TestDoğrudanEntegrasyon(SalesInvoiceCase):
             self._settings(server_signing=0)
         with self.assertRaisesRegex(frappe.ValidationError, "Gönderici Etiketi"):
             self._settings(efatura_sender_alias="")
+        with self.assertRaisesRegex(frappe.ValidationError, "Posta Kutusu Etiketi"):
+            self._settings(efatura_postbox_alias="")
 
     def test_invoice_is_numbered_signed_enveloped_and_sent_to_merkez(self):
         si = self._efatura()
