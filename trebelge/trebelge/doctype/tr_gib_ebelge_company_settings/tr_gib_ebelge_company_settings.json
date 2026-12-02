@@ -20,6 +20,7 @@
     "direct_efatura",
     "column_break_direct",
     "direct_environment",
+    "efatura_postbox_alias",
     "signing_section",
     "server_signing",
     "pkcs11_library",
@@ -113,6 +114,14 @@
       "mandatory_depends_on": "direct_efatura"
     },
     {
+      "fieldname": "efatura_postbox_alias",
+      "fieldtype": "Data",
+      "label": "e-Fatura Posta Kutusu Etiketi (PK)",
+      "depends_on": "direct_efatura",
+      "mandatory_depends_on": "direct_efatura",
+      "description": "GİB'in gelen e-Faturaları ve sistem yanıtlarını teslim ettiği posta kutusu (ör. urn:mail:defaultpk@firma.com.tr)."
+    },
+    {
       "fieldname": "signing_section",
       "fieldtype": "Section Break",
       "label": "İmza (Mali Mühür)",
@@ -164,7 +173,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-02 17:10:00.000000",
+  "modified": "2026-12-02 17:40:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
