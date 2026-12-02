@@ -1,14 +1,19 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""The integrator facade: what trebelge asks of an e-document integrator (özel entegratör).
+"""The integrator facade: how a company sends its e-documents to GİB (its Entegratör).
 
-trebelge is integrator-neutral. An integrator app subclasses ``Integrator`` and registers it in
-its hooks.py, under the name the user picks on "TR GIB eBelge Company Settings" → Entegratör::
+trebelge is integrator-neutral. Each integration method is a class subclassing ``Integrator``,
+registered by an app in its hooks.py under a stable id, the value stored on "TR GIB eBelge
+Company Settings" → Entegratör::
 
-    trebelge_integrators = {"Name": "my_app.integrator.MyIntegrator"}
+    trebelge_integrators = {"izibiz": "izibiz_erpnext.integrator.Izibiz"}
 
-A company without an integrator works from GİB's files alone.
+Conventions: the app is ``<integrator>_erpnext`` and its id the integrator's name in lower case
+(letters, digits, "_"; ids never change once used); the class sets ``label``, the name users see. trebelge's own methods are
+``gib_portal`` (GİB Portal) and ``gib_direct`` (Doğrudan Entegrasyon). An id registered by two
+apps is refused: which one sends would be a guess. A company without an integrator works from
+GİB's files alone.
 """
 
 from __future__ import annotations
@@ -23,6 +28,8 @@ SETTINGS_DOCTYPE = "TR GIB eBelge Company Settings"
 class Integrator:
     """One company's connection to its integrator."""
 
+    label = ""  # the name shown in the Entegratör list; the id when empty
+
     def __init__(self, company: str):
         self.company = company
 
@@ -33,13 +40,34 @@ class Integrator:
 
 
 def integrators() -> dict[str, str]:
-    """Registered integrators: name -> dotted path of the class (the last app's wins)."""
-    return {name: paths[-1] for name, paths in (frappe.get_hooks(HOOK) or {}).items() if paths}
+    """Registered integrators: id -> dotted path of the class, from every installed app."""
+    found: dict[str, tuple[str, str]] = {}
+    for app in frappe.get_installed_apps():
+        hooks = frappe.get_hooks(HOOK, app_name=app)
+        for key, paths in (hooks.items() if isinstance(hooks, dict) else ()):
+            path = (paths[-1] if paths else None) if isinstance(paths, list) else paths
+            if not path:
+                continue
+            if key in found and found[key][0] != app:
+                frappe.throw(
+                    _("{0} entegratörünü iki uygulama tanımlıyor: {1} ve {2}.").format(key, found[key][0], app),
+                    title=_("Entegratör"),
+                )
+            found[key] = (app, path)
+    return {key: path for key, (_app, path) in found.items()}
+
+
+def label(key: str, path: str) -> str:
+    return getattr(frappe.get_attr(path), "label", "") or key
 
 
 @frappe.whitelist()
-def integrator_names() -> list[str]:
-    return sorted(integrators())
+def integrator_options() -> list[dict]:
+    """For the Entegratör list: [{value: id, label: shown name}], by label."""
+    return sorted(
+        ({"value": key, "label": label(key, path)} for key, path in integrators().items()),
+        key=lambda option: option["label"],
+    )
 
 
 def validate_integrator(settings) -> None:
@@ -48,7 +76,7 @@ def validate_integrator(settings) -> None:
     if name and name not in integrators():
         frappe.throw(
             _("{0} entegratörü kurulu değil; kurulu entegratörler: {1}").format(
-                name, ", ".join(sorted(integrators())) or _("yok")
+                name, ", ".join(option["label"] for option in integrator_options()) or _("yok")
             ),
             title=_("Entegratör"),
         )
@@ -63,3 +91,14 @@ def get_integrator(company: str) -> Integrator | None:
     if not path:
         frappe.throw(_("{0} entegratörü kurulu değil.").format(name), title=_("Entegratör"))
     return frappe.get_attr(path)(company)
+
+
+def labels_to_ids() -> None:
+    """Settings that still hold an integrator's shown name (before ids) get its id.
+
+    Run by trebelge's patch, and by an integrator app's patch when it moves to an id."""
+    known = integrators()
+    by_label = {label(key, path): key for key, path in known.items()}
+    for name, value in frappe.get_all(SETTINGS_DOCTYPE, filters={"integrator": ["is", "set"]}, fields=["name", "integrator"], as_list=True):
+        if value not in known and value in by_label:
+            frappe.db.set_value(SETTINGS_DOCTYPE, name, "integrator", by_label[value], update_modified=False)

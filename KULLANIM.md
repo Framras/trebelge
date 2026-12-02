@@ -122,7 +122,7 @@ Yalnız vergi numarası dolu, aktif cariler değişir.
 
 ### Entegratör ve gönderici etiketleri (GB)
 
-**TR GIB eBelge Company Settings → Entegratör**: şirketin e-belgeyi GİB'e nasıl ilettiği. **GİB Portal** trebelge ile gelir; diğerleri kurulu entegratör uygulamalarıdır (ör. izibiz_erpnext kuruluysa "İzibiz"). Boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile tanıtır.
+**TR GIB eBelge Company Settings → Entegratör**: şirketin e-belgeyi GİB'e nasıl ilettiği. **GİB Portal** trebelge ile gelir; diğerleri kurulu entegratör uygulamalarıdır (ör. izibiz_erpnext kuruluysa "İzibiz"). Boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile, değişmeyen bir kimlikle tanıtır (ör. `{"izibiz": "izibiz_erpnext.integrator.Izibiz"}`); listede sınıfın `label` adı görünür, ayarda kimlik saklanır. Uygulama adı `<entegratör>_erpnext`, kimlik entegratörün küçük harfli adıdır. Aynı kimliği iki uygulama tanımlarsa trebelge hata verir. trebelge'nin kendi yöntemleri: `gib_portal` (GİB Portal), ileride `gib_direct` (Doğrudan Entegrasyon).
 
 **Gönderici Etiketlerini Doldur** (arka planda):
 

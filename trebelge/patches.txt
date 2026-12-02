@@ -2,3 +2,4 @@
 
 [post_model_sync]
 trebelge.patches.v16.remove_sgk_profileid
+trebelge.patches.v16.integrator_ids
