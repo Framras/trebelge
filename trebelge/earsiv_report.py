@@ -9,8 +9,9 @@ Every night ``prepare_reports`` makes, for each company and each past day with i
 ``eArsivRaporu`` with one ``fatura`` per invoice, read from the signed invoice as it was issued
 (numbers, totals, taxes, buyer, gönderim şekli, the SHA-256 of the signed file and the URL where
 GİB can fetch it), checked against GİB's eArsiv.xsd and schematron, and signed in ``baslik`` with the mali mühür
-and a zaman damgası (XAdES-T; trebelge.timestamp). The report must reach GİB by the end of the
-following day, signed XAdES-A; the archive parts of the signature and sending follow.
+and a zaman damgası, made XAdES-A with the certificate chain, its CRLs (trebelge.certificates) and
+an archive zaman damgası. The report must reach GİB by the end of the following day; sending
+follows.
 
 GİB fetches each invoice's XML from ``faturaUrl``: ``invoice`` below, a guest endpoint that
 serves the signed XML for its ETTN and a key derived from the site's encryption key.
@@ -101,10 +102,12 @@ def prepare(company: str, day, records: list[str]) -> str:
 
 
 def sign(company: str, xml: bytes, report_id: str) -> bytes:
-    """The report signed in ``baslik`` with the company's mali mühür and a zaman damgası. GİB
-    refuses a report whose signer is not the preparer (code 167), so that is checked first."""
-    from trebelge import signing, timestamp, xades
+    """The report signed XAdES-A in ``baslik``: the company's mali mühür, a zaman damgası, the
+    certificate chain with its CRLs and an archive zaman damgası. GİB refuses a report whose
+    signer is not the preparer (code 167), so that is checked first."""
     from cryptography import x509
+
+    from trebelge import certificates, signing, timestamp, xades
 
     tax_id = (frappe.get_cached_value("Company", company, "tax_id") or "").strip()
     with signing.server_signer(company) as signer:
@@ -113,9 +116,11 @@ def sign(company: str, xml: bytes, report_id: str) -> bytes:
             frappe.throw(
                 _("Mali mühür {0} adına; e-Arşiv raporunu hazırlayan {1} ({2}).").format(holder, company, tax_id), title=_("İmza")
             )
-        return xades.sign_timestamped(
+        chain, crls = certificates.validation_data(signer.certificate())  # a revoked mühür stops here
+        signed = xades.sign_timestamped(
             xml, "/earsiv:eArsivRaporu/earsiv:baslik", f"Signature_{report_id}", signer, lambda data: timestamp.stamp(company, data)
         )
+    return xades.archive(signed, chain, crls, lambda data: timestamp.stamp(company, data))
 
 
 def _check(problems: list[str]) -> None:
