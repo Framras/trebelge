@@ -109,7 +109,8 @@ class TestSenderAliases(IntegrationTestCase):
                 integrators.validate_integrator(doc)
             doc.integrator = "Deneme"
             integrators.validate_integrator(doc)
-            self.assertEqual(integrators.integrator_names(), ["Deneme"])
+            with patch.object(integrators, "label", return_value="Deneme A.Ş."):
+                self.assertEqual(integrators.integrator_options(), [{"value": "Deneme", "label": "Deneme A.Ş."}])
 
     def test_fill_runs_on_a_worker(self):
         with (
@@ -121,7 +122,29 @@ class TestSenderAliases(IntegrationTestCase):
 
 
 class TestRegistry(IntegrationTestCase):
-    def test_integrators_come_from_hooks(self):
-        hooks = {"Deneme": ["eski.Integrator", "yeni.Integrator"], "Bos": []}
-        with patch.object(integrators.frappe, "get_hooks", return_value=hooks):
-            self.assertEqual(integrators.integrators(), {"Deneme": "yeni.Integrator"})
+    def _hooks(self, per_app):
+        return (
+            patch.object(integrators.frappe, "get_installed_apps", return_value=list(per_app)),
+            patch.object(integrators.frappe, "get_hooks", side_effect=lambda hook, app_name=None: per_app[app_name]),
+        )
+
+    def test_integrators_come_from_every_apps_hooks(self):
+        first, second = self._hooks({"frappe": [], "app_a": {"deneme": ["a.Deneme"], "bos": []}, "app_b": {"diger": ["b.Diger"]}})
+        with first, second:
+            self.assertEqual(integrators.integrators(), {"deneme": "a.Deneme", "diger": "b.Diger"})
+
+    def test_an_id_registered_by_two_apps_is_refused(self):
+        first, second = self._hooks({"app_a": {"deneme": ["a.Deneme"]}, "app_b": {"deneme": ["b.Deneme"]}})
+        with first, second, self.assertRaisesRegex(frappe.ValidationError, "app_a ve app_b"):
+            integrators.integrators()
+
+    def test_trebelges_own_method_is_listed_by_label(self):
+        self.assertIn({"value": "gib_portal", "label": "GİB Portal"}, integrators.integrator_options())
+
+    def test_stored_labels_become_ids(self):
+        name = frappe.db.get_value(sender_aliases.SETTINGS_DOCTYPE, {}) or frappe.get_doc(
+            {"doctype": sender_aliases.SETTINGS_DOCTYPE, "company": frappe.db.get_value("Company", {}, "name")}
+        ).insert().name
+        frappe.db.set_value(sender_aliases.SETTINGS_DOCTYPE, name, "integrator", "GİB Portal")
+        integrators.labels_to_ids()
+        self.assertEqual(frappe.db.get_value(sender_aliases.SETTINGS_DOCTYPE, name, "integrator"), "gib_portal")

@@ -14,9 +14,11 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 	},
 	onload(frm) {
 		// The integrators come from the installed apps' hooks (trebelge.integrators).
-		frappe.xcall("trebelge.integrators.integrator_names").then((names) => {
-			const current = frm.doc.integrator && !names.includes(frm.doc.integrator) ? [frm.doc.integrator] : [];
-			frm.set_df_property("integrator", "options", ["", ...names, ...current]);
+		// Stored is the id (e.g. "izibiz"); shown is the label (e.g. "İzibiz").
+		frappe.xcall("trebelge.integrators.integrator_options").then((options) => {
+			const known = options.some((o) => o.value === frm.doc.integrator);
+			const current = frm.doc.integrator && !known ? [{ value: frm.doc.integrator, label: frm.doc.integrator }] : [];
+			frm.set_df_property("integrator", "options", [{ value: "", label: "" }, ...options, ...current]);
 		});
 	},
 	refresh(frm) {
