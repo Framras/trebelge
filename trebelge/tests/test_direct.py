@@ -279,6 +279,7 @@ class EArşivCase(DirectCase):
         frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 0)
         self.settings = self._settings(
             direct_earsiv=1,
+            tsa_url="https://zd.deneme.test/",
             series_rows=[
                 {"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1},
                 {"document_type": "e-Arşiv", "prefix": "DAR", "is_default": 1, "start_counter": 1},

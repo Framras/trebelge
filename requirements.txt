@@ -1,3 +1,4 @@
 erpnext
 saxonche~=13.1
 python-pkcs11~=0.10
+asn1crypto~=1.5
