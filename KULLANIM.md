@@ -143,6 +143,23 @@ Alandaki etiket hâlâ aktifse korunur; değilse en yeni aktif etiket yazılır;
 
 İmza GİB'in imzalı örnekleriyle aynı yapıdadır: XAdES-BES, belgeye gömülü (enveloped), SHA-256 özetler, imza zamanı, imzalayan sertifika ve "Tedarikçi" rolüyle. RSA anahtarlı kartlar RSA-SHA256, KamuSM'nin "Sürüm 3" mali mühürleri (eliptik eğri, P-384) ECDSA-SHA384 ile imzalar. Kartta birden çok sertifika varsa imzaya izin veren (anahtar kullanımı: dijital imza) seçilir. AKİS kartlarda kütüphane yolu `/usr/lib/libakisp11.so`'dur.
 
+### GİB Portal (e-Fatura'yı portala kendiniz yüklemek)
+
+Entegratör alanında **GİB Portal** seçilirse onaylanmış bir e-Fatura'da **e-Belge → GİB Portal
+Paketi** düğmesi çıkar. Düğme imzalı bir ZIP verir; bu dosya GİB e-Fatura Portalında **Belge
+Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderilir.
+
+- **Seri:** Seriler tablosunda bir e-Fatura serisi; önek ve başlangıç sayacını siz girersiniz.
+  GİB Portalı yalnız **FYS** önekini kabul ediyor (hesabınızdaki "Fatura Ön Eki" değil); başka
+  önek girilirse uyarı verilir.
+- **Numara:** o önek ve yıl için **Fatura No** alanlarındaki en büyük numaranın bir fazlası; o
+  önekle daha önce hiç numara yoksa başlangıç sayacı. Elle ya da başka yoldan verilmiş numaralar
+  da sayılır. Her yeni yıl 1'den başlar. Verilen numara faturanın Fatura No alanına yazılır.
+- **İmza:** Sunucu İmzası (mali mühür kartı sunucuda) gerekir.
+- **ZIP** faturaya eklenir; düğmeye yeniden basmak aynı dosyayı verir, yeni numara almaz.
+- Fatura No'su dolu bir faturaya paket hazırlanmaz (başka yoldan gönderilmiş olabilir).
+- **e-Arşiv** faturaları GİB e-Arşiv Portalına XML olarak yüklenemez; orada elle düzenlenir.
+
 ### Posta kutuları (alıcı etiketi)
 
 GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna (PK etiketi) teslim eder; bir firmanın birden çok posta kutusu olabilir (şubeler, grup şirketleri, entegratör değişimi).
