@@ -202,6 +202,7 @@ class TestEArşivRaporu(ReportCase):
         earsiv_report.prepare_reports()  # the invoice's day is not over yet
         self.assertFalse(frappe.db.get_value(direct.RECORD, record.name, "earsiv_report"))
 
+        before = frappe.db.count(earsiv_report.REPORT, {"company": self.company})
         with patch("trebelge.earsiv_report.nowdate", return_value=str(add_days(si.posting_date, 1))):
             earsiv_report.prepare_reports()
             earsiv_report.prepare_reports()  # reported once
@@ -212,7 +213,7 @@ class TestEArşivRaporu(ReportCase):
             (report.company, getdate(report.report_date), report.invoice_count, report.status),
             (self.company, getdate(si.posting_date), len(reported), "Hazırlandı"),
         )
-        self.assertEqual(frappe.db.count(earsiv_report.REPORT, {"company": self.company}), 1)
+        self.assertEqual(frappe.db.count(earsiv_report.REPORT, {"company": self.company}), before + 1)
 
         file = frappe.get_doc("File", {"attached_to_doctype": earsiv_report.REPORT, "attached_to_name": name})
         xml = file.get_content()
@@ -246,6 +247,65 @@ class TestEArşivRaporu(ReportCase):
         self.assertEqual(entry.findtext(f"{E}faturaUUID"), record.ettn)
         self.assertEqual(entry.findtext(f"{E}ozetDeger"), __import__("hashlib").sha256(signed).hexdigest())
         self.assertEqual(entry.findtext(f"{E}odenecekTutar"), f"{si.rounded_total or si.grand_total:.2f}")
+
+    def _entries(self, report: str, tag: str, number: str) -> list:
+        file = frappe.get_doc("File", {"attached_to_doctype": earsiv_report.REPORT, "attached_to_name": report})
+        xml = file.get_content()
+        xml = xml.encode() if isinstance(xml, str) else xml
+        self.assertEqual(earsiv_report.validate(xml, signed=True), [])
+        return [e for e in etree.fromstring(xml).findall(f"{E}{tag}") if e.findtext(f"{E}faturaNo") == number]
+
+    def test_invoice_cancelled_the_day_it_is_issued_is_reported_issued_and_cancelled(self):
+        si, record = self._issued()
+        si.reload()
+        si.cancel()
+        self.assertEqual(getdate(frappe.db.get_value(direct.RECORD, record.name, "cancelled_on")), getdate())
+        with patch("trebelge.earsiv_report.nowdate", return_value=str(add_days(getdate(), 1))):
+            earsiv_report.prepare_reports()
+        report, cancelled_in = frappe.db.get_value(direct.RECORD, record.name, ["earsiv_report", "cancellation_report"])
+        self.assertEqual(report, cancelled_in)
+        [issued] = self._entries(report, "fatura", record.invoice_number)
+        [cancelled] = self._entries(report, "faturaIptal", record.invoice_number)
+        self.assertEqual(
+            [(c.tag, c.text) for c in cancelled],
+            [(f"{E}faturaNo", record.invoice_number), (f"{E}iptalTarihi", getdate().isoformat()), (f"{E}toplamTutar", issued.findtext(f"{E}toplamTutar"))],
+        )
+        self.assertGreaterEqual(frappe.db.get_value(earsiv_report.REPORT, report, "cancelled_count"), 1)
+
+    def test_later_cancellation_goes_into_the_report_of_its_day(self):
+        si, record = self._issued()
+        later = add_days(getdate(), 2)
+        self._reported(si)
+        report = frappe.db.get_value(direct.RECORD, record.name, "earsiv_report")
+        self.assertEqual(self._entries(report, "faturaIptal", record.invoice_number), [])
+        with patch("trebelge.earsiv_report.nowdate", return_value=str(later)):
+            si.reload()
+            si.cancel()
+            earsiv_report.prepare_reports()  # the cancellation's day is not over yet
+        self.assertFalse(frappe.db.get_value(direct.RECORD, record.name, "cancellation_report"))
+        with patch("trebelge.earsiv_report.nowdate", return_value=str(add_days(later, 1))):
+            earsiv_report.prepare_reports()
+            earsiv_report.prepare_reports()  # reported once
+        cancelled_in = frappe.db.get_value(direct.RECORD, record.name, "cancellation_report")
+        self.assertEqual(frappe.db.get_value(earsiv_report.REPORT, cancelled_in, "report_date"), later)
+        self.assertEqual(self._entries(cancelled_in, "fatura", record.invoice_number), [])
+        [cancelled] = self._entries(cancelled_in, "faturaIptal", record.invoice_number)
+        self.assertEqual(cancelled.findtext(f"{E}iptalTarihi"), later.isoformat())
+        self.assertEqual(frappe.db.get_value(direct.RECORD, record.name, "earsiv_report"), report)
+
+        # GİB refuses that report: the cancellation goes into the next one.
+        earsiv_report._failed(frappe.get_doc(earsiv_report.REPORT, cancelled_in), 157, "XML validasyon hatası")
+        self.assertFalse(frappe.db.get_value(direct.RECORD, record.name, "cancellation_report"))
+        self.assertEqual(frappe.db.get_value(direct.RECORD, record.name, "earsiv_report"), report)
+
+    def test_unissued_invoice_has_no_cancellation_to_report(self):
+        si = self._invoice()
+        si.submit()
+        with patch("frappe.enqueue"):
+            record = direct.send_sales_invoice(si.name)  # queued, not yet issued
+        si.reload()
+        si.cancel()
+        self.assertFalse(frappe.db.get_value(direct.RECORD, record, "cancelled_on"))
 
     def test_invoice_url_serves_the_signed_xml_to_its_key_only(self):
         _si, record = self._issued()

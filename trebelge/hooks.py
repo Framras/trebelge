@@ -182,6 +182,8 @@ doc_events = {
         "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        # Doğrudan Entegrasyon: a cancelled e-Arşiv invoice goes into the e-Arşiv report.
+        "on_cancel": "trebelge.earsiv_report.note_cancellation",
     },
     "Purchase Invoice": {
         "validate": [
