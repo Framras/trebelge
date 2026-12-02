@@ -14,5 +14,21 @@ frappe.ui.form.on("Sales Invoice", {
 					.then((r) => trebelge.show_xml_preview(r)),
 			__("e-Belge")
 		);
+		frappe.db.get_value("TR GIB eBelge Company Settings", { company: frm.doc.company }, "integrator").then((r) => {
+			if ((r.message || {}).integrator !== "GİB Portal") {
+				return;
+			}
+			frm.add_custom_button(
+				__("GİB Portal Paketi"),
+				() =>
+					frappe
+						.xcall("trebelge.portal.portal_package", { sales_invoice: frm.doc.name })
+						.then((r) => {
+							window.open(r.file_url);
+							frm.reload_doc();
+						}),
+				__("e-Belge")
+			);
+		});
 	},
 });
