@@ -13,6 +13,7 @@ from frappe.utils import cint
 from lxml import etree
 
 from trebelge import direct, integrators, portal, series, xades, zarf
+from trebelge.tests.test_outgoing_delivery_note import DeliveryNoteCase
 from trebelge.tests.test_outgoing_sales_invoice import SalesInvoiceCase
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -76,7 +77,7 @@ class DirectCase(SalesInvoiceCase):
         frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 1)
         self.settings = self._settings()
 
-    def _settings(self, direct_efatura=1, integrator=None, **extra):
+    def _settings(self, direct_efatura=1, integrator=None, series_rows=None, **extra):
         name = frappe.db.get_value(series.SETTINGS, {"company": self.company})
         settings = frappe.get_doc(series.SETTINGS, name) if name else frappe.new_doc(series.SETTINGS)
         settings.update(
@@ -92,7 +93,7 @@ class DirectCase(SalesInvoiceCase):
                 **extra,
             }
         )
-        settings.set("series", [{"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1}])
+        settings.set("series", series_rows or [{"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1}])
         settings.save()
         return settings
 
@@ -206,3 +207,59 @@ class TestDoğrudanEntegrasyon(DirectCase):
         self.assertTrue(integrators.may_send(self.company, "e-Fatura", portal.NAME, "Purchase Invoice"))
         with self.assertRaisesRegex(frappe.ValidationError, "Entegratör baska değil"):
             integrators.may_send(self.company, "e-Arşiv", "baska", "Sales Invoice", throw=True)
+
+
+IRSALIYE_PK = "urn:mail:irsaliyepk@musteri.com.tr"
+
+
+class TestDoğrudanEİrsaliye(DeliveryNoteCase, DirectCase):
+    def setUp(self):
+        super().setUp()
+        self.settings = self._settings(
+            direct_eirsaliye=1,
+            eirsaliye_sender_alias="urn:mail:irsaliyegb@deneme.com.tr",
+            eirsaliye_postbox_alias="urn:mail:irsaliyepk@deneme.com.tr",
+            series_rows=[
+                {"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1},
+                {"document_type": "e-İrsaliye", "prefix": "DIR", "is_default": 1, "start_counter": 5},
+            ],
+        )
+
+    def _send(self, dn, post):
+        with patch("frappe.enqueue"):
+            record = direct.send_delivery_note(dn.name)
+        return self._process(record, post)
+
+    def test_settings_need_the_irsaliye_mailboxes(self):
+        self.assertTrue(direct.sends_directly(self.company, "e-İrsaliye", "Delivery Note"))
+        self.assertFalse(direct.sends_directly(self.company, "e-İrsaliye", "Stock Entry"))
+        with self.assertRaisesRegex(frappe.ValidationError, "e-İrsaliye Posta Kutusu Etiketi"):
+            self._settings(direct_eirsaliye=1, eirsaliye_sender_alias="urn:mail:irsaliyegb@deneme.com.tr", eirsaliye_postbox_alias="")
+        # The integrator may not send it any more.
+        self.assertFalse(integrators.may_send(self.company, "e-İrsaliye", portal.NAME, "Delivery Note"))
+
+    def test_despatch_is_numbered_signed_and_sent_to_the_customers_mailbox_or_gibs_virtual_receiver(self):
+        frappe.db.set_value("Customer", self.customer.name, "is_eirsaliye_user", 1)
+        dn = self._delivery_note(transporter=self.transporter.name, eirsaliye_alias=IRSALIYE_PK)
+        merkez = MerkezStub()
+        record = self._send(dn, merkez)
+        number = f"DIR{str(dn.posting_date)[:4]}000000005"  # the series' starting counter
+        self.assertEqual((record.status, record.document_type, record.invoice_number), ("Gönderildi", "e-İrsaliye", number))
+        self.assertEqual(frappe.db.get_value("Delivery Note", dn.name, "custom_irsaliye_no"), number)
+        [(_url, file_name, content, _headers)] = merkez.sent
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            sent = zarf.read(archive.read(file_name.replace(".zip", ".xml")))
+        self.assertEqual((sent.element_type, sent.sender.alias, sent.receiver.alias), ("DESPATCHADVICE", "urn:mail:irsaliyegb@deneme.com.tr", IRSALIYE_PK))
+        despatch = sent.documents[0]
+        self.assertEqual(xades.verify(despatch)["serial_number"], "4242")
+        self.assertIn(f"<cbc:UUID>{record.ettn}</cbc:UUID>".encode(), despatch)
+        self.assertEqual(zarf.validate(zarf.to_xml(sent)), [])
+
+        # The next one continues the series; a customer outside e-İrsaliye gets GİB's virtual receiver.
+        frappe.db.set_value("Customer", self.customer.name, "is_eirsaliye_user", 0)
+        merkez = MerkezStub()
+        other = self._send(self._delivery_note(transporter=self.transporter.name), merkez)
+        self.assertEqual(other.invoice_number, f"DIR{str(dn.posting_date)[:4]}000000006")
+        self.assertEqual(other.receiver_alias, direct.VIRTUAL_RECEIVER[0])
+        with self.assertRaisesRegex(frappe.ValidationError, "zaten gönderimde"):
+            direct.send_delivery_note(dn.name)

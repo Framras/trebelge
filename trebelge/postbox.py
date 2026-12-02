@@ -236,13 +236,17 @@ def process(record: str) -> None:
     if code != 1200:
         _finish(doc, received, code, detail)
         return
-    if received.type == zarf.SENDER:
+    if received.type == zarf.SENDER and received.element_type == "DESPATCHADVICE":
+        from trebelge.incoming import read_despatch
+
+        doc.documents = "\n".join(read_despatch(document) for document in received.documents)
+    elif received.type == zarf.SENDER:
         from trebelge import incoming_direct
 
         ubl_invoices = _store_invoices(received)
         incoming_direct.store(received, doc.name, doc.company, ubl_invoices)
         doc.documents = "\n".join(ubl_invoices)
-    elif received.type == zarf.POSTBOX:
+    elif received.type == zarf.POSTBOX and received.element_type == "APPLICATIONRESPONSE":
         doc.documents = "\n".join(_answers(received))
     _finish(doc, received, 1200, zarf.STATUS[1200])
 
@@ -363,11 +367,23 @@ def resend_responses() -> None:
         send_response(name)
 
 
+# The alias each kind of zarf is addressed to: documents to the posta kutusu (PK), answers to the
+# gönderici birimi (GB).
+ADDRESSED_TO = {
+    (zarf.SENDER, "INVOICE"): "efatura_postbox_alias",
+    (zarf.SENDER, "DESPATCHADVICE"): "eirsaliye_postbox_alias",
+    (zarf.POSTBOX, "APPLICATIONRESPONSE"): "efatura_sender_alias",
+    (zarf.POSTBOX, "RECEIPTADVICE"): "eirsaliye_sender_alias",
+}
+
+
 def _company(received: zarf.Zarf) -> str | None:
-    """Our company the zarf is for, by tax number and alias: invoices come to its posta kutusu
-    (PK), application responses to its gönderici birimi (GB)."""
-    alias = "efatura_sender_alias" if received.type == zarf.POSTBOX else "efatura_postbox_alias"
-    for row in frappe.get_all(SETTINGS_DOCTYPE, filters={"direct_efatura": 1}, fields=["company", alias]):
+    """Our company the zarf is for, by tax number and the alias that kind of zarf goes to."""
+    alias = ADDRESSED_TO.get((received.type, received.element_type))
+    if not alias:
+        return None
+    switch = "direct_eirsaliye" if alias.startswith("eirsaliye") else "direct_efatura"
+    for row in frappe.get_all(SETTINGS_DOCTYPE, filters={switch: 1}, fields=["company", alias]):
         if (row.get(alias) or "").strip() != received.receiver.alias:
             continue
         if (frappe.get_cached_value("Company", row.company, "tax_id") or "").strip() == received.receiver.tax_id:

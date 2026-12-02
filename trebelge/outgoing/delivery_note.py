@@ -50,8 +50,11 @@ TCKN = re.compile(r"^[1-9]\d{10}$")
 PASSPORT = re.compile(r"^[A-Z0-9]{5,20}$")
 
 
-def make_ubl_despatch(delivery_note: str, despatch_id: str, profile_id: str = DESPATCH_PROFILE) -> str:
-    """Create the UBL TR Despatch Advice for a submitted Delivery Note and return its UUID."""
+def make_ubl_despatch(
+    delivery_note: str, despatch_id: str, profile_id: str = DESPATCH_PROFILE, ettn: str | None = None
+) -> str:
+    """Create the UBL TR Despatch Advice for a submitted Delivery Note and return its UUID (``ettn``
+    when given: a despatch sent again keeps its ETTN)."""
     dn: Document = frappe.get_doc("Delivery Note", delivery_note)
     _check(dn, despatch_id, profile_id)
     despatch = new_despatch(
@@ -65,6 +68,7 @@ def make_ubl_despatch(delivery_note: str, despatch_id: str, profile_id: str = DE
             despatch_address=dn.get("dispatch_address_name"),
             transporter=dn.transporter,
         ),
+        ettn=ettn,
     )
     if dn.po_no and dn.po_date:
         despatch.append(
@@ -76,12 +80,14 @@ def make_ubl_despatch(delivery_note: str, despatch_id: str, profile_id: str = DE
     return despatch.name
 
 
-def new_despatch(source: Document, despatch_id: str, profile_id: str, customer_party: str, shipment: str) -> Document:
+def new_despatch(
+    source: Document, despatch_id: str, profile_id: str, customer_party: str, shipment: str, ettn: str | None = None
+) -> Document:
     """Unsaved UBL TR Despatch Advice header for a stock document (Delivery Note, Stock Entry)."""
     return frappe.get_doc(
         {
             "doctype": "UBL TR Despatch Advice",
-            "uuid": str(uuid.uuid4()).upper(),
+            "uuid": ettn or str(uuid.uuid4()).upper(),
             "ublversionid": UBL_VERSION,
             "customizationid": CUSTOMIZATION_ID,
             "profileid": profile_id,

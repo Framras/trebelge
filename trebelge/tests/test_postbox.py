@@ -13,6 +13,7 @@ from lxml import etree
 
 from trebelge import direct, incoming_direct, postbox, xades, zarf
 from trebelge.gib_validation import validate_schematron, validate_xsd
+from trebelge.tests import test_direct
 from trebelge.tests.test_direct import POSTBOX, DirectCase, MerkezStub
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -309,3 +310,33 @@ class TestPostaKutusu(DirectCase):
         self.assertEqual(frappe.db.get_value(incoming_direct.DOCTYPE, invoice.name, "purchase_invoice"), name)
         with self.assertRaisesRegex(frappe.ValidationError, "zaten"):
             incoming_direct.make_purchase_invoice(invoice.name)
+
+
+class TestPostaKutusuEİrsaliye(test_direct.TestDoğrudanEİrsaliye):
+    """An e-İrsaliye delivered to our e-İrsaliye posta kutusu (PK) is checked, kept and answered."""
+
+    test_settings_need_the_irsaliye_mailboxes = None
+    test_despatch_is_numbered_signed_and_sent_to_the_customers_mailbox_or_gibs_virtual_receiver = None
+
+    def test_incoming_despatch_reaches_our_company_and_is_stored(self):
+        dn = self._delivery_note(transporter=self.transporter.name)
+        ettn = str(uuid.uuid4()).upper()
+        with patch("trebelge.signing.server_signer", return_value=SoftwareSigner()):
+            signed = direct._signed_despatch(dn, "DIR2026000000001", ettn)
+        frappe.delete_doc("UBL TR Despatch Advice", ettn, force=True)
+        ours = zarf.Party(self.settings.eirsaliye_postbox_alias, "1234567890")
+        received = zarf.build([signed], zarf.SENDER, SUPPLIER, ours)
+        file_name, data, _md5 = zarf.package(received)
+        with (
+            patch.dict(frappe.conf, {"trebelge_gib_ips": [GIB_IP]}),
+            patch("frappe.enqueue"),
+        ):
+            status, _answer = postbox.handle("application/soap+xml", _send_request(file_name, data), GIB_IP)
+        self.assertEqual(status, 200)
+        merkez = MerkezStub()
+        with patch("trebelge.direct.requests.post", side_effect=merkez):
+            postbox.process(received.instance_id)
+        record = frappe.get_doc(postbox.RECORD, received.instance_id)
+        self.assertEqual((record.status, record.company, record.element_type), ("İşlendi", self.company, "DESPATCHADVICE"))
+        self.assertTrue(frappe.db.exists("UBL TR Despatch Advice", ettn))
+        self.assertEqual(len(merkez.sent), 1)
