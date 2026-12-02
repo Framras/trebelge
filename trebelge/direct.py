@@ -1,7 +1,8 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""Doğrudan Entegrasyon: the company sends its e-Fatura and e-İrsaliye to GİB's Merkez itself.
+"""Doğrudan Entegrasyon: the company sends its e-Fatura and e-İrsaliye to GİB's Merkez itself, and
+issues its e-Arşiv invoices itself.
 
 It is built into trebelge and is not an Entegratör: it is switched on per document type on
 "TR GIB eBelge Company Settings" (section "Doğrudan Entegrasyon"), and the types left off keep
@@ -22,6 +23,10 @@ Sending (Entegrasyon Kılavuzu v1.10, Ek-3 Yazılım Standartları v1.4):
   sent zarfs: 1300 completes it; a failure code (Ek-2 §4) lets it be sent again with the same
   number and ETTN in a new zarf.
 
+e-Arşiv (e-Arşiv Teknik Kılavuzu v1.20): the same button numbers and signs the invoice; it is
+not sent to Merkez but kept ("Düzenlendi"), e-mailed to the buyer when it is electronic (the
+signed XML and a PDF), and reported to GİB in the daily e-Arşiv report.
+
 Merkez accepts calls only from the static IPs given in GİB's Test/Canlı Tanım Formu.
 """
 
@@ -41,12 +46,19 @@ from trebelge.integrators import SETTINGS_DOCTYPE
 RECORD = "TR GIB Dogrudan Gonderim"
 EFATURA = "e-Fatura"
 EIRSALIYE = "e-İrsaliye"
+EARSIV = "e-Arşiv"
+ISSUED = "Düzenlendi"  # an e-Arşiv invoice signed and kept, not yet reported
 # Which settings switch sends which document type, made from which doctype.
-DIRECT = {(EFATURA, "Sales Invoice"): "direct_efatura", (EIRSALIYE, "Delivery Note"): "direct_eirsaliye"}
+DIRECT = {
+    (EFATURA, "Sales Invoice"): "direct_efatura",
+    (EIRSALIYE, "Delivery Note"): "direct_eirsaliye",
+    (EARSIV, "Sales Invoice"): "direct_earsiv",
+}
 # The gönderici birimi (GB) and posta kutusu (PK) aliases each switch needs.
 ALIASES = {
     "direct_efatura": ("efatura_sender_alias", "efatura_postbox_alias"),
     "direct_eirsaliye": ("eirsaliye_sender_alias", "eirsaliye_postbox_alias"),
+    "direct_earsiv": (),  # no mailbox: the buyer gets it by e-mail
 }
 # GİB's virtual receiver of e-İrsaliye to customers outside the e-İrsaliye system.
 VIRTUAL_RECEIVER = ("urn:mail:irsaliyepk@gib.gov.tr", "3900892152")
@@ -112,14 +124,14 @@ def outcome(code: int | None) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def send_sales_invoice(sales_invoice: str) -> str:
-    """"GİB'e Doğrudan Gönder" on an e-Fatura: number it (first time) and queue it; returns the record."""
+    """"GİB'e Doğrudan Gönder" on an e-Fatura or e-Arşiv invoice: number it (first time) and queue
+    it; returns the record."""
     from trebelge import series
 
     si = frappe.get_doc("Sales Invoice", sales_invoice)
-    _may_queue(si, EFATURA)
-    if series.document_type(si) != series.EFATURA:
-        frappe.throw(_("Yalnız e-Fatura Doğrudan Entegrasyonla gönderilir; bu fatura e-Arşiv."), title=_("Doğrudan Entegrasyon"))
-    return _queue(si, EFATURA, "sales_invoice")
+    document_type = series.document_type(si)
+    _may_queue(si, document_type)
+    return _queue(si, document_type, "sales_invoice")
 
 
 @frappe.whitelist(methods=["POST"])
@@ -214,6 +226,9 @@ def process(record: str) -> None:
 def _send(doc) -> None:
     from trebelge import zarf
 
+    if doc.document_type == EARSIV:
+        _issue_earchive(doc)
+        return
     if doc.delivery_note:
         source = frappe.get_doc("Delivery Note", doc.delivery_note)
         signed, receiver, sender_alias = _signed_despatch(source, doc.invoice_number, doc.ettn), _despatch_receiver(source), "eirsaliye_sender_alias"
@@ -242,6 +257,55 @@ def _send(doc) -> None:
     )
     doc.save(ignore_permissions=True)
     _keep(doc, f"{doc.invoice_number}.xml", signed)
+
+
+def _issue_earchive(doc) -> None:
+    """e-Arşiv: sign and keep the invoice; e-mail it to the buyer when it goes electronically."""
+    from trebelge.outgoing.sales_invoice import ELECTRONIC, buyer_contact, sending_type
+
+    si = frappe.get_doc("Sales Invoice", doc.sales_invoice)
+    signed = _signed_invoice(si, doc.invoice_number, doc.ettn)
+    email = buyer_contact(si)[0] if sending_type(si) == ELECTRONIC else None
+    doc.update({"status": ISSUED, "sent_at": now_datetime(), "email_to": email, "emailed_at": None, "error": None})
+    doc.save(ignore_permissions=True)
+    _keep(doc, f"{doc.invoice_number}.xml", signed)
+    if email:
+        frappe.enqueue("trebelge.direct.email_earchive", queue="long", record=doc.name, enqueue_after_commit=True)
+
+
+def email_earchive(record: str) -> None:
+    """Worker: e-mail a signed e-Arşiv invoice to its buyer, with how to view and verify it (e-Arşiv
+    Teknik Kılavuzu §6)."""
+    from trebelge import visual
+
+    doc = frappe.get_doc(RECORD, record)
+    if not doc.email_to or doc.emailed_at or doc.status != ISSUED:
+        return
+    xml = _kept(doc, f"{doc.invoice_number}.xml")
+    frappe.sendmail(
+        recipients=[doc.email_to],
+        subject=_("e-Arşiv Fatura {0}").format(doc.invoice_number),
+        message=_(
+            "Sayın {0},<br><br>{1} numaralı e-Arşiv faturanız ektedir: PDF görüntüsü ve mali mühürle "
+            "imzalı UBL-TR XML dosyası.<br><br>XML dosyasını Gelir İdaresi Başkanlığının "
+            "ebelge.gib.gov.tr adresindeki e-Fatura Görüntüleyici ile görüntüleyebilir, imzasını "
+            "doğrulayabilir ve kağıt çıktısını alabilirsiniz. Fatura, düzenlendiği günü izleyen günün "
+            "sonuna kadar GİB'e raporlanır; raporlandıktan sonra GİB sistemlerinden sorgulanabilir."
+        ).format(frappe.utils.escape_html(frappe.db.get_value("Sales Invoice", doc.sales_invoice, "customer_name") or ""), doc.invoice_number),
+        attachments=[
+            {"fname": f"{doc.invoice_number}.pdf", "fcontent": visual.pdf(visual.render_received(xml))},
+            {"fname": f"{doc.invoice_number}.xml", "fcontent": xml},
+        ],
+        reference_doctype="Sales Invoice",
+        reference_name=doc.sales_invoice,
+    )
+    doc.db_set("emailed_at", now_datetime())
+
+
+def _kept(doc, file_name: str) -> bytes:
+    name = frappe.db.get_value("File", {"attached_to_doctype": RECORD, "attached_to_name": doc.name, "file_name": file_name})
+    content = frappe.get_doc("File", name).get_content()
+    return content.encode() if isinstance(content, str) else content  # Frappe decodes text files
 
 
 def _signed_despatch(dn, number: str, ettn: str) -> bytes:
@@ -278,17 +342,17 @@ def _despatch_receiver(dn):
 
 def _signed_invoice(si, number: str, ettn: str) -> bytes:
     from trebelge import series, signing, xades
-    from trebelge.gib_validation import validate_schematron, validate_xsd
-    from trebelge.outgoing.invoice_xml import _is_signature_placeholder, invoice_xml
+    from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
     from trebelge.outgoing.preview import invoice_profile
     from trebelge.outgoing.sales_invoice import make_ubl_invoice
 
     if frappe.db.exists("UBL TR Invoice", ettn):  # left from an earlier attempt
         frappe.delete_doc("UBL TR Invoice", ettn, force=True, ignore_permissions=True)
     original = _original_number(si) if si.is_return else None
-    ubl = make_ubl_invoice(si.name, number, invoice_profile(si), original, ettn=ettn)
+    profile = invoice_profile(si)
+    ubl = make_ubl_invoice(si.name, number, profile, original, ettn=ettn)
     xml = invoice_xml(ubl, xslt=series.series_template(series.document_series(si)))
-    problems = [f for f in validate_xsd(xml) if not _is_signature_placeholder(f)] + validate_schematron(xml)
+    problems, _expected = validate_unsigned(xml, profile)  # e-Arşiv has GİB's own profile rules
     if problems:
         frappe.throw("<br>".join(frappe.utils.escape_html(f.message) for f in problems), title=_("GİB doğrulama hataları"))
     with signing.server_signer(si.company) as signer:

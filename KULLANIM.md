@@ -224,6 +224,12 @@ doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır
 - **Müşterinin İrsaliye Yanıtı:** gönderdiğimiz e-İrsaliyeye müşterinin yanıtı GB'mize gelir;
   **TR GIB Dogrudan Gonderim** kaydında **Yanıt** (KABUL, RED ya da KISMİ KABUL) ve toplam
   miktarlar görünür, yanıt belgesi kayda eklenir. İlk yanıt geçerlidir.
+- **e-Arşiv:** ayarlarda "e-Arşiv Doğrudan Entegrasyonla" seçilir (Sunucu İmzası gerekir). Onaylı
+  e-Arşiv faturada **e-Belge → GİB'e Doğrudan Gönder**: fatura e-Arşiv serisinin sırasıyla
+  numaralanır, imzalanır ve kayda eklenir; durum **Düzenlendi** olur (GİB'e gönderilmez). Alıcının
+  e-postası varsa (gönderim şekli ELEKTRONİK) imzalı XML ve PDF arka planda e-postayla gider; kayıtta
+  **E-posta Gönderildi** görünür. GİB'e günlük e-Arşiv raporu ve iptal sonraki adımlarda gelecek;
+  o zamana kadar canlıda açmayın.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.
