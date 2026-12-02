@@ -15,7 +15,7 @@ frappe.ui.form.on("Sales Invoice", {
 			__("e-Belge")
 		);
 		frappe.db.get_value("TR GIB eBelge Company Settings", { company: frm.doc.company }, "integrator").then((r) => {
-			if ((r.message || {}).integrator !== "GİB Portal") {
+			if ((r.message || {}).integrator !== "gib_portal") {
 				return;
 			}
 			frm.add_custom_button(
