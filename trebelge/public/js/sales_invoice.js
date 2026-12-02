@@ -15,10 +15,11 @@ frappe.ui.form.on("Sales Invoice", {
 			__("e-Belge")
 		);
 		frappe.db
-			.get_value("TR GIB eBelge Company Settings", { company: frm.doc.company }, ["integrator", "direct_efatura"])
+			.get_value("TR GIB eBelge Company Settings", { company: frm.doc.company }, ["integrator", "direct_efatura", "direct_earsiv"])
 			.then((r) => {
 				const settings = r.message || {};
-				if (settings.direct_efatura) {
+				// The server tells e-Fatura from e-Arşiv and refuses a type that does not go direct.
+				if (settings.direct_efatura || settings.direct_earsiv) {
 					frm.add_custom_button(
 						__("GİB'e Doğrudan Gönder"),
 						() =>
@@ -30,7 +31,8 @@ frappe.ui.form.on("Sales Invoice", {
 								}),
 						__("e-Belge")
 					);
-				} else if (settings.integrator === "gib_portal") {
+				}
+				if (settings.integrator === "gib_portal" && !(settings.direct_efatura && settings.direct_earsiv)) {
 					frm.add_custom_button(
 						__("GİB Portal Paketi"),
 						() =>

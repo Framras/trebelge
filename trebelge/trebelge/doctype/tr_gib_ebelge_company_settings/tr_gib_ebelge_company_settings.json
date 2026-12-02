@@ -19,6 +19,7 @@
     "direct_section",
     "direct_efatura",
     "direct_eirsaliye",
+    "direct_earsiv",
     "column_break_direct",
     "direct_environment",
     "efatura_postbox_alias",
@@ -110,6 +111,13 @@
       "description": "İrsaliyeden (Delivery Note) düzenlenen e-İrsaliye. Stok Hareketinden düzenlenen e-İrsaliye Entegratörle gider."
     },
     {
+      "fieldname": "direct_earsiv",
+      "fieldtype": "Check",
+      "label": "e-Arşiv Doğrudan Entegrasyonla",
+      "default": "0",
+      "description": "e-Arşiv faturaları şirket kendisi düzenler, imzalar ve alıcıya e-postayla iletir; GİB'e günlük e-Arşiv raporu verilir."
+    },
+    {
       "fieldname": "column_break_direct",
       "fieldtype": "Column Break"
     },
@@ -190,7 +198,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-02 20:00:00.000000",
+  "modified": "2026-12-02 22:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
