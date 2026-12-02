@@ -12,6 +12,7 @@
   "company",
   "report_date",
   "invoice_count",
+  "cancelled_count",
   "column_break_1",
   "status",
   "status_code",
@@ -47,6 +48,12 @@
    "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Fatura Sayısı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancelled_count",
+   "fieldtype": "Int",
+   "label": "İptal Sayısı",
    "read_only": 1
   },
   {
@@ -127,7 +134,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-02 18:40:17.737208",
+ "modified": "2026-12-03 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB e-Arsiv Raporu",

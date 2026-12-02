@@ -8,8 +8,10 @@ Every night ``prepare_reports`` makes, for each company and each past day with i
 ("Düzenlendi") e-Arşiv invoices not yet reported, a "TR GIB e-Arsiv Raporu": GİB's
 ``eArsivRaporu`` with one ``fatura`` per invoice, read from the signed invoice as it was issued
 (numbers, totals, taxes, buyer, gönderim şekli, the SHA-256 of the signed file and the URL where
-GİB can fetch it), checked against GİB's eArsiv.xsd and schematron, and signed in ``baslik`` with the mali mühür
-and a zaman damgası, made XAdES-A with the certificate chain, its CRLs (trebelge.certificates) and
+GİB can fetch it) and one ``faturaIptal`` per invoice cancelled that day (cancelling the Sales
+Invoice notes the day, ``note_cancellation``; the invoice stays reported as issued), checked
+against GİB's eArsiv.xsd and schematron, and signed in ``baslik`` with the mali mühür and a
+zaman damgası, made XAdES-A with the certificate chain, its CRLs (trebelge.certificates) and
 an archive zaman damgası. The report must reach GİB by the end of the following day.
 
 Every 10 minutes ``send_reports`` sends the prepared reports to GİB's e-Arşiv web service
@@ -72,7 +74,8 @@ class EArsivFault(Exception):
 
 
 def prepare_reports() -> None:
-    """Scheduler: one report per company and past day with unreported e-Arşiv invoices."""
+    """Scheduler: one report per company and past day with unreported e-Arşiv invoices or
+    cancellations."""
     from trebelge import direct
 
     for company in frappe.get_all(SETTINGS_DOCTYPE, filters={"direct_earsiv": 1}, pluck="company"):
@@ -86,30 +89,57 @@ def prepare_reports() -> None:
                 "Sales Invoice", filters={"name": ["in", [r.sales_invoice for r in records]]}, fields=["name", "posting_date"], as_list=True
             )
         )
+        cancelled = frappe.get_all(
+            direct.RECORD,
+            filters={
+                "company": company,
+                "document_type": direct.EARSIV,
+                "cancelled_on": ["is", "set"],
+                "cancellation_report": ["is", "not set"],
+            },
+            fields=["name", "cancelled_on", "earsiv_report"],
+        )
         days: dict = {}
         for record in records:
-            day = getdate(dates[record.sales_invoice])
-            if day < getdate(nowdate()):  # a day is reported once it is over
-                days.setdefault(day, []).append(record.name)
-        for day, names in sorted(days.items()):
+            days.setdefault(getdate(dates[record.sales_invoice]), ([], []))[0].append(record.name)
+        reporting = {record.name for record in records}
+        for record in cancelled:
+            # A cancellation is reported with or after the invoice itself (same day: same report).
+            if record.earsiv_report or record.name in reporting:
+                days.setdefault(getdate(record.cancelled_on), ([], []))[1].append(record.name)
+        for day, (issued, cancellations) in sorted(days.items()):
+            if day >= getdate(nowdate()):  # a day is reported once it is over
+                continue
             try:
-                prepare(company, day, names)
+                prepare(company, day, issued, cancellations)
             except Exception:
                 frappe.log_error(title=_("e-Arşiv raporu: {0} {1}").format(company, day))
 
 
-def prepare(company: str, day, records: list[str]) -> str:
-    """Build, check and keep the e-Arşiv report of ``records`` (issued on ``day``); returns it."""
+def prepare(company: str, day, records: list[str], cancellations: list[str] | tuple = ()) -> str:
+    """Build, check and keep the e-Arşiv report of ``records`` (issued on ``day``) and
+    ``cancellations`` (invoices cancelled on ``day``); returns it."""
     from trebelge import direct
 
     report_id = str(uuid.uuid4())
     entries = [invoice_entry(direct._kept(frappe.get_doc(direct.RECORD, name), _file(name))) for name in records]
+    entries += [
+        cancellation_entry(direct._kept(frappe.get_doc(direct.RECORD, name), _file(name)), day) for name in cancellations
+    ]
     xml = build(company, report_id, getdate(day), entries)
     _check(validate(xml))
     xml = sign(company, xml, report_id)
     _check(validate(xml, signed=True))
     report = frappe.get_doc(
-        {"doctype": REPORT, "report_id": report_id, "company": company, "report_date": day, "invoice_count": len(entries), "status": "Hazırlandı"}
+        {
+            "doctype": REPORT,
+            "report_id": report_id,
+            "company": company,
+            "report_date": day,
+            "invoice_count": len(records),
+            "cancelled_count": len(cancellations),
+            "status": "Hazırlandı",
+        }
     ).insert(ignore_permissions=True)
     frappe.get_doc(
         {
@@ -123,7 +153,27 @@ def prepare(company: str, day, records: list[str]) -> str:
     ).insert(ignore_permissions=True)
     for name in records:
         frappe.db.set_value(direct.RECORD, name, "earsiv_report", report.name)
+    for name in cancellations:
+        frappe.db.set_value(direct.RECORD, name, "cancellation_report", report.name)
     return report.name
+
+
+def note_cancellation(doc, method=None) -> None:
+    """Sales Invoice on_cancel: an issued e-Arşiv invoice is cancelled today, to be reported in
+    ``faturaIptal`` (§3.3.2.27). ERPNext's cancellation is not blocked."""
+    from trebelge import direct
+
+    frappe.db.set_value(
+        direct.RECORD,
+        {
+            "sales_invoice": doc.name,
+            "document_type": direct.EARSIV,
+            "status": ["in", (direct.ISSUED, "Tamamlandı")],
+            "cancelled_on": ["is", "not set"],
+        },
+        "cancelled_on",
+        nowdate(),
+    )
 
 
 def sign(company: str, xml: bytes, report_id: str) -> bytes:
@@ -240,6 +290,17 @@ def invoice_entry(signed: bytes) -> etree._Element:
     return entry
 
 
+def cancellation_entry(signed: bytes, day) -> etree._Element:
+    """One report ``faturaIptal`` (§3.3.2.27): the invoice's number, the day it was cancelled and
+    its total before taxes, as in its ``fatura`` entry."""
+    inv = etree.fromstring(signed)
+    entry = etree.Element(_e("faturaIptal"))
+    _text(entry, "faturaNo", inv.findtext(_ubl("cbc:ID")))
+    _text(entry, "iptalTarihi", getdate(day).isoformat())
+    _text(entry, "toplamTutar", _amount(inv.findtext(_ubl("cac:LegalMonetaryTotal/cbc:LineExtensionAmount"))))
+    return entry
+
+
 def validate(xml: bytes, signed: bool = False) -> list[str]:
     """GİB's eArsiv.xsd and schematron findings; an unsigned report may lack only its signature."""
     root = etree.fromstring(xml)
@@ -341,12 +402,13 @@ def refresh(name: str) -> str:
 
 
 def _failed(report, code: int, message: str) -> None:
-    """GİB refused the report: its invoices go into the next night's report."""
+    """GİB refused the report: its invoices and cancellations go into the next night's report."""
     from trebelge import direct
 
     report.update({"status": "Hata", "status_code": code, "status_description": message[:140], "error": message, "checked_at": now_datetime()})
     report.save(ignore_permissions=True)
     frappe.db.set_value(direct.RECORD, {"earsiv_report": report.name}, "earsiv_report", None)
+    frappe.db.set_value(direct.RECORD, {"cancellation_report": report.name}, "cancellation_report", None)
 
 
 def _zip(report) -> bytes:

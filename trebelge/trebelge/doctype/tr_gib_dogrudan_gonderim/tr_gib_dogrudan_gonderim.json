@@ -25,6 +25,8 @@
   "email_to",
   "emailed_at",
   "earsiv_report",
+  "cancelled_on",
+  "cancellation_report",
   "column_break_2",
   "envelope_id",
   "environment",
@@ -156,6 +158,21 @@
    "depends_on": "eval:doc.document_type=='e-Arşiv'"
   },
   {
+   "fieldname": "cancelled_on",
+   "fieldtype": "Date",
+   "label": "İptal Tarihi",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-Arşiv'"
+  },
+  {
+   "fieldname": "cancellation_report",
+   "fieldtype": "Link",
+   "options": "TR GIB e-Arsiv Raporu",
+   "label": "İptal Raporu",
+   "read_only": 1,
+   "depends_on": "cancelled_on"
+  },
+  {
    "fieldname": "column_break_2",
    "fieldtype": "Column Break"
   },
@@ -231,7 +248,7 @@
  "index_web_pages_for_search": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-02 23:00:00.000000",
+ "modified": "2026-12-03 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Dogrudan Gonderim",
