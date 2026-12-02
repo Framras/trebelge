@@ -158,7 +158,7 @@ def _may_queue(source, document_type: str) -> None:
 def _queue(source, document_type: str, link_field: str) -> str:
     """Number the document (first time; the number and ETTN are kept for every later attempt),
     give it a zarf ID when it needs a new one, and queue it."""
-    from trebelge import portal, series
+    from trebelge import portal
 
     name = frappe.db.get_value(RECORD, {link_field: source.name})
     record = frappe.get_doc(RECORD, name) if name else frappe.new_doc(RECORD)
@@ -166,18 +166,8 @@ def _queue(source, document_type: str, link_field: str) -> str:
         frappe.throw(_("{0} zaten gönderimde: {1}.").format(source.name, _(record.status)), title=_("Doğrudan Entegrasyon"))
 
     if not record.invoice_number:
-        number_field = portal.NUMBER_FIELDS[source.doctype]
-        if (source.get(number_field) or "").strip():
-            frappe.throw(
-                _("Bu belgenin numarası zaten var ({0}); başka yoldan gönderilmiş olabilir.").format(source.get(number_field).strip()),
-                title=_("Doğrudan Entegrasyon"),
-            )
-        # One number at a time per company: lock its settings until this request ends.
-        frappe.db.get_value(SETTINGS_DOCTYPE, {"company": source.company}, "name", for_update=True)
-        year = cint(str(source.posting_date)[:4])
-        record.invoice_number = portal.next_number(source.company, series.document_series(source), year, source.doctype)
+        record.invoice_number = portal.assign_number(source, _("Doğrudan Entegrasyon"))
         record.ettn = str(uuid.uuid4()).upper()
-        source.db_set(number_field, record.invoice_number)
     if not record.envelope_id or outcome(record.status_code) == "Hata":
         # A zarf GİB refused is not sent again; a zarf whose fate is unknown is (GİB tells).
         record.envelope_id, record.status_code, record.status_description = str(uuid.uuid4()), None, None
