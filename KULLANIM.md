@@ -1,6 +1,6 @@
 # trebelge — Kullanım Kılavuzu
 
-trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez. Gönderim ya bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır ya da **GİB Portal** yöntemiyle: trebelge imzalı paketi hazırlar, siz GİB'in e-Fatura Portalına yüklersiniz (aşağıda).
+trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez. Gönderim ya bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır ya da **GİB Portal** yöntemiyle: trebelge imzalı paketi hazırlar, siz GİB'in e-Fatura Portalına yüklersiniz. e-Fatura **Doğrudan Entegrasyon**la da GİB'e trebelge'den gönderilebilir (aşağıda).
 
 **Menü:** Uygulamalar ekranında **e-Belge**; solda e-Belge ayarları, satış/alış faturaları, irsaliyeler, cariler ve GİB kod listeleri. Entegratör uygulamaları (ör. İzibiz) kendi menülerini e-Belge'nin sol şeridine ekler.
 
@@ -124,7 +124,7 @@ Yalnız vergi numarası dolu, aktif cariler değişir.
 
 ### Entegratör ve gönderici etiketleri (GB)
 
-**TR GIB eBelge Company Settings → Entegratör**: şirketin e-belgeyi GİB'e nasıl ilettiği. **GİB Portal** trebelge ile gelir; diğerleri kurulu entegratör uygulamalarıdır (ör. izibiz_erpnext kuruluysa "İzibiz"). Boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile, değişmeyen bir kimlikle tanıtır (ör. `{"izibiz": "izibiz_erpnext.integrator.Izibiz"}`); listede sınıfın `label` adı görünür, ayarda kimlik saklanır. Uygulama adı `<entegratör>_erpnext`, kimlik entegratörün küçük harfli adıdır. Aynı kimliği iki uygulama tanımlarsa trebelge hata verir. trebelge'nin kendi yöntemleri: `gib_portal` (GİB Portal), ileride `gib_direct` (Doğrudan Entegrasyon).
+**TR GIB eBelge Company Settings → Entegratör**: şirketin e-belgeyi GİB'e nasıl ilettiği. **GİB Portal** trebelge ile gelir; diğerleri kurulu entegratör uygulamalarıdır (ör. izibiz_erpnext kuruluysa "İzibiz"). Boş bırakılırsa yalnız GİB dosyaları kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile, değişmeyen bir kimlikle tanıtır (ör. `{"izibiz": "izibiz_erpnext.integrator.Izibiz"}`); listede sınıfın `label` adı görünür, ayarda kimlik saklanır. Uygulama adı `<entegratör>_erpnext`, kimlik entegratörün küçük harfli adıdır. Aynı kimliği iki uygulama tanımlarsa trebelge hata verir. trebelge'nin kendi yöntemi: `gib_portal` (GİB Portal). Doğrudan Entegrasyon bir entegratör değildir; ayrı bölümde belge türü başına açılır (aşağıda).
 
 **Gönderici Etiketlerini Doldur** (arka planda):
 
@@ -135,7 +135,7 @@ Alandaki etiket hâlâ aktifse korunur; değilse en yeni aktif etiket yazılır;
 
 ### İmza (mali mühür)
 
-Özel entegratörle gönderimde imzayı entegratör atar; şirketin kendi imzası yalnız **GİB Portal** ve **Doğrudan Entegrasyon** yöntemlerinde gerekir (GİB Portal hazır; Doğrudan Entegrasyon sonraki adımlarda gelecek).
+Özel entegratörle gönderimde imzayı entegratör atar; şirketin kendi imzası yalnız **GİB Portal** ve **Doğrudan Entegrasyon** yöntemlerinde gerekir (ikisi de Sunucu İmzası kullanır).
 
 **Sunucu İmzası (PKCS#11)** — mali mühür kartı sunucuya takılı okuyucuda ya da bir HSM'de:
 
@@ -167,6 +167,29 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
 - **GİB test portalı** yalnız GİB'in test kullanıcılarını tanır (ör. 3333333300); gerçek
   şirketinizle orada deneme yapılamaz ("fatura tarihinde e-fatura kullanıcısı değil").
 
+### Doğrudan Entegrasyon (e-Fatura'yı GİB'e kendiniz göndermek)
+
+Entegratör seçimi değildir: **TR GIB eBelge Company Settings → Doğrudan Entegrasyon** bölümünde
+belge türü başına açılır. Açılan tür GİB'e trebelge'den gider; diğerleri seçili Entegratörle
+gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). Şimdilik e-Fatura gönderilir;
+gelen belgeler (posta kutusu), uygulama yanıtı ve e-İrsaliye sonraki adımlarda gelecek.
+
+- **Ön koşullar (GİB):** GİB'e Doğrudan Entegrasyon başvurusu (BİS Raporu, Test Tanım Formu),
+  sabit Türkiye IP'si, güvenilir SSL sertifikası; GİB yalnız formda bildirilen IP'den gelen
+  çağrıyı kabul eder. Test bitince Canlı Tanım Formu (canlı IP test IP'sinden farklı olmalı).
+- **Ayarlar:** "e-Fatura Doğrudan Entegrasyonla" ve **GİB Ortamı** (Test / Canlı). Sunucu İmzası
+  ve e-Fatura Gönderici Etiketi (GB) dolu olmalı.
+- **Gönderim:** onaylanmış bir e-Fatura'da **e-Belge → GİB'e Doğrudan Gönder**. Fatura ilk kez
+  gönderilirken numarasını (GİB Portal'daki kuralla, seriden) ve ETTN'sini alır; numara Fatura No
+  alanına yazılır. Fatura arka planda GİB XSD ve şematronla denetlenir, mali mühürle imzalanır,
+  zarfa konur ve GİB'e iletilir. İmzalı XML gönderim kaydına eklenir.
+- **Takip:** **TR GIB Dogrudan Gonderim** listesi; her faturanın durumu ve GİB durum kodu. Durum
+  10 dakikada bir GİB'den sorulur: **1300** → Tamamlandı; GİB hata kodu (11xx, 1215, 1230) →
+  Hata. Hatalı fatura düğmeyle **aynı numara ve ETTN** ile yeni bir zarfta yeniden gönderilir.
+- Yanıtı kaybolan bir gönderim yeniden denendiğinde GİB zarfı tanırsa (2001) fatura ikinci kez
+  gönderilmez, takip edilir.
+- e-Fatura doğrudan gönderilirken GİB Portal paketi hazırlanmaz.
+
 ### Posta kutuları (alıcı etiketi)
 
 GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna (PK etiketi) teslim eder; bir firmanın birden çok posta kutusu olabilir (şubeler, grup şirketleri, entegratör değişimi).
@@ -197,3 +220,7 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | e-Arşiv faturaları GİB Portalına XML olarak yüklenemez | Müşteri e-Fatura kullanıcısı değil | e-Arşiv Portalında elle düzenleyin |
 | (GİB Portalı) fatura numarası 'FYS' öneki ile başlamalıdır | Seri öneki FYS değil | e-Fatura serisinin önekini FYS yapın |
 | (GİB Portalı) kullanıcı fatura tarihinde e-fatura kullanıcısı değil | Gönderen ya da alıcı o tarihte GİB'de kayıtlı değil (test portalında yalnız test kullanıcıları) | VKN'leri ve fatura tarihini kontrol edin |
+| e-Faturayı Doğrudan Entegrasyonla göndermiyor | Ayarda "e-Fatura Doğrudan Entegrasyonla" kapalı | Ayarı açın ya da Entegratörle gönderin |
+| Doğrudan Entegrasyon için Sunucu İmzası / Gönderici Etiketi gerekir | Ayarda eksik | Sunucu İmzasını ve e-Fatura GB etiketini girin |
+| … carisinin e-Fatura posta kutusu yok | Müşterinin GİB'de e-Fatura posta kutusu kayıtlı değil | e-Belge → GİB Listesinde Ara; e-Fatura kullanıcısı değilse e-Arşiv düzenlenir |
+| (Doğrudan) 1163 … daha önce kayıtlı olan bir faturayı içermektedir | Aynı fatura GİB'de zaten var | Faturanın GİB'deki durumunu kontrol edin; yeniden göndermeyin |
