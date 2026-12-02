@@ -16,6 +16,10 @@
     "column_break_sender",
     "efatura_sender_alias",
     "eirsaliye_sender_alias",
+    "direct_section",
+    "direct_efatura",
+    "column_break_direct",
+    "direct_environment",
     "signing_section",
     "server_signing",
     "pkcs11_library",
@@ -84,6 +88,31 @@
       "label": "e-İrsaliye Gönderici Etiketi (GB)"
     },
     {
+      "fieldname": "direct_section",
+      "fieldtype": "Section Break",
+      "label": "Doğrudan Entegrasyon (GİB)",
+      "description": "Seçilen belge türleri Entegratör yerine GİB'e doğrudan gönderilir; diğerleri Entegratörle gitmeye devam eder."
+    },
+    {
+      "fieldname": "direct_efatura",
+      "fieldtype": "Check",
+      "label": "e-Fatura Doğrudan Entegrasyonla",
+      "default": "0"
+    },
+    {
+      "fieldname": "column_break_direct",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "direct_environment",
+      "fieldtype": "Select",
+      "label": "GİB Ortamı",
+      "options": "Test\nCanlı",
+      "default": "Test",
+      "depends_on": "direct_efatura",
+      "mandatory_depends_on": "direct_efatura"
+    },
+    {
       "fieldname": "signing_section",
       "fieldtype": "Section Break",
       "label": "İmza (Mali Mühür)",
@@ -135,7 +164,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-02 13:00:00.000000",
+  "modified": "2026-12-02 17:10:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
