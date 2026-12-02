@@ -263,3 +263,63 @@ class TestDoğrudanEİrsaliye(DeliveryNoteCase, DirectCase):
         self.assertEqual(other.receiver_alias, direct.VIRTUAL_RECEIVER[0])
         with self.assertRaisesRegex(frappe.ValidationError, "zaten gönderimde"):
             direct.send_delivery_note(dn.name)
+
+
+class TestDoğrudanEArşiv(DirectCase):
+    def setUp(self):
+        super().setUp()
+        frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 0)
+        self.settings = self._settings(
+            direct_earsiv=1,
+            series_rows=[
+                {"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1},
+                {"document_type": "e-Arşiv", "prefix": "DAR", "is_default": 1, "start_counter": 1},
+            ],
+        )
+
+    def _issue(self, si):
+        with patch("frappe.enqueue") as enqueue:
+            record = direct.send_sales_invoice(si.name)
+        post = MagicMock(side_effect=AssertionError("e-Arşiv is not sent to Merkez"))
+        with patch("frappe.enqueue") as mail:
+            record = self._process(record, post)
+        enqueue.assert_called_once()
+        return record, mail
+
+    def test_earchive_invoice_is_numbered_signed_kept_and_emailed(self):
+        frappe.db.set_value("Customer", self.customer.name, "email_id", "alici@deneme.com.tr")
+        for address in frappe.get_all("Dynamic Link", filters={"link_name": self.customer.name, "parenttype": "Address"}, pluck="parent"):
+            frappe.db.set_value("Address", address, "email_id", None)
+        si = self._invoice()
+        si.submit()
+        record, mail = self._issue(si)
+        number = f"DAR{str(si.posting_date)[:4]}000000001"
+        self.assertEqual((record.status, record.document_type, record.invoice_number), ("Düzenlendi", "e-Arşiv", number))
+        self.assertEqual((record.email_to, record.emailed_at), ("alici@deneme.com.tr", None))
+        self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, portal.NUMBER_FIELD), number)
+        xml = direct._kept(record, f"{number}.xml")
+        self.assertEqual(xades.verify(xml)["serial_number"], "4242")
+        self.assertIn(b"<cbc:ProfileID>EARSIVFATURA</cbc:ProfileID>", xml)
+        self.assertEqual(mail.call_args.args[0], "trebelge.direct.email_earchive")
+
+        with patch("trebelge.visual.pdf", return_value=b"%PDF-1.4"):
+            direct.email_earchive(record.name)
+            direct.email_earchive(record.name)  # once only
+        [queued] = frappe.get_all(
+            "Email Queue", filters={"reference_doctype": "Sales Invoice", "reference_name": si.name}, fields=["name", "message"]
+        )
+        self.assertIn(number, queued.message)
+        self.assertIn(f"{number}.pdf", queued.message)
+        self.assertIn(f"{number}.xml", queued.message)
+        self.assertTrue(frappe.db.get_value(direct.RECORD, record.name, "emailed_at"))
+
+    def test_paper_earchive_is_not_emailed_and_integrators_may_not_send_it(self):
+        frappe.db.set_value("Customer", self.customer.name, {"email_id": None, "mobile_no": None})
+        for address in frappe.get_all("Dynamic Link", filters={"link_name": self.customer.name, "parenttype": "Address"}, pluck="parent"):
+            frappe.db.set_value("Address", address, {"email_id": None, "phone": None})
+        si = self._invoice()
+        si.submit()
+        record, mail = self._issue(si)
+        self.assertEqual((record.status, record.email_to), ("Düzenlendi", None), record.error)
+        mail.assert_not_called()
+        self.assertFalse(integrators.may_send(self.company, "e-Arşiv", portal.NAME, "Sales Invoice"))
