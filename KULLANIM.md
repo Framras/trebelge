@@ -232,8 +232,10 @@ doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır
   için şirket ve gün başına bir **TR GIB e-Arsiv Raporu** (menüde "e-Arşiv Raporları") hazırlanır:
   GİB'in e-Arşiv raporu XML'i, GİB şemasıyla denetlenip rapora eklenir. Raporda her faturanın
   imzalı XML'inin adresi (faturaUrl) yer alır; GİB bu adresten faturayı indirebilir, bu yüzden site
-  internetten erişilebilir olmalıdır. Raporun imzalanıp GİB'e gönderilmesi ve iptal sonraki
-  adımlarda gelecek; o zamana kadar canlıda açmayın.
+  internetten erişilebilir olmalıdır. Rapor mali mühürle ve zaman damgasıyla imzalanır: ayarlarda
+  **Zaman Damgası** bölümüne servisin adresi (RFC 3161) ve, istiyorsa, kullanıcı adı ile şifresi
+  girilir. Mali mühür şirketin VKN'sine ait olmalıdır. Arşiv imzası (XAdES-A), GİB'e gönderim ve
+  iptal sonraki adımlarda gelecek; o zamana kadar canlıda açmayın.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.

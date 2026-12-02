@@ -30,6 +30,11 @@
     "column_break_signing",
     "pkcs11_token",
     "pkcs11_pin",
+    "tsa_section",
+    "tsa_url",
+    "column_break_tsa",
+    "tsa_username",
+    "tsa_password",
     "series_section",
     "series"
   ],
@@ -184,6 +189,34 @@
       "depends_on": "server_signing"
     },
     {
+      "fieldname": "tsa_section",
+      "fieldtype": "Section Break",
+      "label": "Zaman Damgası",
+      "depends_on": "direct_earsiv",
+      "description": "e-Arşiv raporu zaman damgalı imzalanır (RFC 3161). Servisin adresi ve, istiyorsa, kullanıcı adı ile şifresi (HTTP temel kimlik doğrulama)."
+    },
+    {
+      "fieldname": "tsa_url",
+      "fieldtype": "Data",
+      "label": "Zaman Damgası Servisi",
+      "options": "URL",
+      "mandatory_depends_on": "direct_earsiv"
+    },
+    {
+      "fieldname": "column_break_tsa",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "tsa_username",
+      "fieldtype": "Data",
+      "label": "Kullanıcı Adı"
+    },
+    {
+      "fieldname": "tsa_password",
+      "fieldtype": "Password",
+      "label": "Şifre"
+    },
+    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -198,7 +231,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-02 22:00:00.000000",
+  "modified": "2026-12-03 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
