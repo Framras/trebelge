@@ -120,6 +120,13 @@ class TestOrtakGönderim(test_direct.DirectCase):
             record = self._process(name)
         self.assertEqual((record.invoice_number, FakeIntegrator.sent[0].prefix), (number, None))
 
+    def test_button_shows_for_an_integrator_with_a_web_service(self):
+        self.assertTrue(sending.sends(self.company))
+        self._settings(direct_efatura=0, integrator="portalgibi")
+        self.assertFalse(sending.sends(self.company))
+        self._settings(direct_efatura=0, integrator=None)
+        self.assertFalse(sending.sends(self.company))
+
     def test_only_the_chosen_integrator_with_a_web_service_sends(self):
         si = self._efatura()
         self._settings(direct_efatura=1, integrator="deneme")
