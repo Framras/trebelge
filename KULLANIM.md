@@ -172,7 +172,8 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
 Entegratör seçimi değildir: **TR GIB eBelge Company Settings → Doğrudan Entegrasyon** bölümünde
 belge türü başına açılır. Açılan tür GİB'e trebelge'den gider; diğerleri seçili Entegratörle
 gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). e-Fatura gönderilir ve alınır
-(posta kutusu, aşağıda); uygulama yanıtı (KABUL/RED) ve e-İrsaliye sonraki adımlarda gelecek.
+(posta kutusu, aşağıda); alıcının KABUL/RED yanıtı okunur. Gelen ticari faturaya bizim
+KABUL/RED vermemiz ve e-İrsaliye sonraki adımlarda gelecek.
 
 - **Ön koşullar (GİB):** GİB'e Doğrudan Entegrasyon başvurusu (BİS Raporu, Test Tanım Formu),
   sabit Türkiye IP'si, güvenilir SSL sertifikası; GİB yalnız formda bildirilen IP'den gelen
@@ -201,6 +202,10 @@ gitmeye devam eder (ör. e-Fatura doğrudan, e-Arşiv İzibiz ile). e-Fatura gö
   adres bulunamadı); tek bir hatalı fatura bütün zarfı geçersiz kılar. Yanıt iletilemezse 10
   dakikada bir yeniden denenir.
 - Gönderdiğimiz faturalara alıcıdan gelen sistem yanıtı (1200) kaydı **Tamamlandı** yapar.
+- **Alıcının yanıtı (KABUL / RED):** ticari faturaya alıcının uygulama yanıtı gönderici birimimize
+  (GB) gelir. İmzası ve şematronu denetlenir; yalnız faturayı gönderdiğimiz müşterinin (VKN)
+  yanıtı ve faturaya gelen **ilk** yanıt geçerlidir. **TR GIB Dogrudan Gonderim** kaydında **Yanıt**,
+  açıklaması ve zamanı görünür; yanıt belgesi kayda eklenir. Gönderim durumu değişmez.
 
 ### Posta kutuları (alıcı etiketi)
 

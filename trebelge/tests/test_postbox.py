@@ -4,13 +4,15 @@
 import base64
 import hashlib
 import io
+import uuid
 import zipfile
 from unittest.mock import patch
 
 import frappe
 from lxml import etree
 
-from trebelge import direct, postbox, zarf
+from trebelge import direct, postbox, xades, zarf
+from trebelge.gib_validation import validate_schematron, validate_xsd
 from trebelge.tests.test_direct import POSTBOX, DirectCase, MerkezStub
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -53,6 +55,40 @@ def _app_resp_request(envelope_id: str) -> bytes:
         '<ef:getAppRespRequest xmlns:ef="http://gib.gov.tr/vedop3/eFatura">'
         f"<instanceIdentifier>{envelope_id}</instanceIdentifier></ef:getAppRespRequest></soap:Body></soap:Envelope>"
     ).encode()
+
+
+def _answer(ettn: str, code: str, sender: str, receiver: str) -> bytes:
+    """A customer's KABUL / RED to our invoice, signed as GİB requires (UBL 2.1, TICARIFATURA)."""
+    party = lambda tax_id: (  # noqa: E731
+        f'<cac:PartyIdentification><cbc:ID schemeID="VKN">{tax_id}</cbc:ID></cac:PartyIdentification>'
+        "<cac:PartyName><cbc:Name>Deneme A.Ş.</cbc:Name></cac:PartyName>"
+        "<cac:PostalAddress><cbc:CitySubdivisionName>Konak</cbc:CitySubdivisionName><cbc:CityName>İzmir</cbc:CityName>"
+        "<cac:Country><cbc:Name>Türkiye</cbc:Name></cac:Country></cac:PostalAddress>"
+    )
+    xml = (
+        '<ApplicationResponse xmlns="urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2" '
+        'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" '
+        'xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" '
+        'xmlns:ext="urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2">'
+        "<ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent/></ext:UBLExtension></ext:UBLExtensions>"
+        "<cbc:UBLVersionID>2.1</cbc:UBLVersionID><cbc:CustomizationID>TR1.2</cbc:CustomizationID>"
+        "<cbc:ProfileID>TICARIFATURA</cbc:ProfileID>"
+        f"<cbc:ID>{uuid.uuid4()}</cbc:ID><cbc:UUID>{uuid.uuid4()}</cbc:UUID>"
+        "<cbc:IssueDate>2026-12-02</cbc:IssueDate>"
+        f'<cac:Signature><cbc:ID schemeID="VKN_TCKN">{sender}</cbc:ID><cac:SignatoryParty>{party(sender)}</cac:SignatoryParty>'
+        "<cac:DigitalSignatureAttachment><cac:ExternalReference><cbc:URI>#Signature_1</cbc:URI></cac:ExternalReference>"
+        "</cac:DigitalSignatureAttachment></cac:Signature>"
+        f"<cac:SenderParty>{party(sender)}</cac:SenderParty><cac:ReceiverParty>{party(receiver)}</cac:ReceiverParty>"
+        f"<cac:DocumentResponse><cac:Response><cbc:ReferenceID>{uuid.uuid4()}</cbc:ReferenceID><cbc:ResponseCode>{code}</cbc:ResponseCode>"
+        "<cbc:Description>Fiyat farkı</cbc:Description></cac:Response>"
+        f"<cac:DocumentReference><cbc:ID>{ettn}</cbc:ID><cbc:IssueDate>2026-12-02</cbc:IssueDate>"
+        "<cbc:DocumentTypeCode>SATIS</cbc:DocumentTypeCode><cbc:DocumentType>SATIS</cbc:DocumentType></cac:DocumentReference>"
+        f"<cac:LineResponse><cac:LineReference><cbc:LineID>1</cbc:LineID></cac:LineReference>"
+        f"<cac:Response><cbc:ReferenceID>{uuid.uuid4()}</cbc:ReferenceID><cbc:ResponseCode>{code}</cbc:ResponseCode>"
+        "<cbc:Description>Fiyat farkı</cbc:Description></cac:Response>"
+        "</cac:LineResponse></cac:DocumentResponse></ApplicationResponse>"
+    ).encode()
+    return xades.sign(xml, SoftwareSigner(sender))
 
 
 def _fault_code(body: bytes) -> int:
@@ -158,3 +194,29 @@ class TestPostaKutusu(DirectCase):
             record = self._queue(si)
             direct.process(record)
         return frappe.get_doc(direct.RECORD, record)
+
+    def test_kabul_or_red_from_our_customer_is_kept_and_only_the_first_counts(self):
+        sent = self._process_send(self._efatura())
+        customer = zarf.Party("urn:mail:defaultpk@musteri.com.tr", "9876543210")
+        our_gb = zarf.Party(self.settings.efatura_sender_alias, "1234567890")
+        red = _answer(sent.ettn, "RED", customer.tax_id, our_gb.tax_id)
+        self.assertEqual(([f.message for f in validate_xsd(red)], validate_schematron(red)), ([], []))
+
+        record, merkez = self._process(self._deliver(zarf.build([red], zarf.POSTBOX, customer, our_gb)))
+        self.assertEqual((record.status, record.company, record.documents), ("İşlendi", self.company, sent.ettn))
+        self.assertEqual([r.code for r in zarf.responses(self._answer_sent(merkez))], [1200])
+        answered = frappe.get_doc(direct.RECORD, sent.name)
+        self.assertEqual((answered.answer, answered.answer_note, answered.status), ("RED", "Fiyat farkı", "Gönderildi"))
+        self.assertTrue(frappe.db.exists("File", {"attached_to_name": sent.name, "file_name": f"{sent.invoice_number}-RED.xml"}))
+
+        # A later KABUL, and one from someone else, change nothing.
+        for tax_id in (customer.tax_id, "1111111111"):
+            kabul = _answer(sent.ettn, "KABUL", tax_id, our_gb.tax_id)
+            record, _merkez = self._process(self._deliver(zarf.build([kabul], zarf.POSTBOX, zarf.Party(customer.alias, tax_id), our_gb)))
+            self.assertEqual((record.status, record.documents), ("İşlendi", ""))
+        self.assertEqual(frappe.db.get_value(direct.RECORD, sent.name, "answer"), "RED")
+
+        # A forged answer fails the zarf.
+        forged = red.replace(b"Fiyat fark", b"Fiyat FARK")
+        record, merkez = self._process(self._deliver(zarf.build([forged], zarf.POSTBOX, customer, our_gb)))
+        self.assertEqual((record.status, record.status_code), ("Hata", 1177))
