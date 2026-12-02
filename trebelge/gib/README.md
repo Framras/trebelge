@@ -8,6 +8,8 @@
 | `schematron/` | GİB [e-FaturaPaketi (29)](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaPaketi%20(29).zip) → `schematron/` (`.txt` dosyaları UTF-8'e çevrildi) | 24.08.2026 paketi (`History.txt` son kayıt 20260701; 24.08 düzeltmesi History'ye yazılmamış) |
 | `samples/` | UBL-TR 1.2.1 Paketi → `xml/` içinden iki örnek fatura (testler için) | 12.01.2026 paketi |
 | `samples/signed/` | GİB [e-Fatura Paketi](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaPaketi.zip) → `xml/1_TEMEL_FATURA.xml`: GİB'in mali mühürle imzalı örneği (test sertifikası "e-Fatura Deneme A.Ş."); imza kanonikleştirmesinin testi için | 27.07.2026 paketi |
+| `xsd/envelope/` | GİB [e-FaturaPaketi (29)](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaPaketi%20(29).zip) → `xsd/Envelope/` (zarf şeması, UBL 2.1: `PackageProxy_1_2.xsd`). `Package_1_2.xsd` değiştirildi: UBL şemaları `../maindoc/` yolundan okunur; kullanıcı açma/kapama (HR-XML) içe aktarımı çıkarıldı. `trebelge.zarf` kullanır. | 24.08.2026 paketi |
+| `samples/zarf/` | Aynı paketin `xml/` klasöründen: fatura zarfı ile Merkez ve posta kutusu sistem yanıtları (zarf testleri için) | 24.08.2026 paketi |
 | `xslt/` | GİB'in standart görsel şablonları: `fatura.xslt` = UBL-TR 1.2.1 Paketi `general.xslt`; `irsaliye.xslt` = paketteki `IDIS_Irsaliye.xml` örneğine gömülü e-İrsaliye şablonu. Şirket kendi şablonunu yüklemediğinde kullanılır (`gib_default_xslt`). | 12.01.2026 paketi |
 | `iso-schematron/` | [ISO Schematron XSLT2 iskeleti](https://github.com/Schematron/schematron), MIT lisansı | master, 2026-11-28 |
 | `compiled/` | `schematron/` dosyalarının XSLT 2'ye derlenmiş hali | `compile_schematron()` çıktısı |
