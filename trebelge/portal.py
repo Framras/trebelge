@@ -97,6 +97,26 @@ def next_number(company: str, row, year: int, doctype: str = "Sales Invoice") ->
     return f"{row.prefix}{year}{counter:09d}"
 
 
+def assign_number(source, title: str) -> str:
+    """Number a submitted document of its series (first time only; the caller keeps the number
+    for every later attempt) and write it into its number field. A document that already has a
+    number may have gone by another route, so it is refused."""
+    from trebelge import series
+    from trebelge.integrators import SETTINGS_DOCTYPE
+
+    number_field = NUMBER_FIELDS[source.doctype]
+    if (source.get(number_field) or "").strip():
+        frappe.throw(
+            _("Bu belgenin numarası zaten var ({0}); başka yoldan gönderilmiş olabilir.").format(source.get(number_field).strip()),
+            title=title,
+        )
+    # One number at a time per company: lock its settings until this request ends.
+    frappe.db.get_value(SETTINGS_DOCTYPE, {"company": source.company}, "name", for_update=True)
+    number = next_number(source.company, series.document_series(source), cint(str(source.posting_date)[:4]), source.doctype)
+    source.db_set(number_field, number)
+    return number
+
+
 # Export ---------------------------------------------------------------------------------------
 
 

@@ -17,9 +17,15 @@ guess. A company without an integrator works from GİB's files alone.
 Before sending anything an integrator asks ``may_send``: it is the one place that knows which
 document types the company sends by Doğrudan Entegrasyon (trebelge.direct, not an integrator)
 and which integrator is chosen, so an e-document is never issued by two routes.
+
+Sending is trebelge's (trebelge.sending: the queue, the UBL-TR built and checked against GİB's
+rules, the record "TR GIB Giden e-Belge", the number written back, the status followed). An
+integrator gives only its web service: ``send_invoice``, ``find_invoice`` and ``invoice_status``.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass, field
 
 import frappe
 from frappe import _
@@ -28,13 +34,56 @@ HOOK = "trebelge_integrators"
 SETTINGS_DOCTYPE = "TR GIB eBelge Company Settings"
 
 
+@dataclass
+class Outgoing:
+    """An invoice ready for the integrator: GİB-valid UBL-TR, not signed (the integrator signs)."""
+
+    document_type: str  # "e-Fatura" or "e-Arşiv"
+    profile: str  # ProfileID, e.g. TICARIFATURA, EARSIVFATURA
+    xml: bytes
+    ettn: str  # the same for every attempt, so a lost answer is found again (find_invoice)
+    number: str  # the final number, or the series' placeholder when the integrator numbers
+    prefix: str | None  # the series prefix when the integrator is to number it; None: ``number`` is final
+    sender_tax_id: str
+    sender_alias: str | None  # the company's GB, e-Fatura only
+    receiver_tax_id: str
+    receiver_alias: str | None  # the receiver's PK, e-Fatura only
+    emails: list[str] = field(default_factory=list)  # e-Arşiv sent electronically
+
+
+@dataclass
+class Status:
+    """What the integrator says about a sent invoice: ``status`` is one of the record's
+    (Gönderildi while in progress, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi)."""
+
+    status: str
+    code: str | None = None
+    description: str | None = None
+
+
 class Integrator:
     """One company's connection to its integrator."""
 
     label = ""  # the name shown in the Entegratör list; the id when empty
+    # True: the integrator gives the number from the series prefix (``send_invoice`` returns
+    # it). False: trebelge numbers the invoice when it is queued, as the GİB Portal would.
+    assigns_numbers = True
 
     def __init__(self, company: str):
         self.company = company
+
+    def send_invoice(self, outgoing: Outgoing) -> str:
+        """Send the invoice; returns its number. Raise on any refusal (the message is shown)."""
+        raise NotImplementedError
+
+    def find_invoice(self, outgoing: Outgoing) -> str | None:
+        """The number of the invoice the integrator already holds under ``outgoing.ettn`` (an
+        earlier attempt whose answer was lost), or None. Asked before an invoice is sent again."""
+        raise NotImplementedError
+
+    def invoice_status(self, document_type: str, ettn: str) -> Status:
+        """The status of a sent invoice."""
+        raise NotImplementedError
 
     def sender_aliases(self) -> dict[str, list[str]]:
         """The company's active sender mailboxes (GB) at the integrator, newest first, per

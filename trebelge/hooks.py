@@ -134,6 +134,8 @@ scheduler_events = {
             "trebelge.direct.check_open",
             "trebelge.postbox.resend_responses",
             "trebelge.earsiv_report.send_reports",
+            # Entegratör: status of the invoices sent through it (trebelge.sending)
+            "trebelge.sending.check_open",
         ],
         # Doğrudan Entegrasyon: the daily e-Arşiv report of the previous days
         "15 0 * * *": ["trebelge.earsiv_report.prepare_reports"],
