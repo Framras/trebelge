@@ -131,6 +131,8 @@ scheduler_events = {
             ],
         # Doğrudan Entegrasyon: status of the zarfs sent to GİB
         "*/10 * * * *": ["trebelge.direct.check_open", "trebelge.postbox.resend_responses"],
+        # Doğrudan Entegrasyon: the daily e-Arşiv report of the previous days
+        "15 0 * * *": ["trebelge.earsiv_report.prepare_reports"],
     }
 }
 

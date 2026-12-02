@@ -228,8 +228,12 @@ doğrudan gönderilir ve alınır; İrsaliye Yanıtı her iki yönde çalışır
   e-Arşiv faturada **e-Belge → GİB'e Doğrudan Gönder**: fatura e-Arşiv serisinin sırasıyla
   numaralanır, imzalanır ve kayda eklenir; durum **Düzenlendi** olur (GİB'e gönderilmez). Alıcının
   e-postası varsa (gönderim şekli ELEKTRONİK) imzalı XML ve PDF arka planda e-postayla gider; kayıtta
-  **E-posta Gönderildi** görünür. GİB'e günlük e-Arşiv raporu ve iptal sonraki adımlarda gelecek;
-  o zamana kadar canlıda açmayın.
+  **E-posta Gönderildi** görünür. Her gece 00:15'te, biten günlerin düzenlenmiş e-Arşiv faturaları
+  için şirket ve gün başına bir **TR GIB e-Arsiv Raporu** (menüde "e-Arşiv Raporları") hazırlanır:
+  GİB'in e-Arşiv raporu XML'i, GİB şemasıyla denetlenip rapora eklenir. Raporda her faturanın
+  imzalı XML'inin adresi (faturaUrl) yer alır; GİB bu adresten faturayı indirebilir, bu yüzden site
+  internetten erişilebilir olmalıdır. Raporun imzalanıp GİB'e gönderilmesi ve iptal sonraki
+  adımlarda gelecek; o zamana kadar canlıda açmayın.
 - **Gelen faturalar:** posta kutusundan geçen her fatura **TR GIB Gelen Fatura** listesine
   (menüde "Gelen Doğrudan Faturalar") düşer. **Alış Faturası Taslağı** düğmesi, gönderenin VKN'sine
   sahip tedarikçiyle taslak alış faturası oluşturur.

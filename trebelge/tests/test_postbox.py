@@ -312,12 +312,9 @@ class TestPostaKutusu(DirectCase):
             incoming_direct.make_purchase_invoice(invoice.name)
 
 
-class TestPostaKutusuEİrsaliye(test_direct.TestDoğrudanEİrsaliye):
+class TestPostaKutusuEİrsaliye(test_direct.EIrsaliyeCase):
     """e-İrsaliye through the posta kutusu: an incoming one is listed and answered with an
     İrsaliye Yanıtı; the customer's İrsaliye Yanıtı to ours is kept on its sending record."""
-
-    test_settings_need_the_irsaliye_mailboxes = None
-    test_despatch_is_numbered_signed_and_sent_to_the_customers_mailbox_or_gibs_virtual_receiver = None
 
     def setUp(self):
         super().setUp()
