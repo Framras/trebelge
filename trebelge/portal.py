@@ -3,7 +3,7 @@
 
 """GİB Portal: e-Fatura the company uploads itself on GİB's e-Fatura portal ("Belge Yükle").
 
-The company picks "GİB Portal" as its Entegratör. A submitted e-Fatura then gets a signed ZIP
+The company picks "GİB Portal" (id ``gib_portal``) as its Entegratör. A submitted e-Fatura then gets a signed ZIP
 that the portal accepts as it is:
 
 - the number comes from the invoice's series (prefix and starting counter on "Seriler"); trebelge
@@ -31,13 +31,15 @@ from frappe.utils import cint
 
 from trebelge.integrators import SETTINGS_DOCTYPE, Integrator
 
-NAME = "GİB Portal"
+NAME = "gib_portal"
 PORTAL_PREFIX = "FYS"
 NUMBER_FIELD = "fatura_no"  # Sales Invoice → Fatura No (trtaxoffices)
 
 
 class GibPortal(Integrator):
     """The GİB Portal method; its sender mailbox comes from GİB's GB list alone."""
+
+    label = "GİB Portal"
 
     def sender_aliases(self) -> dict[str, list[str]]:
         return {}
