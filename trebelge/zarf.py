@@ -42,7 +42,12 @@ POSTBOX = "POSTBOXENVELOPE"
 SYSTEM = "SYSTEMENVELOPE"
 
 # Root element (local name) -> the package's ElementType.
-ELEMENT_TYPES = {"Invoice": "INVOICE", "ApplicationResponse": "APPLICATIONRESPONSE"}
+ELEMENT_TYPES = {
+    "Invoice": "INVOICE",
+    "ApplicationResponse": "APPLICATIONRESPONSE",
+    "DespatchAdvice": "DESPATCHADVICE",
+    "ReceiptAdvice": "RECEIPTADVICE",
+}
 
 ENVELOPE_XSD = Path(__file__).parent / "gib" / "xsd" / "envelope" / "PackageProxy_1_2.xsd"
 
