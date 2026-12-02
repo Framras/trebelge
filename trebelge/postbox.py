@@ -17,7 +17,8 @@ It serves the same two operations as Merkez (EFatura.wsdl, Ek-3):
     invoices are stored as UBL TR Invoice, and a system response (1200, or the failure code) is
     sent back to Merkez.
   - SYSTEMENVELOPE: the answers to the zarfs we sent (trebelge.direct) update their records.
-  - POSTBOXENVELOPE (application responses to our invoices) is kept and answered with 1200.
+  - POSTBOXENVELOPE: KABUL / RED to the invoices we sent. Signatures and schematron are checked
+    as for invoices; the first answer to an invoice is kept on its TR GIB Dogrudan Gonderim.
 - ``getApplicationResponse``: Merkez asks for the system response of a zarf it delivered.
 
 Only the IPs in the site config key ``trebelge_gib_ips`` (GİB's Merkez; addresses or networks)
@@ -35,6 +36,7 @@ import re
 
 import frappe
 from frappe import _
+from frappe.utils import now_datetime
 from lxml import etree
 from werkzeug.wrappers import Response
 
@@ -45,6 +47,7 @@ RECORD = "TR GIB Gelen Zarf"
 SOAP = direct.SOAP
 EF = direct.EF
 XOP = "http://www.w3.org/2004/08/xop/include"
+ANSWERS = ("KABUL", "RED")
 MERKEZ_ALIAS = "GIB"  # sender of the system responses Merkez itself makes
 GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 FAULTS = {
@@ -218,7 +221,7 @@ def process(record: str) -> None:
             "sender_title": received.sender.title,
             "receiver_alias": received.receiver.alias,
             "receiver_tax_id": received.receiver.tax_id,
-            "company": _company(received.receiver),
+            "company": _company(received),
         }
     )
     if received.type == zarf.SYSTEM:
@@ -229,17 +232,19 @@ def process(record: str) -> None:
     if not doc.company:
         _finish(doc, received, 1181, zarf.STATUS[1181])
         return
+    code, detail = _verify(received)
+    if code != 1200:
+        _finish(doc, received, code, detail)
+        return
     if received.type == zarf.SENDER:
-        code, detail = _invoices(received)
-        if code != 1200:
-            _finish(doc, received, code, detail)
-            return
         doc.documents = "\n".join(_store_invoices(received))
+    elif received.type == zarf.POSTBOX:
+        doc.documents = "\n".join(_answers(received))
     _finish(doc, received, 1200, zarf.STATUS[1200])
 
 
-def _invoices(received: zarf.Zarf) -> tuple[int, str]:
-    """Merkez does not verify signatures: every invoice's is, then GİB's schematron runs. One
+def _verify(received: zarf.Zarf) -> tuple[int, str]:
+    """Merkez does not verify signatures: every document's is, then GİB's schematron runs. One
     failing document makes the whole zarf fail (Ek-2 §1)."""
     from trebelge import xades
     from trebelge.gib_validation import validate_schematron
@@ -259,6 +264,39 @@ def _store_invoices(received: zarf.Zarf) -> list[str]:
     from trebelge.incoming import read_invoice
 
     return [read_invoice(document) for document in received.documents]
+
+
+def _answers(received: zarf.Zarf) -> list[str]:
+    """KABUL / RED from our customers: the first answer to an invoice counts (Ek-2), and only
+    from the customer it was sent to. Returns the ETTNs answered."""
+    answered = []
+    for document in received.documents:
+        root = etree.fromstring(document)
+        response = root.find(f"{{{zarf.CAC}}}DocumentResponse")
+        code = (response.findtext(f"{{{zarf.CAC}}}Response/{{{zarf.CBC}}}ResponseCode") or "").strip()
+        ettn = (response.findtext(f"{{{zarf.CAC}}}DocumentReference/{{{zarf.CBC}}}ID") or "").strip()
+        sender = (root.findtext(f"{{{zarf.CAC}}}SenderParty/{{{zarf.CAC}}}PartyIdentification/{{{zarf.CBC}}}ID") or "").strip()
+        name = frappe.db.get_value(direct.RECORD, {"ettn": ettn}) if ettn else None
+        if code not in ANSWERS or not name:
+            continue
+        sent = frappe.get_doc(direct.RECORD, name)
+        if sent.answer or sender != (frappe.db.get_value("Customer", sent.customer, "tax_id") or "").strip():
+            continue
+        note = response.findtext(f"{{{zarf.CAC}}}Response/{{{zarf.CBC}}}Description") or ""
+        sent.update({"answer": code, "answer_note": note.strip(), "answered_at": now_datetime()})
+        sent.save(ignore_permissions=True)
+        frappe.get_doc(
+            {
+                "doctype": "File",
+                "file_name": f"{sent.invoice_number}-{code}.xml",
+                "attached_to_doctype": direct.RECORD,
+                "attached_to_name": sent.name,
+                "is_private": 1,
+                "content": document,
+            }
+        ).insert(ignore_permissions=True)
+        answered.append(ettn)
+    return answered
 
 
 def _system_responses(received: zarf.Zarf) -> None:
@@ -317,14 +355,14 @@ def resend_responses() -> None:
         send_response(name)
 
 
-def _company(receiver: zarf.Party) -> str | None:
-    """Our company the zarf is for: its posta kutusu alias and tax number."""
-    for row in frappe.get_all(
-        SETTINGS_DOCTYPE, filters={"direct_efatura": 1}, fields=["company", "efatura_postbox_alias"]
-    ):
-        if (row.efatura_postbox_alias or "").strip() != receiver.alias:
+def _company(received: zarf.Zarf) -> str | None:
+    """Our company the zarf is for, by tax number and alias: invoices come to its posta kutusu
+    (PK), application responses to its gönderici birimi (GB)."""
+    alias = "efatura_sender_alias" if received.type == zarf.POSTBOX else "efatura_postbox_alias"
+    for row in frappe.get_all(SETTINGS_DOCTYPE, filters={"direct_efatura": 1}, fields=["company", alias]):
+        if (row.get(alias) or "").strip() != received.receiver.alias:
             continue
-        if (frappe.db.get_value("Company", row.company, "tax_id") or "").strip() == receiver.tax_id:
+        if (frappe.get_cached_value("Company", row.company, "tax_id") or "").strip() == received.receiver.tax_id:
             return row.company
     return None
 
