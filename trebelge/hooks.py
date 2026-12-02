@@ -13,6 +13,9 @@ app_license = "MIT"
 # Tax office (vergi_dairesi) on Company, Customer, Supplier and Sales Invoice comes from trtaxoffices.
 required_apps = ["erpnext", "trtaxoffices"]
 
+# Integration methods built into trebelge (integrator apps add theirs the same way).
+trebelge_integrators = {"GİB Portal": "trebelge.portal.GibPortal"}
+
 # Includes in <head>
 # ------------------
 
