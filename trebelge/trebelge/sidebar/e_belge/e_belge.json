@@ -11,6 +11,22 @@
    "child": 0,
    "collapsible": 1,
    "hidden": 0,
+   "icon": "house",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "Ana Sayfa",
+   "link_to": "e-Belge",
+   "link_type": "Workspace",
+   "open_in_new_tab": 1,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
    "icon": "settings",
    "indent": 0,
    "is_default_module": 0,
@@ -253,7 +269,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-02 13:47:28.334114",
+ "modified": "2026-12-02 16:45:51.040849",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",
