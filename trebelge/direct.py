@@ -60,9 +60,11 @@ class GibFault(Exception):
 # Settings ---------------------------------------------------------------------------------------
 
 
-def sends_directly(company: str, document_type: str) -> bool:
-    """Does ``company`` send ``document_type`` by Doğrudan Entegrasyon (not by its Entegratör)?"""
-    if document_type != EFATURA:
+def sends_directly(company: str, document_type: str, doctype: str = "Sales Invoice") -> bool:
+    """Does ``company`` send ``document_type`` made from ``doctype`` by Doğrudan Entegrasyon (not
+    by its Entegratör)? So far only e-Fatura from Sales Invoices; purchase returns still go
+    through the Entegratör."""
+    if document_type != EFATURA or doctype != "Sales Invoice":
         return False
     return bool(cint(frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "direct_efatura")))
 
