@@ -1,2 +1,3 @@
 erpnext
 saxonche~=13.1
+PyKCS11~=1.5
