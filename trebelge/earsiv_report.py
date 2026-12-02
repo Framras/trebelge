@@ -1,0 +1,272 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""The daily e-Arşiv report (e-Arşiv Teknik Kılavuzu v1.20 §3–5) of the e-Arşiv invoices a
+company issues itself by Doğrudan Entegrasyon (trebelge.direct).
+
+Every night ``prepare_reports`` makes, for each company and each past day with issued
+("Düzenlendi") e-Arşiv invoices not yet reported, a "TR GIB e-Arsiv Raporu": GİB's
+``eArsivRaporu`` with one ``fatura`` per invoice, read from the signed invoice as it was issued
+(numbers, totals, taxes, buyer, gönderim şekli, the SHA-256 of the signed file and the URL where
+GİB can fetch it), checked against GİB's eArsiv.xsd and schematron. The report must reach GİB by
+the end of the following day, signed XAdES-A with a timestamp; signing and sending follow.
+
+GİB fetches each invoice's XML from ``faturaUrl``: ``invoice`` below, a guest endpoint that
+serves the signed XML for its ETTN and a key derived from the site's encryption key.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import uuid
+from functools import lru_cache
+from pathlib import Path
+
+import frappe
+from frappe import _
+from frappe.utils import flt, get_url, getdate, nowdate
+from lxml import etree
+from werkzeug.wrappers import Response
+
+from trebelge.integrators import SETTINGS_DOCTYPE
+
+REPORT = "TR GIB e-Arsiv Raporu"
+EARSIV = "http://earsiv.efatura.gov.tr"
+DS = "http://www.w3.org/2000/09/xmldsig#"
+XADES = "http://uri.etsi.org/01903/v1.3.2#"
+CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+VERSION = "1.0"
+DIRECTORY = Path(__file__).parent / "gib" / "earsiv"
+
+
+# Preparing --------------------------------------------------------------------------------------
+
+
+def prepare_reports() -> None:
+    """Scheduler: one report per company and past day with unreported e-Arşiv invoices."""
+    from trebelge import direct
+
+    for company in frappe.get_all(SETTINGS_DOCTYPE, filters={"direct_earsiv": 1}, pluck="company"):
+        records = frappe.get_all(
+            direct.RECORD,
+            filters={"company": company, "document_type": direct.EARSIV, "status": direct.ISSUED, "earsiv_report": ["is", "not set"]},
+            fields=["name", "sales_invoice"],
+        )
+        dates = dict(
+            frappe.get_all(
+                "Sales Invoice", filters={"name": ["in", [r.sales_invoice for r in records]]}, fields=["name", "posting_date"], as_list=True
+            )
+        )
+        days: dict = {}
+        for record in records:
+            day = getdate(dates[record.sales_invoice])
+            if day < getdate(nowdate()):  # a day is reported once it is over
+                days.setdefault(day, []).append(record.name)
+        for day, names in sorted(days.items()):
+            try:
+                prepare(company, day, names)
+            except Exception:
+                frappe.log_error(title=_("e-Arşiv raporu: {0} {1}").format(company, day))
+
+
+def prepare(company: str, day, records: list[str]) -> str:
+    """Build, check and keep the e-Arşiv report of ``records`` (issued on ``day``); returns it."""
+    from trebelge import direct
+
+    report_id = str(uuid.uuid4())
+    entries = [invoice_entry(direct._kept(frappe.get_doc(direct.RECORD, name), _file(name))) for name in records]
+    xml = build(company, report_id, getdate(day), entries)
+    problems = validate(xml)
+    if problems:
+        frappe.throw("<br>".join(frappe.utils.escape_html(p) for p in problems), title=_("e-Arşiv raporu doğrulama hataları"))
+    report = frappe.get_doc(
+        {"doctype": REPORT, "report_id": report_id, "company": company, "report_date": day, "invoice_count": len(entries), "status": "Hazırlandı"}
+    ).insert(ignore_permissions=True)
+    frappe.get_doc(
+        {
+            "doctype": "File",
+            "file_name": f"{report_id}.xml",
+            "attached_to_doctype": REPORT,
+            "attached_to_name": report.name,
+            "is_private": 1,
+            "content": xml,
+        }
+    ).insert(ignore_permissions=True)
+    for name in records:
+        frappe.db.set_value(direct.RECORD, name, "earsiv_report", report.name)
+    return report.name
+
+
+def _file(record: str) -> str:
+    from trebelge import direct
+
+    return f"{frappe.db.get_value(direct.RECORD, record, 'invoice_number')}.xml"
+
+
+# The report -------------------------------------------------------------------------------------
+
+
+def build(company: str, report_id: str, day, entries: list[etree._Element]) -> bytes:
+    """The unsigned ``eArsivRaporu`` of one day (one period, one part). The XAdES-A signature goes
+    into ``baslik`` when it is signed."""
+    tax_id = (frappe.get_cached_value("Company", company, "tax_id") or "").strip()
+    root = etree.Element(_e("eArsivRaporu"), nsmap={"earsiv": EARSIV, "ds": DS})
+    header = etree.SubElement(root, _e("baslik"))
+    _text(header, "versiyon", VERSION)
+    for tag in ("mukellef", "hazirlayan"):  # the company prepares its own report
+        _text(etree.SubElement(header, _e(tag)), "tckn" if len(tax_id) == 11 else "vkn", tax_id)
+    _text(header, "raporNo", report_id)
+    for tag in ("donemBaslangicTarihi", "donemBitisTarihi", "bolumBaslangicTarihi", "bolumBitisTarihi"):
+        _text(header, tag, day.isoformat())
+    _text(header, "bolumNo", "1")
+    root.extend(entries)
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+def invoice_entry(signed: bytes) -> etree._Element:
+    """One report ``fatura`` read from a signed e-Arşiv invoice (§3.3.2)."""
+    inv = etree.fromstring(signed)
+    find = lambda path: inv.findtext(_ubl(path))  # noqa: E731
+    entry = etree.Element(_e("fatura"))
+    _text(entry, "faturaNo", find("cbc:ID"))
+    _text(entry, "faturaUUID", find("cbc:UUID"))
+    _text(entry, "faturaTip", find("cbc:InvoiceTypeCode"))
+    sending = next(
+        (
+            ref.findtext(_ubl("cbc:DocumentType"))
+            for ref in inv.findall(_ubl("cac:AdditionalDocumentReference"))
+            if ref.findtext(_ubl("cbc:DocumentTypeCode")) == "SendingType"
+        ),
+        "KAGIT",
+    )
+    _text(entry, "gonderimSekli", sending)
+    _text(entry, "dosyaAdi", f"{find('cbc:ID')}.xml")
+    _text(entry, "ozetDeger", hashlib.sha256(signed).hexdigest())
+    _text(entry, "duzenlenmeTarihi", find("cbc:IssueDate"))
+    _text(entry, "duzenlenmeZamani", (find("cbc:IssueTime") or "00:00:00")[:8])
+    totals = "cac:LegalMonetaryTotal/cbc:"
+    _text(entry, "toplamTutar", _amount(find(totals + "LineExtensionAmount")))
+    _text(entry, "toplamIskonto", _amount(find(totals + "AllowanceTotalAmount")))
+    _text(entry, "odenecekTutar", _amount(find(totals + "PayableAmount")))
+    _text(entry, "paraBirimi", find("cbc:DocumentCurrencyCode"))
+    _text(entry, "dovizKuru", f"{flt(find('cac:PricingExchangeRate/cbc:CalculationRate') or 1, 6):.6f}")
+    _text(entry, "faturaUrl", invoice_url(find("cbc:UUID")))
+
+    taxes = etree.SubElement(entry, _e("vergiBilgisi"))
+    _text(taxes, "vergilerToplami", _amount(sum(flt(t.text) for t in inv.findall(_ubl("cac:TaxTotal/cbc:TaxAmount")))))
+    for subtotal in inv.findall(_ubl("cac:TaxTotal/cac:TaxSubtotal")):
+        tax = etree.SubElement(taxes, _e("vergi"))
+        _text(tax, "matrah", _amount(subtotal.findtext(_ubl("cbc:TaxableAmount"))))
+        _text(tax, "vergiKodu", subtotal.findtext(_ubl("cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode")))
+        _text(tax, "vergiTutari", _amount(subtotal.findtext(_ubl("cbc:TaxAmount"))))
+        _text(tax, "vergiOrani", f"{flt(subtotal.findtext(_ubl('cbc:Percent')), 3):g}")
+    for subtotal in inv.findall(_ubl("cac:WithholdingTaxTotal/cac:TaxSubtotal")):
+        withholding = etree.SubElement(taxes, _e("tevkifat"))
+        _text(withholding, "tevkifatKodu", subtotal.findtext(_ubl("cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode")))
+        _text(withholding, "tevkifatTutari", _amount(subtotal.findtext(_ubl("cbc:TaxAmount"))))
+        _text(withholding, "tevkifatOrani", f"{flt(subtotal.findtext(_ubl('cbc:Percent')), 3):g}")
+
+    buyer = inv.find(_ubl("cac:AccountingCustomerParty/cac:Party"))
+    recipient = etree.SubElement(entry, _e("aliciBilgileri"))
+    vkn = buyer.findtext(_ubl("cac:PartyIdentification/cbc:ID[@schemeID='VKN']"))
+    if vkn:
+        legal = etree.SubElement(recipient, _e("tuzelKisi"))
+        _text(legal, "vkn", vkn.strip())
+        _text(legal, "unvan", (buyer.findtext(_ubl("cac:PartyName/cbc:Name")) or "").strip())
+    else:
+        person = etree.SubElement(recipient, _e("gercekKisi"))
+        _text(person, "tckn", (buyer.findtext(_ubl("cac:PartyIdentification/cbc:ID[@schemeID='TCKN']")) or "").strip())
+        name = " ".join(
+            filter(None, (buyer.findtext(_ubl("cac:Person/cbc:FirstName")), buyer.findtext(_ubl("cac:Person/cbc:FamilyName"))))
+        ) or (buyer.findtext(_ubl("cac:PartyName/cbc:Name")) or "")
+        _text(person, "adiSoyadi", name.strip())
+    _text(entry, "imzaZamani", next(inv.iter(f"{{{XADES}}}SigningTime")).text.strip())
+    return entry
+
+
+def validate(xml: bytes, signed: bool = False) -> list[str]:
+    """GİB's eArsiv.xsd and schematron findings; an unsigned report may lack only its signature."""
+    root = etree.fromstring(xml)
+    schema = _schema()
+    problems = []
+    if not schema.validate(root):
+        for error in schema.error_log:
+            if not signed and f"{{{DS}}}Signature" in error.message and "Missing child element" in error.message:
+                continue
+            problems.append(f"{error.line}: {error.message}")
+    problems += [line.strip() for line in _schematron(xml).splitlines() if line.strip() and not line.startswith("<?xml")]
+    return problems
+
+
+@lru_cache(maxsize=1)
+def _schema() -> etree.XMLSchema:
+    return etree.XMLSchema(etree.parse(str(DIRECTORY / "eArsiv.xsd")))
+
+
+def _schematron(xml: bytes) -> str:
+    """GİB's compiled schematron writes one line per failed rule. It calls the XSLT 2 function
+    ``document-uri``, so it runs on Saxon, like the e-Fatura schematron."""
+    from trebelge import gib_validation
+
+    with gib_validation._saxon_lock:
+        processor, _xslt = gib_validation._saxon()
+        node = processor.parse_xml(xml_text=xml.decode("utf-8"))
+        return _schematron_executable().transform_to_string(xdm_node=node) or ""
+
+
+@lru_cache(maxsize=1)
+def _schematron_executable():
+    from trebelge import gib_validation
+
+    _processor, xslt = gib_validation._saxon()
+    return xslt.compile_stylesheet(stylesheet_file=str(DIRECTORY / "earsiv_schematron.xsl"))
+
+
+# faturaUrl ---------------------------------------------------------------------------------------
+
+
+def invoice_url(ettn: str) -> str:
+    """Where GİB can fetch the signed XML of an e-Arşiv invoice (§3.3.2.14, at most 255 chars)."""
+    return get_url(f"/api/method/trebelge.earsiv_report.invoice?ettn={ettn}&key={_key(ettn)}")
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def invoice(ettn: str, key: str) -> Response:
+    """The signed XML of an e-Arşiv invoice, for the holder of its URL."""
+    from trebelge import direct
+
+    name = frappe.db.get_value(direct.RECORD, {"ettn": ettn, "document_type": direct.EARSIV}) if ettn else None
+    if not name or not hmac.compare_digest(key or "", _key(ettn)):
+        return Response(status=404)
+    record = frappe.get_doc(direct.RECORD, name)
+    return Response(direct._kept(record, f"{record.invoice_number}.xml"), content_type="application/xml; charset=utf-8")
+
+
+def _key(ettn: str) -> str:
+    from frappe.utils.password import get_encryption_key
+
+    return hmac.new(get_encryption_key().encode(), f"earsiv:{ettn.upper()}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+# Helpers ----------------------------------------------------------------------------------------
+
+
+def _e(tag: str) -> str:
+    return f"{{{EARSIV}}}{tag}"
+
+
+def _text(parent, tag: str, value) -> etree._Element:
+    node = etree.SubElement(parent, _e(tag))
+    node.text = "" if value is None else str(value)
+    return node
+
+
+def _ubl(path: str) -> str:
+    return path.replace("cac:", f"{{{CAC}}}").replace("cbc:", f"{{{CBC}}}")
+
+
+def _amount(value) -> str:
+    return f"{flt(value, 2):.2f}"
+
