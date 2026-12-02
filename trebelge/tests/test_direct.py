@@ -212,7 +212,11 @@ class TestDoğrudanEntegrasyon(DirectCase):
 IRSALIYE_PK = "urn:mail:irsaliyepk@musteri.com.tr"
 
 
-class TestDoğrudanEİrsaliye(DeliveryNoteCase, DirectCase):
+class EIrsaliyeCase(DeliveryNoteCase, DirectCase):
+    """Shared by the e-İrsaliye test classes. Test classes derive from this, not from another test
+    class: IntegrationTestCase marks a class as set up on the class itself, so a subclass of one
+    that already ran skips its setup and its rollback, and its records stay in the database."""
+
     def setUp(self):
         super().setUp()
         self.settings = self._settings(
@@ -230,6 +234,8 @@ class TestDoğrudanEİrsaliye(DeliveryNoteCase, DirectCase):
             record = direct.send_delivery_note(dn.name)
         return self._process(record, post)
 
+
+class TestDoğrudanEİrsaliye(EIrsaliyeCase):
     def test_settings_need_the_irsaliye_mailboxes(self):
         self.assertTrue(direct.sends_directly(self.company, "e-İrsaliye", "Delivery Note"))
         self.assertFalse(direct.sends_directly(self.company, "e-İrsaliye", "Stock Entry"))
@@ -265,7 +271,9 @@ class TestDoğrudanEİrsaliye(DeliveryNoteCase, DirectCase):
             direct.send_delivery_note(dn.name)
 
 
-class TestDoğrudanEArşiv(DirectCase):
+class EArşivCase(DirectCase):
+    """Shared by the e-Arşiv test classes; see EIrsaliyeCase."""
+
     def setUp(self):
         super().setUp()
         frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 0)
@@ -286,6 +294,8 @@ class TestDoğrudanEArşiv(DirectCase):
         enqueue.assert_called_once()
         return record, mail
 
+
+class TestDoğrudanEArşiv(EArşivCase):
     def test_earchive_invoice_is_numbered_signed_kept_and_emailed(self):
         frappe.db.set_value("Customer", self.customer.name, "email_id", "alici@deneme.com.tr")
         for address in frappe.get_all("Dynamic Link", filters={"link_name": self.customer.name, "parenttype": "Address"}, pluck="parent"):
