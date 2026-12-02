@@ -10,8 +10,14 @@ Every night ``prepare_reports`` makes, for each company and each past day with i
 (numbers, totals, taxes, buyer, gönderim şekli, the SHA-256 of the signed file and the URL where
 GİB can fetch it), checked against GİB's eArsiv.xsd and schematron, and signed in ``baslik`` with the mali mühür
 and a zaman damgası, made XAdES-A with the certificate chain, its CRLs (trebelge.certificates) and
-an archive zaman damgası. The report must reach GİB by the end of the following day; sending
-follows.
+an archive zaman damgası. The report must reach GİB by the end of the following day.
+
+Every 10 minutes ``send_reports`` sends the prepared reports to GİB's e-Arşiv web service
+(``sendDocumentFile``: a ZIP named after the report ID with the report XML of the same name, in
+a SOAP request signed by WS-Security with the same mali mühür, trebelge.wsse) and asks
+(``getBatchStatus``) for those sent: 30 completes the report and its invoices; an error code
+(150–167), or a refusal of the sending, marks it "Hata" and frees its invoices for the next
+night's report. A sending that does not reach GİB is tried again.
 
 GİB fetches each invoice's XML from ``faturaUrl``: ``invoice`` below, a guest endpoint that
 serves the signed XML for its ETTN and a key derived from the site's encryption key.
@@ -19,15 +25,19 @@ serves the signed XML for its ETTN and a key derived from the site's encryption 
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import io
 import uuid
+import zipfile
 from functools import lru_cache
 from pathlib import Path
 
 import frappe
+import requests
 from frappe import _
-from frappe.utils import flt, get_url, getdate, nowdate
+from frappe.utils import cint, flt, get_url, getdate, now_datetime, nowdate
 from lxml import etree
 from werkzeug.wrappers import Response
 
@@ -41,6 +51,21 @@ CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
 VERSION = "1.0"
 DIRECTORY = Path(__file__).parent / "gib" / "earsiv"
+WS = "http://earsiv.vedop3.ggm.gov.org/"
+# GİB gives the live address with its permission to go live (Kılavuz §12–13).
+SERVICE = {"Test": "https://test.efatura.gov.tr/earsiv/services/EArsivWsPort"}
+TIMEOUT = 120
+ALREADY_SENT = 4  # sendDocumentFile 004: Paket daha önceden gönderilmiş
+COMPLETED = 30
+WAITING = (10, 15)  # kuyrukta, işleniyor
+
+
+class EArsivFault(Exception):
+    """An EArsivFault from GİB's e-Arşiv web service (Kılavuz §11)."""
+
+    def __init__(self, code: int, message: str):
+        self.code = code
+        super().__init__(f"{code:03d} {message}")
 
 
 # Preparing --------------------------------------------------------------------------------------
@@ -251,6 +276,115 @@ def _schematron_executable():
 
     _processor, xslt = gib_validation._saxon()
     return xslt.compile_stylesheet(stylesheet_file=str(DIRECTORY / "earsiv_schematron.xsl"))
+
+
+# Sending ----------------------------------------------------------------------------------------
+
+
+def send_reports() -> None:
+    """Scheduler: send the prepared reports and ask GİB about the sent ones."""
+    due = [
+        (step, frappe.get_all(REPORT, filters={"status": status}, pluck="name", order_by="report_date", limit=100))
+        for status, step in (("Hazırlandı", send), ("Gönderildi", refresh))
+    ]  # a report just sent is asked about next time
+    for step, names in due:
+        for name in names:
+            try:
+                step(name)
+            except Exception as e:
+                frappe.db.set_value(REPORT, name, "error", str(e)[:1000])
+                frappe.log_error(title=_("e-Arşiv raporu gönderimi: {0}").format(name))
+
+
+def send(name: str) -> str:
+    """``sendDocumentFile``: the report, zipped, to GİB. A refusal ends it in "Hata"; a sending
+    GİB already has (004) counts as sent."""
+    report = frappe.get_doc(REPORT, name)
+    environment = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": report.company}, "direct_environment") or "Test"
+    request = etree.Element(f"{{{WS}}}sendDocumentFile", nsmap={"ea": WS})
+    attachment = etree.SubElement(request, "Attachment")
+    etree.SubElement(attachment, "fileName").text = f"{report.report_id}.zip"
+    etree.SubElement(attachment, "binaryData").text = base64.b64encode(_zip(report)).decode()
+    try:
+        answer = _call(report.company, environment, "urn:SendDocumentFile", request)
+        report.status_description = answer.findtext("return")
+    except EArsivFault as e:
+        if e.code != ALREADY_SENT:
+            _failed(report, e.code, str(e))
+            return report.status
+    report.update({"status": "Gönderildi", "environment": environment, "sent_at": now_datetime(), "error": None})
+    report.save(ignore_permissions=True)
+    return report.status
+
+
+def refresh(name: str) -> str:
+    """``getBatchStatus``: 30 completes the report and its invoices, 10 and 15 keep it waiting,
+    any other code is an error."""
+    from trebelge import direct
+
+    report = frappe.get_doc(REPORT, name)
+    request = etree.Element(f"{{{WS}}}getBatchStatus", nsmap={"ea": WS})
+    etree.SubElement(request, "paketId").text = report.report_id
+    status = _call(report.company, report.environment, "urn:GetBatchStatus", request).find("return")
+    if status is None:
+        raise frappe.ValidationError(_("GİB e-Arşiv servisi paket durumu vermedi."))
+    code, description = cint(status.findtext("durumKodu")), status.findtext("durumAciklama") or ""
+    if code not in WAITING and code != COMPLETED:
+        _failed(report, code, description)
+        return report.status
+    report.update({"status_code": code, "status_description": description[:140], "checked_at": now_datetime()})
+    if code == COMPLETED:
+        report.update({"status": "Tamamlandı", "error": None})
+        frappe.db.set_value(direct.RECORD, {"earsiv_report": report.name}, "status", "Tamamlandı")
+    report.save(ignore_permissions=True)
+    return report.status
+
+
+def _failed(report, code: int, message: str) -> None:
+    """GİB refused the report: its invoices go into the next night's report."""
+    from trebelge import direct
+
+    report.update({"status": "Hata", "status_code": code, "status_description": message[:140], "error": message, "checked_at": now_datetime()})
+    report.save(ignore_permissions=True)
+    frappe.db.set_value(direct.RECORD, {"earsiv_report": report.name}, "earsiv_report", None)
+
+
+def _zip(report) -> bytes:
+    """The report XML as ``<report ID>.xml`` in a ZIP, as GİB wants it."""
+    xml = frappe.get_doc("File", {"attached_to_doctype": REPORT, "attached_to_name": report.name, "file_name": f"{report.report_id}.xml"}).get_content()
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(f"{report.report_id}.xml", xml.encode() if isinstance(xml, str) else xml)
+    return buffer.getvalue()
+
+
+def _call(company: str, environment: str, action: str, request) -> etree._Element:
+    """One call to GİB's e-Arşiv web service, signed with the company's mali mühür."""
+    from trebelge import signing, wsse
+
+    url = SERVICE.get(environment)
+    if not url:
+        frappe.throw(_("GİB'in {0} e-Arşiv servis adresi tanımlı değil.").format(environment), title=_("e-Arşiv raporu"))
+    with signing.server_signer(company) as signer:
+        data = wsse.envelope(request, signer)
+    response = requests.post(
+        url, data=data, headers={"Content-Type": f'application/soap+xml; charset=utf-8; action="{action}"'}, timeout=TIMEOUT
+    )
+    try:
+        root = etree.fromstring(response.content)
+    except etree.XMLSyntaxError:
+        response.raise_for_status()
+        raise frappe.ValidationError(_("GİB e-Arşiv servisi okunamayan yanıt verdi (HTTP {0}).").format(response.status_code)) from None
+    fault = root.find(f".//{{{wsse.SOAP}}}Fault")
+    if fault is not None:
+        detail = fault.find(f".//{{{WS}}}EArsivFault")
+        if detail is not None:
+            raise EArsivFault(cint(detail.findtext("code")), detail.findtext("message") or "")
+        raise frappe.ValidationError(_("GİB e-Arşiv servisi: {0}").format(" ".join("".join(fault.itertext()).split())))
+    body = root.find(f"{{{wsse.SOAP}}}Body")
+    if body is None or not len(body):
+        raise frappe.ValidationError(_("GİB e-Arşiv servisi boş yanıt verdi."))
+    return body[0]
 
 
 # faturaUrl ---------------------------------------------------------------------------------------

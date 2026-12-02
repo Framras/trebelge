@@ -1,11 +1,15 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
+import base64
 import hashlib
+import io
+import zipfile
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import frappe
+import requests
 from asn1crypto import algos, cms, core, tsp
 from asn1crypto import x509 as asn1_x509
 from cryptography import x509
@@ -15,7 +19,7 @@ from cryptography.x509.oid import NameOID
 from frappe.utils import add_days, getdate
 from lxml import etree
 
-from trebelge import certificates, direct, earsiv_report, timestamp, xades
+from trebelge import certificates, direct, earsiv_report, timestamp, wsse, xades
 from trebelge.tests import test_direct
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -164,7 +168,9 @@ class CertificateAuthority:
         return MagicMock(content=body)
 
 
-class TestEArşivRaporu(test_direct.EArşivCase):
+class ReportCase(test_direct.EArşivCase):
+    """Shared by the report test classes, with no tests of its own (see EIrsaliyeCase)."""
+
     def setUp(self):
         super().setUp()
         self.service = TimestampService()
@@ -185,6 +191,12 @@ class TestEArşivRaporu(test_direct.EArşivCase):
         self.assertEqual(record.status, direct.ISSUED, record.error)
         return si, record
 
+    def _reported(self, si):
+        with patch("trebelge.earsiv_report.nowdate", return_value=str(add_days(si.posting_date, 1))):
+            earsiv_report.prepare_reports()
+
+
+class TestEArşivRaporu(ReportCase):
     def test_past_days_are_reported_once_against_gibs_schema(self):
         si, record = self._issued()
         earsiv_report.prepare_reports()  # the invoice's day is not over yet
@@ -274,6 +286,133 @@ class TestEArşivRaporu(test_direct.EArşivCase):
         ):
             earsiv_report.prepare(self.company, getdate(), [record.name])
         self.assertEqual(self.service.requests, [])
+
+
+class GibEArsivService:
+    """A stand-in for GİB's e-Arşiv web service, called as requests.post would be: it keeps the
+    requests and answers ``sendDocumentFile`` with ``sent`` (a return text or a fault code) and
+    each ``getBatchStatus`` with the next of ``statuses``."""
+
+    def __init__(self, sent: str | int = "000", statuses=(30,)):
+        self.sent, self.statuses, self.requests = sent, list(statuses), []
+
+    def __call__(self, url, data, headers, timeout):
+        self.requests.append((url, headers, data))
+        action = headers["Content-Type"].split('action="', 1)[1].rstrip('"')
+        if action == "urn:SendDocumentFile":
+            answer = self.sent
+            body = f"<ea:sendDocumentFileResponse><return>{answer}</return></ea:sendDocumentFileResponse>"
+        else:
+            answer = self.statuses.pop(0)
+            body = (
+                f"<ea:getBatchStatusResponse><return><durumAciklama>Durum {answer}</durumAciklama>"
+                f"<durumKodu>{answer}</durumKodu></return></ea:getBatchStatusResponse>"
+            )
+        if isinstance(answer, int) and action == "urn:SendDocumentFile":
+            body = (
+                "<soap:Fault><soap:Code><soap:Value>soap:Receiver</soap:Value></soap:Code>"
+                f"<soap:Reason><soap:Text>Hata</soap:Text></soap:Reason><soap:Detail><ea:EArsivFault>"
+                f"<code>{answer}</code><message>Hata {answer}</message></ea:EArsivFault></soap:Detail></soap:Fault>"
+            )
+        content = f'<soap:Envelope xmlns:soap="{wsse.SOAP}" xmlns:ea="{earsiv_report.WS}"><soap:Body>{body}</soap:Body></soap:Envelope>'
+        return MagicMock(content=content.encode(), status_code=500 if "Fault" in body else 200)
+
+
+class TestEArşivRaporuGönderimi(ReportCase):
+    def setUp(self):
+        super().setUp()
+        self.si, self.record = self._issued()
+        self._reported(self.si)
+        self.report = frappe.db.get_value(direct.RECORD, self.record.name, "earsiv_report")
+        # Reports of earlier tests in the class (rolled back per class) are not this test's.
+        frappe.db.set_value(earsiv_report.REPORT, {"name": ["!=", self.report]}, "status", "Tamamlandı")
+
+    def _run(self, service):
+        with patch("trebelge.earsiv_report.requests.post", service):
+            earsiv_report.send_reports()
+        return frappe.get_doc(earsiv_report.REPORT, self.report)
+
+    def _verified(self, data: bytes):
+        """The Body content of a request whose WS-Security signature (Timestamp and Body, by the
+        mali mühür in the BinarySecurityToken it references) verifies."""
+        root = etree.fromstring(data)
+        signature = root.find(f".//{{{wsse.DS}}}Signature")
+        token = root.find(f".//{{{wsse.WSSE}}}BinarySecurityToken")
+        self.assertEqual(signature.find(f".//{{{wsse.WSSE}}}Reference").get("URI"), f"#{token.get(f'{{{wsse.WSU}}}Id')}")
+        ids = {e.get(f"{{{wsse.WSU}}}Id"): e for e in root.iter() if e.get(f"{{{wsse.WSU}}}Id")}
+        signed = []
+        for reference in signature.iter(f"{{{wsse.DS}}}Reference"):
+            target = ids[reference.get("URI")[1:]]
+            digest = base64.b64encode(hashlib.sha256(wsse.c14n(target)).digest()).decode()
+            self.assertEqual(reference.findtext(f"{{{wsse.DS}}}DigestValue"), digest)
+            signed.append(etree.QName(target).localname)
+        self.assertEqual(signed, ["Timestamp", "Body"])
+        certificate = x509.load_der_x509_certificate(base64.b64decode(token.text))
+        self.assertEqual(token.text, base64.b64encode(self.authority.signer.der).decode())
+        certificate.public_key().verify(
+            base64.b64decode(signature.findtext(f"{{{wsse.DS}}}SignatureValue")),
+            wsse.c14n(signature.find(f"{{{wsse.DS}}}SignedInfo")),
+            padding.PKCS1v15(),
+            hashes.SHA256(),
+        )
+        return root.find(f"{{{wsse.SOAP}}}Body")[0]
+
+    def test_report_is_sent_signed_and_completed(self):
+        service = GibEArsivService(statuses=(15, 30))
+        report = self._run(service)
+        self.assertEqual((report.status, report.environment), ("Gönderildi", "Test"), report.error)
+        self.assertTrue(report.sent_at)
+        [(url, headers, data)] = service.requests
+        self.assertEqual(url, earsiv_report.SERVICE["Test"])
+        self.assertIn('action="urn:SendDocumentFile"', headers["Content-Type"])
+        request = self._verified(data)
+        self.assertEqual(request.findtext("Attachment/fileName"), f"{report.report_id}.zip")
+        archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(request.findtext("Attachment/binaryData"))))
+        self.assertEqual(archive.namelist(), [f"{report.report_id}.xml"])
+        kept = frappe.get_doc("File", {"attached_to_doctype": earsiv_report.REPORT, "attached_to_name": report.name}).get_content()
+        self.assertEqual(archive.read(f"{report.report_id}.xml"), kept.encode() if isinstance(kept, str) else kept)
+
+        report = self._run(service)  # 15: işleniyor
+        self.assertEqual((report.status, report.status_code), ("Gönderildi", 15))
+        self.assertEqual(self._verified(service.requests[-1][2]).findtext("paketId"), report.report_id)
+        self.assertEqual(frappe.db.get_value(direct.RECORD, self.record.name, "status"), direct.ISSUED)
+
+        report = self._run(service)  # 30: işlendi
+        self.assertEqual((report.status, report.status_code), ("Tamamlandı", 30))
+        self.assertEqual(frappe.db.get_value(direct.RECORD, self.record.name, "status"), "Tamamlandı")
+        self._run(service)
+        self.assertEqual(len(service.requests), 3)
+
+    def test_refused_report_frees_its_invoices_for_the_next_report(self):
+        service = GibEArsivService(statuses=(157,))  # XML validasyon hatası
+        self._run(service)
+        report = self._run(service)
+        self.assertEqual((report.status, report.status_code, report.error), ("Hata", 157, "Durum 157"))
+        self.assertFalse(frappe.db.get_value(direct.RECORD, self.record.name, "earsiv_report"))
+        self._reported(self.si)
+        again = frappe.db.get_value(direct.RECORD, self.record.name, "earsiv_report")
+        self.assertNotIn(again, (None, report.name))
+
+        self.report = again
+        report = self._run(GibEArsivService(sent=1))  # 001: gönderici imza yetkisi yok
+        self.assertEqual((report.status, report.status_code), ("Hata", 1))
+        self.assertFalse(frappe.db.get_value(direct.RECORD, self.record.name, "earsiv_report"))
+
+    def test_package_gib_already_has_counts_as_sent(self):
+        report = self._run(GibEArsivService(sent=4))
+        self.assertEqual(report.status, "Gönderildi", report.error)
+
+    def test_sending_that_does_not_reach_gib_is_tried_again(self):
+        report = self._run(MagicMock(side_effect=requests.ConnectionError("bağlantı yok")))
+        self.assertEqual(report.status, "Hazırlandı")
+        self.assertIn("bağlantı yok", report.error)
+        self.settings.db_set("direct_environment", "Canlı")
+        service = GibEArsivService()
+        report = self._run(service)
+        self.assertEqual((report.status, service.requests), ("Hazırlandı", []))
+        self.assertIn("Canlı", report.error)
+        self.settings.db_set("direct_environment", "Test")
+        self.assertEqual(self._run(service).status, "Gönderildi")
 
 
 class TestZamanDamgası(test_direct.EArşivCase):
