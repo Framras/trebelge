@@ -220,7 +220,7 @@ def check_open() -> None:
 
 def refresh(record: str) -> str:
     doc = frappe.get_doc(RECORD, record)
-    status = _load(doc.integrator, doc.company).invoice_status(doc.document_type, doc.ettn)
+    status = _load(doc.integrator, doc.company).invoice_status(doc.document_type, doc.profile_id, doc.ettn)
     doc.update(
         {"status": status.status, "status_code": status.code, "status_description": status.description, "checked_at": now_datetime()}
     )
