@@ -15,7 +15,7 @@ from cryptography.x509.oid import NameOID
 from frappe.utils import add_days, getdate
 from lxml import etree
 
-from trebelge import direct, earsiv_report, timestamp, xades
+from trebelge import certificates, direct, earsiv_report, timestamp, xades
 from trebelge.tests import test_direct
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -99,13 +99,80 @@ class TimestampService:
         return MagicMock(status_code=200, content=response.dump())
 
 
+class CertificateAuthority:
+    """A stand-in certificate service provider: a root, a mali mühür it issues (with the usual
+    caIssuers and CRL addresses) and the root's CRL, served by ``get`` as requests.get would."""
+
+    ROOT_URL, CRL_URL = "http://depo.deneme.test/kok.crt", "http://depo.deneme.test/kok.crl"
+
+    def __init__(self, revoked: bool = False):
+        now = datetime.now(UTC)
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Deneme Kök Sertifika")])
+        self.root = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(self.key.public_key())
+            .serial_number(1)
+            .not_valid_before(now - timedelta(days=10))
+            .not_valid_after(now + timedelta(days=365))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(self.key, hashes.SHA256())
+        )
+        self.signer = SoftwareSigner()
+        self.signer.der = (
+            x509.CertificateBuilder()
+            .subject_name(x509.load_der_x509_certificate(self.signer.der).subject)
+            .issuer_name(name)
+            .public_key(self.signer.key.public_key())
+            .serial_number(4242)
+            .not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=30))
+            .add_extension(
+                x509.AuthorityInformationAccess(
+                    [x509.AccessDescription(x509.oid.AuthorityInformationAccessOID.CA_ISSUERS, x509.UniformResourceIdentifier(self.ROOT_URL))]
+                ),
+                critical=False,
+            )
+            .add_extension(
+                x509.CRLDistributionPoints(
+                    [x509.DistributionPoint([x509.UniformResourceIdentifier(self.CRL_URL)], None, None, None)]
+                ),
+                critical=False,
+            )
+            .sign(self.key, hashes.SHA256())
+            .public_bytes(serialization.Encoding.DER)
+        )
+        crl = (
+            x509.CertificateRevocationListBuilder()
+            .issuer_name(name)
+            .last_update(now - timedelta(hours=1))
+            .next_update(now + timedelta(days=1))
+            .add_extension(x509.CRLNumber(7), critical=False)
+        )
+        if revoked:
+            crl = crl.add_revoked_certificate(
+                x509.RevokedCertificateBuilder().serial_number(4242).revocation_date(now - timedelta(hours=2)).build()
+            )
+        self.crl = crl.sign(self.key, hashes.SHA256()).public_bytes(serialization.Encoding.DER)
+        self.fetched: list[str] = []
+
+    def get(self, url, timeout):
+        self.fetched.append(url)
+        body = {self.ROOT_URL: self.root.public_bytes(serialization.Encoding.DER), self.CRL_URL: self.crl}[url]
+        return MagicMock(content=body)
+
+
 class TestEArşivRaporu(test_direct.EArşivCase):
     def setUp(self):
         super().setUp()
         self.service = TimestampService()
+        self.authority = CertificateAuthority()
         for target, value in (
             ("trebelge.timestamp.requests.post", self.service),
-            ("trebelge.signing.server_signer", MagicMock(return_value=SoftwareSigner())),
+            ("trebelge.signing.server_signer", MagicMock(return_value=self.authority.signer)),
+            ("trebelge.certificates.requests.get", self.authority.get),
         ):
             patcher = patch(target, value)
             patcher.start()
@@ -139,10 +206,23 @@ class TestEArşivRaporu(test_direct.EArşivCase):
         xml = file.get_content()
         xml = xml.encode() if isinstance(xml, str) else xml
         self.assertEqual(earsiv_report.validate(xml, signed=True), [])
-        # Signed in baslik with the mali mühür and stamped over the signature value.
+        # Signed XAdES-A in baslik: the mali mühür, a timestamp over the signature value, the
+        # chain and its CRL, and an archive timestamp over all of it.
         self.assertEqual(xades.verify(xml)["tax_id"], "1234567890")
         self.assertTrue(xades.signature_timestamp(xml))
-        self.assertEqual(len(self.service.requests), 1)
+        self.assertTrue(xades.archive_timestamp(xml))
+        self.assertEqual(len(self.service.requests), 2)
+        root_der = self.authority.root.public_bytes(serialization.Encoding.DER)
+        values = [v.text for v in etree.fromstring(xml).iter(f"{{{xades.XADES}}}EncapsulatedX509Certificate")]
+        self.assertEqual(values, [xades._b64(self.authority.signer.der), xades._b64(root_der)])
+        self.assertEqual(
+            [v.text for v in etree.fromstring(xml).iter(f"{{{xades.XADES}}}EncapsulatedCRLValue")], [xades._b64(self.authority.crl)]
+        )
+        # Any change to the archived signature breaks the archive timestamp.
+        tampered = xml.replace(b"<xades:Number>7</xades:Number>", b"<xades:Number>8</xades:Number>")
+        self.assertNotEqual(tampered, xml)
+        with self.assertRaisesRegex(xades.SignatureError, "Arşiv zaman damgası"):
+            xades.archive_timestamp(tampered)
         root = etree.fromstring(xml)
         self.assertEqual(root.find(f"{E}baslik/{{{xades.DS}}}Signature").get("Id"), f"Signature_{report.report_id}")
         self.assertEqual(root.findtext(f"{E}baslik/{E}raporNo"), report.report_id)
@@ -168,6 +248,23 @@ class TestEArşivRaporu(test_direct.EArşivCase):
     def test_gibs_schematron_runs(self):
         empty = earsiv_report.build(self.company, "229ABF7D-16EF-498A-8FCE-0CAC221459CC", getdate(), [])
         self.assertTrue(any("faturaIptal" in problem for problem in earsiv_report.validate(empty)))
+
+    def test_revoked_or_unchained_mali_muhur_signs_no_report(self):
+        _si, record = self._issued()
+        revoked = CertificateAuthority(revoked=True)
+        with (
+            patch("trebelge.signing.server_signer", return_value=revoked.signer),
+            patch("trebelge.certificates.requests.get", revoked.get),
+            self.assertRaisesRegex(certificates.ValidationDataError, "iptal edilmiş"),
+        ):
+            earsiv_report.prepare(self.company, getdate(), [record.name])
+        stranger = CertificateAuthority()  # serves a root that did not issue our mühür
+        with (
+            patch("trebelge.certificates.requests.get", stranger.get),
+            self.assertRaisesRegex(certificates.ValidationDataError, "veren kuruluşun"),
+        ):
+            earsiv_report.prepare(self.company, getdate(), [record.name])
+        self.assertEqual(self.service.requests, [])
 
     def test_report_signed_by_another_taxpayer_is_refused(self):
         _si, record = self._issued()
