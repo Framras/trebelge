@@ -49,6 +49,7 @@ class Outgoing:
     receiver_tax_id: str
     receiver_alias: str | None  # the receiver's PK, e-Fatura only
     emails: list[str] = field(default_factory=list)  # e-Arşiv sent electronically
+    template: str | None = None  # the visual template (TR GIB eBelge XSLT) in ``xml``; None: GİB's standard one
 
 
 @dataclass

@@ -6,8 +6,9 @@ from unittest.mock import patch
 import frappe
 import requests
 
-from trebelge import integrators, portal, sending
+from trebelge import archive, integrators, portal, sending, series
 from trebelge.integrators import Integrator, Status
+from trebelge.outgoing.invoice_xml import gib_default_xslt
 from trebelge.tests import test_direct
 
 PATH = "trebelge.tests.test_sending.FakeIntegrator"
@@ -66,6 +67,14 @@ class TestOrtakGönderim(test_direct.DirectCase):
         sending.process(record)
         return frappe.get_doc(sending.RECORD, record)
 
+    def _archive(self, record) -> list:
+        names = frappe.get_all(archive.ARCHIVE, {"record_name": record.name}, pluck="name", order_by="creation asc")
+        return [frappe.get_doc(archive.ARCHIVE, name) for name in names]
+
+    def _content(self, file_url: str) -> bytes:
+        content = frappe.get_doc("File", {"file_url": file_url, "attached_to_doctype": archive.ARCHIVE}).get_content()
+        return content.encode() if isinstance(content, str) else content
+
     def test_invoice_is_sent_through_its_integrator_and_followed(self):
         si = self._efatura()
         record = self._process(self._queue(si))
@@ -81,7 +90,10 @@ class TestOrtakGönderim(test_direct.DirectCase):
         self.assertEqual(outgoing.receiver_tax_id, (frappe.db.get_value("Customer", self.customer.name, "tax_id") or "").strip())
         if si.meta.has_field(portal.NUMBER_FIELD):
             self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, portal.NUMBER_FIELD), record.invoice_number)
-        self.assertTrue(frappe.db.exists("File", {"attached_to_doctype": sending.RECORD, "attached_to_name": record.name}))
+        [kept] = self._archive(record)
+        self.assertEqual((kept.docstatus, kept.document_number, kept.source_name), (1, record.invoice_number, si.name))
+        self.assertEqual(self._content(kept.xml_file), outgoing.xml)
+        self.assertTrue(self._content(kept.pdf_file).startswith(b"%PDF"))
 
         sending.check_open()
         record.reload()
@@ -100,6 +112,10 @@ class TestOrtakGönderim(test_direct.DirectCase):
         record = self._process(self._queue(si))
         self.assertEqual(record.status, "Gönderildi", record.error)
         self.assertEqual((len(FakeIntegrator.sent), FakeIntegrator.asked), (1, [record.ettn]))
+        # The kept copy is the one sent, although the answer was lost.
+        [kept] = self._archive(record)
+        self.assertEqual(self._content(kept.xml_file), FakeIntegrator.sent[0].xml)
+        self.assertEqual(kept.document_number, record.invoice_number)
         self.assertEqual(record.invoice_number, FakeIntegrator.held[record.ettn])
 
     def test_invoice_refused_after_sending_goes_again_with_its_number(self):
@@ -113,6 +129,36 @@ class TestOrtakGönderim(test_direct.DirectCase):
         self.assertEqual(
             [(o.number, o.prefix, o.ettn) for o in FakeIntegrator.sent[1:]], [(record.invoice_number, None, record.ettn)]
         )
+        self.assertEqual([self._content(kept.xml_file) for kept in self._archive(record)], [o.xml for o in FakeIntegrator.sent])
+
+    def test_template_of_a_kept_copy_cannot_be_cancelled(self):
+        url = frappe.get_doc(
+            {"doctype": "File", "file_name": "sablon.xslt", "content": gib_default_xslt("invoice"), "is_private": 1}
+        ).save().file_url
+        template = series.template_from_file("e-Fatura", url, "_Test Arşiv Şablonu")
+        rows = [{"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1}]
+        self._settings(direct_efatura=0, integrator="deneme", series_rows=[{**rows[0], "template": template}])
+        record = self._process(self._queue(self._efatura()))
+        self._settings(direct_efatura=0, integrator="deneme", series_rows=rows)
+        self.assertEqual([kept.template for kept in self._archive(record)], [template])
+        with self.assertRaises(frappe.LinkExistsError):
+            frappe.get_doc(series.TEMPLATE, template).cancel()
+
+    def test_kept_copy_cannot_be_changed_and_the_invoice_can_still_be_cancelled(self):
+        si = self._efatura()
+        record = self._process(self._queue(si))
+        [kept] = self._archive(record)
+        file = frappe.get_doc("File", {"attached_to_doctype": archive.ARCHIVE, "attached_to_name": kept.name})
+        for refused in (kept.cancel, kept.delete, file.delete, record.delete):
+            with self.subTest(refused=refused), self.assertRaises(frappe.ValidationError):
+                refused()
+        user = frappe.get_doc(
+            {"doctype": "User", "email": "arsiv@example.com", "first_name": "Arşiv", "roles": [{"role": "System Manager"}, {"role": "Accounts User"}]}
+        ).insert()
+        self.assertTrue(file.has_permission("read", user=user.name))
+        self.assertFalse(file.has_permission("write", user=user.name))
+        self.assertFalse(frappe.has_permission(archive.ARCHIVE, "cancel", user=user.name))
+        frappe.get_doc("Sales Invoice", si.name).cancel()
 
     def test_integrator_that_does_not_number_gets_the_number_when_queued(self):
         si = self._efatura()
