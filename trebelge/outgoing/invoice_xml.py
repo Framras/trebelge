@@ -315,6 +315,8 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     element_item = _cac(element, "Item")
     _cbc(element_item, "Description", item.description)
     _cbc(element_item, "Name", item.itemname)
+    if item.buyersitemid:
+        _cbc(_cac(element_item, "BuyersItemIdentification"), "ID", item.buyersitemid)
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
     _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=6)
