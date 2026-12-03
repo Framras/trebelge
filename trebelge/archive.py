@@ -1,8 +1,11 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""The e-documents as they were sent: "TR GIB e-Belge Arsivi", one submitted record per document
-handed to the integrator, with its XML, the PDF made from it and its visual template.
+"""The e-documents as they were sent: "TR GIB e-Belge Arsivi", submitted records with a document's
+XML, its PDF and its visual template. Each document has two kinds of copy:
+
+- "Gönderilen": what is handed to the integrator, kept just before (not signed yet);
+- "İmzalı": the signed document, the legal original, kept once GİB has completed it.
 
 The record cannot be changed, cancelled or deleted, nor can its files. It links to the sending
 record, not to the invoice: a submitted record linking to the invoice would keep ERPNext from
@@ -14,31 +17,61 @@ from __future__ import annotations
 import hashlib
 
 import frappe
+from frappe import _
+from lxml import etree
 
 from trebelge.integrators import Outgoing
 
 ARCHIVE = "TR GIB e-Belge Arsivi"
+SENT, SIGNED = "Gönderilen", "İmzalı"
+SIGNATURE = "{http://www.w3.org/2000/09/xmldsig#}SignatureValue"
 
 
 def keep_sent(record, source_name: str, outgoing: Outgoing) -> str:
     """Keep ``outgoing`` as it is about to be sent for the sending record ``record``."""
     from trebelge.visual import pdf, render_received
 
-    files = {"xml": outgoing.xml, "pdf": pdf(render_received(outgoing.xml))}
+    values = {
+        "copy_type": SENT,
+        "document_type": outgoing.document_type,
+        "ettn": outgoing.ettn,
+        "source_name": source_name,
+        "template": outgoing.template,
+    }
+    return _keep(record, values, outgoing.ettn, outgoing.xml, pdf(render_received(outgoing.xml)))
+
+
+def keep_signed(record, source_name: str, document_type: str, ettn: str, number: str, xml: bytes, pdf: bytes) -> str:
+    """Keep the signed document (``xml``, ``pdf``) of the sending record ``record``."""
+    from trebelge.visual import PARSER
+
+    if etree.fromstring(xml, PARSER).find(f".//{SIGNATURE}") is None:
+        frappe.throw(_("{0}: XML imzalı değil.").format(number), title=_("e-Belge Arşivi"))
+    values = {
+        "copy_type": SIGNED,
+        "document_type": document_type,
+        "document_number": number,
+        "ettn": ettn,
+        "source_name": source_name,
+        "template": frappe.db.get_value(
+            ARCHIVE, {"ettn": ettn, "copy_type": SENT}, "template", order_by="creation desc"
+        ),
+    }
+    return _keep(record, values, number, xml, pdf)
+
+
+def _keep(record, values: dict, file_name: str, xml: bytes, pdf: bytes) -> str:
     doc = frappe.get_doc(
         {
             "doctype": ARCHIVE,
-            "document_type": outgoing.document_type,
-            "ettn": outgoing.ettn,
             "company": record.company,
-            "source_name": source_name,
             "record_doctype": record.doctype,
             "record_name": record.name,
-            "template": outgoing.template,
+            **values,
         }
     ).insert(ignore_permissions=True)
-    for kind, content in files.items():
-        doc.set(f"{kind}_file", _attach(doc, f"{kind}_file", f"{outgoing.ettn}.{kind}", content))
+    for kind, content in (("xml", xml), ("pdf", pdf)):
+        doc.set(f"{kind}_file", _attach(doc, f"{kind}_file", f"{file_name}.{kind}", content))
         doc.set(f"{kind}_sha256", hashlib.sha256(content).hexdigest())
     doc.flags.ignore_permissions = True
     doc.submit()
@@ -48,7 +81,9 @@ def keep_sent(record, source_name: str, outgoing: Outgoing) -> str:
 def write_number(record, number: str) -> None:
     """The document number, on the copy the integrator accepted (the last one sent)."""
     name = frappe.db.get_value(
-        ARCHIVE, {"record_doctype": record.doctype, "record_name": record.name}, order_by="creation desc"
+        ARCHIVE,
+        {"record_doctype": record.doctype, "record_name": record.name, "copy_type": SENT},
+        order_by="creation desc",
     )
     if name:
         frappe.db.set_value(ARCHIVE, name, "document_number", number)
