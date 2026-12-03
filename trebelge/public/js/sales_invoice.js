@@ -15,24 +15,10 @@ frappe.ui.form.on("Sales Invoice", {
 			__("e-Belge")
 		);
 		frappe.db
-			.get_value("TR GIB eBelge Company Settings", { company: frm.doc.company }, ["integrator", "direct_efatura", "direct_earsiv"])
+			.get_value("TR GIB eBelge Company Settings", { company: frm.doc.company }, "integrator")
 			.then((r) => {
 				const settings = r.message || {};
-				// The server tells e-Fatura from e-Arşiv and refuses a type that does not go direct.
-				if (settings.direct_efatura || settings.direct_earsiv) {
-					frm.add_custom_button(
-						__("GİB'e Doğrudan Gönder"),
-						() =>
-							frappe
-								.xcall("trebelge.direct.send_sales_invoice", { sales_invoice: frm.doc.name })
-								.then((record) => {
-									frappe.show_alert({ message: __("Kuyruğa alındı: {0}", [record]), indicator: "green" });
-									frm.reload_doc();
-								}),
-						__("e-Belge")
-					);
-				}
-				if (settings.integrator && !(settings.direct_efatura && settings.direct_earsiv)) {
+				if (settings.integrator) {
 					frappe.xcall("trebelge.sending.sends", { company: frm.doc.company }).then((sends) => {
 						if (!sends) {
 							return;
@@ -50,7 +36,7 @@ frappe.ui.form.on("Sales Invoice", {
 						);
 					});
 				}
-				if (settings.integrator === "gib_portal" && !(settings.direct_efatura && settings.direct_earsiv)) {
+				if (settings.integrator === "gib_portal") {
 					frm.add_custom_button(
 						__("GİB Portal Paketi"),
 						() =>

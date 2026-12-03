@@ -76,7 +76,8 @@ def send_sales_invoice(sales_invoice: str) -> str:
 @frappe.whitelist()
 def sends(company: str) -> bool:
     """Does ``company``'s integrator send invoices by web service (the "Entegratöre Gönder" button)?"""
-    from trebelge.integrators import SETTINGS_DOCTYPE
+    from trebelge.integrators import SETTINGS_DOCTYPE, may_send
+    from trebelge.series import EARSIV, EFATURA
 
     frappe.has_permission("Sales Invoice", "read", throw=True)
     key = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "integrator")
@@ -86,7 +87,9 @@ def sends(company: str) -> bool:
         integrator = _load(key, company)
     except frappe.ValidationError:
         return False
-    return type(integrator).send_invoice is not Integrator.send_invoice
+    if type(integrator).send_invoice is Integrator.send_invoice:
+        return False
+    return any(may_send(company, document_type, key, "Sales Invoice") for document_type in (EFATURA, EARSIV))
 
 
 # Worker -----------------------------------------------------------------------------------------
