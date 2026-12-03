@@ -32,6 +32,24 @@ frappe.ui.form.on("Sales Invoice", {
 						__("e-Belge")
 					);
 				}
+				if (settings.integrator && !(settings.direct_efatura && settings.direct_earsiv)) {
+					frappe.xcall("trebelge.sending.sends", { company: frm.doc.company }).then((sends) => {
+						if (!sends) {
+							return;
+						}
+						frm.add_custom_button(
+							__("Entegratöre Gönder"),
+							() =>
+								frappe
+									.xcall("trebelge.sending.send_sales_invoice", { sales_invoice: frm.doc.name })
+									.then((record) => {
+										frappe.show_alert({ message: __("Kuyruğa alındı: {0}", [record]), indicator: "green" });
+										frm.reload_doc();
+									}),
+							__("e-Belge")
+						);
+					});
+				}
 				if (settings.integrator === "gib_portal" && !(settings.direct_efatura && settings.direct_earsiv)) {
 					frm.add_custom_button(
 						__("GİB Portal Paketi"),

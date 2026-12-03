@@ -81,8 +81,9 @@ class Integrator:
         earlier attempt whose answer was lost), or None. Asked before an invoice is sent again."""
         raise NotImplementedError
 
-    def invoice_status(self, document_type: str, ettn: str) -> Status:
-        """The status of a sent invoice."""
+    def invoice_status(self, document_type: str, profile: str, ettn: str) -> Status:
+        """The status of a sent invoice (``profile``: its ProfileID, e.g. TICARIFATURA, whose
+        buyer may accept or reject it)."""
         raise NotImplementedError
 
     def sender_aliases(self) -> dict[str, list[str]]:
