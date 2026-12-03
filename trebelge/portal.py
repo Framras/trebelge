@@ -38,8 +38,6 @@ NUMBER_FIELD = "fatura_no"  # Sales Invoice → Fatura No (trtaxoffices)
 NUMBER_FIELDS = {
     "Sales Invoice": NUMBER_FIELD,
     "Delivery Note": "custom_irsaliye_no",
-    # İrsaliye Yanıtı sent by Doğrudan Entegrasyon: numbered on the incoming despatch it answers.
-    "TR GIB Gelen Irsaliye": "receipt_number",
 }
 
 
@@ -70,10 +68,10 @@ def warn_portal_prefix(settings) -> None:
 # Numbers --------------------------------------------------------------------------------------
 
 
-def _counters(company: str, prefix: str, doctype: str = "Sales Invoice") -> dict[int, int]:
+def _counters(company: str, prefix: str, doctype: str, field: str | None = None) -> dict[int, int]:
     """Highest counter per year of ``prefix`` in the company's numbers of ``doctype`` ("Fatura
-    No", "İrsaliye No"; stray spaces ignored)."""
-    field = NUMBER_FIELDS[doctype]
+    No", "İrsaliye No", or ``field``; stray spaces ignored)."""
+    field = field or NUMBER_FIELDS[doctype]
     if not frappe.get_meta(doctype).has_field(field):
         return {}
     numbers = frappe.get_all(doctype, filters={"company": company, field: ["like", f"%{prefix}%"]}, pluck=field)
@@ -87,10 +85,10 @@ def _counters(company: str, prefix: str, doctype: str = "Sales Invoice") -> dict
     return highest
 
 
-def next_number(company: str, row, year: int, doctype: str = "Sales Invoice") -> str:
+def next_number(company: str, row, year: int, doctype: str = "Sales Invoice", field: str | None = None) -> str:
     """The next number of the series in ``year``: after the highest already used that year, and
     not below the starting counter in the series' first year; a later year starts at 1."""
-    counters = _counters(company, row.prefix, doctype)
+    counters = _counters(company, row.prefix, doctype, field)
     first_year = not any(used < year for used in counters)
     floor = max(cint(row.start_counter), 1) if first_year else 1
     counter = max(counters.get(year, 0) + 1, floor)

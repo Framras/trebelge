@@ -129,16 +129,10 @@ scheduler_events = {
             [
                 "trebelge.tasks.every_day_at_02_38"
             ],
-        # Doğrudan Entegrasyon: status of the zarfs sent to GİB; sending the e-Arşiv reports
+        # Entegratör: status of the invoices sent through it (trebelge.sending)
         "*/10 * * * *": [
-            "trebelge.direct.check_open",
-            "trebelge.postbox.resend_responses",
-            "trebelge.earsiv_report.send_reports",
-            # Entegratör: status of the invoices sent through it (trebelge.sending)
             "trebelge.sending.check_open",
         ],
-        # Doğrudan Entegrasyon: the daily e-Arşiv report of the previous days
-        "15 0 * * *": ["trebelge.earsiv_report.prepare_reports"],
     }
 }
 
@@ -184,8 +178,6 @@ doc_events = {
         "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
-        # Doğrudan Entegrasyon: a cancelled e-Arşiv invoice goes into the e-Arşiv report.
-        "on_cancel": "trebelge.earsiv_report.note_cancellation",
     },
     "Purchase Invoice": {
         "validate": [

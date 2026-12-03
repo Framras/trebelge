@@ -16,25 +16,12 @@
     "column_break_sender",
     "efatura_sender_alias",
     "eirsaliye_sender_alias",
-    "direct_section",
-    "direct_efatura",
-    "direct_eirsaliye",
-    "direct_earsiv",
-    "column_break_direct",
-    "direct_environment",
-    "efatura_postbox_alias",
-    "eirsaliye_postbox_alias",
     "signing_section",
     "server_signing",
     "pkcs11_library",
     "column_break_signing",
     "pkcs11_token",
     "pkcs11_pin",
-    "tsa_section",
-    "tsa_url",
-    "column_break_tsa",
-    "tsa_username",
-    "tsa_password",
     "series_section",
     "series"
   ],
@@ -97,61 +84,6 @@
       "label": "e-İrsaliye Gönderici Etiketi (GB)"
     },
     {
-      "fieldname": "direct_section",
-      "fieldtype": "Section Break",
-      "label": "Doğrudan Entegrasyon (GİB)",
-      "description": "Seçilen belge türleri Entegratör yerine GİB'e doğrudan gönderilir; diğerleri Entegratörle gitmeye devam eder."
-    },
-    {
-      "fieldname": "direct_efatura",
-      "fieldtype": "Check",
-      "label": "e-Fatura Doğrudan Entegrasyonla",
-      "default": "0"
-    },
-    {
-      "fieldname": "direct_eirsaliye",
-      "fieldtype": "Check",
-      "label": "e-İrsaliye Doğrudan Entegrasyonla",
-      "default": "0",
-      "description": "İrsaliyeden (Delivery Note) düzenlenen e-İrsaliye. Stok Hareketinden düzenlenen e-İrsaliye Entegratörle gider."
-    },
-    {
-      "fieldname": "direct_earsiv",
-      "fieldtype": "Check",
-      "label": "e-Arşiv Doğrudan Entegrasyonla",
-      "default": "0",
-      "description": "e-Arşiv faturaları şirket kendisi düzenler, imzalar ve alıcıya e-postayla iletir; GİB'e günlük e-Arşiv raporu verilir."
-    },
-    {
-      "fieldname": "column_break_direct",
-      "fieldtype": "Column Break"
-    },
-    {
-      "fieldname": "direct_environment",
-      "fieldtype": "Select",
-      "label": "GİB Ortamı",
-      "options": "Test\nCanlı",
-      "default": "Test",
-      "depends_on": "eval:doc.direct_efatura || doc.direct_eirsaliye || doc.direct_earsiv",
-      "mandatory_depends_on": "eval:doc.direct_efatura || doc.direct_eirsaliye || doc.direct_earsiv"
-    },
-    {
-      "fieldname": "efatura_postbox_alias",
-      "fieldtype": "Data",
-      "label": "e-Fatura Posta Kutusu Etiketi (PK)",
-      "depends_on": "direct_efatura",
-      "mandatory_depends_on": "direct_efatura",
-      "description": "GİB'in gelen e-Faturaları ve sistem yanıtlarını teslim ettiği posta kutusu (ör. urn:mail:defaultpk@firma.com.tr)."
-    },
-    {
-      "fieldname": "eirsaliye_postbox_alias",
-      "fieldtype": "Data",
-      "label": "e-İrsaliye Posta Kutusu Etiketi (PK)",
-      "depends_on": "direct_eirsaliye",
-      "mandatory_depends_on": "direct_eirsaliye",
-      "description": "GİB'in gelen e-İrsaliyeleri ve sistem yanıtlarını teslim ettiği posta kutusu (ör. urn:mail:irsaliyepk@firma.com.tr)."
-    },
-    {
       "fieldname": "signing_section",
       "fieldtype": "Section Break",
       "label": "İmza (Mali Mühür)",
@@ -189,34 +121,6 @@
       "depends_on": "server_signing"
     },
     {
-      "fieldname": "tsa_section",
-      "fieldtype": "Section Break",
-      "label": "Zaman Damgası",
-      "depends_on": "direct_earsiv",
-      "description": "e-Arşiv raporu zaman damgalı imzalanır (RFC 3161). Servisin adresi ve, istiyorsa, kullanıcı adı ile şifresi (HTTP temel kimlik doğrulama)."
-    },
-    {
-      "fieldname": "tsa_url",
-      "fieldtype": "Data",
-      "label": "Zaman Damgası Servisi",
-      "options": "URL",
-      "mandatory_depends_on": "direct_earsiv"
-    },
-    {
-      "fieldname": "column_break_tsa",
-      "fieldtype": "Column Break"
-    },
-    {
-      "fieldname": "tsa_username",
-      "fieldtype": "Data",
-      "label": "Kullanıcı Adı"
-    },
-    {
-      "fieldname": "tsa_password",
-      "fieldtype": "Password",
-      "label": "Şifre"
-    },
-    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -231,7 +135,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-03 12:00:00.000000",
+  "modified": "2026-12-03 23:30:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
