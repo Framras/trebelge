@@ -295,6 +295,54 @@ class TestInvoiceXml(SalesInvoiceCase):
             [("MUSTERI-123", "_Test eBelge Kalem 1"), (None, "_Test eBelge Kalem 2")],
         )
 
+    def _shipping_address(self, **values) -> str:
+        name = _address("_Test eBelge Depo", "Customer", self.customer.name)
+        address = frappe.get_doc("Address", name)
+        address.update({"address_type": "Shipping", "is_primary_address": 0, **values})
+        return address.save().name
+
+    def test_delivery_address_is_written_when_it_differs(self):
+        shipping = self._shipping_address(address_line1="Depo Sokak No: 5", county="Bornova")
+        si = self._invoice(shipping_address_name=shipping)
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        addresses = root.findall("cac:Delivery/cac:DeliveryAddress", ns)
+        self.assertEqual(
+            [
+                (a.findtext("cbc:StreetName", namespaces=ns), a.findtext("cbc:CitySubdivisionName", namespaces=ns))
+                for a in addresses
+            ],
+            [("Depo Sokak No: 5", "Bornova")],
+        )
+
+    def test_no_delivery_address_when_it_is_the_same(self):
+        ns = {"cac": NS_CAC}
+        # The same Address record, and another record with the same content.
+        for shipping in (self.customer_address, self._shipping_address()):
+            with self.subTest(shipping=shipping):
+                si = self._invoice(shipping_address_name=shipping)
+                root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+                self.assertIsNone(root.find("cac:Delivery", ns))
+
+    def test_incomplete_delivery_address_does_not_stop_the_invoice(self):
+        shipping = self._shipping_address(address_line1="Depo Sokak No: 5", county=None)
+        si = self._invoice(shipping_address_name=shipping)
+        frappe.clear_messages()
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        self.assertIsNone(root.find("cac:Delivery", {"cac": NS_CAC}))
+        self.assertTrue(any(shipping in str(message) for message in frappe.get_message_log()))
+
+    def test_return_has_no_delivery_address(self):
+        from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+        si = self._invoice(shipping_address_name=self._shipping_address(address_line1="Depo Sokak No: 5"))
+        credit = make_return_doc("Sales Invoice", si.name)
+        credit.insert()
+        credit.submit()
+        self.assertTrue(credit.shipping_address_name)
+        root = etree.fromstring(self._validated(credit, RETURN_ID, "TEMELFATURA", INVOICE_ID))
+        self.assertIsNone(root.find("cac:Delivery", {"cac": NS_CAC}))
+
     def test_morning_time_keeps_two_digit_hour(self):
         # xs:time needs hh:mm:ss; the database returns 09:05:07 as a timedelta printed "9:05:07".
         si = self._invoice(set_posting_time=1, posting_time="09:05:07")
