@@ -247,10 +247,19 @@ def _party(parent: etree._Element, party: Document, tag: str = "Party") -> None:
 
 def _address(element: etree._Element, address_name: str) -> None:
     address = frappe.get_doc("UBL TR Address", address_name)
+    _cbc(element, "ID", address.id)
+    _cbc(element, "Postbox", address.postbox)
+    _cbc(element, "Room", address.room)
     _cbc(element, "StreetName", address.streetname)
+    _cbc(element, "BlockName", address.blockname)
+    _cbc(element, "BuildingName", address.buildingname)
+    for row in address.buildingnumber:
+        _cbc(element, "BuildingNumber", row.buildingnumber)
     _cbc(element, "CitySubdivisionName", address.citysubdivisionname)
     _cbc(element, "CityName", address.cityname)
     _cbc(element, "PostalZone", address.postalzone)
+    _cbc(element, "Region", address.region)
+    _cbc(element, "District", address.district)
     country = frappe.get_doc("UBL TR Country", address.country)
     element_country = _cac(element, "Country")
     _cbc(element_country, "IdentificationCode", country.identificationcode)
