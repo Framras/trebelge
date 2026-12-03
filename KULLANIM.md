@@ -84,6 +84,16 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 - **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde yer alır. Türkçede resmi biçimdedir: "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş" (rakamlar bitişik, büyük İ/I Türkçe kurala göre; dövizde "Yalnız Binikiyüzdoksaniki EUR Kırk Cent"). ERPNext'in belgelerdeki yazıyla tutarı (In Words) da "Yalnız" ile başlar.
 - **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
 - **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları).
+- **Adres**: e-belgeye Adres (Address) kaydının adres satırları (StreetName), ilçesi, ili, posta kodu ve ülkesi yazılır. Başka bir uygulama `trebelge_address` kancasıyla bunları değiştirebilir veya mahalle, dış kapı no gibi alanları ekleyebilir; kanca gönderilen bütün e-belgelerde geçerlidir:
+
+  ```python
+  # hooks.py
+  trebelge_address = ["uygulamam.ebelge.address"]
+
+  # uygulamam/ebelge.py; alan adları UBL TR Address'tekilerdir
+  def address(address, values: dict) -> dict:
+      return {**values, "district": address.get("custom_mahalle"), "buildingnumber": address.get("custom_kapi_no")}
+  ```
 - **e-Arşiv gönderim şekli**: alıcının e-postası veya cep telefonu varsa ELEKTRONIK, yoksa KAGIT yazılır (kağıt çıktı imzalanıp teslim edilir). E-posta şu sırayla alınır: fatura adresinin e-postası (faturadaki adres, yoksa carinin varsayılan fatura adresi), carinin varsayılan e-postası, faturadaki kişinin e-postası.
 - **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir.
 

@@ -10,7 +10,7 @@ from lxml import etree
 
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
-from trebelge.outgoing.sales_invoice import amount_in_words, make_ubl_invoice
+from trebelge.outgoing.sales_invoice import _address_record, amount_in_words, make_ubl_invoice
 
 YEAR = nowdate()[:4]
 INVOICE_ID = f"ABC{YEAR}000000001"
@@ -166,6 +166,11 @@ def _notes_hook(invoice, context):
     """Test hook for ``trebelge_invoice_notes``: records its context, returns its own notes."""
     _notes_hook.context = context
     return [context["amount_in_words"], "", f"Fatura {invoice.name}", context["remarks"]]
+
+
+def _address_hook(address, values):
+    """Test hook for ``trebelge_address``: adds fields trebelge has no source for."""
+    return {**values, "room": "4", "buildingnumber": "12", "district": f"{address.city} Mahallesi"}
 
 
 class TestSalesInvoiceMapping(SalesInvoiceCase):
@@ -331,6 +336,36 @@ class TestInvoiceXml(SalesInvoiceCase):
         root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
         self.assertIsNone(root.find("cac:Delivery", {"cac": NS_CAC}))
         self.assertTrue(any(shipping in str(message) for message in frappe.get_message_log()))
+
+    def test_address_hook_changes_every_address(self):
+        si = self._invoice()
+        original = frappe.get_hooks
+
+        def get_hooks(hook=None, *args, **kwargs):
+            if hook == "trebelge_address":
+                return [f"{__name__}._address_hook"]
+            return original(hook, *args, **kwargs)
+
+        def parts(xml):
+            address = "cac:{0}/cac:Party/cac:PostalAddress/cbc:{1}"
+            return [
+                etree.fromstring(xml).findtext(address.format(party, tag), namespaces={"cac": NS_CAC, "cbc": NS_CBC})
+                for party in ("AccountingSupplierParty", "AccountingCustomerParty")
+                for tag in ("Room", "BuildingNumber")
+            ]
+
+        with patch.object(frappe, "get_hooks", side_effect=get_hooks):
+            xml = self._validated(si, INVOICE_ID, "TICARIFATURA")
+        self.assertEqual(parts(xml), ["4", "12", "4", "12"])
+        self.assertIn(b" Mahallesi</cbc:District>", xml)
+
+    def test_an_address_with_a_building_number_is_not_taken_for_one_without(self):
+        values = {"streetname": "Deneme Sokak", "citysubdivisionname": "Konak", "cityname": "_Test İl", "country": "TR"}
+        numbered = _address_record({**values, "buildingnumber": "12"})
+        plain = _address_record(values)
+        self.assertNotEqual(plain, numbered)
+        self.assertEqual(_address_record(values), plain)
+        self.assertEqual(_address_record({**values, "buildingnumber": "12"}), numbered)
 
     def test_return_has_no_delivery_address(self):
         from erpnext.controllers.sales_and_purchase_return import make_return_doc
