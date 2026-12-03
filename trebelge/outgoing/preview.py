@@ -10,6 +10,7 @@ from frappe import _
 
 from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
 from trebelge.outgoing.sales_invoice import make_ubl_invoice
+from trebelge.series import series_problem
 
 # Placeholder numbers; the integrator assigns the real ones when the invoice is sent.
 PREVIEW_PREFIX = "TSK"
@@ -53,6 +54,7 @@ def preview_sales_invoice_xml(sales_invoice: str) -> dict:
         "xml": xml.decode("utf-8"),
         "profile": profile,
         "document_id": invoice_id,
+        "series_problem": series_problem(si),
         "errors": [{"location": f.location, "message": f.message} for f in errors],
         "expected": [_("e-İmza alanı boş; imzayı entegratör ekler.")] if expected else [],
     }
@@ -79,6 +81,7 @@ def preview_delivery_note_xml(delivery_note: str) -> dict:
         "xml": xml.decode("utf-8"),
         "profile": DESPATCH_PROFILE,
         "document_id": despatch_id,
+        "series_problem": series_problem(dn),
         "errors": [{"location": f.location, "message": f.message} for f in errors],
         "expected": [_("e-İmza alanı boş; imzayı entegratör ekler.")] if expected else [],
     }
