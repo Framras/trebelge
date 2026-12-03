@@ -146,6 +146,16 @@ def document_series(doc):
     return get_series(doc.company, document_type(doc), doc.get(FIELD))
 
 
+def series_problem(doc) -> str | None:
+    """Why ``doc`` has no usable series or template (it can be neither sent nor shown as PDF), or None."""
+    try:
+        series_template(document_series(doc))
+    except frappe.ValidationError as e:
+        frappe.clear_last_message()  # returned to the caller, not also popped up
+        return str(e)
+    return None
+
+
 def fill_series(doc, method=None) -> None:
     """validate on Sales Invoice, Purchase Invoice (returns) and Delivery Note: a chosen series must
     be one of the company's series of the document's kind; empty takes the default when the
