@@ -165,6 +165,10 @@ def make_ubl_invoice(
     if si.po_no and si.po_date:
         invoice.orderreference = _insert("UBL TR OrderReference", {"id": si.po_no, "issuedate": si.po_date})
     add_sending_type(invoice, si, profile_id)
+    # Export lines carry the delivery address themselves.
+    delivery_address = None if is_export else _delivery_address(si)
+    if delivery_address:
+        invoice.append("delivery", {"delivery": _insert("UBL TR Delivery", {"deliveryaddress": delivery_address})})
     if si.due_date:
         invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
     if si.is_return:
@@ -773,20 +777,52 @@ def _party(*, tax_id, name, address, tax_office, telephone, email, label, person
     return _insert("UBL TR Party", values)
 
 
-def _address(name: str, label: str) -> str:
+def _delivery_address(si: Document) -> str | None:
+    """The shipping address when it differs from the buyer's; none on returns (the goods come back).
+
+    It is optional for GİB, so one GİB would refuse is left out with a warning.
+    """
+    if si.is_return or not si.shipping_address_name or si.shipping_address_name == si.customer_address:
+        return None
+    label = _("Teslimat adresi")
+    problem = _address_problem(si.shipping_address_name, label)
+    if problem:
+        frappe.msgprint(_("{0} Teslimat adresi e-faturaya yazılmadı.").format(problem), indicator="orange")
+        return None
+    # Identical addresses share one record.
+    address = _address(si.shipping_address_name, label)
+    return address if address != _address(si.customer_address, _("Müşteri {0}").format(si.customer)) else None
+
+
+def _address_parts(name: str) -> tuple[Document, str, str | None]:
+    """(address, country code, district) of an Address."""
     address = frappe.get_cached_doc("Address", name)
     country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
     # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
     district = address.county or (address.city if country_code and country_code != "TR" else None)
+    return address, country_code, district
+
+
+def _address_problem(name: str, label: str) -> str | None:
+    """Why GİB would refuse the address; None when it is fine."""
+    address, country_code, district = _address_parts(name)
     missing = [
         _(field)
         for field, value in (("City", address.city), ("County", district), ("Country", address.country))
         if not value
     ]
     if missing:
-        frappe.throw(_("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing)))
+        return _("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing))
     if not frappe.db.exists("UBL TR Country", country_code):
-        frappe.throw(_("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, address.country))
+        return _("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, address.country)
+    return None
+
+
+def _address(name: str, label: str) -> str:
+    problem = _address_problem(name, label)
+    if problem:
+        frappe.throw(problem)
+    address, country_code, district = _address_parts(name)
     return _record(
         "UBL TR Address",
         {
