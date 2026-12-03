@@ -785,54 +785,77 @@ def _delivery_address(si: Document) -> str | None:
     if si.is_return or not si.shipping_address_name or si.shipping_address_name == si.customer_address:
         return None
     label = _("Teslimat adresi")
-    problem = _address_problem(si.shipping_address_name, label)
+    values = _address_values(si.shipping_address_name)
+    problem = _address_problem(si.shipping_address_name, label, values)
     if problem:
         frappe.msgprint(_("{0} Teslimat adresi e-faturaya yazılmadı.").format(problem), indicator="orange")
         return None
     # Identical addresses share one record.
-    address = _address(si.shipping_address_name, label)
+    address = _address_record(values)
     return address if address != _address(si.customer_address, _("Müşteri {0}").format(si.customer)) else None
 
 
-def _address_parts(name: str) -> tuple[Document, str, str | None]:
-    """(address, country code, district) of an Address."""
+def _address_values(name: str) -> dict:
+    """The UBL-TR fields of an Address.
+
+    An app may change them through the hook ``trebelge_address``: a function ``(address, values)
+    -> dict``. ``values`` are trebelge's own (fields of UBL TR Address; "country" is the two-letter
+    code, "buildingnumber" a text); what it returns is written. The last app's hook wins.
+    """
     address = frappe.get_cached_doc("Address", name)
-    country_code = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
-    # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
-    district = address.county or (address.city if country_code and country_code != "TR" else None)
-    return address, country_code, district
+    country = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
+    values = {
+        "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
+        # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
+        "citysubdivisionname": address.county or (address.city if country and country != "TR" else None),
+        "cityname": address.city,
+        "postalzone": address.pincode,
+        "country": country,
+    }
+    hooks = frappe.get_hooks("trebelge_address")
+    return frappe.get_attr(hooks[-1])(address, values) if hooks else values
 
 
-def _address_problem(name: str, label: str) -> str | None:
+def _address_problem(name: str, label: str, values: dict) -> str | None:
     """Why GİB would refuse the address; None when it is fine."""
-    address, country_code, district = _address_parts(name)
     missing = [
         _(field)
-        for field, value in (("City", address.city), ("County", district), ("Country", address.country))
-        if not value
+        for field, key in (("City", "cityname"), ("County", "citysubdivisionname"), ("Country", "country"))
+        if not values.get(key)
     ]
     if missing:
         return _("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing))
-    if not frappe.db.exists("UBL TR Country", country_code):
-        return _("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, address.country)
+    if not frappe.db.exists("UBL TR Country", values["country"]):
+        return _("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, values["country"])
     return None
 
 
 def _address(name: str, label: str) -> str:
-    problem = _address_problem(name, label)
+    values = _address_values(name)
+    problem = _address_problem(name, label, values)
     if problem:
         frappe.throw(problem)
-    address, country_code, district = _address_parts(name)
-    return _record(
-        "UBL TR Address",
-        {
-            "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
-            "citysubdivisionname": district,
-            "cityname": address.city,
-            "postalzone": address.pincode,
-            "country": country_code,
-        },
-    )
+    return _address_record(values)
+
+
+def _address_record(values: dict) -> str:
+    """Name of an identical UBL TR Address, created if missing."""
+    number = values.get("buildingnumber")
+    numbers = [str(number)] if number else []
+    values = {key: value for key, value in values.items() if key != "buildingnumber"}
+    same = frappe.get_all("UBL TR Address", filters=_same_values("UBL TR Address", values), pluck="name")
+    found: dict[str, list[str]] = {name: [] for name in same}
+    if same:
+        for row in frappe.get_all(
+            "UBL TR BuildingNumber",
+            filters={"parent": ["in", same], "parenttype": "UBL TR Address"},
+            fields=["parent", "buildingnumber"],
+        ):
+            found[row.parent].append(row.buildingnumber)
+    for name, its_numbers in found.items():
+        if its_numbers == numbers:
+            return name
+    return _insert("UBL TR Address", {**values, "buildingnumber": [{"buildingnumber": n} for n in numbers]})
 
 
 # References and notes ----------------------------------------------------------------------
@@ -979,13 +1002,18 @@ def company_language(company: str) -> str:
 
 def _record(doctype: str, values: dict) -> str:
     """Name of an identical record of a DocType without child tables, created if missing."""
+    return frappe.db.get_value(doctype, _same_values(doctype, values), "name") or _insert(doctype, values)
+
+
+def _same_values(doctype: str, values: dict) -> dict:
+    """Filters for the records with exactly ``values`` (child tables aside)."""
     filters = {}
     for df in frappe.get_meta(doctype).fields:
         if df.fieldtype in no_value_fields or df.fieldtype in table_fields:
             continue
         value = values.get(df.fieldname)
         filters[df.fieldname] = value if value not in (None, "") else ["is", "not set"]
-    return frappe.db.get_value(doctype, filters, "name") or _insert(doctype, values)
+    return filters
 
 
 def _named_record(doctype: str, name: str, values: dict) -> str:

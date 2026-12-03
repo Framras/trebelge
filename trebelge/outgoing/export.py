@@ -114,9 +114,9 @@ def gtip_codes(si: Document) -> dict[str, str]:
 
 def gtb_party() -> str:
     """The Ministry of Trade as AccountingCustomerParty."""
-    from trebelge.outgoing.sales_invoice import _insert, _record
+    from trebelge.outgoing.sales_invoice import _address_record, _insert
 
-    address = _record("UBL TR Address", {"citysubdivisionname": "Çankaya", "cityname": "Ankara", "country": "TR"})
+    address = _address_record({"citysubdivisionname": "Çankaya", "cityname": "Ankara", "country": "TR"})
     return _insert(
         "UBL TR Party",
         {
