@@ -3,6 +3,9 @@
 
 frappe.ui.form.on("TR GIB eBelge Company Settings", {
 	setup(frm) {
+		frm.set_query("template", "series", (doc, cdt, cdn) => ({
+			filters: { document_type: locals[cdt][cdn].document_type, docstatus: 1 },
+		}));
 		frappe.realtime.on("trebelge_company_details", (data) => {
 			if (data.settings === frm.doc.name) show_company_details(data);
 		});
