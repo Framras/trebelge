@@ -9,8 +9,8 @@ for every integrator: the integrator app gives only its web service (trebelge.in
   its number here, as the GİB Portal would; the ETTN is kept for every attempt.
 - ``process`` (background job) builds the UBL-TR, checks it against GİB's XSD and schematron and
   hands it to the integrator. Before an invoice is sent again the integrator is asked whether it
-  already holds it (an earlier answer lost), so it is never issued twice. The number goes into
-  the invoice's Fatura No.
+  already holds it (an earlier answer lost), so it is never issued twice. What is sent is kept
+  first (trebelge.archive). The number goes into the invoice's Fatura No.
 - ``check_open`` (scheduler) asks the integrator about sent invoices.
 
 No HTTP call happens inside a document event or a web request; both run on a worker.
@@ -30,6 +30,7 @@ RECORD = "TR GIB Giden e-Belge"
 QUEUED, SENT, FAILED = "Kuyrukta", "Gönderildi", "Hata"
 STATUS_INTERVAL_MINUTES = 25
 STATUS_BATCH = 100
+SAVEPOINT = "trebelge_sending"
 COMMERCIAL = "TICARIFATURA"  # the buyer may still accept or reject it once it is delivered
 
 
@@ -96,22 +97,20 @@ def process(record: str) -> None:
     doc = frappe.get_doc(RECORD, record)
     if doc.status != QUEUED:
         return
-    savepoint = "trebelge_sending"
-    frappe.db.savepoint(savepoint)
+    frappe.db.savepoint(SAVEPOINT)
     try:
         _send(doc)
     except Exception as e:
-        attempted = doc.flags.attempted
-        frappe.db.rollback(save_point=savepoint)
+        frappe.db.rollback(save_point=SAVEPOINT)
         frappe.log_error(title=_("e-Belge gönderimi: {0}").format(doc.name))
         doc.reload()
         doc.update({"status": FAILED, "error": str(e) or type(e).__name__})
-        if attempted:  # the integrator may have it: asked before the next attempt
-            doc.attempted_at = now_datetime()
         doc.save(ignore_permissions=True)
 
 
 def _send(doc) -> None:
+    from trebelge import archive
+
     si = frappe.get_doc("Sales Invoice", doc.sales_invoice)
     key, integrator = _integrator(si.company, doc.document_type)
     if key != doc.integrator:
@@ -122,7 +121,13 @@ def _send(doc) -> None:
     unanswered = doc.attempted_at and (not doc.sent_at or get_datetime(doc.attempted_at) > get_datetime(doc.sent_at))
     number = integrator.find_invoice(outgoing) if unanswered else None
     if not number:
-        doc.flags.attempted = True
+        archive.keep_sent(doc, si.name, outgoing)
+        # The integrator may have it from here on: asked before the next attempt.
+        doc.db_set("attempted_at", now_datetime())
+        # The copy and the attempt stay, whatever happens to this job while it is being sent.
+        if not frappe.in_test:
+            frappe.db.commit()
+        frappe.db.savepoint(SAVEPOINT)
         number = integrator.send_invoice(outgoing)
     doc.update(
         {
@@ -135,16 +140,7 @@ def _send(doc) -> None:
         }
     )
     doc.save(ignore_permissions=True)
-    frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": f"{number}.xml",
-            "attached_to_doctype": RECORD,
-            "attached_to_name": doc.name,
-            "is_private": 1,
-            "content": outgoing.xml,
-        }
-    ).insert(ignore_permissions=True)
+    archive.write_number(doc, number)
     _write_number(si, number)
 
 
@@ -191,6 +187,7 @@ def outgoing_invoice(si, doc, integrator: Integrator) -> Outgoing:
         receiver_tax_id=receiver_tax_id,
         receiver_alias=receiver_alias,
         emails=[email] if email else [],
+        template=row.template,
     )
 
 
