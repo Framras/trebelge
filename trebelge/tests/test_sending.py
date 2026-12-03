@@ -56,7 +56,7 @@ class TestOrtakGönderim(test_direct.DirectCase):
         FakeIntegrator.sent, FakeIntegrator.asked, FakeIntegrator.held, FakeIntegrator.asked_status = [], [], {}, []
         FakeIntegrator.lose_answer = False
         FakeIntegrator.status = Status("Tamamlandı", "1300", "Başarıyla tamamlandı")
-        self.settings = self._settings(direct_efatura=0, integrator="deneme")
+        self.settings = self._settings(integrator="deneme")
 
     def _queue(self, si) -> str:
         with patch("frappe.enqueue") as enqueue:
@@ -150,9 +150,9 @@ class TestOrtakGönderim(test_direct.DirectCase):
         ).save().file_url
         template = series.template_from_file("e-Fatura", url, "_Test Arşiv Şablonu")
         rows = [{"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1}]
-        self._settings(direct_efatura=0, integrator="deneme", series_rows=[{**rows[0], "template": template}])
+        self._settings(integrator="deneme", series_rows=[{**rows[0], "template": template}])
         record = self._process(self._queue(self._efatura()))
-        self._settings(direct_efatura=0, integrator="deneme", series_rows=rows)
+        self._settings(integrator="deneme", series_rows=rows)
         self.assertEqual([kept.template for kept in self._archive(record)], [template])
         with self.assertRaises(frappe.LinkExistsError):
             frappe.get_doc(series.TEMPLATE, template).cancel()
@@ -184,17 +184,21 @@ class TestOrtakGönderim(test_direct.DirectCase):
 
     def test_button_shows_for_an_integrator_with_a_web_service(self):
         self.assertTrue(sending.sends(self.company))
-        self._settings(direct_efatura=0, integrator="portalgibi")
+        self._settings(integrator="portalgibi")
         self.assertFalse(sending.sends(self.company))
-        self._settings(direct_efatura=0, integrator=None)
+        self._settings(integrator=None)
         self.assertFalse(sending.sends(self.company))
 
     def test_only_the_chosen_integrator_with_a_web_service_sends(self):
         si = self._efatura()
-        self._settings(direct_efatura=1, integrator="deneme")
-        with self.assertRaisesRegex(frappe.ValidationError, "Doğrudan Entegrasyon"):
+        with (
+            patch("trebelge.direct.sends_directly", return_value=True),
+            self.assertRaisesRegex(frappe.ValidationError, "Doğrudan Entegrasyon"),
+        ):
             self._queue(si)
-        self._settings(direct_efatura=0, integrator="portalgibi")
+        with patch("trebelge.direct.sends_directly", return_value=True):
+            self.assertFalse(sending.sends(self.company))  # no button either
+        self._settings(integrator="portalgibi")
         with self.assertRaisesRegex(frappe.ValidationError, "web servisle"):
             self._queue(si)
         self.assertFalse(frappe.db.exists(sending.RECORD, {"sales_invoice": si.name}))

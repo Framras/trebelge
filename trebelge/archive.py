@@ -41,8 +41,11 @@ def keep_sent(record, source_name: str, outgoing: Outgoing) -> str:
     return _keep(record, values, outgoing.ettn, outgoing.xml, pdf(render_received(outgoing.xml)))
 
 
-def keep_signed(record, source_name: str, document_type: str, ettn: str, number: str, xml: bytes, pdf: bytes) -> str:
-    """Keep the signed document (``xml``, ``pdf``) of the sending record ``record``."""
+def keep_signed(
+    record, source_name: str, document_type: str, ettn: str, number: str, xml: bytes, pdf: bytes, template: str | None = None
+) -> str:
+    """Keep the signed document (``xml``, ``pdf``) of the sending record ``record``. ``template``:
+    its XSLT; without one, that of the copy sent."""
     from trebelge.visual import PARSER
 
     if etree.fromstring(xml, PARSER).find(f".//{SIGNATURE}") is None:
@@ -53,7 +56,8 @@ def keep_signed(record, source_name: str, document_type: str, ettn: str, number:
         "document_number": number,
         "ettn": ettn,
         "source_name": source_name,
-        "template": frappe.db.get_value(
+        "template": template
+        or frappe.db.get_value(
             ARCHIVE, {"ettn": ettn, "copy_type": SENT}, "template", order_by="creation desc"
         ),
     }
