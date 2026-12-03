@@ -10,6 +10,7 @@ from trebelge import archive, integrators, portal, sending, series
 from trebelge.integrators import Integrator, Status
 from trebelge.outgoing.invoice_xml import gib_default_xslt
 from trebelge.tests import test_direct
+from trebelge.visual import pdf
 
 PATH = "trebelge.tests.test_sending.FakeIntegrator"
 
@@ -130,6 +131,18 @@ class TestOrtakGönderim(test_direct.DirectCase):
             [(o.number, o.prefix, o.ettn) for o in FakeIntegrator.sent[1:]], [(record.invoice_number, None, record.ettn)]
         )
         self.assertEqual([self._content(kept.xml_file) for kept in self._archive(record)], [o.xml for o in FakeIntegrator.sent])
+
+    def test_only_a_signed_document_is_kept_as_signed(self):
+        record = self._process(self._queue(self._efatura()))
+        [sent] = self._archive(record)
+        values = (record, record.sales_invoice, "e-Fatura", record.ettn, record.invoice_number)
+        with self.assertRaisesRegex(frappe.ValidationError, "imzalı değil"):
+            archive.keep_signed(*values, FakeIntegrator.sent[0].xml, b"")
+        xml = b'<Invoice><s:Signature xmlns:s="http://www.w3.org/2000/09/xmldsig#"><s:SignatureValue>x</s:SignatureValue></s:Signature></Invoice>'
+        kept = frappe.get_doc(archive.ARCHIVE, archive.keep_signed(*values, xml, pdf("<p>e-Fatura</p>")))
+        self.assertEqual((kept.docstatus, kept.copy_type, kept.document_number), (1, "İmzalı", record.invoice_number))
+        self.assertEqual(self._content(kept.xml_file), xml)
+        self.assertEqual(sent.copy_type, "Gönderilen")
 
     def test_template_of_a_kept_copy_cannot_be_cancelled(self):
         url = frappe.get_doc(
