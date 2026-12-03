@@ -5,11 +5,12 @@ import frappe
 from frappe.tests import UnitTestCase
 
 from trebelge import series
+from trebelge.outgoing.invoice_xml import gib_default_xslt
 from trebelge.tests.test_outgoing_sales_invoice import SalesInvoiceCase
 
 
 class TestSeriesHelpers(UnitTestCase):
-    ROW = frappe._dict(document_type="e-Fatura", prefix="FIA", start_counter=250, xslt=None, is_default=1)
+    ROW = frappe._dict(document_type="e-Fatura", prefix="FIA", start_counter=250, template=None, is_default=1)
 
     def test_placeholder_uses_prefix_year_and_start_counter(self):
         self.assertEqual(series.placeholder(self.ROW, "2027-01-02"), "FIA2027000000250")
@@ -29,6 +30,44 @@ class TestCompanySeries(SalesInvoiceCase):
             settings.append("series", {"document_type": kind, "prefix": prefix, "is_default": default, "start_counter": 1})
         settings.save()
         return settings
+
+    def _template(self, name: str, kind: str, content: bytes, submit: bool = True):
+        file = frappe.get_doc({"doctype": "File", "file_name": "sablon.xslt", "content": content, "is_private": 1}).save()
+        template = frappe.get_doc({"doctype": series.TEMPLATE, "document_type": kind, "xslt_file": file.file_url})
+        template.name = name
+        template.insert()
+        return template.submit() if submit else template
+
+    def test_a_series_takes_a_submitted_template_of_its_type(self):
+        content = gib_default_xslt("invoice").replace(b"<body", b'<body data-sablon="bizim"', 1)
+        settings = self._settings(("e-Arşiv", "FAR", 1))
+        draft = self._template("_Test Taslak", "e-Arşiv", content, submit=False)
+        other = self._template("_Test e-Fatura", "e-Fatura", content)
+        for name in (draft.name, other.name):
+            settings.reload()
+            settings.series[0].template = name
+            with self.subTest(template=name), self.assertRaisesRegex(frappe.ValidationError, "onaylanmış bir e-Arşiv"):
+                settings.save()
+        draft.submit()
+        settings.reload()
+        settings.series[0].template = draft.name
+        settings.save()
+        self.assertEqual(series.series_template(series.get_series(self.company, "e-Arşiv")), content)
+        with self.assertRaisesRegex(frappe.ValidationError, "FAR"):
+            draft.cancel()  # in use
+        other.cancel()
+
+    def test_a_file_becomes_one_template_per_document_type(self):
+        content = gib_default_xslt("invoice")
+        url = frappe.get_doc({"doctype": "File", "file_name": "eski.xslt", "content": content, "is_private": 1}).save().file_url
+        first = series.template_from_file("e-Arşiv", url, "_Test Eski")
+        self.assertEqual(series.template_from_file("e-Arşiv", url, "_Test Eski"), first)
+        self.assertNotEqual(series.template_from_file("e-Fatura", url, "_Test Eski"), first)
+        self.assertIsNone(series.template_from_file("e-Fatura", "/private/files/_test_yok.xslt", "_Test Yok"))
+
+    def test_a_file_that_is_not_a_template_is_refused(self):
+        with self.assertRaisesRegex(frappe.ValidationError, "XSLT şablonu değil"):
+            self._template("_Test HTML", "e-Fatura", b"<html><body/></html>")
 
     def test_rules_of_the_table(self):
         with self.assertRaisesRegex(frappe.ValidationError, "3 karakter"):
@@ -94,9 +133,8 @@ class TestCompanySeries(SalesInvoiceCase):
             b'<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">'
             b'<xsl:template match="/"><xsl:value-of select="nosuchfn()"/></xsl:template></xsl:stylesheet>'
         )
-        url = frappe.get_doc({"doctype": "File", "file_name": "broken.xslt", "content": broken, "is_private": 1}).save().file_url
         settings = self._settings(("e-Arşiv", "FAR", 1))
-        settings.series[0].xslt = url
+        settings.series[0].template = self._template("_Test Bozuk", "e-Arşiv", broken).name
         settings.save()
         html = series.render_html(self._invoice())
         self.assertIn("standart", html)

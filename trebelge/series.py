@@ -5,7 +5,7 @@
 
 "TR GIB eBelge Company Settings" (one per company) holds the series in its "Seriler" table: per
 document type (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı) one or more 3-character prefixes,
-each with its starting counter and visual template (XSLT), one of them the default. A document
+each with its starting counter and visual template ("TR GIB eBelge XSLT"), one of them the default. A document
 carries its series in "e-Belge Serisi"; empty means the default of its type. The integrator
 assigns the numbers from its own counter for the prefix; the starting counter here records where
 that counter starts and warns when a lower number comes back.
@@ -17,10 +17,12 @@ import re
 
 import frappe
 from frappe import _
+from frappe.model.naming import append_number_if_name_exists
 from frappe.utils import cint
 
 SETTINGS = "TR GIB eBelge Company Settings"
 CHILD = "TR GIB eBelge Series"
+TEMPLATE = "TR GIB eBelge XSLT"
 EFATURA, EARSIV, EIRSALIYE, RECEIPT = "e-Fatura", "e-Arşiv", "e-İrsaliye", "İrsaliye Yanıtı"
 FIELD = "ebelge_series"
 PREFIX = re.compile(r"^[A-Z0-9]{3}$")
@@ -38,8 +40,14 @@ TEMPLATE_KIND = {EFATURA: "invoice", EARSIV: "invoice", EIRSALIYE: "despatch", R
 
 def validate_series(settings) -> None:
     """Company settings: valid, unique prefixes, one default per type, usable templates."""
-    from trebelge.outgoing.invoice_xml import check_xslt
-
+    chosen = [row.template for row in settings.get("series") or [] if row.template]
+    template_types = dict(
+        frappe.get_all(
+            TEMPLATE, filters={"name": ["in", chosen], "docstatus": 1}, fields=["name", "document_type"], as_list=True
+        )
+        if chosen
+        else []
+    )
     seen = {}
     for row in settings.get("series") or []:
         row.prefix = (row.prefix or "").strip().upper()
@@ -54,10 +62,10 @@ def validate_series(settings) -> None:
         seen[row.prefix] = row.document_type
         if cint(row.start_counter) < 1:
             row.start_counter = 1
-        if row.xslt and (row.is_new() or row.has_value_changed("xslt")):
-            problems = check_xslt(template_content(row.xslt))
-            if problems:
-                frappe.throw("<br>".join(problems), title=_("{0} serisinin şablonu kullanılamaz").format(row.prefix))
+        if row.template and template_types.get(row.template) != row.document_type:
+            frappe.throw(
+                _("{0} serisi: {1}, onaylanmış bir {2} şablonu değil.").format(row.prefix, row.template, row.document_type)
+            )
     for kind in (EFATURA, EARSIV, EIRSALIYE, RECEIPT):
         rows = [row for row in settings.get("series") or [] if row.document_type == kind]
         defaults = [row for row in rows if cint(row.is_default)]
@@ -71,7 +79,7 @@ def company_series(company: str) -> list:
     return frappe.get_all(
         CHILD,
         filters={"parenttype": SETTINGS, "parent": company, "parentfield": "series"},
-        fields=["document_type", "prefix", "start_counter", "xslt", "is_default", "description"],
+        fields=["document_type", "prefix", "start_counter", "template", "is_default", "description"],
         order_by="is_default desc, idx asc",
     )
 
@@ -98,17 +106,30 @@ def get_series(company: str, document_type: str, chosen: str | None = None):
     return row
 
 
-def template_content(file_url: str) -> bytes:
+def file_content(file_url: str) -> bytes:
     content = frappe.get_doc("File", {"file_url": file_url}).get_content()
     return content.encode("utf-8") if isinstance(content, str) else content
+
+
+def template_from_file(document_type: str, file_url: str, name: str) -> str | None:
+    """The submitted template of ``document_type`` with this file, created if there is none yet;
+    None when the file is gone. For patches that move attached files to templates."""
+    existing = frappe.db.get_value(TEMPLATE, {"document_type": document_type, "xslt_file": file_url, "docstatus": 1})
+    if existing or not frappe.db.exists("File", {"file_url": file_url}):
+        return existing
+    template = frappe.get_doc({"doctype": TEMPLATE, "document_type": document_type, "xslt_file": file_url})
+    template.name = append_number_if_name_exists(TEMPLATE, name)
+    template.insert(ignore_permissions=True)
+    template.submit()
+    return template.name
 
 
 def series_template(row) -> bytes:
     """The series' visual template, or GİB's standard one."""
     from trebelge.outgoing.invoice_xml import gib_default_xslt
 
-    if row.xslt:
-        return template_content(row.xslt)
+    if row.template:
+        return file_content(frappe.db.get_value(TEMPLATE, row.template, "xslt_file"))
     return gib_default_xslt(TEMPLATE_KIND[row.document_type])
 
 
