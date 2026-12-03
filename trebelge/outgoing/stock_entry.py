@@ -37,8 +37,9 @@ MISC_CUSTOMERS_NAME = "Muhtelif Müşteriler"
 TRANSFER = "Material Transfer"
 
 
-def make_ubl_despatch_from_stock_entry(stock_entry: str, despatch_id: str) -> str:
-    """Create the "Muhtelif Müşteriler" UBL TR Despatch Advice of a Stock Entry; return its UUID."""
+def make_ubl_despatch_from_stock_entry(stock_entry: str, despatch_id: str, ettn: str | None = None) -> str:
+    """Create the "Muhtelif Müşteriler" UBL TR Despatch Advice of a Stock Entry; return its UUID
+    (``ettn`` when given: a despatch sent again keeps its ETTN)."""
     se: Document = frappe.get_doc("Stock Entry", stock_entry)
     _check(se, despatch_id)
     receiver = _party(
@@ -61,6 +62,7 @@ def make_ubl_despatch_from_stock_entry(stock_entry: str, despatch_id: str) -> st
             despatch_address=se.source_warehouse_address,
             transporter=None,
         ),
+        ettn=ettn,
     )
     add_lines(despatch, se.items, {})
     despatch.insert(ignore_permissions=True)

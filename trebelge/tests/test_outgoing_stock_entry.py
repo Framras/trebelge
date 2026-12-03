@@ -127,6 +127,10 @@ class TestHotSaleDespatch(StockEntryCase):
         self.assertEqual(line.findtext("cbc:DeliveredQuantity", namespaces=NS), "12")
         self.assertEqual(line.findtext("cac:Item/cbc:Name", namespaces=NS), ITEM)
 
+    def test_a_transfer_sent_again_keeps_its_ettn(self):
+        ettn = "0F2B6C1E-5D0A-4B7E-9C55-3B1D8A6E7F10"
+        self.assertEqual(make_ubl_despatch_from_stock_entry(self._stock_entry().name, DESPATCH_ID, ettn=ettn), ettn)
+
     def test_refused_entries(self):
         draft = self._stock_entry(submit=False)
         with self.assertRaisesRegex(frappe.ValidationError, "onaylanmamış"):
