@@ -278,6 +278,23 @@ class TestInvoiceXml(SalesInvoiceCase):
             refs,
         )
 
+    def test_customers_item_code_is_on_the_line_when_the_item_has_one(self):
+        item = frappe.get_doc("Item", "_Test eBelge Kalem 1")
+        item.append("customer_items", {"customer_name": self.customer.name, "ref_code": "MUSTERI-123"})
+        item.save()
+        root = etree.fromstring(self._validated(self._invoice(), INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        self.assertEqual(
+            [
+                (
+                    line.findtext("cac:Item/cac:BuyersItemIdentification/cbc:ID", namespaces=ns),
+                    line.findtext("cac:Item/cac:SellersItemIdentification/cbc:ID", namespaces=ns),
+                )
+                for line in root.findall("cac:InvoiceLine", ns)
+            ],
+            [("MUSTERI-123", "_Test eBelge Kalem 1"), (None, "_Test eBelge Kalem 2")],
+        )
+
     def test_morning_time_keeps_two_digit_hour(self):
         # xs:time needs hh:mm:ss; the database returns 09:05:07 as a timedelta printed "9:05:07".
         si = self._invoice(set_posting_time=1, posting_time="09:05:07")

@@ -672,11 +672,19 @@ def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
 
 
 def _item(item: Document) -> str:
+    """The goods, with our item code and the customer's own (the item's "Customer Items" table)."""
     sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
+    buyers_code = (item.get("customer_item_code") or "").strip()
+    buyers_id = _named_record("UBL TR ItemIdentification", buyers_code, {"id": buyers_code}) if buyers_code else None
     description = item.description if item.description and item.description != item.item_name else None
     return _record(
         "UBL TR Item",
-        {"itemname": item.item_name, "description": description, "sellersitemid": sellers_id},
+        {
+            "itemname": item.item_name,
+            "description": description,
+            "buyersitemid": buyers_id,
+            "sellersitemid": sellers_id,
+        },
     )
 
 
