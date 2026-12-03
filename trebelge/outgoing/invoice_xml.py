@@ -96,6 +96,8 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     if inv.get("buyercustomerparty"):
         _party(_cac(root, "BuyerCustomerParty"), frappe.get_doc("UBL TR Party", inv.buyercustomerparty))
 
+    for row in inv.delivery:
+        _delivery(root, row.delivery)
     if inv.paymentterms:
         terms = frappe.get_doc("UBL TR PaymentTerms", inv.paymentterms)
         element = _cac(root, "PaymentTerms")
@@ -323,7 +325,8 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
 
 
 def _delivery(parent: etree._Element, name: str) -> None:
-    """Line delivery: export (address, Incoterm, GTİP, transport mode) or 702 (GTİP, DİİB line code)."""
+    """Invoice delivery (address), or line delivery: export (address, Incoterm, GTİP, transport mode)
+    or 702 (GTİP, DİİB line code)."""
     delivery = frappe.get_doc("UBL TR Delivery", name)
     element = _cac(parent, "Delivery")
     if delivery.deliveryaddress:
