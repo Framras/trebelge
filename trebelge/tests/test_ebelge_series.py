@@ -62,6 +62,21 @@ class TestCompanySeries(SalesInvoiceCase):
         with self.assertRaisesRegex(frappe.ValidationError, "serisi tanımlı değil"):
             series.document_series(si)
 
+    def test_xml_preview_reports_the_series_problem_the_pdf_preview_stops_at(self):
+        from trebelge.outgoing.preview import preview_sales_invoice_xml
+
+        self._settings()
+        si = self._invoice()
+        with self.assertRaises(frappe.ValidationError) as pdf:
+            series.render_html(si)
+        frappe.clear_messages()
+        result = preview_sales_invoice_xml(si.name)
+        self.assertEqual(result["series_problem"], str(pdf.exception))
+        self.assertIn("<cbc:ID>", result["xml"])  # the XML is still shown
+        self.assertEqual(frappe.get_message_log(), [])
+        self._settings(("e-Arşiv", "FAR", 1))
+        self.assertIsNone(preview_sales_invoice_xml(si.name)["series_problem"])
+
     def test_pdf_preview(self):
         self._settings(("e-Arşiv", "FAR", 1))
         si = self._invoice()
