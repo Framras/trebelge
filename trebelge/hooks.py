@@ -147,6 +147,7 @@ _CODE_LIST_SYNC = [
     "trebelge.codelists.sync_tax_exemption_reasons",
     "trebelge.codelists.sync_withholding_codes",
     "trebelge.codelists.sync_transport_modes",
+    "trebelge.codelists.sync_payment_means",
 ]
 # A new install has the GİB code lists (official names, transport modes) before its first migrate.
 after_install = _CODE_LIST_SYNC
@@ -208,7 +209,6 @@ doc_events = {
 fixtures = [
     {"dt": "UBL TR ProfileID"},
     {"dt": "UBL TR InvoiceTypeCode"},
-    {"dt": "UBL TR Paymentmeanscode"},
     {"dt": "UBL TR TaxExemptionReasonCode"},
     {"dt": "UBL TR Withholdingtaxcode"},
     {"dt": "UBL TR Unitcodes"},

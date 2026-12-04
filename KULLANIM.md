@@ -62,6 +62,18 @@ Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşs
 
 Şirket (Company) kartındaki **MERSİS No** (16 hane), **Ticaret Sicil No** ve **Website**, şirketin e-Fatura, e-Arşiv ve e-İrsaliyelerinde yer alır; boş bırakılan yazılmaz.
 
+## Ödeme bilgisi ve IBAN
+
+Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'e ödeme şekli ve IBAN yazılır. Mode of Payment → **GİB Ödeme Şekli** boşsa o ödeme şekli yazılmaz; iade faturalarında ödeme bilgisi olmaz. GİB'in standart görseli IBAN'ı yalnız 42 (banka hesabına ödeme) kodunda gösterir.
+
+IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **Bank Account** kayıtlarından, şu sırayla ilk bulunandan gelir (devre dışı ya da IBAN'ı boş hesaplar atlanır):
+
+1. Müşteri kartındaki **Company Bank Account**
+2. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
+3. **Is Default** işaretli Bank Account
+
+Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulamayla gelir, adları değiştirebilir, yeni kod ekleyebilirsiniz; güncellemeler bunları korur.
+
 ## XML Önizle
 
 Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Numara geçici bir taslak numaradır; gerçek numarayı entegratör verir.
