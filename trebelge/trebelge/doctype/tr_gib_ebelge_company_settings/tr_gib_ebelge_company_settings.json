@@ -15,7 +15,9 @@
     "integrator",
     "column_break_sender",
     "efatura_sender_alias",
+    "gib_efatura_aliases",
     "eirsaliye_sender_alias",
+    "gib_eirsaliye_aliases",
     "signing_section",
     "server_signing",
     "pkcs11_library",
@@ -76,12 +78,28 @@
       "fieldname": "efatura_sender_alias",
       "fieldtype": "Data",
       "label": "e-Fatura Gönderici Etiketi (GB)",
-      "description": "\"Gönderici Etiketlerini Doldur\" GİB listesinden, sonra entegratörden doldurur."
+      "description": "\"Gönderici Etiketlerini Doldur\" önce GİB listesinden, sonra entegratörden doldurur; elle de girilebilir."
+    },
+    {
+      "fieldname": "gib_efatura_aliases",
+      "fieldtype": "Small Text",
+      "label": "GİB Listesindeki e-Fatura Etiketleri",
+      "read_only": 1,
+      "no_copy": 1,
+      "description": "GİB kullanıcı listesinde şirketinizin adına açık etiketler (bilgi içindir). pk: alıcı, gb: gönderici. Gönderici etiketi için yalnız gb kullanılır; entegratör farklısını bildirirse entegratörünki geçerlidir."
     },
     {
       "fieldname": "eirsaliye_sender_alias",
       "fieldtype": "Data",
       "label": "e-İrsaliye Gönderici Etiketi (GB)"
+    },
+    {
+      "fieldname": "gib_eirsaliye_aliases",
+      "fieldtype": "Small Text",
+      "label": "GİB Listesindeki e-İrsaliye Etiketleri",
+      "read_only": 1,
+      "no_copy": 1,
+      "description": "GİB kullanıcı listesinde şirketinizin adına açık etiketler (bilgi içindir). pk: alıcı, gb: gönderici. Gönderici etiketi için yalnız gb kullanılır; entegratör farklısını bildirirse entegratörünki geçerlidir."
     },
     {
       "fieldname": "signing_section",
@@ -135,7 +153,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-03 23:30:00.000000",
+  "modified": "2026-12-04 23:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
