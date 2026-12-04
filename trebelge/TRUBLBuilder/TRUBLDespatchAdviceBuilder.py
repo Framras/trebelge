@@ -1,7 +1,7 @@
-from datetime import datetime
 from xml.etree.ElementTree import Element
 
 import frappe
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDespatchLine import TRUBLDespatchLine
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
@@ -52,7 +52,7 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         issuetime_: Element = self.root.find('./' + self._cbc_ns + 'IssueTime')
         if issuetime_ is not None:
             try:
-                self._product.issuetime = datetime.strptime(issuetime_.text, '%H:%M:%S')
+                self._product.issuetime = clock_time(issuetime_.text)
             except ValueError as e:
                 frappe.log_error(title=f"UBL Parse Error - {self._uuid}", message=str(e))
         else:
@@ -232,9 +232,9 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
                 self._product.append("despatchline",
                                      dict(itemname=frappe.db.get_value('UBL TR Item', tmp.get_value('item'),
                                                                        'itemname'),
-                                          delivered=str(tmp.get_value('deliveredquantity')) + " " + frappe.db.get_value(
+                                          delivered=str(tmp.get_value('deliveredquantity')) + " " + (frappe.db.get_value(
                                               'UBL TR Unitcodes', tmp.get_value('deliveredquantityunitcode'),
-                                              'unitcodename'),
+                                              'unitcodename') or tmp.get_value('deliveredquantityunitcode') or ''),
                                           despatchline=tmp.name))
 
     def build_receiptline(self) -> None:

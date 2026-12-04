@@ -1,7 +1,7 @@
-from datetime import datetime
 from xml.etree.ElementTree import Element
 
 import frappe
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAllowanceCharge import TRUBLAllowanceCharge
 from trebelge.TRUBLCommonElementsStrategy.TRUBLBillingReference import TRUBLBillingReference
@@ -89,7 +89,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         issuetime_: Element = self.root.find('./' + self._cbc_ns + 'IssueTime')
         if issuetime_ is not None:
             try:
-                self._product.issuetime = datetime.strptime(issuetime_.text, '%H:%M:%S')
+                self._product.issuetime = clock_time(issuetime_.text)
             except ValueError as e:
                 frappe.log_error(title=f"UBL Parse Error - {self._uuid}", message=str(e))
         else:

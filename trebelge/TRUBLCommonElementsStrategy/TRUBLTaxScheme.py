@@ -23,7 +23,8 @@ class TRUBLTaxScheme(TRUBLCommonElement):
         name_: Element = element.find('./' + cbcnamespace + 'Name')
         if name_ is not None:
             if name_.text is not None:
-                frappedata['taxschemename'] = name_.text.strip()
+                # Some senders pad the name with columns of spaces.
+                frappedata['taxschemename'] = ' '.join(name_.text.split())
         taxtypecode = frappedata.get('taxtypecode')
         if taxtypecode and str(taxtypecode).isdigit() and int(taxtypecode) >= 600:
             from trebelge.codelists import warn_on_read
