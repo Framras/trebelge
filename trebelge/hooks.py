@@ -205,15 +205,8 @@ doc_events = {
     },
 }
 
-# Fixture files live in trebelge/fixtures and are imported on migrate.
-# after_migrate loads any row that is not already in the database.
-fixtures = [
-    {"dt": "UBL TR ProfileID"},
-    {"dt": "UBL TR InvoiceTypeCode"},
-    {"dt": "UBL TR TaxExemptionReasonCode"},
-    {"dt": "UBL TR Withholdingtaxcode"},
-    {"dt": "UBL TR Unitcodes"},
-]
+# The code lists' initial sets are in trebelge/code_lists (loaded by _CODE_LIST_SYNC), not in
+# fixtures: Frappe imports those over the users' edits on every migrate.
 
 # Overriding Methods
 # ------------------------------
