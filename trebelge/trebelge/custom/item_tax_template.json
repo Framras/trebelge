@@ -24,7 +24,7 @@
   },
   {
    "default": "0",
-   "description": "Gelen e-faturadan alış faturası oluşturulurken KDV oranı, tevkifat kodu ve muafiyet koduna göre bu şablon seçilir.",
+   "description": "Gelen e-faturadan alış faturası oluşturulurken KDV ve tevkifat hesabı, oranı ya da kodu tutan işaretli şablondan alınır.",
    "dt": "Item Tax Template",
    "fieldname": "gib_purchase_template",
    "fieldtype": "Check",

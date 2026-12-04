@@ -1,0 +1,154 @@
+# e-Belge Alan Eşlemeleri
+
+e-Belgedeki (UBL-TR) her alanın ERPNext'te nereden geldiği ve nereye yazıldığı. Diğer sayfalar: [Kullanım](/kilavuz/e-belge) · [Ayarlar ve etkileri](/kilavuz/e-belge-ayarlar)
+
+Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsiniz.
+
+## Gelen e-Fatura → Alış Faturası
+
+| e-Fatura | Alış Faturası |
+| --- | --- |
+| Gönderenin VKN/TCKN'si | Tedarikçi: Tax ID (`tax_id`) aynı olan |
+| Fatura no (`ID`) | Supplier Invoice No (`bill_no`) |
+| Fatura tarihi (`IssueDate`) | Supplier Invoice Date (`bill_date`); kayıt tarihi bugündür |
+| Para birimi, kur | `currency`, `conversion_rate` |
+| Son ödeme tarihi (`PaymentDueDate`) | `due_date`; yoksa tedarikçinin ödeme koşulu |
+| Ödenecek tutar (`PayableAmount`) | Genel toplamla karşılaştırılır; farklıysa yorum eklenir |
+
+### Satırlar
+
+| e-Fatura satırı | Alış Faturası satırı |
+| --- | --- |
+| Satıcı kalem kodu (`SellersItemIdentification`) | 1. eşleşme: Item → Supplier Items → `supplier_part_no` |
+| Alıcı kalem kodu (`BuyersItemIdentification`) | 2. eşleşme: Item Code |
+| Kalem adı (`Item/Name`) | 3. eşleşme: Item → Supplier Items → Supplier Part Name |
+| Kod ve ad birlikte | e-Belge Kalemi (`ebelge_item`), salt okunur |
+| Miktar, birim | `qty`, `uom` (UOM → Common Code ile); ayrıca e-Belge Miktarı, e-Belge Birimi |
+| Satır tutarı ÷ miktar | `rate`; ayrıca e-Belge Birim Fiyatı |
+
+### Vergiler
+
+| e-Faturadaki vergi | Vergi satırı |
+| --- | --- |
+| Her KDV oranı, her tevkifat kodu, diğer vergiler | Her biri için bir satır; tevkifat eksi tutarla |
+| Oran, matrah, vergi | e-Belge Vergisi (`ebelge_tax`), salt okunur |
+| Hesap | 1. "GİB Alış Şablonu" işaretli şablon, 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
+
+**Aktarılmaz:** notlar, sipariş ve irsaliye bilgileri, ödeme şekli, fatura altı indirim.
+
+## Gelen e-İrsaliye → Alış İrsaliyesi
+
+| e-İrsaliye | Alış İrsaliyesi |
+| --- | --- |
+| Gönderenin VKN/TCKN'si | Tedarikçi: `tax_id` |
+| İrsaliye no | Supplier Delivery Note (`supplier_delivery_note`) |
+| Satıcı kalem kodu | Item → Supplier Items → `supplier_part_no` |
+| Kalem adı, miktar, birim | e-Belge Kalemi, e-Belge Miktarı, e-Belge Birimi |
+| Sizin girdiğiniz teslim alınan / reddedilen | `qty`, `rejected_qty` |
+
+## Gelen iade faturası → Satış İadesi
+
+| e-Fatura | Satış İadesi |
+| --- | --- |
+| İade edilen faturanın numarası (`BillingReference`) | Asıl satış faturası (`return_against`) |
+| Alıcı kalem kodu | 1. eşleşme: Item Code |
+| Satıcı kalem kodu | 2. eşleşme: Item → Customer Items → `ref_code`; 3. eşleşme: Item Code |
+| Kalem adı | 4. eşleşme: Item Name |
+| Miktar | `qty` (eksi) |
+
+## Gönderen → yeni Tedarikçi
+
+| e-Belge | Supplier |
+| --- | --- |
+| VKN/TCKN | `tax_id`; 11 hane ise Individual |
+| Unvan ya da ad soyad | `supplier_name` |
+| Vergi dairesi adı ya da kodu | Vergi Dairesi (`vergi_dairesi`) |
+| Adres, ilçe, il, posta kodu, ülke | `address_line1`, `address_line2`, `city`, `pincode`, `country` |
+| Telefon, e-posta | `mobile_no`, `email_id` |
+
+## Satış Faturası → e-Fatura / e-Arşiv
+
+| Satış Faturası | e-Fatura |
+| --- | --- |
+| e-Belge Serisi + entegratörün sayacı | Fatura no (`ID`) |
+| e-Fatura Senaryosu, eFatura kullanıcısı, iade, 301 kodu | Senaryo (`ProfileID`) |
+| Kalem vergi şablonlarındaki GİB kodları, iade | Fatura tipi (`InvoiceTypeCode`) |
+| `posting_date`, `posting_time` | Tarih ve saat |
+| `currency`, `conversion_rate` | Para birimi ve kur |
+| Yazıyla tutar, Remarks ve diğer uygulamaların notları | `Note` |
+| `po_no` ve `po_date` (ikisi de dolu olmalı) | Sipariş (`OrderReference`) |
+| Delivery Note → İrsaliye No ve tarihi | İrsaliye (`DespatchDocumentReference`) |
+| İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
+| Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
+| Bank Account → IBAN | `PayeeFinancialAccount` |
+| `due_date` | Son ödeme tarihi |
+| `shipping_address_name`, fatura adresinden farklıysa | `DeliveryAddress` |
+| `net_total` | Matrah (`TaxExclusiveAmount`) |
+| `grand_total`; tevkifat ve ihraç kayıtlıda matrah + tam KDV | `TaxInclusiveAmount` |
+| `rounded_total`, yoksa `grand_total` | Ödenecek (`PayableAmount`) |
+
+### Satırlar
+
+| Satış Faturası satırı | e-Fatura satırı |
+| --- | --- |
+| `idx` | Satır no |
+| `item_name`, `description` | Ad, açıklama |
+| `item_code` | Satıcı kalem kodu |
+| `customer_item_code` | Alıcı kalem kodu |
+| `qty`, UOM → Common Code | Miktar, birim |
+| `price_list_rate`, yoksa `net_amount` ÷ `qty` | Birim fiyat |
+| Liste tutarı − `net_amount` | İndirim (`AllowanceCharge`) |
+| `net_amount` | Satır tutarı |
+| Müşteri sipariş satır no (`custom_po_line_no`), yoksa siparişteki satır sırası | `OrderLineReference/LineID` |
+| Siparişteki satır sırası | `OrderLineReference/SalesOrderLineID` |
+
+### Satıcı, alıcı ve adres
+
+| e-Fatura | Satıcı | Alıcı |
+| --- | --- | --- |
+| VKN/TCKN | Company `tax_id` | Customer `tax_id` |
+| Unvan | `company_name` | `customer_name` |
+| Vergi dairesi | `vergi_dairesi` | `vergi_dairesi` |
+| Telefon, e-posta | `phone_no`, `email` | `contact_mobile`, `contact_email` |
+| Adres | `company_address` | `customer_address` |
+| MERSİS, ticaret sicil, web sitesi | `mersis_no`, `ticaret_sicil_no`, `website` | — |
+
+Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, il = `city`, posta kodu = `pincode`, ülke = `country`.
+
+### İhracat ve DİİB
+
+| ERPNext | e-Fatura |
+| --- | --- |
+| Müşteri adı, vergi no, adresi | `BuyerCustomerParty`; belgenin alıcısı Ticaret Bakanlığı'dır |
+| `incoterm` | Teslim şekli |
+| `gib_transport_mode` | Taşıma şekli |
+| Item → `customs_tariff_number` | GTİP |
+| `gib_diib_line_code` (702) | Alıcının DİİB satır kodu |
+
+## Alış İadesi → e-Fatura / e-Arşiv
+
+Satış faturasıyla aynıdır; farkları:
+
+| Alış İadesi | e-Fatura |
+| --- | --- |
+| Supplier `tax_id`, `supplier_name`, `vergi_dairesi`, `supplier_address` | Alıcı |
+| Asıl alış faturasının `bill_no` ve `bill_date` alanları | `BillingReference` |
+| Sipariş, irsaliye, ödeme ve teslimat alanları | Yazılmaz |
+
+## İrsaliye → e-İrsaliye
+
+| Delivery Note | e-İrsaliye |
+| --- | --- |
+| e-Belge Serisi + entegratörün sayacı | İrsaliye no |
+| `posting_date`, `posting_time` | Düzenleme ve sevk tarihi, saati |
+| `remarks` | `Note` |
+| `po_no`, `po_date` | Sipariş |
+| `shipping_address_name`, yoksa `customer_address` | Teslimat adresi |
+| `dispatch_address_name` | Sevk adresi |
+| `transporter` (Supplier) | Taşıyıcı |
+| Driver → `full_name`, `nationality_id` | Şoför |
+| `vehicle_no` | Plaka |
+| `qty`, UOM → Common Code | Miktar, birim |
+| Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |
+
+**Sıcak satış (Stock Entry):** aynıdır; alıcı "Muhtelif Müşteriler", adresler `source_warehouse_address` ve `target_warehouse_address` alanlarından gelir.

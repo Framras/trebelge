@@ -25,6 +25,13 @@ add_to_apps_screen = [
     }
 ]
 
+# User manuals in ERPNext's Help menu (see trebelge.manual)
+standard_help_items = [
+    {"item_label": "e-Belge Kılavuzu", "item_type": "Route", "route": "/kilavuz/e-belge", "is_standard": 1},
+    {"item_label": "e-Belge Ayarları", "item_type": "Route", "route": "/kilavuz/e-belge-ayarlar", "is_standard": 1},
+    {"item_label": "e-Belge Alan Eşlemeleri", "item_type": "Route", "route": "/kilavuz/e-belge-eslemeler", "is_standard": 1},
+]
+
 # Integration methods built into trebelge, by id (integrator apps add theirs the same way;
 # see trebelge.integrators for the conventions).
 trebelge_integrators = {"gib_portal": "trebelge.portal.GibPortal"}
