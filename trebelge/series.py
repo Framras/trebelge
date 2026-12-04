@@ -115,8 +115,11 @@ def template_from_file(document_type: str, file_url: str, name: str) -> str | No
     """The submitted template of ``document_type`` with this file, created if there is none yet;
     None when the file is gone. For patches that move attached files to templates."""
     existing = frappe.db.get_value(TEMPLATE, {"document_type": document_type, "xslt_file": file_url, "docstatus": 1})
-    if existing or not frappe.db.exists("File", {"file_url": file_url}):
+    if existing:
         return existing
+    file = frappe.db.get_value("File", {"file_url": file_url})
+    if not file or not frappe.get_doc("File", file).exists_on_disk():
+        return None  # e.g. a site restored from a database backup without its files
     template = frappe.get_doc({"doctype": TEMPLATE, "document_type": document_type, "xslt_file": file_url})
     template.name = append_number_if_name_exists(TEMPLATE, name)
     template.insert(ignore_permissions=True)
