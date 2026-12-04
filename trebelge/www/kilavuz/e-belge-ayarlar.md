@@ -1,0 +1,78 @@
+# e-Belge Ayarları ve Etkileri
+
+Her ayar için: nerede olduğu, değiştirince ne olduğu ve boş bırakılırsa ne kullanıldığı. Diğer sayfalar: [Kullanım](/kilavuz/e-belge) · [Alan eşlemeleri](/kilavuz/e-belge-eslemeler)
+
+**Genel kural:** ayar değişikliği yalnız bundan sonra gönderilecek ya da oluşturulacak belgeleri etkiler. Gönderilmiş belgeler değişmez.
+
+## Şirket ayarları (TR GIB eBelge Company Settings)
+
+Yalnız System Manager değiştirebilir.
+
+| Ayar | Değiştirince ne olur | Boşsa |
+| --- | --- | --- |
+| **Entegratör** | Belgelerin hangi yoldan gideceğini belirler. Başka bir yöntem seçilirse önceki entegratör **gönderimi hemen bırakır**; gelen belgeleri almayı ve eski belgelerin durumunu sormayı sürdürür | Hiçbir entegratör belge göndermez |
+| **e-Fatura / e-İrsaliye Gönderici Etiketi (GB)** | Belgenin GİB'de hangi gönderici adresinden çıktığını belirler. Yanlış etiketle belge reddedilir; **Gönderici Etiketlerini Doldur** düğmesi doğrusunu yazar | Belge, entegratörün kendi varsayılanına bırakılır; doldurmanız önerilir |
+| GİB Listesindeki … Etiketleri | Yalnız bilgi; değiştirilemez | — |
+| **Sunucu İmzası**, PKCS#11 Kütüphanesi, Kart Etiketi, Kart PIN | Yalnız GİB Portal ve Doğrudan Entegrasyon'da kullanılır. **Yanlış PIN birkaç denemede kartı kilitler** | Özel entegratörle gönderimde gerekmez |
+| **Initiate eBelge Parties** (düğme) | Bütün carilerin e-Fatura / e-İrsaliye işaretlerini ve posta kutularını GİB listesinden yeniler; arka planda çalışır | Her gece kendiliğinden çalışır |
+| UBL Versiyon / Özelleştirme Numarası | Gönderilen belgeyi etkilemez | — |
+
+### Seriler tablosu
+
+| Ayar | Değiştirince ne olur | Boşsa |
+| --- | --- | --- |
+| **Seri Öneki** | Sonraki belgelerin numarası bu 3 karakterle başlar. Önek entegratörün portalında da tanımlı olmalıdır, yoksa gönderim hata alır. **Eski öneki silmek** o seriyi seçmiş, henüz gönderilmemiş belgeleri durdurur | Zorunlu |
+| **Başlangıç Sayacı** | Entegratörle: yalnız denetimdir, altında numara gelirse uyarır. **GİB Portal'da: ilk yılın ilk numarasını belirler** | 1 |
+| **Şablon (XSLT)** | Alıcının gördüğü fatura görünümünü değiştirir; tutar ve veriler değişmez | GİB'in standart görünümü |
+| **Varsayılan** | Seri seçilmemiş belgeler bu seriyle gider | İlk satır varsayılan olur |
+| **e-Fatura Senaryosu** | Müşterisinde ve müşteri grubunda senaryo olmayan faturalar için geçerli olur | Ticari |
+
+## Müşteri ve müşteri grubu
+
+| Ayar | Nerede | Değiştirince ne olur | Boşsa |
+| --- | --- | --- | --- |
+| **e-Fatura Senaryosu** | Customer → e-Belge | Yeni faturaların senaryosu. **Ticari** faturayı alıcı 8 gün içinde reddedebilir; **Temel** faturayı reddedemez | Müşteri grubu, sonra seri, sonra Ticari |
+| **e-Fatura Senaryosu** | Customer Group → hesaplar tablosu, şirketin satırı | Senaryosu boş olan müşterilerin hepsini etkiler | Serinin senaryosu |
+| **eFatura kullanıcısı** | Customer / Supplier | İşaretliyse belge e-Fatura, değilse e-Arşiv olur. GİB listesi yazar | e-Arşiv |
+| **eIrsaliye kullanıcısı** | Customer / Supplier | İşaretliyse irsaliye müşteriye, değilse GİB'in sanal alıcısına gider | Sanal alıcı |
+| **Posta kutusu: Varsayılan** | Customer / Supplier → e-Belge Posta Kutuları | Belgelerin gittiği posta kutusu | Birden çok kutu varsa **gönderim, biri seçilene kadar durur** |
+| **Posta kutusu: Adres** | Aynı tablo | Fatura adresi bu olan belgeler bu kutuya gider | Varsayılan kutu |
+| **Company Bank Account** | Customer | Faturaya yazılan IBAN bu hesaptan gelir | Ödeme şeklinin hesabı, sonra varsayılan hesap |
+| **Tax ID** | Customer / Supplier | Belgenin alıcısını ve gelen belgenin göndericisini bulur; değişince GİB listesi yeniden aranır | Belge gönderilemez, gelen belge eşleşmez |
+
+## Faturadaki e-Belge alanları
+
+Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata alırsa yeniden açılır.
+
+| Alan | Etkisi | Boşsa |
+| --- | --- | --- |
+| **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
+| **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
+| **e-Fatura Senaryosu** | Alıcının reddetme hakkı. İhracat ve iade faturasında seçim dikkate alınmaz | Müşteri → grup → seri → Ticari |
+| **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
+| **DİİB Satır Kodu** (satırda) | Yalnız 702 kodlu satırda yazılır | 702'li fatura durur |
+
+## Vergi şablonları (Item Tax Template)
+
+**Dikkat:** şablondaki kod, o şablonu kullanan bütün yeni faturaların tipini değiştirir.
+
+| Ayar | Değiştirince ne olur | Boşsa |
+| --- | --- | --- |
+| **GİB Muafiyet Kodu** | Fatura tipi ISTISNA ya da IHRACKAYITLI olur; kod faturada görünür. 301 faturayı ihracat senaryosuna çevirir | %0 KDV'li fatura gönderilemez |
+| **GİB Tevkifat Kodu** | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
+| **GİB Alış Şablonu** | Gelen e-faturanın KDV ve tevkifat **hesabı** bu şablondan alınır. Satış faturalarını etkilemez | Hesap önceki alış faturalarından bulunur; bulunamazsa siz seçersiniz |
+
+## Ödeme, birim, şirket ve kalem
+
+| Ayar | Nerede | Etkisi | Boşsa |
+| --- | --- | --- | --- |
+| **GİB Ödeme Şekli** | Mode of Payment | Faturaya ödeme şekli kodu yazılır. GİB görünümü IBAN'ı yalnız 42'de gösterir | Ödeme bilgisi yazılmaz |
+| **Type = Bank** | Mode of Payment | IBAN yalnız bu türde yazılır | IBAN yazılmaz |
+| **Is Default**, **IBAN** | Bank Account | Başka hesap bulunamayan faturaların IBAN'ı | IBAN yazılmaz |
+| **Common Code** | UOM | Birimin GİB kodu. Yanlış kod alıcıda yanlış birim gösterir | O birimi kullanan belge gönderilemez |
+| **MERSİS No**, **Ticaret Sicil No**, **Website** | Company | Gönderilen bütün e-belgelerde görünür | Yazılmaz |
+| **Varsayılan gider hesabı** | Company | Gelen faturada kalemi eşleşmeyen satırlar buraya yazılır | Eşleşmeyen satırı olan faturadan **taslak oluşturulamaz** |
+| **Customs Tariff Number (GTİP)** | Item | İhracat faturasında 12 hane zorunlu | İhracat faturası durur |
+| **Supplier Items** | Item | Gelen faturada kalemi tedarikçinin koduyla ya da adıyla bulur. **Yanlış eşleşme sonraki faturalarda tekrarlanır**; düzeltmek için satırı buradan düzeltin | Kalemi siz seçersiniz |
+| **TCKN / Pasaport No** | Driver | e-İrsaliyede şoförün kimliği | Şoförlü irsaliye gönderilemez |
+| **GİB Kod Listeleri** | e-Belge menüsü | Seçim listelerini belirler; adları değiştirebilir, kod ekleyebilirsiniz | Silinen hazır kod güncellemede geri gelir |
