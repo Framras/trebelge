@@ -1,8 +1,7 @@
-from datetime import datetime
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time
 
 
 class TRUBLPeriod(TRUBLCommonElement):
@@ -26,14 +25,14 @@ class TRUBLPeriod(TRUBLCommonElement):
         starttime_: Element = element.find('./' + cbcnamespace + 'StartTime')
         if starttime_ is not None:
             try:
-                frappedata['starttime'] = datetime.strptime(starttime_.text, '%H:%M:%S')
+                frappedata['starttime'] = clock_time(starttime_.text)
             except ValueError:
                 pass
         # ['EndTime'] = ('cbc', '', 'Seçimli (0...1)')
         endtime_: Element = element.find('./' + cbcnamespace + 'EndTime')
         if endtime_ is not None:
             try:
-                frappedata['endtime'] = datetime.strptime(endtime_.text, '%H:%M:%S')
+                frappedata['endtime'] = clock_time(endtime_.text)
             except ValueError:
                 pass
         # ['DurationMeasure'] = ('cbc', 'durationmeasure', 'Seçimli (0...1)')

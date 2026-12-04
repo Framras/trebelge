@@ -31,8 +31,13 @@ PRECISION = 2
 TOTAL_TOLERANCE = 0.05
 
 
-def purchase_invoice_from_ubl(ubl_invoice: str, company: str, supplier: str) -> Document:
-    """Insert a draft Purchase Invoice for a received e-Fatura and return it."""
+def purchase_invoice_from_ubl(
+    ubl_invoice: str, company: str, supplier: str, items: dict[str, str | None] | None = None
+) -> Document:
+    """Insert a draft Purchase Invoice for a received e-Fatura and return it.
+
+    ``items``: UBL TR InvoiceLine -> Item as the user matched them; without it they are matched by code.
+    """
     from trebelge.incoming_sales_return import RETURN_TYPES
 
     inv = frappe.get_doc("UBL TR Invoice", ubl_invoice)
@@ -47,7 +52,8 @@ def purchase_invoice_from_ubl(ubl_invoice: str, company: str, supplier: str) -> 
         frappe.throw(_("{0} faturasının satırları okunamamış.").format(inv.id))
     header_rate = _single_header_rate(inv)
     withholding = _single_withholding(inv)
-    items = _items_by_part_no(supplier, lines)
+    if items is None:
+        items = _items_by_part_no(supplier, lines)
     templates = _purchase_templates(company)
 
     pi = frappe.new_doc("Purchase Invoice")
@@ -224,6 +230,51 @@ def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
         )
         matched.update({name: code for name, code in rest.items() if code in existing})
     return matched
+
+
+def received_invoice_lines(ubl_invoice: str) -> list[dict]:
+    """The lines of a received e-Fatura as the sender wrote them, for the user to match to Items."""
+    summary = frappe.get_all(
+        "UBL TR InvoiceLine Summary",
+        filters={"parent": ubl_invoice, "parenttype": "UBL TR Invoice"},
+        fields=["invoiceline", "itemname"],
+        order_by="idx",
+    )
+    lines = {
+        line.name: line
+        for line in frappe.get_all(
+            "UBL TR InvoiceLine",
+            filters={"name": ["in", [row.invoiceline for row in summary]]},
+            fields=["name", "id", "item", "invoicedquantity", "invoicedquantityunitcode", "lineextensionamount"],
+        )
+    }
+    codes = _item_codes([line.item for line in lines.values()])
+    rows = []
+    for row in summary:
+        line = lines.get(row.invoiceline)
+        if not line:
+            continue
+        qty = flt(line.invoicedquantity) or 1
+        rows.append(
+            {
+                "ubl_line": line.name,
+                "line_id": line.id,
+                "seller_code": codes.get(line.item, (None, None))[0],
+                "item_name": row.itemname,
+                "qty": qty,
+                "unit": line.invoicedquantityunitcode,
+                "rate": flt(flt(line.lineextensionamount) / qty, 6),
+                "amount": flt(line.lineextensionamount),
+            }
+        )
+    return rows
+
+
+def items_by_part_no_for_invoice(supplier: str, ubl_lines: list[str]) -> dict[str, str]:
+    """UBL TR InvoiceLine -> Item, matched by code."""
+    return _items_by_part_no(
+        supplier, frappe.get_all("UBL TR InvoiceLine", filters={"name": ["in", ubl_lines]}, fields=["name", "item"])
+    )
 
 
 def items_by_part_no_for_despatch(supplier: str, ubl_despatch: str) -> dict[str, str]:
