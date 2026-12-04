@@ -18,3 +18,38 @@
 		},
 	});
 });
+
+// "e-Belge Kalemi" (what the sender wrote) stands next to the item on a document drafted from an
+// e-document, also for users whose own column layout leaves it out. Their saved layout is not changed.
+const EBELGE_COLUMN_WIDTH = 300;
+
+["Purchase Invoice", "Purchase Receipt"].forEach((doctype) => {
+	frappe.ui.form.on(doctype, {
+		setup(frm) {
+			const grid = frm.fields_dict.items.grid;
+			const setup_user_defined_columns = grid.setup_user_defined_columns;
+			grid.setup_user_defined_columns = function () {
+				setup_user_defined_columns.call(this);
+				const columns = this.user_defined_columns;
+				if (!has_ebelge_items(frm) || !columns.length || columns.some((df) => df.fieldname === "ebelge_item")) return;
+				const column = this.docfields.find((df) => df.fieldname === "ebelge_item");
+				if (!column) return;
+				column.in_list_view = 1;
+				column.width = EBELGE_COLUMN_WIDTH;
+				const item = columns.findIndex((df) => df.fieldname === "item_code");
+				columns.splice(item + 1, 0, column);
+			};
+		},
+		refresh(frm) {
+			// The form is reused for the next document: lay the columns out again when this one differs.
+			const shown = has_ebelge_items(frm);
+			if (shown === Boolean(frm.ebelge_column_shown)) return;
+			frm.ebelge_column_shown = shown;
+			frm.fields_dict.items.grid.reset_grid();
+		},
+	});
+});
+
+function has_ebelge_items(frm) {
+	return (frm.doc?.items || []).some((row) => row.ebelge_item);
+}
