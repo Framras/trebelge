@@ -44,25 +44,28 @@ class TestItemMatching(UnitTestCase):
         "UBL TR Item": [
             {"name": "I1", "sellersitemid": "S1", "buyersitemid": None},
             {"name": "I2", "sellersitemid": None, "buyersitemid": "B2"},
-            {"name": "I3", "sellersitemid": "S3", "buyersitemid": None},
+            {"name": "I3", "sellersitemid": "S3", "buyersitemid": None, "itemname": "Parça  3"},
         ],
         "UBL TR ItemIdentification": [
             {"name": "S1", "id": "PART-1"},
             {"name": "B2", "id": "ITEM-2"},
             {"name": "S3", "id": "UNKNOWN"},
         ],
-        "Item Supplier": [{"parent": "ITEM-1", "supplier_part_no": "PART-1"}],
-        "Item": ["ITEM-2"],
+        "Item Supplier": [
+            {"parent": "ITEM-1", "supplier_part_no": "PART-1"},
+            {"parent": "ITEM-3", "supplier_part_no": None, "custom_supplier_part_name": "Parça 3"},
+        ],
+        "Item": ["ITEM-2", "ITEM-3"],
     }
 
     def _get_all(self, doctype: str, **_kwargs) -> list:
         return [frappe._dict(row) if isinstance(row, dict) else row for row in self.TABLES[doctype]]
 
-    def test_invoice_lines_match_on_exact_codes_only(self):
+    def test_invoice_lines_match_on_exact_codes_then_on_the_suppliers_name(self):
         lines = [frappe._dict(name=f"L{n}", item=f"I{n}") for n in (1, 2, 3)]
         with patch.object(frappe, "get_all", side_effect=self._get_all) as get_all:
-            self.assertEqual(_items_by_part_no("S", lines), {"L1": "ITEM-1", "L2": "ITEM-2"})
-        self.assertEqual(get_all.call_count, 4)  # one query per table, however many lines
+            self.assertEqual(_items_by_part_no("S", lines), {"L1": "ITEM-1", "L2": "ITEM-2", "L3": "ITEM-3"})
+        self.assertEqual(get_all.call_count, 7)  # however many lines
 
     def test_despatch_lines_match_on_the_suppliers_part_number(self):
         despatch = frappe._dict(despatchline=[frappe._dict(despatchline=f"D{n}") for n in (1, 2, 3)])
@@ -195,6 +198,29 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
             self.assertTrue(row.ebelge_item)
             self.assertEqual((flt(row.ebelge_rate), flt(row.ebelge_qty)), (flt(row.rate), flt(row.qty)))
         self.assertIn("_Test eBelge Kalem 1", matched.ebelge_item)
+
+    def test_item_name_is_learned_on_save_and_matches_the_next_invoice(self):
+        from trebelge.supplier_item_names import NAME, TABLE
+
+        def names(item):
+            return frappe.get_all(TABLE, filters={"parent": item, "supplier": self.supplier, NAME: ["is", "set"]}, pluck=NAME)
+
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+        row = pi.items[1]
+        self.assertFalse(row.item_code)
+        row.item_code = "_Test eBelge Kalem 1"  # a wrong choice, corrected below
+        pi.save()
+        self.assertIn(row.ebelge_item_name, names("_Test eBelge Kalem 1"))
+        pi.items[1].item_code = "_Test eBelge Kalem 2"
+        pi.save()
+        pi.save()  # kept once
+        self.assertNotIn(row.ebelge_item_name, names("_Test eBelge Kalem 1"))
+        self.assertEqual(names("_Test eBelge Kalem 2"), [row.ebelge_item_name])
+
+        again = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+        self.assertEqual(again.items[1].item_code, "_Test eBelge Kalem 2")
 
     def test_changed_price_is_pointed_out_not_refused(self):
         from trebelge.incoming_purchase import warn_ebelge_differences

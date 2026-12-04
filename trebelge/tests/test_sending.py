@@ -206,6 +206,27 @@ class TestOrtakGönderim(test_direct.DirectCase):
         frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 0)
         self.assertEqual(invoice_profile(si), "EARSIVFATURA")
 
+    def test_default_scenario_customer_then_group_then_series(self):
+        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", None)
+        row = {"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1}
+        self._settings(integrator="deneme", series_rows=[{**row, "efatura_scenario": "Temel"}])
+        self.assertEqual(self._efatura().efatura_scenario, "Temel")
+        group = frappe.db.get_value("Customer", self.customer.name, "customer_group")
+        frappe.db.delete("Party Account", {"parenttype": "Customer Group", "parent": group, "company": self.company})
+        frappe.get_doc(
+            {
+                "doctype": "Party Account",
+                "parenttype": "Customer Group",
+                "parentfield": "accounts",
+                "parent": group,
+                "company": self.company,
+                "efatura_scenario": "Ticari",
+            }
+        ).db_insert()
+        self.assertEqual(self._efatura().efatura_scenario, "Ticari")
+        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", "Temel")
+        self.assertEqual(self._efatura().efatura_scenario, "Temel")
+
     def test_ebelge_fields_are_locked_while_the_invoice_is_sent(self):
         si = self._efatura()
         self.assertFalse(sent.is_sent(si))
