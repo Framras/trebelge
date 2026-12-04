@@ -107,6 +107,40 @@ def row_rate(row: Document, tax: Document, item: Document) -> float:
     return float(round(percent)) if abs(percent - round(percent)) < 0.005 else flt(percent, 2)
 
 
+def sent_despatches(si: Document) -> list[tuple[str, object]]:
+    """(number, date) of the e-İrsaliye of the invoice's Delivery Notes, from their İrsaliye No.
+
+    A Delivery Note without a GİB number (paper despatch, or none needed) is not referenced; one
+    whose e-İrsaliye is not sent yet stops the invoice, which must name it. Apps that send
+    e-İrsaliye name their sending records (fields delivery_note, status) in the hook
+    ``trebelge_despatch_records``.
+    """
+    from trebelge.portal import NUMBER_FIELDS
+
+    delivery_notes = sorted({item.delivery_note for item in si.items if item.delivery_note})
+    number_field = NUMBER_FIELDS["Delivery Note"]
+    if not delivery_notes or not frappe.get_meta("Delivery Note").has_field(number_field):
+        return []
+    unsent = set()
+    for doctype in frappe.get_hooks("trebelge_despatch_records"):
+        filters = {"delivery_note": ["in", delivery_notes], "status": ["in", ("Kuyrukta", "Hata")]}
+        unsent.update(frappe.get_all(doctype, filters=filters, pluck="delivery_note"))
+    if unsent:
+        frappe.throw(
+            _("Faturadaki irsaliyelerin e-İrsaliyesi henüz gönderilmedi: {0}.").format(", ".join(sorted(unsent))),
+            title=_("e-İrsaliye"),
+        )
+    rows = frappe.get_all(
+        "Delivery Note",
+        filters={"name": ["in", delivery_notes]},
+        fields=[number_field, "posting_date"],
+        order_by="name",
+    )
+    return [
+        (row[number_field].strip(), row.posting_date) for row in rows if INVOICE_ID.match((row[number_field] or "").strip())
+    ]
+
+
 def make_ubl_invoice(
     sales_invoice: str,
     invoice_id: str,
@@ -118,8 +152,8 @@ def make_ubl_invoice(
     """Create the UBL TR Invoice for a submitted Sales Invoice and return its name (UUID).
 
     ``original_invoice_id``: GİB number of the invoice a return is against; required for returns.
-    ``despatch_references``: (number, date) of the e-İrsaliye the goods went with; the caller
-    knows them (they are assigned by the integrator).
+    ``despatch_references``: (number, date) of the e-İrsaliye the goods went with; those of the
+    invoice's Delivery Notes (``sent_despatches``) unless the caller gives them.
     ``ettn``: the UUID to use, when an invoice the integrator already holds is sent again (it
     must keep its number and ETTN); a new one otherwise.
     """
@@ -173,7 +207,9 @@ def make_ubl_invoice(
         invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
     if si.is_return:
         invoice.append("billingreference", {"billingreference": _return_reference(si, original_invoice_id)})
-    for number, issue_date in despatch_references or ():
+    if despatch_references is None:
+        despatch_references = sent_despatches(si)
+    for number, issue_date in despatch_references:
         invoice.append(
             "despatchdocumentreference",
             {"documentreference": _insert("UBL TR DocumentReference", {"id": number, "issuedate": str(issue_date)})},
