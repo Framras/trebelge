@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import flt, nowdate
+from frappe.utils import add_days, flt, nowdate
 from lxml import etree
 
 from trebelge.codelists import sync_gib_code_lists
@@ -264,6 +264,78 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertEqual(errors, [], xml.decode())
         self.assertEqual(len(expected), 1)
         return xml
+
+    def _bank_account(self, name: str, iban: str, **values) -> frappe.model.document.Document:
+        bank = "_Test eBelge Banka"
+        if not frappe.db.exists("Bank", bank):
+            frappe.get_doc({"doctype": "Bank", "bank_name": bank}).insert()
+        account = _leaf_account(self.company, "Asset", "Bank", f"_Test eBelge {name}")
+        doc = frappe.get_doc(
+            {
+                "doctype": "Bank Account",
+                "account_name": f"_Test eBelge {name}",
+                "bank": bank,
+                "is_company_account": 1,
+                "company": self.company,
+                "account": account,
+                "iban": iban,
+                **values,
+            }
+        )
+        return doc.insert()
+
+    def _mode(self, name: str, code: str | None, type: str = "Bank", account: str | None = None) -> str:
+        mode = frappe.get_doc(
+            {"doctype": "Mode of Payment", "mode_of_payment": f"_Test eBelge {name}", "type": type, "gib_payment_means": code}
+        )
+        if account:
+            mode.append("accounts", {"company": self.company, "default_account": account})
+        return mode.insert().name
+
+    def _payment_means(self, *modes: str) -> list[tuple[str, str | None]]:
+        """(code, IBAN) of each PaymentMeans of an invoice paid in equal parts by ``modes``."""
+        schedule = [
+            {"due_date": add_days(nowdate(), n), "invoice_portion": 100 / len(modes), "mode_of_payment": mode}
+            for n, mode in enumerate(modes)
+        ]
+        si = self._invoice(payment_schedule=schedule, due_date=add_days(nowdate(), len(modes) - 1))
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        return [
+            (e.findtext("cbc:PaymentMeansCode", namespaces=ns), e.findtext("cac:PayeeFinancialAccount/cbc:ID", namespaces=ns))
+            for e in root.findall("cac:PaymentMeans", ns)
+        ]
+
+    def test_payment_means_and_the_account_it_is_paid_into(self):
+        default, of_mode, of_customer = (
+            "TR430009901111111111111111",
+            "TR540009902222222222222222",
+            "TR650009903333333333333333",
+        )
+        transfer = self._mode("Havale", "42")
+        # No bank account at all: the code alone.
+        self.assertEqual(self._payment_means(transfer), [("42", None)])
+        self._bank_account("Varsayılan", default[:4] + " " + default[4:], is_default=1)
+        self.assertEqual(self._payment_means(transfer), [("42", default)])
+        # The account of the mode of payment comes before the default one.
+        bank = self._bank_account("Şekil", of_mode)
+        other = self._mode("Döviz Havale", "42", account=bank.account)
+        self.assertEqual(self._payment_means(other), [("42", of_mode)])
+        # Different modes: one each; the same code and account are written once.
+        again = self._mode("Havale 2", "42")
+        cash = self._mode("Nakit", "10", type="Cash")
+        uncoded = self._mode("Kodsuz", None)
+        self.assertEqual(
+            self._payment_means(transfer, other, again, cash, uncoded),
+            [("42", default), ("42", of_mode), ("10", None)],
+        )
+        self.assertEqual(self._payment_means(uncoded), [])
+        # The customer's own account comes first, unless it is disabled.
+        customers = self._bank_account("Müşteri", of_customer)
+        frappe.db.set_value("Customer", self.customer.name, "default_bank_account", customers.name)
+        self.assertEqual(self._payment_means(other), [("42", of_customer)])
+        customers.db_set("disabled", 1)
+        self.assertEqual(self._payment_means(other), [("42", of_mode)])
 
     def test_references_the_sent_despatches_of_its_delivery_notes(self):
         si = self._invoice()

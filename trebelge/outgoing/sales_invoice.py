@@ -203,6 +203,8 @@ def make_ubl_invoice(
     delivery_address = None if is_export else _delivery_address(si)
     if delivery_address:
         invoice.append("delivery", {"delivery": _insert("UBL TR Delivery", {"deliveryaddress": delivery_address})})
+    for means in _payment_means(si):
+        invoice.append("paymentmeans", {"paymentmeans": means})
     if si.due_date:
         invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
     if si.is_return:
@@ -910,6 +912,56 @@ def _address_record(values: dict) -> str:
 
 
 # References and notes ----------------------------------------------------------------------
+
+
+def _payment_means(si: Document) -> list[str]:
+    """How and to which account the invoice is paid: one record per payment code and account.
+
+    The modes come from the payment schedule (from the payments of a POS invoice); a mode without
+    a "GİB Ödeme Şekli" is not written.
+    """
+    if si.is_return:
+        return []
+    found = {}
+    for row in si.payments if si.is_pos else si.payment_schedule:
+        mode = row.mode_of_payment and frappe.db.get_value(
+            "Mode of Payment", row.mode_of_payment, ["name", "type", "gib_payment_means"], as_dict=True
+        )
+        if not mode or not mode.gib_payment_means:
+            continue
+        validate_for_production("PaymentMeansCode", mode.gib_payment_means)
+        # Only a mode of type Bank is paid into a bank account.
+        account = _payee_account(si, mode.name) if mode.type == "Bank" else None
+        found[mode.gib_payment_means, account] = None
+    return [
+        _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
+        for code, account in found
+    ]
+
+
+def _payee_account(si: Document, mode_of_payment: str) -> str | None:
+    """The company's bank account the invoice is paid into, the first with an IBAN of: the
+    customer's "Company Bank Account", the one of the mode of payment's account, the default one."""
+    of_company = {"company": si.company, "is_company_account": 1, "disabled": 0, "iban": ["is", "set"]}
+    customer_choice = frappe.db.get_value("Customer", si.customer, "default_bank_account")
+    mode_account = frappe.db.get_value(
+        "Mode of Payment Account", {"parent": mode_of_payment, "company": si.company}, "default_account"
+    )
+    for choice in (
+        customer_choice and {"name": customer_choice},
+        mode_account and {"account": mode_account},
+        {"is_default": 1},
+    ):
+        bank = choice and frappe.db.get_value(
+            "Bank Account", {**of_company, **choice}, ["iban", "account"], as_dict=True
+        )
+        if bank:
+            currency = frappe.get_cached_value("Account", bank.account, "account_currency")
+            return _record(
+                "UBL TR FinancialAccount",
+                {"id": "".join(bank.iban.split()).upper(), "currencycode": currency},
+            )
+    return None
 
 
 def _return_reference(si: Document, original_invoice_id: str) -> str:
