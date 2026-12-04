@@ -233,6 +233,7 @@ def preview_pdf(doctype: str, name: str) -> None:
     """The e-document as it would be sent, rendered with its series' template, as a PDF.
 
     Nothing is saved or sent; the number is the series' prefix, the year and its starting counter.
+    It opens in a new tab, so the reason it cannot be made is shown there as a page.
     """
     if doctype not in ALLOWED:
         frappe.throw(_("Desteklenmeyen belge türü."))
@@ -242,9 +243,21 @@ def preview_pdf(doctype: str, name: str) -> None:
         frappe.throw(_("Alış faturasının e-belgesi yalnız iade için gönderilir."))
     from trebelge.visual import pdf
 
-    html = render_html(doc)
+    try:
+        content = pdf(render_html(doc))
+    except frappe.ValidationError as e:
+        frappe.clear_last_message()  # shown on the page
+        message = frappe.utils.sanitize_html(str(e), always_sanitize=True)
+        frappe.respond_as_web_page(
+            _("PDF Önizle"),
+            message,
+            http_status_code=e.http_status_code,
+            primary_action=doc.get_url(),
+            primary_label=_("Belgeye dön"),
+        )
+        return
     frappe.local.response.filename = f"{name} - e-Belge önizleme.pdf"
-    frappe.local.response.filecontent = pdf(html)
+    frappe.local.response.filecontent = content
     frappe.local.response.type = "pdf"
 
 
