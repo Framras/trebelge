@@ -54,7 +54,6 @@ def purchase_invoice_from_ubl(
     if not lines:
         frappe.throw(_("{0} faturasının satırları okunamamış.").format(inv.id))
     header_rate = _single_header_rate(inv)
-    withholding = _single_withholding(inv)
     if items is None:
         items = _items_by_part_no(supplier, lines)
     templates = _purchase_templates(company)
@@ -75,10 +74,13 @@ def purchase_invoice_from_ubl(
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
             pi.conversion_rate = rate
-    used_templates = set()
+    kdv = {line.name: _line_kdv(line, header_rate) for line in lines}
+    withholdings, unplaced = _line_withholdings(inv, lines, kdv)
+    # The accounts of a withholding the user has to place are on the draft already.
+    used_templates = {t["name"] for t in templates if t["withholding"] in unplaced}
     for line in lines:
-        rate, exemption = _line_kdv(line, header_rate)
-        template = _template_for(templates, rate, withholding, exemption, line)
+        rate, exemption = kdv[line.name]
+        template = _template_for(templates, rate, withholdings.get(line.name), exemption, line)
         used_templates.add(template)
         pi.append("items", _invoice_item(line, items.get(line.name), template, company))
     for account, description in _tax_accounts(used_templates):
@@ -88,6 +90,14 @@ def purchase_invoice_from_ubl(
         )
     pi.insert()
 
+    if unplaced:
+        pi.add_comment(
+            "Comment",
+            _(
+                "Uyarı: e-faturada tevkifatın ({0}) hangi satırlara ait olduğu belli değil; o satırlarda "
+                "tevkifatlı kalem vergi şablonunu seçin."
+            ).format(", ".join(unplaced)),
+        )
     difference = flt(flt(pi.grand_total) - flt(inv.payableamount), PRECISION)
     if abs(difference) > TOTAL_TOLERANCE:
         pi.add_comment(
@@ -349,7 +359,7 @@ def _subtotals(total_name: str) -> list[dict]:
         frappe.db.get_value(
             "UBL TR TaxSubtotal",
             row.taxsubtotal,
-            ["percent", "taxtypecode", "taxexemptionreasoncode"],
+            ["percent", "taxtypecode", "taxexemptionreasoncode", "taxamount"],
             as_dict=True,
         )
         for row in total.taxsubtotal
@@ -367,12 +377,49 @@ def _single_header_rate(inv: Document) -> tuple[float, str | None] | None:
     return kdv.pop() if len(kdv) == 1 else None
 
 
-def _single_withholding(inv: Document) -> str | None:
-    """Withholding code-percent ("603-70") when the invoice has one; None without withholding."""
-    pairs = {f"{s.taxtypecode}-{int(flt(s.percent))}" for row in inv.withholdingtaxtotal for s in _subtotals(row.taxtotal)}
-    if len(pairs) > 1:
-        frappe.throw(_("Faturada birden çok tevkifat kodu var; taslak elle oluşturulmalı."))
-    return pairs.pop() if pairs else None
+def _line_withholdings(inv: Document, lines: list[Document], kdv: dict) -> tuple[dict[str, str], list[str]]:
+    """(invoice line -> withholding "603-70", withholdings whose lines are not known)."""
+    stated = {}
+    for line in lines:
+        for row in line.withholdingtaxtotal:
+            for subtotal in _subtotals(row.taxtotal):
+                stated[line.name] = _withholding_key(subtotal)
+    if stated:
+        return stated, []
+    withheld_kdv: dict[str, float] = defaultdict(float)
+    for row in inv.withholdingtaxtotal:
+        for subtotal in _subtotals(row.taxtotal):
+            # The KDV it was taken from; suppliers write different things as its taxable amount.
+            withheld_kdv[_withholding_key(subtotal)] += flt(subtotal.taxamount) * 100 / (flt(subtotal.percent) or 100)
+    amounts = {line.name: flt(line.lineextensionamount) * kdv[line.name][0] / 100 for line in lines}
+    return _place_withholdings(withheld_kdv, amounts)
+
+
+def _withholding_key(subtotal) -> str:
+    return f"{subtotal.taxtypecode}-{int(flt(subtotal.percent))}"
+
+
+def _place_withholdings(withheld_kdv: dict[str, float], amounts: dict[str, float]) -> tuple[dict[str, str], list[str]]:
+    """Find the lines of withholdings stated only as totals, by the lines' KDV ``amounts``: the one
+    line with that KDV, or all the lines left when one withholding is left. Nothing is guessed."""
+    tolerance = TOTAL_TOLERANCE + 0.01 * len(amounts)
+    left = {line: amount for line, amount in amounts.items() if amount}
+    placed: dict[str, str] = {}
+    unplaced = sorted(withheld_kdv)
+    if len(unplaced) > 1 or abs(sum(left.values()) - sum(withheld_kdv.values())) > tolerance:
+        fits = {
+            key: [line for line, amount in left.items() if abs(amount - withheld_kdv[key]) <= tolerance]
+            for key in unplaced
+        }
+        for key, found in fits.items():
+            if len(found) == 1 and not any(found[0] in other for k, other in fits.items() if k != key):
+                placed[found[0]] = key
+        unplaced = [key for key in unplaced if key not in placed.values()]
+        left = {line: amount for line, amount in left.items() if line not in placed}
+    if len(unplaced) == 1 and left and abs(sum(left.values()) - withheld_kdv[unplaced[0]]) <= tolerance:
+        placed.update(dict.fromkeys(left, unplaced[0]))
+        unplaced = []
+    return placed, unplaced
 
 
 def _line_kdv(line: Document, header: tuple | None) -> tuple[float, str | None]:
