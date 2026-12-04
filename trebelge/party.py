@@ -12,6 +12,8 @@ refused.
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import cint
@@ -35,3 +37,11 @@ def guard_ebelge_flags(doc, method=None) -> None:
             ),
             frappe.PermissionError,
         )
+
+
+def check_company_numbers(doc, method=None) -> None:
+    """validate on Company: the MERSİS no has 16 digits (written on its e-documents)."""
+    doc.mersis_no = re.sub(r"\s", "", doc.get("mersis_no") or "")
+    doc.ticaret_sicil_no = (doc.get("ticaret_sicil_no") or "").strip()
+    if doc.mersis_no and not re.fullmatch(r"[0-9]{16}", doc.mersis_no):
+        frappe.throw(_("MERSİS No 16 haneli olmalı."))

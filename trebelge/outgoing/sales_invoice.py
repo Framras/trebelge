@@ -759,7 +759,18 @@ def _supplier_party(si: Document) -> str:
         telephone=company.phone_no,
         email=company.email,
         label=_("Şirket {0}").format(si.company),
+        **_seller_details(company),
     )
+
+
+def _seller_details(company: Document) -> dict:
+    """MERSİS no, trade registry no and website of the company; what is empty is not written."""
+    numbers = {"MERSISNO": company.get("mersis_no"), "TICARETSICILNO": company.get("ticaret_sicil_no")}
+    website = (company.website or "").strip()
+    return {
+        "identifications": [{"id": number, "schemeid": scheme} for scheme, number in numbers.items() if number],
+        "website": website if "." in website else None,  # else not an address
+    }
 
 
 def _customer_party(si: Document) -> str:
@@ -788,7 +799,9 @@ def _customer_party(si: Document) -> str:
     )
 
 
-def _party(*, tax_id, name, address, tax_office, telephone, email, label, person=None) -> str:
+def _party(
+    *, tax_id, name, address, tax_office, telephone, email, label, person=None, identifications=(), website=None
+) -> str:
     tax_id = (tax_id or "").strip()
     if not tax_id.isdigit() or len(tax_id) not in (10, 11):
         frappe.throw(_("{0}: vergi numarası 10 haneli VKN ya da 11 haneli TCKN olmalı.").format(label))
@@ -796,7 +809,9 @@ def _party(*, tax_id, name, address, tax_office, telephone, email, label, person
     values = {
         "partyname": name if scheme == "VKN" else None,
         "postaladdress": _address(address, label),
-        "partyidentification": [{"id": tax_id, "schemeid": scheme}],
+        # The tax number first: the signature takes it from there.
+        "partyidentification": [{"id": tax_id, "schemeid": scheme}, *identifications],
+        "websiteuri": website,
     }
     if scheme == "TCKN":
         if person:

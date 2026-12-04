@@ -1,0 +1,31 @@
+{
+ "custom_fields": [
+  {
+   "description": "Doldurulursa şirketin gönderdiği e-belgelerde yer alır.",
+   "doctype": "Custom Field",
+   "dt": "Company",
+   "fieldname": "mersis_no",
+   "fieldtype": "Data",
+   "insert_after": "vergi_dairesi",
+   "label": "MERSİS No",
+   "module": "Trebelge",
+   "name": "Company-mersis_no"
+  },
+  {
+   "description": "Doldurulursa şirketin gönderdiği e-belgelerde yer alır.",
+   "doctype": "Custom Field",
+   "dt": "Company",
+   "fieldname": "ticaret_sicil_no",
+   "fieldtype": "Data",
+   "insert_after": "mersis_no",
+   "label": "Ticaret Sicil No",
+   "module": "Trebelge",
+   "name": "Company-ticaret_sicil_no"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Company",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
