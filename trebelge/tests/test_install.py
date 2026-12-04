@@ -12,17 +12,16 @@ class TestInstall(UnitTestCase):
         self.assertTrue(hooks.after_migrate)
         self.assertEqual(list(hooks.after_install), list(hooks.after_migrate))
 
-    def test_fixtures_carry_official_names(self):
-        """Frappe loads fixtures after after_install; a fixture without the name would blank it."""
+    def test_initial_sets_carry_official_names(self):
         import json
         from pathlib import Path
 
         from trebelge.codelists import tax_exemption_reasons
 
-        fixtures = Path(hooks.__file__).parent / "fixtures"
+        code_lists = Path(hooks.__file__).parent / "code_lists"
         official = tax_exemption_reasons()
-        rows = json.loads((fixtures / "ubl_tr_taxexemptionreasoncode.json").read_text())
+        rows = json.loads((code_lists / "ubl_tr_taxexemptionreasoncode.json").read_text())
         missing = [r["name"] for r in rows if official.get(r["name"], {}).get("name") and not r.get("taxexemptionreasoncodename")]
         self.assertEqual(missing, [])
-        withholding = json.loads((fixtures / "ubl_tr_withholdingtaxcode.json").read_text())
+        withholding = json.loads((code_lists / "ubl_tr_withholdingtaxcode.json").read_text())
         self.assertTrue(any(r.get("description") for r in withholding))

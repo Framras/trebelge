@@ -2,7 +2,8 @@
 
 Read path: unknown codes are logged and parsing continues.
 Production path: ``validate_for_production`` throws and the document is not produced.
-Code lists are filled on migrate from the fixtures and from GİB's ``UBL-TR_Codelist.xml``.
+Code lists are filled on install and migrate from ``code_lists``, ``gib/kod_listeleri`` and GİB's
+``UBL-TR_Codelist.xml``. They belong to the users: only missing codes and empty names are filled.
 """
 
 from __future__ import annotations
@@ -68,8 +69,8 @@ def validate_for_production(kind: str, code: str | None) -> None:
 
 
 def load_code_lists() -> None:
-    """Insert fixture rows that are not already stored. Does not update or delete."""
-    folder = frappe.get_app_path("trebelge", "fixtures")
+    """Insert the rows of the initial sets that are not already stored. Does not update or delete."""
+    folder = frappe.get_app_path("trebelge", "code_lists")
     if not folder or not os.path.isdir(folder):
         return
     for fname in sorted(os.listdir(folder)):
@@ -170,7 +171,7 @@ def tax_exemption_reasons() -> dict[str, dict]:
 
 
 def sync_tax_exemption_reasons() -> None:
-    """Add GİB's exemption codes that are missing and keep their official names (after_migrate)."""
+    """Add GİB's exemption codes that are missing, and official names where empty (after_migrate)."""
     lists = gib_code_lists()
     family = {code: kind for list_name, kind in EXEMPTION_FAMILIES.items() for code in lists.get(list_name, [])}
     official = tax_exemption_reasons()
@@ -193,7 +194,7 @@ def sync_tax_exemption_reasons() -> None:
                     "list": family.get(code, ""),
                 }
             ).insert(ignore_permissions=True)
-        elif name and stored[code].taxexemptionreasoncodename != name:
+        elif name and not stored[code].taxexemptionreasoncodename:
             frappe.db.set_value("UBL TR TaxExemptionReasonCode", code, "taxexemptionreasoncodename", name)
 
 
@@ -227,7 +228,7 @@ def sync_withholding_codes() -> None:
                     "description": description,
                 }
             ).insert(ignore_permissions=True)
-        elif description and stored[name] != description:
+        elif description and not stored[name]:
             frappe.db.set_value("UBL TR Withholdingtaxcode", name, "description", description)
 
 
@@ -242,7 +243,7 @@ def sync_transport_modes() -> None:
             frappe.get_doc(
                 {"doctype": "UBL TR TransportModeCode", "code": code, "transportmodename": names.get(code)}
             ).insert(ignore_permissions=True)
-        elif names.get(code) and stored[code] != names[code]:
+        elif names.get(code) and not stored[code]:
             frappe.db.set_value("UBL TR TransportModeCode", code, "transportmodename", names[code])
 
 
