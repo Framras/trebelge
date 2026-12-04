@@ -66,11 +66,13 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 | Durum | Senaryo |
 | --- | --- |
-| Müşteri e-Fatura kullanıcısı | TICARIFATURA |
+| Müşteri e-Fatura kullanıcısı | Faturadaki **e-Fatura Senaryosu**: Ticari (TICARIFATURA) ya da Temel (TEMELFATURA) |
 | Müşteri e-Fatura kullanıcısı, iade faturası | TEMELFATURA |
 | Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA |
 | Mal ihracatı (muafiyet kodu 301) | IHRACAT; alıcı Ticaret Bakanlığı (GTB) |
 | İrsaliye | TEMELIRSALIYE |
+
+**e-Fatura Senaryosu** müşteri kartından gelir (başlangıçta Ticari), faturada değiştirilebilir. Belge gönderilince posta kutusu, seri ve senaryo kilitlenir; gönderim hata alırsa ya da iptal edilirse yeniden açılır.
 
 ### Özel durumlar
 

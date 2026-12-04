@@ -101,6 +101,21 @@
    "module": "Trebelge",
    "name": "Sales Invoice-ebelge_series",
    "print_hide": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:doc.is_efatura_user && !doc.is_return",
+   "description": "Boşsa müşterinin senaryosu; belge gönderilene kadar değiştirilebilir. İhracat faturası her zaman IHRACAT senaryosuyla gider.",
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice",
+   "fieldname": "efatura_scenario",
+   "fieldtype": "Select",
+   "insert_after": "ebelge_series",
+   "label": "e-Fatura Senaryosu",
+   "module": "Trebelge",
+   "name": "Sales Invoice-efatura_scenario",
+   "options": "\nTicari\nTemel",
+   "print_hide": 1
   }
  ],
  "custom_perms": [],
