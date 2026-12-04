@@ -1,6 +1,6 @@
 # trebelge — Kullanım Kılavuzu
 
-trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez. Gönderim ya bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır ya da **GİB Portal** yöntemiyle: trebelge imzalı paketi hazırlar, siz GİB'in e-Fatura Portalına yüklersiniz. e-Fatura **Doğrudan Entegrasyon**la da GİB'e trebelge'den gönderilebilir (aşağıda).
+trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez. Gönderim ya bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır ya da **GİB Portal** yöntemiyle: trebelge imzalı paketi hazırlar, siz GİB'in e-Fatura Portalına yüklersiniz. **Doğrudan Entegrasyon** ayrı bir uygulamadır (`dogrudan_erpnext`).
 
 **Menü:** Uygulamalar ekranında **e-Belge**; solda e-Belge ayarları, satış/alış faturaları, irsaliyeler, cariler ve GİB kod listeleri. Entegratör uygulamaları (ör. İzibiz) kendi menülerini e-Belge'nin sol şeridine ekler.
 
@@ -12,7 +12,7 @@ trebelge, trtaxoffices'i gerektirir (şirket, müşteri ve tedarikçideki vergi 
 2. `bench --site <site> install-app trebelge`
 3. `bench restart`
 
-Kurulum GİB kod listelerini (muafiyet, tevkifat, birim, taşıma şekli, senaryo, fatura tipi) resmi adlarıyla yükler. Yalnızca alan ekler; standart formların görünümünü değiştirmez.
+Kurulum GİB kod listelerini (muafiyet, tevkifat, birim, taşıma şekli, ödeme şekli, senaryo, fatura tipi) yükler. Yalnızca alan ekler; standart formların görünümünü değiştirmez.
 
 ## Ana veriler
 
@@ -42,6 +42,10 @@ KDV oranı ve GİB kodları Item Tax Template üzerinde tutulur. Fatura tipi (SA
 - Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
 
 İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir.
+
+### GİB kod listeleri
+
+Seçenekleri sabit olan alanların değerleri **e-Belge → GİB Kod Listeleri**ndedir. İlk liste uygulamayla gelir; adları değiştirebilir, yeni kod ekleyebilirsiniz. Güncellemeler yalnız eksik kodları ekler ve boş adları doldurur; silinen hazır kod bir sonraki güncellemede geri gelir.
 
 ## e-Belge serileri
 
@@ -123,9 +127,16 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 ## Görsel şablonlar
 
-Her serinin şablonu **TR GIB eBelge Company Settings → Seriler** tablosunda seçilir; boş bırakılırsa GİB'in standart şablonu kullanılır (`trebelge/gib/xslt/fatura.xslt`, `irsaliye.xslt`). Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
+Her serinin şablonu **TR GIB eBelge Company Settings → Seriler** tablosunda seçilir; boş bırakılırsa GİB'in standart şablonu kullanılır (`trebelge/gib/xslt/fatura.xslt`, `irsaliye.xslt`). Şablonlar **e-Belge Şablonları** listesindedir: belge türünü ve XSLT dosyasını girip kaydı onaylayın (Submit), sonra seride seçin. Bir serinin kullandığı şablon iptal edilemez. Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
 
 Görünüm (PDF Önizle, gelen belgenin görünümü) şu sırayla üretilir: belgenin şablonu; şablon yoksa ya da hata verirse GİB'in standart şablonu (belgede not düşülür); GİB şablonu olmayan irsaliye yanıtında özet tablo. Şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır.
+
+## Gönderilen belgelerin arşivi
+
+Gönderilen her e-belge **TR GIB e-Belge Arsivi** listesinde XML'i, PDF'i ve görsel şablonuyla saklanır. Kayıtlar ve dosyaları değiştirilemez, iptal edilemez ve silinemez. İki tür kopya vardır:
+
+- **Gönderilen**: entegratöre verilen, henüz imzalanmamış belge.
+- **İmzalı**: yasal asıl olan imzalı belge; GİB belgeyi tamamladıktan sonra, entegratör uygulaması destekliyorsa saklanır.
 
 ## Gelen belgeler
 
