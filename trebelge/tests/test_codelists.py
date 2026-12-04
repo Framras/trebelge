@@ -94,3 +94,30 @@ class TestPaymentMeans(IntegrationTestCase):
         self.assertEqual(frappe.db.get_value(doctype, "20", "description"), "Çek")
         codes = gib_code_lists()["PaymentMeansCodeTypeList"]
         self.assertEqual(frappe.db.count(doctype, {"name": ["in", codes], "description": ["is", "set"]}), len(codes))
+
+
+class TestUsersEdits(IntegrationTestCase):
+    def test_migrate_keeps_what_users_wrote(self):
+        from frappe.utils.fixtures import sync_fixtures
+
+        from trebelge import hooks
+
+        edits = {
+            ("UBL TR ProfileID", "TEMELFATURA"): "description",
+            ("UBL TR InvoiceTypeCode", "SATIS"): "description",
+            ("UBL TR TaxExemptionReasonCode", "701"): "taxexemptionreasoncodename",
+            ("UBL TR Withholdingtaxcode", "603-70"): "description",
+            ("UBL TR Unitcodes", "C62"): "unitcodename",
+            ("UBL TR TransportModeCode", "3"): "transportmodename",
+            ("UBL TR Paymentmeanscode", "42"): "description",
+        }
+        for (doctype, name), field in edits.items():
+            frappe.db.set_value(doctype, name, field, "_Test elle yazıldı")
+        # What migrate runs; the import commits, which a test must not.
+        with patch.object(frappe.db, "commit"):
+            sync_fixtures("trebelge")
+        for method in hooks.after_migrate:
+            frappe.get_attr(method)()
+        for (doctype, name), field in edits.items():
+            with self.subTest(doctype=doctype):
+                self.assertEqual(frappe.db.get_value(doctype, name, field), "_Test elle yazıldı")
