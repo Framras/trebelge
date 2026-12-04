@@ -241,11 +241,21 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         self.assertEqual(flt(pi.grand_total), 392.73)  # what the supplier asks: net + KDV - withheld
         self.assertEqual(sorted(t.account_head for t in pi.taxes), sorted([self.input_vat, withheld]))
 
-    def test_missing_purchase_template_is_explained(self):
+    def test_invoice_without_kdv_gets_none(self):
         sold = self._fia_invoice(self._template("_Test eBelge 350 ISTISNA", (self.vat, 0), code="350"), self._kdv())
-        ubl = self._received(sold)
-        with self.assertRaisesRegex(frappe.ValidationError, "GİB Alış Şablonu"):
-            purchase_invoice_from_ubl(ubl, self.company, self.supplier)
+
+        pi = purchase_invoice_from_ubl(self._received(sold), self.company, self.supplier)
+
+        self.assertEqual(flt(pi.grand_total), flt(pi.net_total))
+
+    def test_tax_row_shows_what_the_e_invoice_states(self):
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        sold = self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv())
+
+        pi = purchase_invoice_from_ubl(self._received(sold), self.company, self.supplier)
+
+        self.assertEqual((pi.taxes[0].ebelge_tax_key, flt(pi.taxes[0].tax_amount)), ("0015-20", 74.1))
+        self.assertIn("KDV %20", pi.taxes[0].ebelge_tax)
 
 
 class TestPurchaseReceiptFromEIrsaliye(DeliveryNoteCase):

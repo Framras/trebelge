@@ -191,6 +191,7 @@ doc_events = {
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
         "on_update": "trebelge.supplier_item_names.remember",
+        "before_validate": "trebelge.incoming_taxes.ignore_item_template_taxes",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",

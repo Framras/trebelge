@@ -91,6 +91,20 @@
    "module": "Trebelge",
    "name": "Purchase Invoice-ebelge_series",
    "print_hide": 1
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice",
+   "fieldname": "ebelge_taxes",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "insert_after": "ebelge_series",
+   "label": "Vergiler e-Belgeden",
+   "module": "Trebelge",
+   "name": "Purchase Invoice-ebelge_taxes",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],

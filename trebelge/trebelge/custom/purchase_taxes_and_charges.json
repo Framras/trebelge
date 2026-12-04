@@ -1,0 +1,52 @@
+{
+ "custom_fields": [
+  {
+   "depends_on": "ebelge_tax",
+   "doctype": "Custom Field",
+   "dt": "Purchase Taxes and Charges",
+   "fieldname": "ebelge_tax",
+   "fieldtype": "Data",
+   "insert_after": "account_head",
+   "label": "e-Belge Vergisi",
+   "module": "Trebelge",
+   "name": "Purchase Taxes and Charges-ebelge_tax",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Purchase Taxes and Charges",
+   "fieldname": "ebelge_tax_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "insert_after": "ebelge_tax",
+   "label": "e-Belge Vergi Kodu",
+   "module": "Trebelge",
+   "name": "Purchase Taxes and Charges-ebelge_tax_key",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Purchase Taxes and Charges",
+   "fieldname": "ebelge_tax_amount",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "hidden": 1,
+   "insert_after": "ebelge_tax_key",
+   "label": "e-Belge Vergi Tutarı",
+   "module": "Trebelge",
+   "name": "Purchase Taxes and Charges-ebelge_tax_amount",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Purchase Taxes and Charges",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

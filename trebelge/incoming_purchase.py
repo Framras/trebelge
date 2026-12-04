@@ -7,9 +7,7 @@
   The item is the one whose "Item Supplier" part number is the line's seller item id, else the
   one the supplier's item name was matched to before (``supplier_item_names``); a line
   without such an item is a description line on the company's default expense account. Net
-  line amounts become rates. KDV, withholding and exemptions come from the company's Item Tax
-  Templates marked "GİB Alış Şablonu", chosen by rate, withholding code and exemption code;
-  the header gets one rate-0 row per tax account of those templates (a common setup).
+  line amounts become rates. The taxes are the ones the e-Fatura states (``incoming_taxes``).
 - e-İrsaliye (UBL TR Despatch Advice) -> Purchase Receipt: the lines the caller passes (item,
   received and rejected quantity), with the despatch number as the supplier's delivery note.
 
@@ -18,16 +16,14 @@ Both are drafts for the user to check and submit. Nothing is posted.
 
 from __future__ import annotations
 
-from collections import defaultdict
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
 
+from trebelge.incoming_taxes import differs, keep_stated_taxes, taxes_from_ubl
 from trebelge.supplier_item_names import as_kept, items_by_name
 
-KDV = "0015"
 PRECISION = 2
 # Largest difference between the draft's grand total and the e-invoice's payable amount
 # accepted without a warning.
@@ -53,11 +49,9 @@ def purchase_invoice_from_ubl(
     lines = [frappe.get_doc("UBL TR InvoiceLine", row.invoiceline) for row in inv.invoicelinesummary]
     if not lines:
         frappe.throw(_("{0} faturasının satırları okunamamış.").format(inv.id))
-    header_rate = _single_header_rate(inv)
-    withholding = _single_withholding(inv)
     if items is None:
         items = _items_by_part_no(supplier, lines)
-    templates = _purchase_templates(company)
+    taxes, templates = taxes_from_ubl(inv, lines, company)
 
     pi = frappe.new_doc("Purchase Invoice")
     pi.update(
@@ -68,6 +62,7 @@ def purchase_invoice_from_ubl(
             "bill_date": inv.issuedate,
             "posting_date": nowdate(),
             "currency": inv.documentcurrencycode,
+            "ebelge_taxes": 1,
         }
     )
     _set_due_date(pi, inv)
@@ -75,18 +70,15 @@ def purchase_invoice_from_ubl(
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
             pi.conversion_rate = rate
-    used_templates = set()
     for line in lines:
-        rate, exemption = _line_kdv(line, header_rate)
-        template = _template_for(templates, rate, withholding, exemption, line)
-        used_templates.add(template)
-        pi.append("items", _invoice_item(line, items.get(line.name), template, company))
-    for account, description in _tax_accounts(used_templates):
-        pi.append(
-            "taxes",
-            {"charge_type": "On Net Total", "account_head": account, "description": description, "rate": 0},
-        )
-    pi.insert()
+        pi.append("items", _invoice_item(line, items.get(line.name), templates.get(line.name), company))
+    for row in taxes:
+        pi.append("taxes", row)
+    pi.flags.ebelge_draft = True  # compared with the e-Fatura once it is complete
+    # A tax without a known account is left to the user, who needs it to save the draft again.
+    pi.insert(ignore_mandatory=any(not row["account_head"] for row in taxes))
+    keep_stated_taxes(pi)
+    pi.flags.ebelge_draft = False
 
     difference = flt(flt(pi.grand_total) - flt(inv.payableamount), PRECISION)
     if abs(difference) > TOTAL_TOLERANCE:
@@ -340,114 +332,7 @@ def _uom(unit_code: str | None) -> str | None:
     return frappe.db.get_value("UOM", {"common_code": unit_code}, "name")
 
 
-# Taxes ----------------------------------------------------------------------------------------
-
-
-def _subtotals(total_name: str) -> list[dict]:
-    total = frappe.get_doc("UBL TR TaxTotal", total_name)
-    return [
-        frappe.db.get_value(
-            "UBL TR TaxSubtotal",
-            row.taxsubtotal,
-            ["percent", "taxtypecode", "taxexemptionreasoncode"],
-            as_dict=True,
-        )
-        for row in total.taxsubtotal
-    ]
-
-
-def _single_header_rate(inv: Document) -> tuple[float, str | None] | None:
-    """(rate, exemption code) when the invoice has one KDV rate; used for lines without their own."""
-    kdv = {
-        (flt(s.percent), s.taxexemptionreasoncode or None)
-        for row in inv.taxtotal
-        for s in _subtotals(row.taxtotal)
-        if (s.taxtypecode or KDV) == KDV
-    }
-    return kdv.pop() if len(kdv) == 1 else None
-
-
-def _single_withholding(inv: Document) -> str | None:
-    """Withholding code-percent ("603-70") when the invoice has one; None without withholding."""
-    pairs = {f"{s.taxtypecode}-{int(flt(s.percent))}" for row in inv.withholdingtaxtotal for s in _subtotals(row.taxtotal)}
-    if len(pairs) > 1:
-        frappe.throw(_("Faturada birden çok tevkifat kodu var; taslak elle oluşturulmalı."))
-    return pairs.pop() if pairs else None
-
-
-def _line_kdv(line: Document, header: tuple | None) -> tuple[float, str | None]:
-    subtotals = [
-        frappe.db.get_value(
-            "UBL TR TaxSubtotal", row.taxsubtotal, ["percent", "taxtypecode", "taxexemptionreasoncode"], as_dict=True
-        )
-        for row in line.taxsubtotals
-    ]
-    kdv = [s for s in subtotals if (s.taxtypecode or KDV) == KDV]
-    if kdv:
-        return flt(kdv[0].percent), kdv[0].taxexemptionreasoncode or None
-    if header is None:
-        frappe.throw(_("Satır {0}: KDV oranı faturada yok.").format(line.id))
-    return header
-
-
-def _purchase_templates(company: str) -> list[dict]:
-    """The company's Item Tax Templates marked for received e-documents, with their rates."""
-    names = frappe.get_all(
-        "Item Tax Template",
-        filters={"company": company, "gib_purchase_template": 1, "disabled": 0},
-        fields=["name", "gib_withholding_code", "gib_tax_exemption_reason"],
-    )
-    rows = frappe.get_all(
-        "Item Tax Template Detail",
-        filters={"parent": ["in", [t.name for t in names] or [""]], "parenttype": "Item Tax Template"},
-        fields=["parent", "tax_type", "tax_rate"],
-    )
-    positive = defaultdict(float)
-    for row in rows:
-        if flt(row.tax_rate) > 0:
-            positive[row.parent] += flt(row.tax_rate)
-    return [
-        {
-            "name": t.name,
-            "rate": positive[t.name],
-            "withholding": t.gib_withholding_code or None,
-            "exemption": t.gib_tax_exemption_reason or None,
-        }
-        for t in names
-    ]
-
-
-def _template_for(templates, rate: float, withholding: str | None, exemption: str | None, line) -> str:
-    matches = [
-        t["name"]
-        for t in templates
-        if abs(t["rate"] - rate) < 0.000001 and t["withholding"] == withholding and t["exemption"] == exemption
-    ]
-    if len(matches) != 1:
-        frappe.throw(
-            _(
-                "Satır {0}: KDV %{1}{2}{3} için \"GİB Alış Şablonu\" işaretli {4} kalem vergi şablonu bulundu; "
-                "tam bir tane olmalı."
-            ).format(
-                line.id,
-                flt(rate, 2),
-                _(", tevkifat {0}").format(withholding) if withholding else "",
-                _(", muafiyet {0}").format(exemption) if exemption else "",
-                len(matches),
-            )
-        )
-    return matches[0]
-
-
-def _tax_accounts(templates: set[str]) -> list[tuple[str, str]]:
-    accounts = frappe.get_all(
-        "Item Tax Template Detail",
-        filters={"parent": ["in", list(templates)], "parenttype": "Item Tax Template"},
-        fields=["tax_type"],
-        distinct=True,
-        order_by="tax_type",
-    )
-    return [(row.tax_type, row.tax_type) for row in accounts]
+# Dates and differences --------------------------------------------------------------------------
 
 
 def _set_due_date(pi, inv) -> None:
@@ -474,6 +359,8 @@ def _set_due_date(pi, inv) -> None:
 def warn_ebelge_differences(doc, method=None) -> None:
     """validate on Purchase Invoice: a row drafted from an e-document whose price or quantity no
     longer matches the e-document is pointed out (never refused: the user may correct on purpose)."""
+    if (doc.get("flags") or {}).get("ebelge_draft"):
+        return
     rows = []
     for row in doc.get("items") or []:
         if not row.get("ebelge_item"):
@@ -482,6 +369,14 @@ def warn_ebelge_differences(doc, method=None) -> None:
             row.get("ebelge_qty") and abs(flt(row.qty) - flt(row.ebelge_qty)) > 0.000001
         ):
             rows.append(str(row.idx))
+    if doc.get("ebelge_taxes"):
+        changed = [str(tax.idx) for tax in doc.get("taxes") or [] if differs(tax)]
+        if changed:
+            frappe.msgprint(
+                _("Vergi satırı {0}: tutar e-belgedekinden farklı.").format(", ".join(changed)),
+                indicator="orange",
+                title=_("e-Belge"),
+            )
     if rows:
         frappe.msgprint(
             _("Satır {0}: miktar ya da birim fiyat e-belgedekinden farklı (e-Belge alanlarına bakın).").format(
