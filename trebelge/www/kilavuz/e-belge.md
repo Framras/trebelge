@@ -1,4 +1,6 @@
-# trebelge — Kullanım Kılavuzu
+# e-Belge Kılavuzu
+
+Diğer sayfalar: [Ayarlar ve etkileri](/kilavuz/e-belge-ayarlar) · [Alan eşlemeleri](/kilavuz/e-belge-eslemeler)
 
 trebelge, ERPNext belgelerini GİB'in UBL-TR XML'ine çevirir, GİB XSD ve şematron kurallarıyla denetler ve gelen e-belgeleri okur. Entegratörden bağımsızdır ve tek başına hiçbir şey göndermez. Gönderim ya bir entegratör uygulamasıyla (ör. izibiz_erpnext) yapılır ya da **GİB Portal** yöntemiyle: trebelge imzalı paketi hazırlar, siz GİB'in e-Fatura Portalına yüklersiniz. **Doğrudan Entegrasyon** ayrı bir uygulamadır (`dogrudan_erpnext`).
 
