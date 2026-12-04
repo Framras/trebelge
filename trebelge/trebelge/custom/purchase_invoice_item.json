@@ -55,6 +55,20 @@
    "options": "currency",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice Item",
+   "fieldname": "ebelge_item_name",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "insert_after": "ebelge_rate",
+   "label": "e-Belge Kalem Adı",
+   "module": "Trebelge",
+   "name": "Purchase Invoice Item-ebelge_item_name",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],

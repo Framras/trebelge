@@ -16,14 +16,15 @@ from trebelge.series import series_problem
 PREVIEW_PREFIX = "TSK"
 
 
-SCENARIO = "efatura_scenario"  # on Customer (the default) and Sales Invoice (the choice)
+# On Sales Invoice (the choice) and, as its default: Customer, Customer Group (per company), series.
+SCENARIO = "efatura_scenario"
 SCENARIO_PROFILES = {"Ticari": "TICARIFATURA", "Temel": "TEMELFATURA"}
 
 
 def invoice_profile(si) -> str:
     """Profile for a Sales Invoice: IHRACAT for goods export (exemption code 301), e-Arşiv for a
     customer not registered for e-Fatura, TEMELFATURA for a return, else the scenario chosen on
-    the invoice or, when empty, the customer's (Ticari unless set)."""
+    the invoice or, when empty, its default."""
     from trebelge.outgoing import export
     from trebelge.outgoing.sales_invoice import _exemptions
 
@@ -33,19 +34,37 @@ def invoice_profile(si) -> str:
         return "EARSIVFATURA"
     if si.is_return:
         return "TEMELFATURA"
-    return SCENARIO_PROFILES[si.get(SCENARIO) or _customer_scenario(si.customer)]
+    return SCENARIO_PROFILES[si.get(SCENARIO) or default_scenario(si)]
 
 
-def _customer_scenario(customer: str) -> str:
-    return frappe.db.get_value("Customer", customer, SCENARIO) or "Ticari"
+def default_scenario(si) -> str:
+    """The customer's scenario, else its group's for the company, else the series', else Ticari."""
+    customer = frappe.db.get_value("Customer", si.customer, [SCENARIO, "customer_group"], as_dict=True) or {}
+    return customer.get(SCENARIO) or _group_scenario(customer.get("customer_group"), si.company) or _series_scenario(si) or "Ticari"
+
+
+def _group_scenario(customer_group: str | None, company: str) -> str | None:
+    """From the group's row of the company, where ERPNext keeps the group's accounts."""
+    return customer_group and frappe.db.get_value(
+        "Party Account", {"parenttype": "Customer Group", "parent": customer_group, "company": company}, SCENARIO
+    )
+
+
+def _series_scenario(si) -> str | None:
+    """From the invoice's e-Fatura series, else the company's default one."""
+    from trebelge.series import EFATURA, FIELD, company_series
+
+    rows = [row for row in company_series(si.company) if row.document_type == EFATURA]  # default first
+    row = next((row for row in rows if row.prefix == si.get(FIELD)), None) or (rows[0] if rows else None)
+    return row and row.get(SCENARIO)
 
 
 def fill_scenario(doc, method=None) -> None:
-    """validate on Sales Invoice: the customer's scenario unless another is chosen; none on a return."""
+    """validate on Sales Invoice: the default scenario unless another is chosen; none on a return."""
     if doc.is_return:
         doc.set(SCENARIO, None)
     elif doc.customer and not doc.get(SCENARIO):
-        doc.set(SCENARIO, _customer_scenario(doc.customer))
+        doc.set(SCENARIO, default_scenario(doc))
 
 
 @frappe.whitelist(methods=["POST"])

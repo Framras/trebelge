@@ -1,0 +1,22 @@
+{
+ "custom_fields": [
+  {
+   "depends_on": "eval:doc.parenttype === \"Customer Group\"",
+   "description": "Kendi senaryosu boş olan müşteriler için.",
+   "doctype": "Custom Field",
+   "dt": "Party Account",
+   "fieldname": "efatura_scenario",
+   "fieldtype": "Select",
+   "insert_after": "advance_account",
+   "label": "e-Fatura Senaryosu",
+   "module": "Trebelge",
+   "name": "Party Account-efatura_scenario",
+   "options": "\nTicari\nTemel"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Party Account",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
