@@ -12,6 +12,8 @@ from frappe.utils import flt
 from trebelge.incoming import read_despatch, read_invoice
 from trebelge.incoming_purchase import (
     _items_by_part_no,
+    _line_withholdings,
+    _place_withholdings,
     items_by_part_no_for_despatch,
     purchase_invoice_from_ubl,
     purchase_receipt_from_ubl,
@@ -75,6 +77,28 @@ class TestItemMatching(UnitTestCase):
         ):
             self.assertEqual(items_by_part_no_for_despatch("S", "UBL"), {"1": "ITEM-1"})
         self.assertEqual(get_all.call_count, 4)
+
+
+class TestWithholdingLines(UnitTestCase):
+    def test_totals_are_placed_by_the_lines_kdv(self):
+        for withheld, amounts, expected in (
+            ({"603-70": 60}, {"1": 20, "2": 40}, ({"1": "603-70", "2": "603-70"}, [])),  # every line
+            ({"603-70": 60}, {"1": 20, "2": 40, "3": 0}, ({"1": "603-70", "2": "603-70"}, [])),  # not an exempt one
+            ({"603-70": 40}, {"1": 20, "2": 40}, ({"2": "603-70"}, [])),  # one of them
+            ({"603-70": 20, "612-90": 40}, {"1": 20, "2": 40}, ({"1": "603-70", "2": "612-90"}, [])),
+            ({"603-70": 20, "612-90": 70}, {"1": 20, "2": 40, "3": 30}, ({"1": "603-70", "2": "612-90", "3": "612-90"}, [])),
+            ({"603-70": 20, "612-90": 20}, {"1": 20, "2": 20}, ({}, ["603-70", "612-90"])),  # either way round
+            ({}, {"1": 20}, ({}, [])),
+        ):
+            with self.subTest(withheld=withheld, amounts=amounts):
+                self.assertEqual(_place_withholdings(withheld, amounts), expected)
+
+    def test_the_lines_own_code_comes_first(self):
+        total = frappe._dict(taxtotal="T")
+        lines = [frappe._dict(name="1", withholdingtaxtotal=[total]), frappe._dict(name="2", withholdingtaxtotal=[])]
+        subtotal = frappe._dict(taxtypecode="603", percent=70)
+        with patch("trebelge.incoming_purchase._subtotals", return_value=[subtotal]):
+            self.assertEqual(_line_withholdings(frappe._dict(), lines, {}), ({"1": "603-70"}, []))
 
 
 class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
