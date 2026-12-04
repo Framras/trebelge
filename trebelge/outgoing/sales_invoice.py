@@ -539,6 +539,8 @@ def _line_taxes(
         if not rows:
             frappe.throw(_("Satır {0}: kalem bazında KDV bilgisi yok.").format(tax.idx))
         header = flt(tax.tax_amount_after_discount_amount, PRECISION)
+        if tax.charge_type == ACTUAL and not header and any(flt(other.tax_amount) for other in si.taxes):
+            continue  # an account kept at 0 next to the real KDV
         difference = flt(header - sum(r["tax"] for r in rows.values()), PRECISION)
         if tax.charge_type != ACTUAL and abs(difference) > LINE_ROUNDING_TOLERANCE * len(rows):
             frappe.throw(
