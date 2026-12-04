@@ -139,6 +139,20 @@
    "module": "Trebelge",
    "name": "Customer-ebelge_aliases",
    "options": "TR GIB eBelge Alias"
+  },
+  {
+   "default": "Ticari",
+   "depends_on": "is_efatura_user",
+   "description": "Bu müşteriye kesilen e-faturaların senaryosu; faturada değiştirilebilir. Ticari faturayı alıcı kabul ya da reddedebilir, temel faturayı reddedemez.",
+   "doctype": "Custom Field",
+   "dt": "Customer",
+   "fieldname": "efatura_scenario",
+   "fieldtype": "Select",
+   "insert_after": "ebelge_aliases",
+   "label": "e-Fatura Senaryosu",
+   "module": "Trebelge",
+   "name": "Customer-efatura_scenario",
+   "options": "Ticari\nTemel"
   }
  ],
  "custom_perms": [],
