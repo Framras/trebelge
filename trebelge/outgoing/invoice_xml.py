@@ -220,6 +220,8 @@ def _signature(root: etree._Element, supplier: Document) -> None:
 
 def _party(parent: etree._Element, party: Document, tag: str = "Party") -> None:
     element = _cac(parent, tag)
+    if party.websiteuri:
+        _cbc(element, "WebsiteURI", party.websiteuri)
     for identification in party.partyidentification:
         _cbc(_cac(element, "PartyIdentification"), "ID", identification.id, schemeID=identification.schemeid)
     if party.partyname:
