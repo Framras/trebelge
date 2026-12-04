@@ -6,11 +6,12 @@
 GİB delivers an e-Fatura or e-İrsaliye to one mailbox of the receiver, and a receiver may have
 several (branches, group companies, two integrators during a switch-over). Each party keeps its
 active mailboxes from GİB's user list in the table "e-Belge Posta Kutuları"; one per document
-type is the default. A document's own mailbox field (e-Fatura / e-İrsaliye Posta Kutusu) takes
-the default unless the user picks another of the party's mailboxes.
+type is the default, and a mailbox may be assigned to one of the party's addresses. A document's
+own mailbox field (e-Fatura / e-İrsaliye Posta Kutusu) takes the mailbox of its billing address,
+else the default, unless the user picks another of the party's mailboxes.
 
 - Only GİB's list writes the rows (nightly, or "GİB Listesinde Ara" for one party); a person may
-  change only the Varsayılan tick: Sales Manager on Customers, Purchase Manager on Suppliers, or
+  change only the Varsayılan tick and the address: Sales Manager on Customers, Purchase Manager on Suppliers, or
   System Manager.
 - A party with exactly one active mailbox of a type has it as default automatically. When the
   default mailbox is closed at GİB, the only one left becomes the default; with several left, a
@@ -38,6 +39,12 @@ DOCUMENTS = {
     "Purchase Invoice": ("Supplier", "supplier", EFATURA, "efatura_alias"),
     "Delivery Note": ("Customer", "customer", EIRSALIYE, "eirsaliye_alias"),
 }
+# Document -> its billing address
+ADDRESS_FIELDS = {
+    "Sales Invoice": "customer_address",
+    "Purchase Invoice": "supplier_address",
+    "Delivery Note": "customer_address",
+}
 
 
 # Writing the rows from GİB's list -------------------------------------------------------------
@@ -55,7 +62,7 @@ def sync_parties(party_type: str, found: dict[str, list[tuple[str, str, str | No
     for row in frappe.get_all(
         CHILD,
         filters={"parenttype": party_type, "parentfield": TABLE, "parent": ["in", list(found)]},
-        fields=["parent", "document_type", "alias", "is_default", "creation_time"],
+        fields=["parent", "document_type", "alias", "address", "is_default", "creation_time"],
         order_by="idx asc",
     ):
         current.setdefault(row.parent, []).append(row)
@@ -71,16 +78,29 @@ def sync_parties(party_type: str, found: dict[str, list[tuple[str, str, str | No
 
 
 def merge(existing: list[dict], aliases: list[tuple[str, str, str | None]]) -> tuple[list[dict], list[str]]:
-    """New rows from GİB's active mailboxes, keeping the defaults that still exist.
+    """New rows from GİB's active mailboxes, keeping the defaults and addresses that still exist.
 
-    Returns (rows, notes): notes explain a default that moved or must be chosen.
+    Returns (rows, notes): notes explain a default that moved or must be chosen, and an address
+    that lost its mailbox.
     """
+    addresses = {(row["document_type"], row["alias"]): row.get("address") for row in existing if row.get("address")}
     defaults = {(row["document_type"], row["alias"]) for row in existing if cint(row["is_default"])}
     rows = [
-        {"document_type": kind, "alias": alias, "creation_time": created, "is_default": int((kind, alias) in defaults)}
+        {
+            "document_type": kind,
+            "alias": alias,
+            "address": addresses.pop((kind, alias), None),
+            "creation_time": created,
+            "is_default": int((kind, alias) in defaults),
+        }
         for kind, alias, created in sorted(set(aliases), key=lambda a: (a[0], a[2] or "", a[1]))
     ]
-    notes = []
+    notes = [
+        _("{0} adresinin {1} posta kutusu {2} GİB'de kapatıldı; adrese başka bir posta kutusu seçilmeli.").format(
+            address, kind, alias
+        )
+        for (kind, alias), address in addresses.items()
+    ]
     for kind in (EFATURA, EIRSALIYE):
         of_kind = [row for row in rows if row["document_type"] == kind]
         if not of_kind or any(row["is_default"] for row in of_kind):
@@ -104,7 +124,9 @@ def merge(existing: list[dict], aliases: list[tuple[str, str, str | None]]) -> t
 
 
 def _key(rows) -> list[tuple]:
-    return sorted((r.get("document_type"), r.get("alias"), cint(r.get("is_default"))) for r in rows)
+    return sorted(
+        (r.get("document_type"), r.get("alias"), cint(r.get("is_default")), r.get("address") or "") for r in rows
+    )
 
 
 def _write(party_type: str, party: str, rows: list[dict]) -> None:
@@ -141,7 +163,7 @@ def _comment(party_type: str, party: str, text: str) -> None:
 
 
 def guard_aliases(doc, method=None) -> None:
-    """validate: the rows come from GİB; only Varsayılan may change, by the managers."""
+    """validate: the rows come from GİB; only Varsayılan and the address may change, by the managers."""
     if not doc.meta.has_field(TABLE):
         return
     rows = doc.get(TABLE) or []
@@ -156,12 +178,28 @@ def guard_aliases(doc, method=None) -> None:
         roles = DEFAULT_ROLES.get(doc.doctype, ("System Manager",))
         if not set(roles) & set(frappe.get_roles()):
             frappe.throw(
-                _("Varsayılan posta kutusunu yalnız {0} değiştirebilir.").format(" / ".join(_(r) for r in roles)),
+                _("Varsayılan posta kutusunu ve adresini yalnız {0} değiştirebilir.").format(" / ".join(_(r) for r in roles)),
                 frappe.PermissionError,
             )
     for kind in (EFATURA, EIRSALIYE):
         if sum(cint(r.is_default) for r in rows if r.document_type == kind) > 1:
             frappe.throw(_("{0} için yalnız bir varsayılan posta kutusu seçilebilir.").format(kind))
+        addresses = [r.address for r in rows if r.document_type == kind and r.address]
+        for address in set(addresses):
+            if addresses.count(address) > 1:
+                frappe.throw(_("{0} adresine {1} için yalnız bir posta kutusu seçilebilir.").format(address, kind))
+    before_addresses = {r.address for r in old}
+    for address in {r.address for r in rows if r.address} - before_addresses:
+        if not frappe.db.exists(
+            "Dynamic Link",
+            {"parenttype": "Address", "parent": address, "link_doctype": doc.doctype, "link_name": doc.name},
+        ):
+            frappe.throw(_("{0} adresi {1} carisine ait değil.").format(address, doc.name))
+
+
+def release_address(doc, method=None) -> None:
+    """on_trash of Address: its mailboxes are no longer assigned (the address, or its party, may go)."""
+    frappe.db.set_value(CHILD, {"address": doc.name}, "address", None)
 
 
 # A document's receiver mailbox -----------------------------------------------------------------
@@ -173,7 +211,7 @@ def party_aliases(party_type: str, party: str, document_type: str) -> list[dict]
     return frappe.get_all(
         CHILD,
         filters={"parenttype": party_type, "parent": party, "parentfield": TABLE, "document_type": document_type},
-        fields=["alias", "is_default"],
+        fields=["alias", "is_default", "address"],
         order_by="is_default desc, idx asc",
     )
 
@@ -189,7 +227,8 @@ def get_party_aliases(doctype: str, party: str) -> list[str]:
 
 
 def receiver_alias(doc, chosen: str | None = None) -> str | None:
-    """The mailbox to send ``doc`` to: the one chosen on it, else the party's default.
+    """The mailbox to send ``doc`` to: the one chosen on it, else that of its billing address, else
+    the party's default.
 
     None when the party has no mailbox on record. Refuses a mailbox the party no longer has, and
     a party with several mailboxes and none chosen.
@@ -206,7 +245,7 @@ def receiver_alias(doc, chosen: str | None = None) -> str | None:
                 title=_("Posta Kutusu"),
             )
         return chosen
-    default = next((row.alias for row in aliases if cint(row.is_default)), None)
+    default = _own_alias(aliases, doc)
     if default or not aliases:
         return default
     frappe.throw(
@@ -217,21 +256,36 @@ def receiver_alias(doc, chosen: str | None = None) -> str | None:
     )
 
 
+def _own_alias(aliases: list[dict], doc) -> str | None:
+    """The mailbox of the document's billing address, else the default one."""
+    address = doc.get(ADDRESS_FIELDS[doc.doctype])
+    of_address = next((row.alias for row in aliases if address and row.address == address), None)
+    return of_address or next((row.alias for row in aliases if cint(row.is_default)), None)
+
+
 def fill_receiver_alias(doc, method=None) -> None:
-    """validate on Sales Invoice, Purchase Invoice (returns) and Delivery Note: take the default
-    when no mailbox is chosen; refuse one the party does not have. Submit is never blocked for a
+    """validate on Sales Invoice, Purchase Invoice (returns) and Delivery Note: take the mailbox
+    of the billing address or the default when none is chosen, again when that address changes; refuse one the party does not have. Submit is never blocked for a
     missing choice: that is asked only when the document is sent."""
     if doc.doctype not in DOCUMENTS or (doc.doctype == "Purchase Invoice" and not doc.get("is_return")):
         return
     _party_type, _party_field, _document_type, alias_field = DOCUMENTS[doc.doctype]
     if not doc.meta.has_field(alias_field):
         return
+    party_type, party_field, document_type, _field = DOCUMENTS[doc.doctype]
+    aliases = party_aliases(party_type, doc.get(party_field), document_type)
+    before = doc.get_doc_before_save()
+    address_field = ADDRESS_FIELDS[doc.doctype]
+    if (
+        before
+        and before.get(address_field) != doc.get(address_field)
+        and before.get(alias_field) == doc.get(alias_field) == _own_alias(aliases, before)
+    ):
+        doc.set(alias_field, None)  # filled in from the old address, not chosen
     if doc.get(alias_field):
         receiver_alias(doc)  # refuses a mailbox the party does not have
         return
-    party_type, party_field, document_type, _field = DOCUMENTS[doc.doctype]
-    aliases = party_aliases(party_type, doc.get(party_field), document_type)
-    doc.set(alias_field, next((row.alias for row in aliases if cint(row.is_default)), None))
+    doc.set(alias_field, _own_alias(aliases, doc))
 
 
 # One party from GİB's list ---------------------------------------------------------------------
