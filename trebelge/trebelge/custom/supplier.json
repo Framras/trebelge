@@ -129,7 +129,7 @@
    "width": null
   },
   {
-   "description": "GİB kullanıcı listesindeki aktif posta kutuları. Satırları GİB listesi günceller; yalnız Varsayılan değiştirilebilir.",
+   "description": "GİB kullanıcı listesindeki aktif posta kutuları. Satırları GİB listesi günceller; yalnız Varsayılan ve Adres değiştirilebilir.",
    "doctype": "Custom Field",
    "dt": "Supplier",
    "fieldname": "ebelge_aliases",
