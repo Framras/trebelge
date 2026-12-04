@@ -205,14 +205,9 @@ def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
     """Invoice line -> ERPNext Item, matched only on an exact code: the item whose Item Supplier part
     number is the line's seller item id, else the item whose code is the line's buyer item id. A line
     without an exact match is left to the user, who sees the sender's item on the row."""
-    seller_ids, buyer_ids = {}, {}
-    for line in lines:
-        item = frappe.db.get_value("UBL TR Item", line.item, ["sellersitemid", "buyersitemid"], as_dict=True) or {}
-        for source, target in ((item.get("sellersitemid"), seller_ids), (item.get("buyersitemid"), buyer_ids)):
-            if source:
-                code = frappe.db.get_value("UBL TR ItemIdentification", source, "id") or source
-                if code:
-                    target[line.name] = code
+    codes = _item_codes([line.item for line in lines])
+    seller_ids = {line.name: codes[line.item][0] for line in lines if line.item in codes and codes[line.item][0]}
+    buyer_ids = {line.name: codes[line.item][1] for line in lines if line.item in codes and codes[line.item][1]}
     matched = {}
     if seller_ids:
         rows = frappe.get_all(
@@ -234,17 +229,44 @@ def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
 def items_by_part_no_for_despatch(supplier: str, ubl_despatch: str) -> dict[str, str]:
     """Despatch line id -> Item matched by the supplier's part number."""
     despatch = frappe.get_doc("UBL TR Despatch Advice", ubl_despatch)
-    out = {}
-    for row in despatch.despatchline:
-        line = frappe.db.get_value("UBL TR DespatchLine", row.despatchline, ["id", "item"], as_dict=True)
-        seller_id = frappe.db.get_value("UBL TR Item", line.item, "sellersitemid") if line else None
-        if not seller_id:
-            continue
-        part = frappe.db.get_value("UBL TR ItemIdentification", seller_id, "id") or seller_id
-        item = frappe.db.get_value("Item Supplier", {"supplier": supplier, "supplier_part_no": part}, "parent")
-        if item:
-            out[line.id] = item
-    return out
+    lines = frappe.get_all(
+        "UBL TR DespatchLine",
+        filters={"name": ["in", [row.despatchline for row in despatch.despatchline]]},
+        fields=["id", "item"],
+    )
+    codes = _item_codes([line.item for line in lines])
+    seller_ids = {line.id: codes[line.item][0] for line in lines if line.item in codes and codes[line.item][0]}
+    by_part = {}
+    for row in frappe.get_all(
+        "Item Supplier",
+        filters={"supplier": supplier, "supplier_part_no": ["in", list(set(seller_ids.values()))]},
+        fields=["parent", "supplier_part_no"],
+    ):
+        by_part.setdefault(row.supplier_part_no, row.parent)
+    return {line_id: by_part[code] for line_id, code in seller_ids.items() if code in by_part}
+
+
+def _item_codes(names: list[str]) -> dict[str, tuple[str | None, str | None]]:
+    """UBL TR Item -> (seller's code, buyer's code), as the sender wrote them."""
+    items = frappe.get_all(
+        "UBL TR Item", filters={"name": ["in", names]}, fields=["name", "sellersitemid", "buyersitemid"]
+    )
+    identifications = {i.sellersitemid for i in items} | {i.buyersitemid for i in items}
+    written = {
+        row.name: row.id
+        for row in frappe.get_all(
+            "UBL TR ItemIdentification",
+            filters={"name": ["in", [name for name in identifications if name]]},
+            fields=["name", "id"],
+        )
+    }
+    return {
+        item.name: (
+            written.get(item.sellersitemid) or item.sellersitemid,
+            written.get(item.buyersitemid) or item.buyersitemid,
+        )
+        for item in items
+    }
 
 
 def _uom(unit_code: str | None) -> str | None:

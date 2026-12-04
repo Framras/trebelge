@@ -6,10 +6,16 @@ import uuid as uuidlib
 from unittest.mock import patch
 
 import frappe
+from frappe.tests import UnitTestCase
 from frappe.utils import flt
 
 from trebelge.incoming import read_despatch, read_invoice
-from trebelge.incoming_purchase import purchase_invoice_from_ubl, purchase_receipt_from_ubl
+from trebelge.incoming_purchase import (
+    _items_by_part_no,
+    items_by_part_no_for_despatch,
+    purchase_invoice_from_ubl,
+    purchase_receipt_from_ubl,
+)
 from trebelge.outgoing.delivery_note import make_ubl_despatch
 from trebelge.outgoing.despatch_xml import despatch_xml
 from trebelge.outgoing.invoice_xml import invoice_xml
@@ -28,6 +34,44 @@ def _stock_accounts(company: str) -> None:
 def _as_received(name: str, xml: bytes) -> bytes:
     """Our own XML with a new UUID, as if a supplier had sent it."""
     return xml.replace(name.encode(), str(uuidlib.uuid4()).upper().encode())
+
+
+class TestItemMatching(UnitTestCase):
+    """Lines -> Items, with the tables below in place of the database."""
+
+    TABLES = {
+        "UBL TR DespatchLine": [{"id": "1", "item": "I1"}, {"id": "2", "item": "I2"}, {"id": "3", "item": "I3"}],
+        "UBL TR Item": [
+            {"name": "I1", "sellersitemid": "S1", "buyersitemid": None},
+            {"name": "I2", "sellersitemid": None, "buyersitemid": "B2"},
+            {"name": "I3", "sellersitemid": "S3", "buyersitemid": None},
+        ],
+        "UBL TR ItemIdentification": [
+            {"name": "S1", "id": "PART-1"},
+            {"name": "B2", "id": "ITEM-2"},
+            {"name": "S3", "id": "UNKNOWN"},
+        ],
+        "Item Supplier": [{"parent": "ITEM-1", "supplier_part_no": "PART-1"}],
+        "Item": ["ITEM-2"],
+    }
+
+    def _get_all(self, doctype: str, **_kwargs) -> list:
+        return [frappe._dict(row) if isinstance(row, dict) else row for row in self.TABLES[doctype]]
+
+    def test_invoice_lines_match_on_exact_codes_only(self):
+        lines = [frappe._dict(name=f"L{n}", item=f"I{n}") for n in (1, 2, 3)]
+        with patch.object(frappe, "get_all", side_effect=self._get_all) as get_all:
+            self.assertEqual(_items_by_part_no("S", lines), {"L1": "ITEM-1", "L2": "ITEM-2"})
+        self.assertEqual(get_all.call_count, 4)  # one query per table, however many lines
+
+    def test_despatch_lines_match_on_the_suppliers_part_number(self):
+        despatch = frappe._dict(despatchline=[frappe._dict(despatchline=f"D{n}") for n in (1, 2, 3)])
+        with (
+            patch.object(frappe, "get_doc", return_value=despatch),
+            patch.object(frappe, "get_all", side_effect=self._get_all) as get_all,
+        ):
+            self.assertEqual(items_by_part_no_for_despatch("S", "UBL"), {"1": "ITEM-1"})
+        self.assertEqual(get_all.call_count, 4)
 
 
 class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
@@ -151,17 +195,6 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
             self.assertTrue(row.ebelge_item)
             self.assertEqual((flt(row.ebelge_rate), flt(row.ebelge_qty)), (flt(row.rate), flt(row.qty)))
         self.assertIn("_Test eBelge Kalem 1", matched.ebelge_item)
-
-    def test_buyer_code_matches_an_item_code_exactly(self):
-        lines = [frappe._dict(name="L1", item="I1")]
-        with patch.object(frappe.db, "get_value") as get_value, patch.object(frappe, "get_all") as get_all:
-            get_value.side_effect = lambda doctype, name, field=None, **kw: (
-                {"sellersitemid": None, "buyersitemid": "B1"} if doctype == "UBL TR Item" else "_Test eBelge Kalem 1"
-            )
-            get_all.side_effect = lambda doctype, **kw: ["_Test eBelge Kalem 1"] if doctype == "Item" else []
-            from trebelge.incoming_purchase import _items_by_part_no
-
-            self.assertEqual(_items_by_part_no(self.supplier, lines), {"L1": "_Test eBelge Kalem 1"})
 
     def test_changed_price_is_pointed_out_not_refused(self):
         from trebelge.incoming_purchase import warn_ebelge_differences
