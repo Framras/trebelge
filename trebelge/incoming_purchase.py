@@ -4,7 +4,8 @@
 """Received e-documents -> draft ERPNext purchase documents.
 
 - e-Fatura (UBL TR Invoice) -> Purchase Invoice: supplier, bill no / date, one row per line.
-  The item is the one whose "Item Supplier" part number is the line's seller item id; a line
+  The item is the one whose "Item Supplier" part number is the line's seller item id, else the
+  one the supplier's item name was matched to before (``supplier_item_names``); a line
   without such an item is a description line on the company's default expense account. Net
   line amounts become rates. KDV, withholding and exemptions come from the company's Item Tax
   Templates marked "GİB Alış Şablonu", chosen by rate, withholding code and exemption code;
@@ -23,6 +24,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
+
+from trebelge.supplier_item_names import as_kept, items_by_name
 
 KDV = "0015"
 PRECISION = 2
@@ -159,6 +162,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         "description": item.description or item.itemname,
         # What the sender wrote, kept read-only on the row: the user matches the ERPNext item by it.
         "ebelge_item": ebelge_item_label(item),
+        "ebelge_item_name": as_kept(item.itemname),
         "ebelge_qty": qty,
         "ebelge_uom": _unit_label(line.invoicedquantityunitcode, uom),
     }
@@ -208,9 +212,10 @@ def _unit_label(unit_code: str | None, uom: str | None) -> str | None:
 
 
 def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
-    """Invoice line -> ERPNext Item, matched only on an exact code: the item whose Item Supplier part
-    number is the line's seller item id, else the item whose code is the line's buyer item id. A line
-    without an exact match is left to the user, who sees the sender's item on the row."""
+    """Invoice line -> ERPNext Item, matched only exactly: the item whose Item Supplier part number is
+    the line's seller item id, else the item whose code is the line's buyer item id, else the item the
+    supplier's name for it was matched to before. A line without an exact match is left to the user,
+    who sees the sender's item on the row."""
     codes = _item_codes([line.item for line in lines])
     seller_ids = {line.name: codes[line.item][0] for line in lines if line.item in codes and codes[line.item][0]}
     buyer_ids = {line.name: codes[line.item][1] for line in lines if line.item in codes and codes[line.item][1]}
@@ -229,6 +234,15 @@ def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
             frappe.get_all("Item", filters={"name": ["in", list(set(rest.values()))], "disabled": 0}, pluck="name")
         )
         matched.update({name: code for name, code in rest.items() if code in existing})
+    unmatched = {line.name: line.item for line in lines if line.name not in matched}
+    if unmatched:
+        names = {
+            item.name: item.itemname
+            for item in frappe.get_all(
+                "UBL TR Item", filters={"name": ["in", list(unmatched.values())]}, fields=["name", "itemname"]
+            )
+        }
+        matched.update(items_by_name(supplier, {line: names.get(item) for line, item in unmatched.items()}))
     return matched
 
 
@@ -271,7 +285,7 @@ def received_invoice_lines(ubl_invoice: str) -> list[dict]:
 
 
 def items_by_part_no_for_invoice(supplier: str, ubl_lines: list[str]) -> dict[str, str]:
-    """UBL TR InvoiceLine -> Item, matched by code."""
+    """UBL TR InvoiceLine -> Item, matched by code or by the supplier's item name."""
     return _items_by_part_no(
         supplier, frappe.get_all("UBL TR InvoiceLine", filters={"name": ["in", ubl_lines]}, fields=["name", "item"])
     )

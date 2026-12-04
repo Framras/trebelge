@@ -1,0 +1,20 @@
+{
+ "custom_fields": [
+  {
+   "doctype": "Custom Field",
+   "dt": "Item Supplier",
+   "fieldname": "custom_supplier_part_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "insert_after": "supplier_part_no",
+   "label": "Supplier Part Name",
+   "module": "Trebelge",
+   "name": "Item Supplier-custom_supplier_part_name"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Item Supplier",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

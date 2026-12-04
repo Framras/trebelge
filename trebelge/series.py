@@ -79,7 +79,7 @@ def company_series(company: str) -> list:
     return frappe.get_all(
         CHILD,
         filters={"parenttype": SETTINGS, "parent": company, "parentfield": "series"},
-        fields=["document_type", "prefix", "start_counter", "template", "is_default", "description"],
+        fields=["document_type", "prefix", "start_counter", "template", "is_default", "efatura_scenario", "description"],
         order_by="is_default desc, idx asc",
     )
 

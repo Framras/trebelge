@@ -81,6 +81,37 @@ class TestDespatchAdvice(DeliveryNoteCase):
         self.assertEqual([line.findtext("cbc:DeliveredQuantity", namespaces=NS) for line in lines], ["3", "2.5"])
         self.assertEqual(lines[0].find("cbc:DeliveredQuantity", NS).get("unitCode"), "C62")
 
+    def test_order_line_is_the_sales_orders_row_and_its_customers_order(self):
+        from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
+
+        so = frappe.get_doc(
+            {
+                "doctype": "Sales Order",
+                "company": self.company,
+                "customer": self.customer.name,
+                "customer_address": self.customer_address,
+                "company_address": self.company_address,
+                "transaction_date": nowdate(),
+                "delivery_date": nowdate(),
+                "po_no": "PO-1",
+                "po_date": nowdate(),
+                "items": [
+                    {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
+                    {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50},
+                ],
+            }
+        ).insert()
+        so.submit()
+        dn = make_delivery_note(so.name)
+        dn.items = dn.items[1:]
+        dn.update({"transporter": self.transporter.name, "company_address": self.company_address})
+        dn.insert()
+        dn.submit()
+        _xml, root = self._xml(dn)
+        line = root.find("cac:DespatchLine/cac:OrderLineReference", NS)
+        self.assertEqual([line.findtext(f"cbc:{tag}", namespaces=NS) for tag in ("LineID", "SalesOrderLineID")], ["2", "2"])
+        self.assertEqual(line.findtext("cac:OrderReference/cbc:ID", namespaces=NS), "PO-1")
+
     def test_company_numbers_and_website_are_written_when_filled(self):
         from trebelge.outgoing.invoice_xml import invoice_xml
         from trebelge.outgoing.sales_invoice import make_ubl_invoice

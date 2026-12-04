@@ -57,6 +57,7 @@ from frappe.utils import flt, get_time
 
 from trebelge.codelists import validate_for_production
 from trebelge.outgoing import export
+from trebelge.outgoing.order_lines import order_line_references
 
 UBL_VERSION = "2.1"
 CUSTOMIZATION_ID = "TR1.2"
@@ -217,6 +218,7 @@ def make_ubl_invoice(
             {"documentreference": _insert("UBL TR DocumentReference", {"id": number, "issuedate": str(issue_date)})},
         )
 
+    order_lines = {} if si.is_return else order_line_references(si.items)
     gross_total = allowance_total = 0.0
     for item in si.items:
         delivery = None
@@ -224,7 +226,7 @@ def make_ubl_invoice(
             delivery = export.line_delivery(si, item, gtip[item.item_code])
         elif is_diib:
             delivery = export.diib_line_delivery(si, item, gtip[item.item_code])
-        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name], delivery)
+        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name], delivery, order_lines.get(item.name))
         gross_total += gross
         allowance_total += allowance
         invoice.append(
@@ -626,7 +628,7 @@ def _price(item: Document) -> tuple[float, float, float]:
 
 
 def _invoice_line(
-    si: Document, item: Document, taxes: list[dict], delivery: str | None = None
+    si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
 ) -> tuple[str, float, float]:
     currency = si.currency
     price, gross, allowance = _price(item)
@@ -646,6 +648,8 @@ def _invoice_line(
             "taxsubtotals": [{"taxsubtotal": _tax_subtotal(t, currency)} for t in taxes],
         }
     )
+    if order_line:
+        line.append("orderlinereference", {"orderlinereference": order_line})
     if delivery:
         line.append("delivery", {"delivery": delivery})
     if allowance:
