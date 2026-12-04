@@ -170,6 +170,72 @@ class TestPartyMailboxes(IntegrationTestCase):
         self.assertEqual(aliases.receiver_alias(dn), C)  # the only one: default
         self.assertEqual(aliases.get_party_aliases("Sales Invoice", self.customer.name), [A, B])
 
+    def _address(self, title: str, party: str | None = None) -> str:
+        return (
+            frappe.get_doc(
+                {
+                    "doctype": "Address",
+                    "address_title": title,
+                    "address_type": "Billing",
+                    "address_line1": "Sokak 1",
+                    "city": "Bursa",
+                    "country": frappe.db.get_value("Country", {"code": "tr"}),
+                    "links": [{"link_doctype": "Customer", "link_name": party or self.customer.name}],
+                }
+            )
+            .insert()
+            .name
+        )
+
+    def _assign(self, **addresses) -> None:
+        doc = frappe.get_doc("Customer", self.customer.name)
+        for row in doc.ebelge_aliases:
+            row.address = addresses.get(row.alias[9])  # urn:mail:a@x -> a
+            row.is_default = int(row.alias in (A, C))
+        doc.save()
+
+    def test_mailbox_of_the_billing_address(self):
+        self._refresh()
+        branch, other = self._address("_Test Şube"), self._address("_Test Merkez")
+        self._assign(b=branch)
+        si = frappe.new_doc("Sales Invoice")
+        si.update({"customer": self.customer.name, "customer_address": branch})
+        aliases.fill_receiver_alias(si)
+        self.assertEqual(si.efatura_alias, B)
+        self.assertEqual(aliases.receiver_alias(si, ""), B)
+        # A changed address brings its own mailbox, but never replaces one the user chose.
+        before = frappe.copy_doc(si)
+        si.customer_address = other
+        with patch.object(si, "get_doc_before_save", return_value=before):
+            aliases.fill_receiver_alias(si)
+            self.assertEqual(si.efatura_alias, A)
+            before.update({"customer_address": other, "efatura_alias": B})
+            si.update({"customer_address": branch, "efatura_alias": B})
+            aliases.fill_receiver_alias(si)
+            self.assertEqual(si.efatura_alias, B)
+        # GİB's list keeps the assignment; a closed mailbox leaves a note.
+        self._refresh()
+        row = {"parent": self.customer.name, "alias": B}
+        self.assertEqual(frappe.db.get_value(aliases.CHILD, row, "address"), branch)
+        self._file([("Invoice", A, False), ("DespatchAdvice", C, False)])
+        self._refresh()
+        notes = frappe.get_all("Comment", {"reference_name": self.customer.name, "content": ["like", f"%{branch}%"]})
+        self.assertEqual(len(notes), 1)
+
+    def test_address_must_be_the_partys_and_used_once(self):
+        self._refresh()
+        mine = self._address("_Test Adres")
+        with self.assertRaisesRegex(frappe.ValidationError, "yalnız bir posta kutusu"):
+            self._assign(a=mine, b=mine)
+        with patch.object(aliases, "enqueue_lookup"):
+            stranger = frappe.copy_doc(self.customer).update({"customer_name": "_Test Başka"}).insert()
+        with self.assertRaisesRegex(frappe.ValidationError, "ait değil"):
+            self._assign(a=self._address("_Test Yabancı", stranger.name))
+        self._assign(a=mine, c=mine)  # one for each document type
+        # A party with assigned addresses can be deleted.
+        frappe.delete_doc("Customer", self.customer.name)
+        self.assertFalse(frappe.db.exists("Address", mine))
+
     def test_new_party_or_new_vkn_is_looked_up(self):
         with patch.object(api, "user_list_path", return_value=self.path), patch.object(aliases, "enqueue_lookup") as lookup:
             doc = frappe.get_doc("Customer", self.customer.name)
