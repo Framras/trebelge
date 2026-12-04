@@ -26,6 +26,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
 from trebelge.codelists import validate_for_production
+from trebelge.outgoing.order_lines import order_line_references
 from trebelge.outgoing.sales_invoice import (
     CUSTOMIZATION_ID,
     INVOICE_ID,
@@ -75,7 +76,7 @@ def make_ubl_despatch(
             "orderreference",
             {"orderreference": _insert("UBL TR OrderReference", {"id": dn.po_no, "issuedate": dn.po_date})},
         )
-    add_lines(despatch, dn.items, _order_line_ids(dn))
+    add_lines(despatch, dn.items, order_line_references(dn.items))
     despatch.insert(ignore_permissions=True)
     return despatch.name
 
@@ -108,7 +109,7 @@ def new_despatch(
 
 
 def add_lines(despatch: Document, items: list[Document], order_lines: dict[str, str]) -> None:
-    """One DespatchLine per item row; the order line is the row's Sales Order line, else its own."""
+    """One DespatchLine per item row. GİB requires an order line: without one, the row's own number."""
     for item in items:
         unit = _unit_code(item)
         line = _insert(
@@ -117,9 +118,8 @@ def add_lines(despatch: Document, items: list[Document], order_lines: dict[str, 
                 "id": str(item.idx),
                 "deliveredquantity": abs(flt(item.qty)),
                 "deliveredquantityunitcode": unit,
-                "orderlinereference": _record(
-                    "UBL TR OrderLineReference", {"lineid": order_lines.get(item.name, str(item.idx))}
-                ),
+                "orderlinereference": order_lines.get(item.name)
+                or _record("UBL TR OrderLineReference", {"lineid": str(item.idx)}),
                 "item": _item(item),
             },
         )
@@ -240,19 +240,6 @@ def _shipment_stage(dn: Document) -> str:
 
 
 # Helpers -----------------------------------------------------------------------------------
-
-
-def _order_line_ids(dn: Document) -> dict[str, str]:
-    """Delivery Note row -> line number on its Sales Order, for rows made from an order."""
-    so_rows = {item.so_detail: item.name for item in dn.items if item.so_detail}
-    if not so_rows:
-        return {}
-    return {
-        so_rows[row.name]: str(row.idx)
-        for row in frappe.get_all(
-            "Sales Order Item", filters={"name": ["in", list(so_rows)]}, fields=["name", "idx"]
-        )
-    }
 
 
 def _time(source: Document) -> str:

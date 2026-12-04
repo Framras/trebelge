@@ -159,6 +159,7 @@ doctype_js = {
     "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js"],
     "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
+    "Customer Group": "public/js/customer_group.js",
     "Supplier": "public/js/party.js",
 }
 
@@ -189,6 +190,7 @@ doc_events = {
     },
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
+        "on_update": "trebelge.supplier_item_names.remember",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",

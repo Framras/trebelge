@@ -307,6 +307,18 @@ def _tax_subtotal(parent: etree._Element, name: str) -> None:
     _cbc(scheme, "TaxTypeCode", subtotal.taxtypecode)
 
 
+def _order_line_reference(parent: etree._Element, name: str) -> None:
+    reference = frappe.get_doc("UBL TR OrderLineReference", name)
+    element = _cac(parent, "OrderLineReference")
+    _cbc(element, "LineID", reference.lineid)
+    _cbc(element, "SalesOrderLineID", reference.salesorderlineid)
+    if reference.orderreference:
+        order = frappe.get_doc("UBL TR OrderReference", reference.orderreference)
+        element_order = _cac(element, "OrderReference")
+        _cbc(element_order, "ID", order.id)
+        _cbc(element_order, "IssueDate", _date(order.issuedate))
+
+
 def _invoice_line(parent: etree._Element, name: str) -> None:
     line = frappe.get_doc("UBL TR InvoiceLine", name)
     currency = line.lineextensionamountcurrencyid
@@ -315,6 +327,8 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     _cbc(element, "Note", line.note)
     _cbc(element, "InvoicedQuantity", _number(line.invoicedquantity, 6), unitCode=line.invoicedquantityunitcode)
     _amount(element, "LineExtensionAmount", line.lineextensionamount, currency)
+    for row in line.get("orderlinereference") or []:
+        _order_line_reference(element, row.orderlinereference)
     for row in line.get("delivery") or []:
         _delivery(element, row.delivery)
     for row in line.allowancecharge:

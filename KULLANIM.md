@@ -92,7 +92,14 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 | Mal ihracatı (muafiyet kodu 301) | IHRACAT; alıcı Ticaret Bakanlığı (GTB) |
 | İrsaliye | TEMELIRSALIYE |
 
-**e-Fatura Senaryosu** müşteri kartından gelir (başlangıçta Ticari), faturada değiştirilebilir. Belge gönderilince posta kutusu, seri ve senaryo kilitlenir; gönderim hata alırsa ya da iptal edilirse yeniden açılır.
+Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
+
+1. Müşteri → e-Belge → **e-Fatura Senaryosu**
+2. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
+3. TR GIB eBelge Company Settings → Seriler → **e-Fatura Senaryosu**
+4. Hiçbiri seçili değilse Ticari
+
+ Belge gönderilince posta kutusu, seri ve senaryo kilitlenir; gönderim hata alırsa ya da iptal edilirse yeniden açılır.
 
 ### Özel durumlar
 
@@ -106,6 +113,7 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 - **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde yer alır. Türkçede resmi biçimdedir: "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş" (rakamlar bitişik, büyük İ/I Türkçe kurala göre; dövizde "Yalnız Binikiyüzdoksaniki EUR Kırk Cent"). ERPNext'in belgelerdeki yazıyla tutarı (In Words) da "Yalnız" ile başlar.
 - **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
 - **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları).
+- **Sipariş satırı**: satış siparişinden gelen satırlarda e-fatura ve e-irsaliyeye müşterinin sipariş satır numarası (satırlarda `custom_po_line_no` alanı varsa ve doluysa), yoksa satış siparişindeki satır sırası yazılır; siparişteki müşteri sipariş no ve tarihi ikisi de doluysa eklenir. İade faturalarına yazılmaz.
 - **İrsaliye**: faturanın irsaliyelerinin (Delivery Note) e-İrsaliye numarası (İrsaliye No) ve tarihi e-faturaya yazılır. GİB numarası olmayan irsaliye yazılmaz; e-İrsaliyesi kuyrukta ya da hatalı olan irsaliye gönderilmeden fatura gönderilemez.
 - **Adres**: e-belgeye Adres (Address) kaydının adres satırları (StreetName), ilçesi, ili, posta kodu ve ülkesi yazılır. Başka bir uygulama `trebelge_address` kancasıyla bunları değiştirebilir veya mahalle, dış kapı no gibi alanları ekleyebilir; kanca gönderilen bütün e-belgelerde geçerlidir:
 
@@ -142,7 +150,7 @@ Gönderilen her e-belge **TR GIB e-Belge Arsivi** listesinde XML'i, PDF'i ve gö
 
 trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR kayıtlarına yazar. Entegratör uygulaması bunlardan taslak ERPNext belgeleri oluşturur:
 
-- **Kalem eşleştirme**: satır yalnız kod birebir tutuyorsa ERPNext kalemine bağlanır (kalemin tedarikçi parça numarası = gönderenin kodu, ya da gönderenin yazdığı alıcı kodu = ERPNext kalem kodu). Diğer satırlarda kalemi kullanıcı seçer; her satırda salt okunur **e-Belge Kalemi**, **e-Belge Miktarı**, **e-Belge Birimi** ve **e-Belge Birim Fiyatı** gönderenin yazdığını gösterir. Kalem seçilince e-belgedeki fiyat ve miktar geri yazılır; kaydederken e-belgeden farklı satırlar uyarılır (engellenmez).
+- **Kalem eşleştirme**: satır yalnız kod ya da ad birebir tutuyorsa ERPNext kalemine bağlanır (kalemin tedarikçi parça numarası = gönderenin kodu, ya da gönderenin yazdığı alıcı kodu = ERPNext kalem kodu, ya da tedarikçinin kalem adı daha önce o kaleme eşleştirilmiş). Alış faturası kaydedilince tedarikçinin kalem adı, seçilen kalemin **Supplier Items** tablosuna (**Supplier Part Name**) yazılır; aynı ad birden çok kalemde varsa kalemi kullanıcı seçer. Diğer satırlarda kalemi kullanıcı seçer; her satırda salt okunur **e-Belge Kalemi**, **e-Belge Miktarı**, **e-Belge Birimi** ve **e-Belge Birim Fiyatı** gönderenin yazdığını gösterir. Kalem seçilince e-belgedeki fiyat ve miktar geri yazılır; kaydederken e-belgeden farklı satırlar uyarılır (engellenmez).
 - **Tedarikçi**: gönderen yalnız vergi numarasıyla (VKN/TCKN) eşleşir. Numarası hiçbir tedarikçide yoksa yeni tedarikçinin bilgileri (unvan, vergi no, vergi dairesi, adres, iletişim) e-belgeden gelir. Vergi dairesi GİB koduyla ya da adıyla aranır; bulunamazsa kullanıcı seçer.
 - **Alış faturası**: tedarikçi fatura no ve tarihi e-faturadan gelir; vade, e-faturada vade tarihi varsa odur, yoksa tedarikçinin ödeme koşulu fatura tarihinden sayılır (geç gelen fatura reddedilmez). Satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. KDV, tevkifat ve muafiyet "GİB Alış Şablonu" işaretli şablonlardan oran ve koda göre seçilir.
 - **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
