@@ -162,3 +162,39 @@ class TestReadingGaps(IntegrationTestCase):
         self.assertNotEqual(price_allowance.name, line_allowance.name)
         self.assertEqual(flt(price_allowance.amount), flt("2.00"))
         self.assertEqual(flt(line_allowance.amount), flt("1.00"))
+
+    def _read(self, xml: str) -> "frappe.model.document.Document":
+        from trebelge.incoming import read_invoice
+
+        uuid_ = frappe.generate_hash(length=36)
+        read_invoice(xml.replace("11111111-1111-1111-1111-111111111111", uuid_).encode())
+        return frappe.get_doc("UBL TR Invoice", uuid_)
+
+    def test_senders_own_codes_and_empty_ids_do_not_stop_reading(self):
+        """Seen in real invoices: an unlisted channel and tax code, empty ids, padded and long names."""
+        long_name = "Satıcı " * 30
+        xml = (
+            INVOICE_XML.replace(
+                "<cac:PartyName><cbc:Name>Satici A.S.</cbc:Name></cac:PartyName>",
+                f"""<cac:PartyIdentification><cbc:ID schemeID="MUSTERINO"> </cbc:ID></cac:PartyIdentification>
+                <cac:PartyName><cbc:Name>{long_name}</cbc:Name></cac:PartyName>
+                <cac:PartyTaxScheme><cbc:RegistrationName>{long_name}</cbc:RegistrationName><cac:TaxScheme>
+                  <cbc:Name>Konak{" " * 200}VD</cbc:Name><cbc:TaxTypeCode>KONAK VD</cbc:TaxTypeCode>
+                </cac:TaxScheme></cac:PartyTaxScheme>
+                <cac:Contact><cbc:Telephone>111</cbc:Telephone><cac:OtherCommunication>
+                  <cbc:ChannelCode>ZZTEST</cbc:ChannelCode><cbc:Value>a@example.com</cbc:Value>
+                </cac:OtherCommunication></cac:Contact>""",
+            )
+        ).replace(
+            "<cbc:InvoiceTypeCode>", "<cbc:IssueTime>10:15:30.0000000+03:00</cbc:IssueTime><cbc:InvoiceTypeCode>"
+        )
+        first, second = self._read(xml), self._read(xml)
+
+        self.assertEqual(str(first.issuetime), "10:15:30")
+        party = frappe.get_doc("UBL TR Party", first.accountingsupplierparty)
+        self.assertEqual([row.id for row in party.partyidentification], ["1111111111"])
+        self.assertEqual((party.taxschemename, party.taxtypecode), ("Konak VD", "KONAK VD"))
+        contact = frappe.get_doc("UBL TR Contact", party.contact)
+        self.assertEqual(len(contact.othercommunication), 1)
+        # The same sender's next invoice uses the same records.
+        self.assertEqual(second.accountingsupplierparty, first.accountingsupplierparty)
