@@ -113,6 +113,7 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 - **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde yer alır. Türkçede resmi biçimdedir: "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş" (rakamlar bitişik, büyük İ/I Türkçe kurala göre; dövizde "Yalnız Binikiyüzdoksaniki EUR Kırk Cent"). ERPNext'in belgelerdeki yazıyla tutarı (In Words) da "Yalnız" ile başlar.
 - **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
 - **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları).
+- **Sipariş satırı**: satış siparişinden gelen satırlarda e-fatura ve e-irsaliyeye müşterinin sipariş satır numarası (satırlarda `custom_po_line_no` alanı varsa ve doluysa), yoksa satış siparişindeki satır sırası yazılır; siparişteki müşteri sipariş no ve tarihi ikisi de doluysa eklenir. İade faturalarına yazılmaz.
 - **İrsaliye**: faturanın irsaliyelerinin (Delivery Note) e-İrsaliye numarası (İrsaliye No) ve tarihi e-faturaya yazılır. GİB numarası olmayan irsaliye yazılmaz; e-İrsaliyesi kuyrukta ya da hatalı olan irsaliye gönderilmeden fatura gönderilemez.
 - **Adres**: e-belgeye Adres (Address) kaydının adres satırları (StreetName), ilçesi, ili, posta kodu ve ülkesi yazılır. Başka bir uygulama `trebelge_address` kancasıyla bunları değiştirebilir veya mahalle, dış kapı no gibi alanları ekleyebilir; kanca gönderilen bütün e-belgelerde geçerlidir:
 
