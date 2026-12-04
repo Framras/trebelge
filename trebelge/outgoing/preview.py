@@ -16,21 +16,36 @@ from trebelge.series import series_problem
 PREVIEW_PREFIX = "TSK"
 
 
-def preview_profile(customer: str, is_return: bool) -> str:
-    """Profile the integrator would most likely use: e-Fatura for registered users, else e-Arşiv."""
-    if not frappe.db.get_value("Customer", customer, "is_efatura_user"):
-        return "EARSIVFATURA"
-    return "TEMELFATURA" if is_return else "TICARIFATURA"
+SCENARIO = "efatura_scenario"  # on Customer (the default) and Sales Invoice (the choice)
+SCENARIO_PROFILES = {"Ticari": "TICARIFATURA", "Temel": "TEMELFATURA"}
 
 
 def invoice_profile(si) -> str:
-    """Profile for a Sales Invoice: IHRACAT for goods export (exemption code 301), else as above."""
+    """Profile for a Sales Invoice: IHRACAT for goods export (exemption code 301), e-Arşiv for a
+    customer not registered for e-Fatura, TEMELFATURA for a return, else the scenario chosen on
+    the invoice or, when empty, the customer's (Ticari unless set)."""
     from trebelge.outgoing import export
     from trebelge.outgoing.sales_invoice import _exemptions
 
     if export.is_export(_exemptions(si)):
         return export.EXPORT_PROFILE
-    return preview_profile(si.customer, si.is_return)
+    if not frappe.db.get_value("Customer", si.customer, "is_efatura_user"):
+        return "EARSIVFATURA"
+    if si.is_return:
+        return "TEMELFATURA"
+    return SCENARIO_PROFILES[si.get(SCENARIO) or _customer_scenario(si.customer)]
+
+
+def _customer_scenario(customer: str) -> str:
+    return frappe.db.get_value("Customer", customer, SCENARIO) or "Ticari"
+
+
+def fill_scenario(doc, method=None) -> None:
+    """validate on Sales Invoice: the customer's scenario unless another is chosen; none on a return."""
+    if doc.is_return:
+        doc.set(SCENARIO, None)
+    elif doc.customer and not doc.get(SCENARIO):
+        doc.set(SCENARIO, _customer_scenario(doc.customer))
 
 
 @frappe.whitelist(methods=["POST"])

@@ -175,23 +175,30 @@ doc_events = {
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     "Sales Invoice": {
-        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "onload": "trebelge.sent.onload",
+        "validate": [
+            "trebelge.aliases.fill_receiver_alias",
+            "trebelge.series.fill_series",
+            "trebelge.outgoing.preview.fill_scenario",
+        ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "before_update_after_submit": ["trebelge.sent.lock_fields", "trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
     },
     "Purchase Invoice": {
+        "onload": "trebelge.sent.onload",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
             "trebelge.incoming_purchase.warn_ebelge_differences",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "before_update_after_submit": ["trebelge.sent.lock_fields", "trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
     },
     "Delivery Note": {
+        "onload": "trebelge.sent.onload",
         "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "before_update_after_submit": ["trebelge.sent.lock_fields", "trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
     },
 }
 

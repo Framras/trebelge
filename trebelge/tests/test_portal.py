@@ -9,6 +9,7 @@ import frappe
 from frappe.utils import cint
 
 from trebelge import integrators, portal, series, xades
+from trebelge.sent import is_sent
 from trebelge.tests.test_outgoing_sales_invoice import SalesInvoiceCase
 from trebelge.tests.test_signing import SoftwareSigner
 
@@ -58,6 +59,7 @@ class TestGibPortal(SalesInvoiceCase):
         number = portal.next_number(self.company, series.get_series(self.company, series.EFATURA), cint(str(si.posting_date)[:4]))
         result = self._package(si)
         self.assertEqual(result["number"], number)
+        self.assertTrue(is_sent(frappe.get_doc("Sales Invoice", si.name)))  # its e-Belge fields are locked
         self.assertEqual(frappe.db.get_value("Sales Invoice", si.name, portal.NUMBER_FIELD), number)
         content = frappe.get_doc("File", {"file_url": result["file_url"]}).get_content()
         with zipfile.ZipFile(io.BytesIO(content)) as archive:

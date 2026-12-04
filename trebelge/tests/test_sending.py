@@ -6,8 +6,9 @@ from unittest.mock import patch
 import frappe
 import requests
 
-from trebelge import archive, integrators, portal, sending, series
+from trebelge import archive, integrators, portal, sending, sent, series
 from trebelge.integrators import Integrator, Status
+from trebelge.outgoing.preview import fill_scenario, invoice_profile
 from trebelge.outgoing.invoice_xml import gib_default_xslt
 from trebelge.tests import test_direct
 from trebelge.visual import pdf
@@ -57,6 +58,8 @@ class TestOrtakGönderim(test_direct.DirectCase):
         FakeIntegrator.lose_answer = False
         FakeIntegrator.status = Status("Tamamlandı", "1300", "Başarıyla tamamlandı")
         self.settings = self._settings(integrator="deneme")
+        # The tests share their invoices; the integrator gives every one the same number.
+        frappe.db.set_value("Sales Invoice", {"company": self.company}, portal.NUMBER_FIELD, None)
 
     def _queue(self, si) -> str:
         with patch("frappe.enqueue") as enqueue:
@@ -181,6 +184,47 @@ class TestOrtakGönderim(test_direct.DirectCase):
             self.assertTrue(number and number.startswith("DGR"))
             record = self._process(name)
         self.assertEqual((record.invoice_number, FakeIntegrator.sent[0].prefix), (number, None))
+
+    def test_scenario_comes_from_the_customer_and_can_be_chosen(self):
+        self.assertEqual(self._efatura().efatura_scenario, "Ticari")
+        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", "Temel")
+        si = self._efatura()
+        self.assertEqual((si.efatura_scenario, invoice_profile(si)), ("Temel", "TEMELFATURA"))
+        si.efatura_scenario = "Ticari"
+        si.save()
+        self._process(self._queue(si))
+        self.assertEqual(FakeIntegrator.sent[-1].profile, "TICARIFATURA")
+        self.assertIn(b"<cbc:ProfileID>TICARIFATURA</cbc:ProfileID>", FakeIntegrator.sent[-1].xml)
+        # Submitted before the field existed: the customer's.
+        si.efatura_scenario = None
+        self.assertEqual(invoice_profile(si), "TEMELFATURA")
+        # A return is always TEMELFATURA, whatever was chosen.
+        credit = frappe.copy_doc(si)
+        credit.update({"is_return": 1, "efatura_scenario": "Ticari"})
+        fill_scenario(credit)
+        self.assertEqual((credit.efatura_scenario, invoice_profile(credit)), (None, "TEMELFATURA"))
+        frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 0)
+        self.assertEqual(invoice_profile(si), "EARSIVFATURA")
+
+    def test_ebelge_fields_are_locked_while_the_invoice_is_sent(self):
+        si = self._efatura()
+        self.assertFalse(sent.is_sent(si))
+        record = self._process(self._queue(si))
+        si.reload()
+        self.assertTrue(sent.is_sent(si))
+        si.run_method("onload")
+        self.assertTrue(si.get_onload("ebelge_sent"))
+        si.group_same_items = 1
+        si.save()  # other fields are not locked
+        si.efatura_scenario = "Temel"
+        with self.assertRaisesRegex(frappe.ValidationError, "e-Fatura Senaryosu değiştirilemez"):
+            si.save()
+        FakeIntegrator.status = Status("Hata", "1163", "Şematron hatası")
+        sending.refresh(record.name)
+        si.reload()
+        si.efatura_scenario = "Temel"
+        si.save()  # refused at GİB: may be corrected and sent again
+        self.assertEqual(si.efatura_scenario, "Temel")
 
     def test_button_shows_for_an_integrator_with_a_web_service(self):
         self.assertTrue(sending.sends(self.company))
