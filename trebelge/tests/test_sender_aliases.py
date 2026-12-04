@@ -1,6 +1,3 @@
-import os
-import shutil
-import tempfile
 from unittest.mock import patch
 
 import frappe
@@ -10,20 +7,17 @@ from trebelge import integrators, sender_aliases
 from trebelge.integrators import Integrator
 
 TAX_ID = "7777777777"
-GB_LIST = (
-    b'<?xml version="1.0" encoding="UTF-8"?><UserList><User><Identifier>7777777777</Identifier>'
-    b"<Title>Bizim Firma</Title><Type>OZEL</Type><FirstCreationTime>2020-01-02T00:00:00</FirstCreationTime>"
-    b"<AccountType>OZELENTEGRASYON</AccountType><Documents>"
-    b'<Document type="Invoice">'
-    b"<Alias><Name>urn:mail:eskigb@x</Name><CreationTime>2020-01-02T00:00:00</CreationTime>"
-    b"<DeletionTime>2026-01-01T00:00:00</DeletionTime></Alias>"
-    b"<Alias><Name>urn:mail:defaultgb@x</Name><CreationTime>2024-01-01T00:00:00</CreationTime></Alias>"
-    b"<Alias><Name>urn:mail:yenigb@x</Name><CreationTime>2026-01-01T00:00:00</CreationTime></Alias>"
-    b"</Document>"
-    b'<Document type="DespatchAdvice">'
-    b"<Alias><Name>urn:mail:irsaliyegb@x</Name><CreationTime>2024-01-01T00:00:00</CreationTime></Alias>"
-    b"</Document></Documents></User></UserList>"
-)
+LISTED = {
+    "mailboxes": [
+        {"document_type": kind, "alias": alias, "creation_time": created, "active": active}
+        for kind, alias, created, active in (
+            ("e-Fatura", "urn:mail:eskigb@x", "2020", False),
+            ("e-Fatura", "urn:mail:defaultpk@x", "2026", True),
+            ("e-Fatura", "urn:mail:gibgb@x", "2024", True),
+            ("e-İrsaliye", "urn:mail:defaultpk@x", "2026", True),
+        )
+    ]
+}
 ANSWER: dict[str, list[str]] = {}
 
 
@@ -55,19 +49,14 @@ class TestSenderAliases(IntegrationTestCase):
             self.settings,
             {"integrator": None, "efatura_sender_alias": None, "eirsaliye_sender_alias": None},
         )
-        directory = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, directory)
-        self.path = os.path.join(directory, "newUserGbList.xml")
-        with open(self.path, "wb") as handle:
-            handle.write(GB_LIST)
         ANSWER.clear()
 
-    def _run(self, path="list", integrator=None):
-        if integrator:
-            frappe.db.set_value(sender_aliases.SETTINGS_DOCTYPE, self.settings, "integrator", integrator)
+    def _run(self, listed=False):
+        frappe.db.set_value(sender_aliases.SETTINGS_DOCTYPE, self.settings, "integrator", "Deneme")
         with (
-            patch.object(sender_aliases, "gb_list_path", return_value=self.path if path == "list" else path),
             patch.object(integrators, "integrators", return_value=REGISTERED),
+            patch.object(sender_aliases, "user_list_path", return_value="list" if listed else None),
+            patch.object(sender_aliases, "user_details", return_value=LISTED),
         ):
             messages = sender_aliases.update_sender_aliases(self.settings)
         values = frappe.db.get_value(
@@ -75,31 +64,42 @@ class TestSenderAliases(IntegrationTestCase):
         )
         return tuple(values), messages
 
-    def test_gib_list_fills_newest_active_mailboxes(self):
-        values, _messages = self._run()
+    def test_integrator_fills_newest_active_mailboxes(self):
+        ANSWER.update({"e-Fatura": ["urn:mail:yenigb@x", "urn:mail:defaultgb@x"], "e-İrsaliye": ["urn:mail:irsaliyegb@x"]})
+        values, messages = self._run()
         self.assertEqual(values, ("urn:mail:yenigb@x", "urn:mail:irsaliyegb@x"))
+        self.assertTrue(any("Deneme" in m for m in messages), messages)
 
     def test_active_mailbox_already_set_is_kept(self):
         frappe.db.set_value(sender_aliases.SETTINGS_DOCTYPE, self.settings, "efatura_sender_alias", "urn:mail:defaultgb@x")
-        values, _messages = self._run()
+        ANSWER.update({"e-Fatura": ["urn:mail:yenigb@x", "urn:mail:defaultgb@x"]})
+        values, messages = self._run()
         self.assertEqual(values[0], "urn:mail:defaultgb@x")
+        self.assertEqual(len(messages), 1)
 
-    def test_integrator_answer_wins_where_it_differs(self):
+    def test_integrator_without_an_answer_changes_nothing(self):
+        frappe.db.set_value(sender_aliases.SETTINGS_DOCTYPE, self.settings, "efatura_sender_alias", "urn:mail:defaultgb@x")
+        values, messages = self._run()
+        self.assertEqual(values, ("urn:mail:defaultgb@x", None))
+        self.assertEqual(len(messages), 1)
+
+    def test_gib_list_is_shown_and_only_its_sender_label_is_taken(self):
+        values, _messages = self._run(listed=True)
+        self.assertEqual(values, ("urn:mail:gibgb@x", None))
+        shown = frappe.db.get_value(
+            sender_aliases.SETTINGS_DOCTYPE, self.settings, ["gib_efatura_aliases", "gib_eirsaliye_aliases"]
+        )
+        self.assertEqual(shown, ("urn:mail:defaultpk@x\nurn:mail:gibgb@x", "urn:mail:defaultpk@x"))
+
+    def test_integrator_wins_over_the_gib_list(self):
         ANSWER.update({"e-Fatura": ["urn:mail:entegratorgb@x"]})
-        values, messages = self._run(integrator="Deneme")
-        self.assertEqual(values, ("urn:mail:entegratorgb@x", "urn:mail:irsaliyegb@x"))
-        self.assertTrue(any("Deneme" in m for m in messages), messages)
+        values, _messages = self._run(listed=True)
+        self.assertEqual(values[0], "urn:mail:entegratorgb@x")
 
-    def test_integrator_agreeing_with_gib_changes_nothing(self):
-        ANSWER.update({"e-Fatura": ["urn:mail:yenigb@x", "urn:mail:defaultgb@x"], "e-İrsaliye": ["urn:mail:irsaliyegb@x"]})
-        values, messages = self._run(integrator="Deneme")
-        self.assertEqual(values, ("urn:mail:yenigb@x", "urn:mail:irsaliyegb@x"))
-        self.assertFalse(any("Deneme" in m for m in messages), messages)
-
-    def test_integrator_alone_without_gib_list(self):
-        ANSWER.update({"e-İrsaliye": ["urn:mail:entegratorirsaliye@x"]})
-        values, _messages = self._run(path=None, integrator="Deneme")
-        self.assertEqual(values, (None, "urn:mail:entegratorirsaliye@x"))
+    def test_fill_needs_the_list_or_an_integrator(self):
+        with patch.object(sender_aliases, "user_list_path", return_value=None):
+            with self.assertRaises(frappe.ValidationError):
+                sender_aliases.fill_sender_aliases(self.settings)
 
     def test_unknown_integrator_is_refused(self):
         doc = frappe.get_doc(sender_aliases.SETTINGS_DOCTYPE, self.settings)
@@ -113,10 +113,8 @@ class TestSenderAliases(IntegrationTestCase):
                 self.assertEqual(integrators.integrator_options(), [{"value": "Deneme", "label": "Deneme A.Ş."}])
 
     def test_fill_runs_on_a_worker(self):
-        with (
-            patch.object(sender_aliases, "gb_list_path", return_value=self.path),
-            patch.object(sender_aliases.frappe, "enqueue") as enqueue,
-        ):
+        frappe.db.set_value(sender_aliases.SETTINGS_DOCTYPE, self.settings, "integrator", "Deneme")
+        with patch.object(sender_aliases.frappe, "enqueue") as enqueue:
             sender_aliases.fill_sender_aliases(self.settings)
         self.assertEqual(enqueue.call_args.args[0], "trebelge.sender_aliases.update_sender_aliases")
 

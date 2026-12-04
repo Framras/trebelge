@@ -37,35 +37,22 @@ class TRUBLContact(TRUBLCommonElement):
                 tmp = TRUBLCommunication().process_element(othercommunication, cbcnamespace, cacnamespace)
                 if tmp is not None:
                     communications.append(tmp)
-        if len(communications) == 0:
-            if len(frappe.get_all(self._frappeDoctype, filters=frappedoc)) != 0:
-                for doc in frappe.get_all(self._frappeDoctype, filters=frappedoc):
-                    if doc.othercommunication is not None:
-                        if len(doc.othercommunication) == 0:
-                            return doc
-            else:
-                # TODO othercommunication must be null
-                document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
-                return document
-        else:
-            if len(frappe.get_all(self._frappeDoctype, filters=frappedoc)) != 0:
-                othercomms = list()
-                for communication in communications:
-                    othercomms.append(communication.name)
-                for doc in frappe.get_all(self._frappeDoctype, filters=frappedoc):
-                    commlist = list()
-                    if len(doc.othercommunication) == len(communications):
-                        for comm in doc.othercommunication:
-                            commlist.append(comm.name)
-                            if commlist == othercomms:
-                                return doc
-            else:
-                document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-                doc_append = document.append("othercommunication", {})
-                for tmp in communications:
-                    doc_append.othercommunication = tmp.name
-                    document.save()
-                    return document
+        if not frappedoc and not communications:
+            return None
+        return self._matching_contact(frappedoc, [communication.name for communication in communications])
+
+    def _matching_contact(self, frappedoc: dict, communications: list[str]) -> Document:
+        """An existing contact with the same fields and communications, else a new one."""
+        filters = [[self._frappeDoctype, field, "=", value] for field, value in frappedoc.items()]
+        if communications:
+            filters.append(["UBL TR Communications", "othercommunication", "=", communications[0]])
+        for name in frappe.get_all(self._frappeDoctype, filters=filters, pluck="name", distinct=True):
+            doc = frappe.get_doc(self._frappeDoctype, name)
+            if sorted(row.othercommunication for row in doc.othercommunication) == sorted(communications):
+                return doc
+        document = frappe.get_doc({"doctype": self._frappeDoctype, **frappedoc})
+        self._set_links(document, "othercommunication", communications)
+        return self._insert(document)
 
     def process_elementasdict(self, element: Element, cbcnamespace: str, cacnamespace: str) -> dict:
         pass

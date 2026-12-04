@@ -102,7 +102,7 @@
   },
   {
    "fieldname": "registrationname",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Resmi \u00fcnvan"
   },
   {
@@ -133,7 +133,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2022-04-25 17:07:39.354974",
+ "modified": "2026-12-04 21:30:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR Party",

@@ -1,8 +1,14 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from xml.etree.ElementTree import Element
 
 import frappe
 from frappe.model.document import Document
+
+
+def clock_time(text: str | None) -> datetime:
+    """The time as written; a fraction or time zone ("10:15:00.0000000+03:00") is left out."""
+    return datetime.strptime((text or "").strip()[:8], "%H:%M:%S")
 
 
 class TRUBLCommonElement(ABC):
@@ -24,8 +30,7 @@ class TRUBLCommonElement(ABC):
             if len(frappe.get_all(frappedoctype, filters=frappedoc)) == 0:
                 newfrappedoc = dict(frappedoc)
                 newfrappedoc['doctype'] = frappedoctype
-                frappedoc_ = frappe.get_doc(newfrappedoc)
-                return frappedoc_.insert()
+                return TRUBLCommonElement._insert(frappe.get_doc(newfrappedoc))
             else:
                 return frappe.get_doc(
                     frappedoctype,
@@ -33,8 +38,22 @@ class TRUBLCommonElement(ABC):
         else:
             newfrappedoc = dict(frappedoc)
             newfrappedoc['doctype'] = frappedoctype
-            frappedoc_ = frappe.get_doc(newfrappedoc)
-            return frappedoc_.insert()
+            return TRUBLCommonElement._insert(frappe.get_doc(newfrappedoc))
+
+    @staticmethod
+    def _insert(document: Document) -> Document:
+        """Insert as received: a code missing from its list is logged and kept, reading goes on."""
+        # Checked on a copy: get_invalid_links clears the fields it cannot find.
+        copy = frappe.get_doc(document.as_dict())
+        unknown = [link for row in [copy, *copy.get_all_children()] for link in row.get_invalid_links()[0]]
+        if unknown:
+            frappe.logger("trebelge").warning(
+                "Listede olmayan kod (%s): %s. Okuma devam ediyor.",
+                document.doctype,
+                ", ".join(str(link[2]) for link in unknown),
+            )
+            document.flags.ignore_links = True
+        return document.insert()
 
     @staticmethod
     def _set_links(document: Document, fieldname: str, records: list) -> None:

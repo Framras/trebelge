@@ -42,7 +42,7 @@ NUMBER_FIELDS = {
 
 
 class GibPortal(Integrator):
-    """The GİB Portal method; its sender mailbox comes from GİB's GB list alone."""
+    """The GİB Portal method; its sender mailbox comes from GİB's list or is typed in."""
 
     label = "GİB Portal"
 
