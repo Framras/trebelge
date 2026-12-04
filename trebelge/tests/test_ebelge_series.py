@@ -128,6 +128,12 @@ class TestCompanySeries(SalesInvoiceCase):
         self.assertEqual(frappe.local.response.type, "pdf")
         self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))
 
+    def test_pdf_preview_shows_why_it_cannot_be_made(self):
+        self._settings()
+        series.preview_pdf("Sales Invoice", self._invoice().name)
+        self.assertEqual(frappe.local.response.type, "page")
+        self.assertIn("serisi tanımlı değil", frappe.local.message)
+
     def test_preview_with_a_failing_template_uses_gibs(self):
         broken = (
             b'<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">'
