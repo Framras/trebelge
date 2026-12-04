@@ -2,6 +2,10 @@
 // See license.txt
 
 frappe.ui.form.on("Sales Invoice", {
+	// The new customer's scenario is filled in on save.
+	customer(frm) {
+		if (frm.doc.docstatus === 0 && frm.fields_dict.efatura_scenario) frm.set_value("efatura_scenario", null);
+	},
 	refresh(frm) {
 		if (frm.doc.docstatus !== 1) {
 			return;
