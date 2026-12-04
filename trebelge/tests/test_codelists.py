@@ -80,3 +80,17 @@ class TestTaxExemptionReasons(IntegrationTestCase):
         count = frappe.db.count("UBL TR TaxExemptionReasonCode")
         sync_tax_exemption_reasons()
         self.assertEqual(frappe.db.count("UBL TR TaxExemptionReasonCode"), count)
+
+
+class TestPaymentMeans(IntegrationTestCase):
+    def test_initial_set_is_complete_and_keeps_what_users_wrote(self):
+        from trebelge.codelists import gib_code_lists, sync_payment_means
+
+        doctype = "UBL TR Paymentmeanscode"
+        frappe.db.set_value(doctype, "42", {"description": "Havale", "explanation": None})
+        frappe.db.delete(doctype, {"name": "20"})
+        sync_payment_means()
+        self.assertEqual(frappe.db.get_value(doctype, "42", ["description", "explanation"]), ("Havale", "Payment to bank account"))
+        self.assertEqual(frappe.db.get_value(doctype, "20", "description"), "Çek")
+        codes = gib_code_lists()["PaymentMeansCodeTypeList"]
+        self.assertEqual(frappe.db.count(doctype, {"name": ["in", codes], "description": ["is", "set"]}), len(codes))

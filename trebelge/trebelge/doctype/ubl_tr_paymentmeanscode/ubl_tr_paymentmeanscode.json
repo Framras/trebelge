@@ -16,27 +16,27 @@
     {
       "fieldname": "paymentmeanscode",
       "fieldtype": "Data",
-      "label": "paymentmeanscode",
+      "label": "Kodu",
       "reqd": 1,
-      "unique": 1
+      "unique": 1,
+      "in_list_view": 1
     },
     {
       "fieldname": "description",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "description",
-      "translatable": 1
+      "label": "Ad\u0131"
     },
     {
       "fieldname": "explanation",
       "fieldtype": "Small Text",
       "in_list_view": 1,
-      "label": "explanation"
+      "label": "A\u00e7\u0131klama"
     }
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2021-12-03 06:54:24.287168",
+  "modified": "2026-12-04 17:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Paymentmeanscode",
@@ -53,9 +53,27 @@
       "role": "System Manager",
       "share": 1,
       "write": 1
+    },
+    {
+      "read": 1,
+      "report": 1,
+      "role": "Accounts Manager"
+    },
+    {
+      "read": 1,
+      "report": 1,
+      "role": "Accounts User"
+    },
+    {
+      "read": 1,
+      "report": 1,
+      "role": "Sales User"
     }
   ],
-  "sort_field": "modified",
-  "sort_order": "DESC",
-  "track_changes": 1
+  "sort_field": "paymentmeanscode",
+  "sort_order": "ASC",
+  "track_changes": 1,
+  "title_field": "description",
+  "show_title_field_in_link": 1,
+  "search_fields": "paymentmeanscode"
 }

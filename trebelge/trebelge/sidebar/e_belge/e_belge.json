@@ -278,6 +278,21 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
+   "label": "Ödeme Şekli",
+   "link_to": "UBL TR Paymentmeanscode",
+   "link_type": "DocType",
+   "open_in_new_tab": 1,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
    "label": "Para Birimi",
    "link_to": "UBL TR CurrencyCode",
    "link_type": "DocType",
@@ -301,7 +316,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-03 23:30:00.000000",
+ "modified": "2026-12-04 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",

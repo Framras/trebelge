@@ -98,6 +98,15 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
 
     for row in inv.delivery:
         _delivery(root, row.delivery)
+    for row in inv.paymentmeans:
+        means = frappe.get_doc("UBL TR PaymentMeans", row.paymentmeans)
+        element = _cac(root, "PaymentMeans")
+        _cbc(element, "PaymentMeansCode", means.paymentmeanscode)
+        if means.payeefinancialaccount:
+            account = frappe.get_doc("UBL TR FinancialAccount", means.payeefinancialaccount)
+            payee = _cac(element, "PayeeFinancialAccount")
+            _cbc(payee, "ID", account.id)
+            _cbc(payee, "CurrencyCode", account.currencycode)
     if inv.paymentterms:
         terms = frappe.get_doc("UBL TR PaymentTerms", inv.paymentterms)
         element = _cac(root, "PaymentTerms")
