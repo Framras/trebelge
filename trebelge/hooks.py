@@ -163,6 +163,7 @@ doctype_js = {
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
 doc_events = {
+    "Company": {"validate": "trebelge.party.check_company_numbers"},
     "Customer": {
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",

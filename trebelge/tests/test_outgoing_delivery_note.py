@@ -81,6 +81,36 @@ class TestDespatchAdvice(DeliveryNoteCase):
         self.assertEqual([line.findtext("cbc:DeliveredQuantity", namespaces=NS) for line in lines], ["3", "2.5"])
         self.assertEqual(lines[0].find("cbc:DeliveredQuantity", NS).get("unitCode"), "C62")
 
+    def test_company_numbers_and_website_are_written_when_filled(self):
+        from trebelge.outgoing.invoice_xml import invoice_xml
+        from trebelge.outgoing.sales_invoice import make_ubl_invoice
+        from trebelge.party import check_company_numbers
+
+        company = frappe.get_doc("Company", self.company)
+        company.mersis_no = "123"
+        with self.assertRaisesRegex(frappe.ValidationError, "16 haneli"):
+            check_company_numbers(company)
+        company.mersis_no = "0123 4567 8901 2345"
+        check_company_numbers(company)
+        filled = {"mersis_no": company.mersis_no, "ticaret_sicil_no": "987654", "website": "www.deneme.com.tr"}
+        dn = self._delivery_note(transporter=self.transporter.name)
+        si = self._invoice()
+        si.submit()
+        numbers = [("MERSISNO", "0123456789012345"), ("TICARETSICILNO", "987654")]
+        empty = {"mersis_no": None, "ticaret_sicil_no": None, "website": "a"}  # not an address
+        for values, others, website in ((filled, numbers, "www.deneme.com.tr"), (empty, [], None)):
+            frappe.db.set_value("Company", self.company, values)
+            invoice = invoice_xml(make_ubl_invoice(si.name, f"DGR{YEAR}000000001", "TICARIFATURA"))
+            self.assertEqual(validate_unsigned(invoice, "TICARIFATURA")[0], [], invoice.decode())
+            for root, party in (
+                (self._xml(dn)[1], "DespatchSupplierParty"),
+                (etree.fromstring(invoice), "AccountingSupplierParty"),
+            ):
+                seller = root.find(f"cac:{party}/cac:Party", NS)
+                ids = [(e.get("schemeID"), e.text) for e in seller.findall("cac:PartyIdentification/cbc:ID", NS)]
+                self.assertEqual((ids[0][0], ids[1:]), ("VKN", others))  # VKN first: the signature takes it
+                self.assertEqual(seller.findtext("cbc:WebsiteURI", namespaces=NS), website)
+
     def test_driver_with_turkish_plate(self):
         dn = self._delivery_note(driver=self.driver.name, vehicle_no="35 abc 123")
         _xml, root = self._xml(dn)

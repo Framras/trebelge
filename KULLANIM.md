@@ -58,6 +58,10 @@ Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşs
 
 **e-Belge → PDF Önizle** (irsaliyede **e-İrsaliye → PDF Önizle**): belge, gönderilecek XML'iyle ve serisinin şablonuyla PDF olarak açılır. Hiçbir şey kaydedilmez ya da gönderilmez; numara serinin öneki, yıl ve başlangıç sayacıdır ve "ÖNİZLEME" olarak işaretlidir.
 
+## Satıcı bilgileri
+
+Şirket (Company) kartındaki **MERSİS No** (16 hane), **Ticaret Sicil No** ve **Website**, şirketin e-Fatura, e-Arşiv ve e-İrsaliyelerinde yer alır; boş bırakılan yazılmaz.
+
 ## XML Önizle
 
 Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Numara geçici bir taslak numaradır; gerçek numarayı entegratör verir.
