@@ -10,7 +10,7 @@ from lxml import etree
 
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
-from trebelge.outgoing.sales_invoice import _address_record, amount_in_words, make_ubl_invoice
+from trebelge.outgoing.sales_invoice import _address_record, amount_in_words, make_ubl_invoice, sent_despatches
 
 YEAR = nowdate()[:4]
 INVOICE_ID = f"ABC{YEAR}000000001"
@@ -264,6 +264,22 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertEqual(errors, [], xml.decode())
         self.assertEqual(len(expected), 1)
         return xml
+
+    def test_references_the_sent_despatches_of_its_delivery_notes(self):
+        si = self._invoice()
+        numbers = {"_Test DN e-İrsaliye": f" IRS{YEAR}000000007", "_Test DN kağıt": "A-123", "_Test DN numarasız": None}
+        for name, number in numbers.items():
+            frappe.get_doc(
+                {"doctype": "Delivery Note", "name": name, "company": self.company, "posting_date": "2026-11-27", "custom_irsaliye_no": number}
+            ).db_insert()
+        si.items[0].delivery_note = "_Test DN e-İrsaliye"
+        self.assertEqual([(n, str(d)) for n, d in sent_despatches(si)], [(f"IRS{YEAR}000000007", "2026-11-27")])
+        si.items[0].delivery_note, si.items[1].delivery_note = "_Test DN kağıt", "_Test DN numarasız"
+        self.assertEqual(sent_despatches(si), [])
+        # Written without the caller giving them.
+        si.items[0].db_set("delivery_note", "_Test DN e-İrsaliye")
+        xml = self._validated(si, INVOICE_ID, "TICARIFATURA")
+        self.assertIn(f"<cbc:ID>IRS{YEAR}000000007</cbc:ID>".encode(), xml)
 
     def test_despatch_references(self):
         from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
