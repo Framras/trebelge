@@ -199,6 +199,13 @@ def _check(
                     "destekleniyor; tevkifat kalem vergi şablonunda eksi oranla girilmeli."
                 ).format(tax.idx, tax.description or tax.account_head)
             )
+        if tax.charge_type == "Actual" and flt(tax.tax_amount) * flt(pi.net_total) < 0:
+            frappe.throw(
+                _(
+                    "Satır {0} ({1}): tutar olarak girilen tevkifat iade e-faturasına yazılamaz; "
+                    "tevkifat kalem vergi şablonunda eksi oranla girilmeli."
+                ).format(tax.idx, tax.description or tax.account_head)
+            )
     if withholdings and exemptions:
         frappe.throw(_("Bir iade faturasında hem tevkifat hem muafiyet kodu olamaz."))
     negative = {row.item_row for row in pi.get("item_wise_tax_details") or [] if flt(row.rate) < 0}
