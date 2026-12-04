@@ -134,6 +134,16 @@
   {
    "hidden": 0,
    "is_query_report": 0,
+   "label": "\u00d6deme \u015eekli",
+   "link_count": 0,
+   "link_to": "UBL TR Paymentmeanscode",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
    "label": "Para Birimi",
    "link_count": 0,
    "link_to": "UBL TR CurrencyCode",
@@ -152,7 +162,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-02 16:45:50.965372",
+ "modified": "2026-12-04 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",

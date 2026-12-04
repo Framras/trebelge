@@ -244,3 +244,22 @@ def sync_transport_modes() -> None:
             ).insert(ignore_permissions=True)
         elif names.get(code) and stored[code] != names[code]:
             frappe.db.set_value("UBL TR TransportModeCode", code, "transportmodename", names[code])
+
+
+def sync_payment_means() -> None:
+    """The initial set of payment codes (after_migrate). What users wrote or added stays."""
+    path = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri", "payment_means.json")
+    with open(path, encoding="utf-8") as handle:
+        codes = json.load(handle)["codes"]
+    doctype = "UBL TR Paymentmeanscode"
+    stored = {row.name: row for row in frappe.get_all(doctype, fields=["name", "description", "explanation"])}
+    for row in codes:
+        initial = {"description": row["name"], "explanation": row["official"]}
+        if row["code"] not in stored:
+            frappe.get_doc({"doctype": doctype, "paymentmeanscode": row["code"], **initial}).insert(
+                ignore_permissions=True
+            )
+            continue
+        empty = {field: value for field, value in initial.items() if not stored[row["code"]][field]}
+        if empty:
+            frappe.db.set_value(doctype, row["code"], empty)
