@@ -1,9 +1,8 @@
-from datetime import datetime
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAddress import TRUBLAddress
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDeliveryTerms import TRUBLDeliveryTerms
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDespatch import TRUBLDespatch
 from trebelge.TRUBLCommonElementsStrategy.TRUBLLocation import TRUBLLocation
@@ -33,14 +32,14 @@ class TRUBLDelivery(TRUBLCommonElement):
         actualdeliverytime_: Element = element.find('./' + cbcnamespace + 'ActualDeliveryTime')
         if actualdeliverytime_ is not None:
             try:
-                frappedoc['actualdeliverytime'] = datetime.strptime(actualdeliverytime_.text, '%H:%M:%S')
+                frappedoc['actualdeliverytime'] = clock_time(actualdeliverytime_.text)
             except ValueError:
                 pass
         # ['LatestDeliveryTime'] = ('cbc', '', 'Seçimli (0...1)')
         latestdeliverytime_: Element = element.find('./' + cbcnamespace + 'LatestDeliveryTime')
         if latestdeliverytime_ is not None:
             try:
-                frappedoc['latestdeliverytime'] = datetime.strptime(latestdeliverytime_.text, '%H:%M:%S')
+                frappedoc['latestdeliverytime'] = clock_time(latestdeliverytime_.text)
             except ValueError:
                 pass
         # ['Quantity'] = ('cbc', '', 'Seçimli (0...1)')
