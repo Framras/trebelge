@@ -55,6 +55,10 @@ Her kodun iki işareti vardır:
 
 İki işaretten biri olan kod formlarda seçilemez ve giden belgede kullanılamaz ("… kodu devre dışı veya standart dışı, belge üretilmedi"). Gelen belgelerde böyle bir kod okunur, yalnız kayda geçer.
 
+**ERPNext kayıtlarını bağlama.** ERPNext'in kendi kayıtları değişmez; hangi kaydın hangi koda karşılık geldiğini kod listesinde siz belirlersiniz:
+- **Birim**, **Ödeme Şekli**, **İstisna** ve **Tevkifat** kodlarında **ERPNext Kayıtları** tablosu vardır. Bir koda birden çok kayıt bağlanabilir (örneğin "Adet" ve "Nos" birimleri → C62). Bir kayıt aynı listede yalnız bir koda bağlanır. Gelen belgede kod okunurken **Varsayılan** işaretli kayıt kullanılır.
+- **Para Birimi** ve **Ülke** kodları tek bir ERPNext kaydına bağlanır. Bir ERPNext ülkesi birden çok koda bağlıysa belge üretilmez; birini bırakın.
+
 ## e-Belge serileri
 
 **TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı) için bir ya da daha çok seri tanımlanır:
