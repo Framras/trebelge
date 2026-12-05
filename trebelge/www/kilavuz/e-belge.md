@@ -153,6 +153,10 @@ Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilm
 
 Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge Durumu** alanı belgenin en son e-Belge gönderim kaydının durumunu gösterir (Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi...). UBL-TR belgesinin kendisinde durum yoktur; durumu entegratör bildirir ve her entegratör kendi ifadesini kullanabilir. Alan salt okunurdur, entegrasyon yazar; listede sütun ve filtre olarak kullanılabilir. Boşsa belge e-Belge olarak gönderilmemiştir.
 
+### İmzalı e-Belgeyi yazdırma
+
+İmzalanmış bir e-Belgesi olan satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge** menüsünde **Yazdır** çıkar. İmzalı e-Belgenin PDF'i açılır ve bilgisayarınızın yazdırma penceresi gelir. Teslim şekli ne olursa olsun (kağıt ya da elektronik e-Arşiv, e-Fatura, e-İrsaliye) yalnız imzalı belge yazdırılır; imzalanmamış, hata almış ya da iptal edilmiş bir gönderim için düğme çıkmaz. Kağıt teslimli e-Arşiv faturası alıcıya bu çıktıyla verilir.
+
 ### e-Belgenin XML'i ve PDF'i
 
 e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice**, **UBL TR Receipt Advice**; adı belgenin ETTN'si): hangi entegratörle gelmiş ya da gönderilmiş olursa olsun, XML'i ve PDF'i bu kayda eklenir. Gelen belge okunurken eklenir; gönderilen belgede entegratöre verilen kopya ve imzalı kopya arşivlenirken eklenir. PDF entegratörün verdiği dosyadır, yoksa XML'in taşıdığı şablonla üretilir. ERPNext belgesine (fatura, irsaliye) yalnız PDF eklenir; ERPNext belgesi silinse de UBL kaydı ve dosyaları kalır.
