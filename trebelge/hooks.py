@@ -170,9 +170,10 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 )}
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
-    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js"],
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
+    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js"],
+    "Stock Entry": "public/js/signed_print.js",
     "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
     "Customer Group": "public/js/customer_group.js",
