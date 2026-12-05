@@ -726,15 +726,55 @@ def _item(item: Document) -> str:
     buyers_code = (item.get("customer_item_code") or "").strip()
     buyers_id = _named_record("UBL TR ItemIdentification", buyers_code, {"id": buyers_code}) if buyers_code else None
     description = item.description if item.description and item.description != item.item_name else None
-    return _record(
-        "UBL TR Item",
-        {
-            "itemname": item.item_name,
-            "description": description,
-            "buyersitemid": buyers_id,
-            "sellersitemid": sellers_id,
-        },
-    )
+    values = {
+        "itemname": item.item_name,
+        "description": description,
+        "buyersitemid": buyers_id,
+        "sellersitemid": sellers_id,
+    }
+    lots = [
+        _record("UBL TR ItemInstance", {"lotidentification": batch_id, "lotexpirydate": expiry})
+        for batch_id, expiry in _batches(item)
+    ]
+    if not lots:
+        return _record("UBL TR Item", values)
+    # Its own record: _record matches items without their child tables, so a shared one would
+    # carry another line's batches.
+    return _insert("UBL TR Item", {**values, "iteminstance": [{"iteminstance": lot} for lot in lots]})
+
+
+# Where an invoice row that did not move stock finds its batches: the row it was made from.
+_BATCH_SOURCES = (("dn_detail", "Delivery Note Item"), ("pr_detail", "Purchase Receipt Item"))
+
+
+def _batches(item: Document) -> list[tuple[str, object]]:
+    """(Batch ID, expiry date) of each batch of the row, in the order picked: its Serial and Batch
+    Bundle, else its Batch No; an invoice row without either takes those of the delivery note or
+    purchase receipt row it was made from. Written as cac:ItemInstance/cac:LotIdentification."""
+    bundle, batch = item.get("serial_and_batch_bundle"), item.get("batch_no")
+    for field, doctype in _BATCH_SOURCES:
+        if not bundle and not batch and item.get(field):
+            bundle, batch = frappe.db.get_value(doctype, item.get(field), ["serial_and_batch_bundle", "batch_no"]) or (None, None)
+    if bundle:
+        names = frappe.get_all(
+            "Serial and Batch Entry",
+            filters={"parent": bundle, "batch_no": ["is", "set"]},
+            pluck="batch_no",
+            order_by="idx",
+        )
+    else:
+        names = [batch] if batch else []
+    names = list(dict.fromkeys(names))  # a batch picked twice is written once
+    if not names:
+        return []
+    found = {
+        row.name: row
+        for row in frappe.get_all("Batch", filters={"name": ["in", names]}, fields=["name", "batch_id", "expiry_date"])
+    }
+    return [
+        ((found[name].batch_id or name) if name in found else name, found[name].expiry_date if name in found else None)
+        for name in names
+    ]
 
 
 def _unit_code(item: Document) -> str:
