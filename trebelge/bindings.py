@@ -92,6 +92,20 @@ def code_for(code_list: str, doctype: str, name: str | None) -> str | None:
     )
 
 
+def codes_for(code_list: str, doctype: str, names: list[str]) -> dict[str, str]:
+    """``code_for`` of several records of a table-bound list in one query: name -> code."""
+    if not names or doctype not in BOUND.get(code_list, ()):
+        return {}
+    return dict(
+        frappe.get_all(
+            BINDING,
+            filters={"parenttype": code_list, "parentfield": TABLE, "reference_doctype": doctype, "reference_name": ["in", names]},
+            fields=["reference_name", "parent"],
+            as_list=True,
+        )
+    )
+
+
 def record_for(code_list: str, code: str | None) -> str | None:
     """The ERPNext record a code is read into: the only one bound, else the "Varsayılan" one, else the
     first row. None when nothing is bound."""
