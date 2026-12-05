@@ -355,7 +355,26 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
         _cbc(_cac(element_item, "BuyersItemIdentification"), "ID", item.buyersitemid)
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
+    _item_instances(element_item, item)
     _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=6)
+
+
+def _item_instances(element_item: etree._Element, item: Document) -> None:
+    """cac:ItemInstance of the goods, last in cac:Item: serial and trace numbers, and the batch
+    (cac:LotIdentification: LotNumberID, ExpiryDate). Elements in UBL 2.1's order."""
+    for row in item.get("iteminstance") or []:
+        instance = frappe.get_doc("UBL TR ItemInstance", row.iteminstance)
+        element = _cac(element_item, "ItemInstance")
+        _cbc(element, "ProductTraceID", instance.producttraceid)
+        _cbc(element, "ManufactureDate", _date(instance.manufactureddate))
+        _cbc(element, "ManufactureTime", _time(instance.manufacturedtime))
+        _cbc(element, "BestBeforeDate", _date(instance.bestbeforedate))
+        _cbc(element, "RegistrationID", instance.registrationid)
+        _cbc(element, "SerialID", instance.serialid)
+        if instance.lotidentification:
+            lot = _cac(element, "LotIdentification")
+            _cbc(lot, "LotNumberID", instance.lotidentification)
+            _cbc(lot, "ExpiryDate", _date(instance.get("lotexpirydate")))
 
 
 def _delivery(parent: etree._Element, name: str) -> None:
