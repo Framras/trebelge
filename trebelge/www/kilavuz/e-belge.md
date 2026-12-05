@@ -169,6 +169,10 @@ Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok harek
 
 Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
 
+### Müşteri ve tedarikçide e-Belgeler
+
+Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o müşteri ya da tedarikçiye bağlı e-Belge kayıtlarını sayısıyla gösterir; tıklayınca liste bu müşteri ya da tedarikçiye süzülmüş açılır. trebelge burada müşteriye gönderilen **TR GIB Giden e-Belge** kayıtlarını gösterir; entegratör uygulaması kendi kayıtlarını aynı gruba ekler. Kayıtlar yalnız müşteri ya da tedarikçi alanı dolu olduğunda görünür. Kaydı okuma yetkiniz olmayan türler gösterilmez.
+
 ## Görsel şablonlar
 
 Her serinin şablonu **TR GIB eBelge Company Settings → Seriler** tablosunda seçilir; boş bırakılırsa GİB'in standart şablonu kullanılır (`trebelge/gib/xslt/fatura.xslt`, `irsaliye.xslt`). Şablonlar **e-Belge Şablonları** listesindedir: belge türünü ve XSLT dosyasını girip kaydı onaylayın (Submit), sonra seride seçin. Bir serinin kullandığı şablon iptal edilemez. Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
