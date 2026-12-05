@@ -25,6 +25,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
+from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.outgoing.sales_invoice import (
     COMPANY_CURRENCY,
@@ -83,6 +84,7 @@ def make_ubl_purchase_return(
 ) -> str:
     """Create the UBL TR Invoice for a submitted Purchase Invoice return and return its UUID."""
     pi: Document = frappe.get_doc("Purchase Invoice", purchase_invoice)
+    refuse_closed(pi)
     exemptions = _exemptions(pi)
     withholdings = _withholdings(pi)
     invoice_type = _check(pi, invoice_id, profile_id, exemptions, withholdings)

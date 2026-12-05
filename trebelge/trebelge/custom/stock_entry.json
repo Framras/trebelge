@@ -32,6 +32,21 @@
    "label": "Araç Plakası",
    "module": "Trebelge",
    "name": "Stock Entry-vehicle_no"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "İşaretliyse belge e-belge olarak gönderilmez: devreye alma sırasında yüklenmiş, başka sistemden gönderilmiş ya da e-belge gerektirmeyen belgeler için. Açılış faturaları her zaman kapalıdır. Gönderilmiş belgede değiştirilemez.",
+   "doctype": "Custom Field",
+   "dt": "Stock Entry",
+   "fieldname": "ebelge_closed",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "insert_after": "vehicle_no",
+   "label": "e-Belge Gönderimine Kapalı",
+   "module": "Trebelge",
+   "name": "Stock Entry-ebelge_closed",
+   "no_copy": 1,
+   "print_hide": 1
   }
  ],
  "custom_perms": [],
