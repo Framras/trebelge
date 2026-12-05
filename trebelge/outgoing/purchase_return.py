@@ -228,7 +228,7 @@ def _check(
     unexplained = [str(item.idx) for item in pi.items if item.name in negative and item.name not in withholdings]
     if unexplained:
         frappe.throw(
-            _("Kalem {0}: eksi oranlı vergi satırı var ama kalem vergi şablonunda GİB tevkifat kodu yok.").format(
+            _("Kalem {0}: eksi oranlı vergi satırı var ama kalem vergi şablonu bir GİB tevkifat koduna bağlı değil (GİB Kod Listeleri → Tevkifat).").format(
                 ", ".join(unexplained)
             )
         )
