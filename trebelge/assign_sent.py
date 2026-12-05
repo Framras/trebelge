@@ -219,16 +219,9 @@ def _keep_ebelge(doc, read: dict, xml: bytes) -> None:
         doc, sending.MATCHED, document_type, "Tamamlandı", read["number"], read["ettn"], read["profile"]
     )
     archive.keep_copy(record, doc.name, document_type, read["ettn"], read["number"], xml, pdf)
-    frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": f"{read['number']}.pdf",
-            "attached_to_doctype": doc.doctype,
-            "attached_to_name": doc.name,
-            "is_private": 1,
-            "content": pdf,
-        }
-    ).insert(ignore_permissions=True)
+    from trebelge.files import attach
+
+    attach(doc.doctype, doc.name, f"{read['number']}.pdf", pdf)
 
 
 def _xml_files(file_url: str) -> list[tuple[str, bytes]]:

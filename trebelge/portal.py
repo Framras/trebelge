@@ -210,17 +210,6 @@ def _package_url(doc, number: str) -> str | None:
 
 
 def _file(doctype: str, name: str, file_name: str, content: bytes) -> str:
-    return (
-        frappe.get_doc(
-            {
-                "doctype": "File",
-                "file_name": file_name,
-                "attached_to_doctype": doctype,
-                "attached_to_name": name,
-                "is_private": 1,
-                "content": content,
-            }
-        )
-        .insert(ignore_permissions=True)
-        .file_url
-    )
+    from trebelge.files import attach
+
+    return attach(doctype, name, file_name, content).file_url

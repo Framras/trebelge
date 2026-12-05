@@ -63,15 +63,6 @@ def _has(doctype: str, name: str, file_name: str) -> bool:
 def _attach(doctype: str, name: str, file_name: str, content: bytes) -> None:
     if _has(doctype, name, file_name):
         return
-    file = frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": file_name,
-            "attached_to_doctype": doctype,
-            "attached_to_name": name,
-            "is_private": 1,
-            "content": content,
-        }
-    ).insert(ignore_permissions=True)
-    # Frappe lets a file's owner change it, whatever the record allows (as trebelge.archive).
-    file.db_set("owner", "Administrator", update_modified=False)
+    from trebelge.files import attach
+
+    attach(doctype, name, file_name, content, owner="Administrator")
