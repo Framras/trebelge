@@ -5,7 +5,8 @@
 
 A document entered when the system went live, or sent as an e-document from another system, must
 not be sent again. The user ticks the box on the form (it stays editable after submit) or closes
-many at once from the list. An opening invoice (``is_opening`` = Yes) is always closed.
+many at once from the list. An opening invoice (``is_opening`` = Yes) is always closed. Its return
+is not: ERPNext copies ``is_opening`` into it, but a return made now is issued as an e-document.
 
 Every way of sending builds the e-document with trebelge's ``make_ubl_*``; they call
 ``refuse_closed``, so no integrator, Doğrudan Entegrasyon or GİB Portal package sends a closed one.
@@ -25,7 +26,8 @@ BULK_INLINE = 20  # more than this many documents are closed by a background job
 
 
 def is_opening(doc) -> bool:
-    return doc.doctype in INVOICES and doc.get("is_opening") == "Yes"
+    """An opening invoice, not a return against one."""
+    return doc.doctype in INVOICES and doc.get("is_opening") == "Yes" and not doc.get("is_return")
 
 
 def is_closed(doc) -> bool:
@@ -48,7 +50,8 @@ def closed_names(doctype: str, names: list[str]) -> set[str]:
     filters = {"name": ["in", names]}
     closed = set(frappe.get_all(doctype, filters={**filters, FIELD: 1}, pluck="name"))
     if doctype in INVOICES:
-        closed.update(frappe.get_all(doctype, filters={**filters, "is_opening": "Yes"}, pluck="name"))
+        opening = {**filters, "is_opening": "Yes", "is_return": 0}
+        closed.update(frappe.get_all(doctype, filters=opening, pluck="name"))
     return closed
 
 
