@@ -1,34 +1,12 @@
 {
  "custom_fields": [
   {
-   "description": "GİB vergi istisna / muafiyet sebebi (UBL-TR Kod Listeleri). İhraç kayıtlı, istisna veya özel matrah şablonlarında seçilir; e-belgede bu şablonlu kalemlerin KDV'sine yazılır.",
-   "dt": "Item Tax Template",
-   "fieldname": "gib_tax_exemption_reason",
-   "fieldtype": "Link",
-   "insert_after": "company",
-   "label": "GİB Muafiyet Kodu",
-   "module": "Trebelge",
-   "name": "Item Tax Template-gib_tax_exemption_reason",
-   "options": "UBL TR TaxExemptionReasonCode"
-  },
-  {
-   "description": "KDV tevkifatı (GİB kodu ve oranı, ör. 603 - 7/10). Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla düşen bir satır olmalı (ör. +%20 ve -%14).",
-   "dt": "Item Tax Template",
-   "fieldname": "gib_withholding_code",
-   "fieldtype": "Link",
-   "insert_after": "gib_tax_exemption_reason",
-   "label": "GİB Tevkifat Kodu",
-   "module": "Trebelge",
-   "name": "Item Tax Template-gib_withholding_code",
-   "options": "UBL TR Withholdingtaxcode"
-  },
-  {
    "default": "0",
    "description": "Gelen e-faturadan alış faturası oluşturulurken KDV ve tevkifat hesabı, oranı ya da kodu tutan işaretli şablondan alınır.",
    "dt": "Item Tax Template",
    "fieldname": "gib_purchase_template",
    "fieldtype": "Check",
-   "insert_after": "gib_withholding_code",
+   "insert_after": "company",
    "label": "GİB Alış Şablonu",
    "module": "Trebelge",
    "name": "Item Tax Template-gib_purchase_template"

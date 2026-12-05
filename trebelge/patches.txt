@@ -8,3 +8,4 @@ trebelge.patches.v16.bind_units
 trebelge.patches.v16.bind_payment_means
 trebelge.patches.v16.bind_tax_codes
 trebelge.patches.v16.bind_currencies_and_countries
+trebelge.patches.v16.remove_old_code_fields
