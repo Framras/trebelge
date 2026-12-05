@@ -147,7 +147,7 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 
 ### Gelen e-Belgeleri yeniden alma
 
-Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), **Alış Faturası** veya **Alış İrsaliyesi** listesindeki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. Şirketi, e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Düğmeyi Sistem Yöneticisi ve Muhasebe Yöneticisi görür; düğme yalnız bunu destekleyen entegratörlerde çalışır (İzibiz).
+Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), şirketin **e-Belge Şirket Ayarları** (TR GIB eBelge Company Settings) ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere (Sistem Yöneticisi) ve yalnız bunu destekleyen bir entegratör seçiliyken görünür (İzibiz).
 
 ### Belge silindiğinde e-Belge dosyaları korunur
 
