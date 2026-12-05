@@ -175,6 +175,11 @@ doctype_js = {
     "Customer": "public/js/party.js",
     "Customer Group": "public/js/customer_group.js",
     "Supplier": "public/js/party.js",
+    # Code lists: the ERPNext doctypes each list binds (trebelge.bindings).
+    "UBL TR Unitcodes": "public/js/code_list_bindings.js",
+    "UBL TR Paymentmeanscode": "public/js/code_list_bindings.js",
+    "UBL TR TaxExemptionReasonCode": "public/js/code_list_bindings.js",
+    "UBL TR Withholdingtaxcode": "public/js/code_list_bindings.js",
 }
 
 # "e-Belge Gönderimine Kapat / Aç" on the lists of the documents sent as e-documents (trebelge.closed).
@@ -187,6 +192,14 @@ doctype_list_js = {
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
 doc_events = {
+    # Code lists: ERPNext records bound once per list (trebelge.bindings).
+    **{
+        doctype: {"validate": "trebelge.bindings.validate"}
+        for doctype in (
+            "UBL TR Unitcodes", "UBL TR Paymentmeanscode", "UBL TR TaxExemptionReasonCode",
+            "UBL TR Withholdingtaxcode", "UBL TR CurrencyCode", "UBL TR Country",
+        )
+    },
     "Address": {"on_trash": "trebelge.aliases.release_address"},
     "Company": {"validate": "trebelge.party.check_company_numbers"},
     "Customer": {

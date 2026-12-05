@@ -1,0 +1,49 @@
+{
+  "actions": [],
+  "creation": "2026-12-05 14:00:00.000000",
+  "description": "An ERPNext record bound to a GİB code-list entry. Several records may share one code; a record is bound once per list.",
+  "doctype": "DocType",
+  "editable_grid": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "reference_doctype",
+    "reference_name",
+    "is_default"
+  ],
+  "fields": [
+    {
+      "fieldname": "reference_doctype",
+      "fieldtype": "Link",
+      "in_list_view": 1,
+      "label": "Belge Türü",
+      "options": "DocType",
+      "reqd": 1
+    },
+    {
+      "fieldname": "reference_name",
+      "fieldtype": "Dynamic Link",
+      "in_list_view": 1,
+      "label": "Kayıt",
+      "options": "reference_doctype",
+      "reqd": 1
+    },
+    {
+      "default": "0",
+      "description": "Gelen belgede bu kod okunurken kullanılan kayıt.",
+      "fieldname": "is_default",
+      "fieldtype": "Check",
+      "in_list_view": 1,
+      "label": "Varsayılan"
+    }
+  ],
+  "istable": 1,
+  "links": [],
+  "modified": "2026-12-05 14:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "Trebelge",
+  "name": "UBL TR ERPNext Binding",
+  "owner": "Administrator",
+  "permissions": [],
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}
