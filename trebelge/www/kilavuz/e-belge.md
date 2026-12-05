@@ -149,6 +149,10 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 
 Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), şirketin **e-Belge Şirket Ayarları** (TR GIB eBelge Company Settings) ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere (Sistem Yöneticisi) ve yalnız bunu destekleyen bir entegratör seçiliyken görünür (İzibiz).
 
+### e-Belge Durumu
+
+Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge Durumu** alanı belgenin en son e-Belge gönderim kaydının durumunu gösterir (Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi...). UBL-TR belgesinin kendisinde durum yoktur; durumu entegratör bildirir ve her entegratör kendi ifadesini kullanabilir. Alan salt okunurdur, entegrasyon yazar; listede sütun ve filtre olarak kullanılabilir. Boşsa belge e-Belge olarak gönderilmemiştir.
+
 ### İmzalı e-Belgeyi yazdırma
 
 İmzalanmış bir e-Belgesi olan satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge** menüsünde **Yazdır** çıkar. İmzalı e-Belgenin PDF'i açılır ve bilgisayarınızın yazdırma penceresi gelir. Teslim şekli ne olursa olsun (kağıt ya da elektronik e-Arşiv, e-Fatura, e-İrsaliye) yalnız imzalı belge yazdırılır; imzalanmamış, hata almış ya da iptal edilmiş bir gönderim için düğme çıkmaz. Kağıt teslimli e-Arşiv faturası alıcıya bu çıktıyla verilir.
