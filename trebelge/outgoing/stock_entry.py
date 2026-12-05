@@ -22,6 +22,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from trebelge.closed import refuse_closed
 from trebelge.outgoing.delivery_note import (
     DESPATCH_PROFILE,
     add_lines,
@@ -41,6 +42,7 @@ def make_ubl_despatch_from_stock_entry(stock_entry: str, despatch_id: str, ettn:
     """Create the "Muhtelif Müşteriler" UBL TR Despatch Advice of a Stock Entry; return its UUID
     (``ettn`` when given: a despatch sent again keeps its ETTN)."""
     se: Document = frappe.get_doc("Stock Entry", stock_entry)
+    refuse_closed(se)
     _check(se, despatch_id)
     receiver = _party(
         tax_id=MISC_CUSTOMERS_TAX_ID,

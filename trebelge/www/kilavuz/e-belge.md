@@ -141,6 +141,16 @@ Her serinin şablonu **TR GIB eBelge Company Settings → Seriler** tablosunda s
 
 Görünüm (PDF Önizle, gelen belgenin görünümü) şu sırayla üretilir: belgenin şablonu; şablon yoksa ya da hata verirse GİB'in standart şablonu (belgede not düşülür); GİB şablonu olmayan irsaliye yanıtında özet tablo. Şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır.
 
+## e-Belge gönderimine kapalı belgeler
+
+Devreye alma sırasında sisteme girilen ya da başka bir sistemden e-belge olarak gönderilmiş belgeler yeniden gönderilmemelidir. Satış Faturası, Alış Faturası (iade), İrsaliye (Delivery Note) ve Stok Hareketi (Stock Entry, depolar arası sevk) belgelerinde **e-Belge Gönderimine Kapalı** kutusu vardır. Kutu işaretli belge hiçbir yoldan (entegratör, Doğrudan Entegrasyon, GİB Portal paketi) e-belge olarak gönderilmez; XML ve PDF önizlemesi de yapılmaz.
+
+- **Tek belge:** belgede kutuyu işaretleyip kaydedin. Kutu onaylanmış belgede de değiştirilebilir.
+- **Toplu:** belgenin listesinde belgeleri seçin, **İşlemler → e-Belge Gönderimine Kapat** (geri almak için **e-Belge Gönderimine Aç**). Listede **e-Belge Gönderimine Kapalı** süzgeciyle kapalı belgeleri görebilirsiniz. 20'den çok belge arka planda işlenir; bitince bildirim gelir. Her belge tek tek kaydedilir; kaydedilemeyenler nedeniyle birlikte listelenir.
+- **Açılış faturaları** (Açılış Kaydı = Evet) her zaman kapalıdır; kutu kendiliğinden işaretlenir ve kaldırılamaz.
+- **Gönderilmiş** bir belge kapatılamaz, kapalıyken gönderilmiş sayılan bir belge de açılamaz.
+- Gönderime kapalı bir irsaliye, faturasının gönderilmesini durdurmaz. İrsaliye No'su GİB biçimindeyse faturada yine irsaliye referansı olarak yazılır.
+
 ## Gönderilen belgelerin arşivi
 
 Gönderilen her e-belge **TR GIB e-Belge Arsivi** listesinde XML'i, PDF'i ve görsel şablonuyla saklanır. Kayıtlar ve dosyaları değiştirilemez, iptal edilemez ve silinemez. İki tür kopya vardır:
@@ -251,6 +261,7 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | tedarikçi fatura numarası … (alış iadesi) | Asıl alışta Bill No GİB biçiminde değil | Bill No'yu 16 karakterlik e-fatura numarasıyla girin |
 | Kart PIN'i kabul edilmedi | Yanlış PIN | PIN'i kontrol edin; birkaç yanlış denemede kart kilitlenir |
 | Takılı mali mühür kartı ya da token bulunamadı | Okuyucu ya da kart sunucuda görünmüyor | Kartı takın; okuyucu sürücüsünü ve `pcscd` servisini kontrol edin |
+| … e-belge gönderimine kapalı; e-belge olarak gönderilmez | Belgede **e-Belge Gönderimine Kapalı** işaretli ya da belge açılış faturası | Belge başka yoldan gönderildiyse bir şey yapmayın; gönderilmesi gerekiyorsa kutuyu kaldırın |
 | Bu faturanın numarası zaten var | Fatura No dolu | Fatura başka yoldan gönderilmiş olabilir; kontrol edin |
 | e-Arşiv faturaları GİB Portalına XML olarak yüklenemez | Müşteri e-Fatura kullanıcısı değil | e-Arşiv Portalında elle düzenleyin |
 | (GİB Portalı) fatura numarası 'FYS' öneki ile başlamalıdır | Seri öneki FYS değil | e-Fatura serisinin önekini FYS yapın |
