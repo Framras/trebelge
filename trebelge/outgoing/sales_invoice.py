@@ -500,10 +500,11 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
 
 
 def _line_taxes(
-    si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None
+    si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None, skip: set[str] = frozenset()
 ) -> dict[str, list[dict]]:
     """Per item row: [{rate, taxable, tax, code, reason}] in the document currency, summing to the
-    header. Rows that take the KDV back (negative rate, ihraç kayıtlı) are not KDV of the line."""
+    header. Rows that take the KDV back (negative rate, ihraç kayıtlı) are not KDV of the line, nor
+    are the tax rows in ``skip`` (a withholding typed as an amount, trebelge.outgoing.purchase_return)."""
     items = {item.name: item for item in si.items}
     taxes = {tax.name: tax for tax in si.taxes}
     company_currency = si.currency == COMPANY_CURRENCY
@@ -534,7 +535,7 @@ def _line_taxes(
         }
 
     line_taxes: dict[str, list[dict]] = {name: [] for name in items}
-    deferrals = {row.tax_row for row in si.get("item_wise_tax_details") or [] if flt(row.rate) < 0}
+    deferrals = {row.tax_row for row in si.get("item_wise_tax_details") or [] if flt(row.rate) < 0} | set(skip)
     for tax in si.taxes:
         if tax.name in deferrals:
             continue
