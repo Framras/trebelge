@@ -55,6 +55,7 @@ from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
+from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.outgoing import export
 from trebelge.outgoing.order_lines import order_line_references
@@ -126,6 +127,7 @@ def sent_despatches(si: Document) -> list[tuple[str, object]]:
     for doctype in frappe.get_hooks("trebelge_despatch_records"):
         filters = {"delivery_note": ["in", delivery_notes], "status": ["in", ("Kuyrukta", "Hata")]}
         unsent.update(frappe.get_all(doctype, filters=filters, pluck="delivery_note"))
+    unsent -= closed_names("Delivery Note", sorted(unsent))  # sent elsewhere, or no e-İrsaliye
     if unsent:
         frappe.throw(
             _("Faturadaki irsaliyelerin e-İrsaliyesi henüz gönderilmedi: {0}.").format(", ".join(sorted(unsent))),
@@ -159,6 +161,7 @@ def make_ubl_invoice(
     must keep its number and ETTN); a new one otherwise.
     """
     si: Document = frappe.get_doc("Sales Invoice", sales_invoice)
+    refuse_closed(si)
     exemptions = _exemptions(si)
     withholdings = _withholdings(si)
     invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)

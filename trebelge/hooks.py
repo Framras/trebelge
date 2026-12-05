@@ -170,6 +170,14 @@ doctype_js = {
     "Supplier": "public/js/party.js",
 }
 
+# "e-Belge Gönderimine Kapat / Aç" on the lists of the documents sent as e-documents (trebelge.closed).
+doctype_list_js = {
+    "Sales Invoice": "public/js/ebelge_closed_list.js",
+    "Purchase Invoice": "public/js/ebelge_closed_list.js",
+    "Delivery Note": "public/js/ebelge_closed_list.js",
+    "Stock Entry": "public/js/ebelge_closed_list.js",
+}
+
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
 doc_events = {
     "Address": {"on_trash": "trebelge.aliases.release_address"},
@@ -191,9 +199,15 @@ doc_events = {
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
             "trebelge.outgoing.preview.fill_scenario",
+            "trebelge.closed.validate",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": ["trebelge.sent.lock_fields", "trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "before_update_after_submit": [
+            "trebelge.sent.lock_fields",
+            "trebelge.aliases.fill_receiver_alias",
+            "trebelge.series.fill_series",
+            "trebelge.closed.validate",
+        ],
     },
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
@@ -203,16 +217,29 @@ doc_events = {
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
             "trebelge.incoming_purchase.warn_ebelge_differences",
+            "trebelge.closed.validate",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": ["trebelge.sent.lock_fields", "trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "before_update_after_submit": [
+            "trebelge.sent.lock_fields",
+            "trebelge.aliases.fill_receiver_alias",
+            "trebelge.series.fill_series",
+            "trebelge.closed.validate",
+        ],
     },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
-        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series", "trebelge.closed.validate"],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": ["trebelge.sent.lock_fields", "trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series"],
+        "before_update_after_submit": [
+            "trebelge.sent.lock_fields",
+            "trebelge.aliases.fill_receiver_alias",
+            "trebelge.series.fill_series",
+            "trebelge.closed.validate",
+        ],
     },
+    # "e-Belge Gönderimine Kapalı": an opening invoice is closed; a sent document keeps its state.
+    "Stock Entry": {"validate": "trebelge.closed.validate", "before_update_after_submit": "trebelge.closed.validate"},
 }
 
 # The code lists' initial sets are in trebelge/code_lists (loaded by _CODE_LIST_SYNC), not in
