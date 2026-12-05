@@ -13,6 +13,9 @@ registered for e-Fatura) or e-Arşiv invoice from the company to the supplier:
   Kodu"). A TEVKIFATIADE shows on each line the original KDV rate but only the KDV the supplier
   collected (KDV - withheld part), and no WithholdingTaxTotal (GİB schematron); the payable
   amount is net + that KDV, as on the debit note.
+  The withholding is either an Item Tax Template's negative row, or (a Purchase Invoice made from a
+  received e-Fatura) a tax row typed as an amount: its code and percentage are then the ones the
+  original's e-Fatura stated on that row ("e-Belge Vergisi"), and it applies to every line.
 Lines, taxes and totals are written as for Sales Invoices (``sales_invoice``).
 """
 
@@ -87,11 +90,16 @@ def make_ubl_purchase_return(
     refuse_closed(pi)
     exemptions = _exemptions(pi)
     withholdings = _withholdings(pi)
-    invoice_type = _check(pi, invoice_id, profile_id, exemptions, withholdings)
+    amount_rows, stated = _amount_withholdings(pi)
+    if amount_rows:
+        if withholdings:
+            frappe.throw(_("{0}: tevkifat hem kalem vergi şablonunda hem tutar olarak girilmiş.").format(pi.name))
+        withholdings = {item.name: stated for item in pi.items}
+    invoice_type = _check(pi, invoice_id, profile_id, exemptions, withholdings, amount_rows)
     original_id, original_date = original_invoice(pi)
-    line_taxes = _line_taxes(pi, exemptions)
+    line_taxes = _line_taxes(pi, exemptions, skip=amount_rows)
     if invoice_type == WITHHOLDING_RETURN:
-        _collected_only(pi, line_taxes, withholdings)
+        _collected_only(pi, line_taxes, withholdings, amount_rows)
 
     currency = pi.currency
     invoice = frappe.get_doc(
@@ -173,9 +181,15 @@ def make_ubl_purchase_return(
 
 
 def _check(
-    pi: Document, invoice_id: str, profile_id: str, exemptions: dict[str, dict], withholdings: dict[str, dict]
+    pi: Document,
+    invoice_id: str,
+    profile_id: str,
+    exemptions: dict[str, dict],
+    withholdings: dict[str, dict],
+    amount_rows: set[str] = frozenset(),
 ) -> str:
-    """Refuse what cannot be sent; return IADE or TEVKIFATIADE."""
+    """Refuse what cannot be sent; return IADE or TEVKIFATIADE. ``amount_rows``: withholding rows typed
+    as an amount whose code and percentage the original's e-Fatura states (``_amount_withholdings``)."""
     if pi.docstatus != 1:
         frappe.throw(_("{0} onaylanmamış; e-belgesi oluşturulamaz.").format(pi.name))
     if not pi.is_return or not pi.return_against:
@@ -201,11 +215,11 @@ def _check(
                     "destekleniyor; tevkifat kalem vergi şablonunda eksi oranla girilmeli."
                 ).format(tax.idx, tax.description or tax.account_head)
             )
-        if tax.charge_type == "Actual" and flt(tax.tax_amount) * flt(pi.net_total) < 0:
+        if tax.charge_type == "Actual" and tax.name not in amount_rows and flt(tax.tax_amount) * flt(pi.net_total) < 0:
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): tutar olarak girilen tevkifat iade e-faturasına yazılamaz; "
-                    "tevkifat kalem vergi şablonunda eksi oranla girilmeli."
+                    "Satır {0} ({1}): tutar olarak girilen tevkifatın oranı bilinmiyor; asıl faturada "
+                    "e-Faturadan gelen tevkifat satırı yok. Tevkifat kalem vergi şablonunda eksi oranla girilmeli."
                 ).format(tax.idx, tax.description or tax.account_head)
             )
     if withholdings and exemptions:
@@ -219,7 +233,8 @@ def _check(
             )
         )
     if withholdings:
-        _check_withholding_rates(pi, withholdings)
+        if not amount_rows:
+            _check_withholding_rates(pi, withholdings)
         return WITHHOLDING_RETURN
     return RETURN
 
@@ -227,7 +242,41 @@ def _check(
 # Lines and parties -------------------------------------------------------------------------
 
 
-def _collected_only(pi: Document, line_taxes: dict[str, list[dict]], withholdings: dict[str, dict]) -> None:
+def _amount_withholdings(pi: Document) -> tuple[set[str], dict | None]:
+    """Withholding typed as an amount (a row against the KDV's sign): the return's rows and the
+    {"code", "percent"} the original invoice's e-Fatura stated on the same row. None known (a row
+    not from an e-Fatura): no rows, and ``_check`` refuses as before."""
+    rows = [tax for tax in pi.taxes if tax.charge_type == "Actual" and flt(tax.tax_amount) * flt(pi.net_total) < 0]
+    if not rows or not pi.return_against:
+        return set(), None
+    original = {
+        (row.idx, row.account_head): row
+        for row in frappe.get_all(
+            "Purchase Taxes and Charges",
+            filters={"parent": pi.return_against, "parenttype": "Purchase Invoice"},
+            fields=["idx", "account_head", "ebelge_tax_key", "ebelge_tax_amount"],
+        )
+    }
+    stated = set()
+    for tax in rows:
+        source = original.get((tax.idx, tax.account_head))
+        if not source or not source.ebelge_tax_key or flt(source.ebelge_tax_amount) >= 0:
+            return set(), None
+        code, _sep, percent = source.ebelge_tax_key.rpartition("-")
+        stated.add((code, flt(percent)))
+    if len(stated) > 1:
+        frappe.throw(
+            _("{0}: asıl faturada birden çok tevkifat kodu var ({1}); kalemlere dağıtılamaz.").format(
+                pi.return_against, ", ".join(sorted(code for code, _percent in stated))
+            )
+        )
+    code, percent = stated.pop()
+    return {tax.name for tax in rows}, {"code": code, "percent": percent}
+
+
+def _collected_only(
+    pi: Document, line_taxes: dict[str, list[dict]], withholdings: dict[str, dict], amount_rows: set[str] = frozenset()
+) -> None:
     """Each line's KDV becomes the part the supplier collected (KDV - withheld)."""
     rows = []
     for name, taxes in line_taxes.items():
@@ -237,7 +286,7 @@ def _collected_only(pi: Document, line_taxes: dict[str, list[dict]], withholding
             tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, PRECISION) if withholding else 0.0
             if tax["withheld"]:
                 rows.append(tax)
-    deferrals = {row.tax_row for row in pi.get("item_wise_tax_details") or [] if flt(row.rate) < 0}
+    deferrals = {row.tax_row for row in pi.get("item_wise_tax_details") or [] if flt(row.rate) < 0} | set(amount_rows)
     header = abs(
         sum(flt(tax.tax_amount_after_discount_amount, PRECISION) for tax in pi.taxes if tax.name in deferrals)
     )
