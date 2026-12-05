@@ -3,40 +3,58 @@
   "allow_rename": 1,
   "autoname": "field:paymentmeanscode",
   "creation": "2021-12-03 06:34:37.070931",
-  "description": "UN/EDIFACT 4461 \u00d6deme \u00c7e\u015fitleri Kod Listesi",
+  "description": "UN/EDIFACT 4461 Ödeme Çeşitleri Kod Listesi",
   "doctype": "DocType",
   "editable_grid": 1,
   "engine": "InnoDB",
   "field_order": [
     "paymentmeanscode",
     "description",
-    "explanation"
+    "explanation",
+    "disabled",
+    "standard_disabled"
   ],
   "fields": [
     {
       "fieldname": "paymentmeanscode",
       "fieldtype": "Data",
+      "in_list_view": 1,
       "label": "Kodu",
       "reqd": 1,
-      "unique": 1,
-      "in_list_view": 1
+      "unique": 1
     },
     {
       "fieldname": "description",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Ad\u0131"
+      "label": "Adı"
     },
     {
       "fieldname": "explanation",
       "fieldtype": "Small Text",
       "in_list_view": 1,
-      "label": "A\u00e7\u0131klama"
+      "label": "Açıklama"
+    },
+    {
+      "default": "0",
+      "description": "Kullanıcının: güncellemeler değiştirmez.",
+      "fieldname": "disabled",
+      "fieldtype": "Check",
+      "label": "Devre Dışı"
+    },
+    {
+      "default": "0",
+      "description": "GİB kodu listeden çıkardığında trebelge güncellemesi işaretler. Devre Dışı alanına dokunmaz.",
+      "fieldname": "standard_disabled",
+      "fieldtype": "Check",
+      "label": "Standart Dışı",
+      "no_copy": 1,
+      "read_only": 1
     }
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-04 17:00:00.000000",
+  "modified": "2026-12-05 13:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Paymentmeanscode",
@@ -70,10 +88,10 @@
       "role": "Sales User"
     }
   ],
+  "search_fields": "paymentmeanscode",
+  "show_title_field_in_link": 1,
   "sort_field": "paymentmeanscode",
   "sort_order": "ASC",
-  "track_changes": 1,
   "title_field": "description",
-  "show_title_field_in_link": 1,
-  "search_fields": "paymentmeanscode"
+  "track_changes": 1
 }

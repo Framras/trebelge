@@ -10,7 +10,9 @@
   "id",
   "taxexemptionreasoncodename",
   "invoicetypecode",
-  "list"
+  "list",
+  "disabled",
+  "standard_disabled"
  ],
  "fields": [
   {
@@ -38,11 +40,27 @@
    "label": "KODU",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "Kullanıcının: güncellemeler değiştirmez.",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Devre Dışı"
+  },
+  {
+   "default": "0",
+   "description": "GİB kodu listeden çıkardığında trebelge güncellemesi işaretler. Devre Dışı alanına dokunmaz.",
+   "fieldname": "standard_disabled",
+   "fieldtype": "Check",
+   "label": "Standart Dışı",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-29 03:00:00.000000",
+ "modified": "2026-12-05 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR TaxExemptionReasonCode",
@@ -71,10 +89,10 @@
    "role": "Accounts User"
   }
  ],
+ "search_fields": "invoicetypecode",
+ "show_title_field_in_link": 1,
  "sort_field": "modified",
  "sort_order": "DESC",
- "track_changes": 1,
  "title_field": "taxexemptionreasoncodename",
- "show_title_field_in_link": 1,
- "search_fields": "invoicetypecode"
+ "track_changes": 1
 }

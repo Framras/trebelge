@@ -49,6 +49,12 @@ KDV oranı ve GİB kodları Item Tax Template üzerinde tutulur. Fatura tipi (SA
 
 Seçenekleri sabit olan alanların değerleri **e-Belge → GİB Kod Listeleri**ndedir. İlk liste uygulamayla gelir; adları değiştirebilir, yeni kod ekleyebilirsiniz. Güncellemeler yalnız eksik kodları ekler ve boş adları doldurur; silinen hazır kod bir sonraki güncellemede geri gelir.
 
+Her kodun iki işareti vardır:
+- **Devre Dışı** sizindir. Kullanmadığınız kodu silmek yerine işaretleyin; güncellemeler bu işarete dokunmaz.
+- **Standart Dışı** bizimdir ve salt okunurdur. GİB bir kodu listeden çıkardığında trebelge güncellemesi işaretler; GİB kodu geri alırsa işaret kalkar.
+
+İki işaretten biri olan kod formlarda seçilemez ve giden belgede kullanılamaz ("… kodu devre dışı veya standart dışı, belge üretilmedi"). Gelen belgelerde böyle bir kod okunur, yalnız kayda geçer.
+
 ## e-Belge serileri
 
 **TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı) için bir ya da daha çok seri tanımlanır:
