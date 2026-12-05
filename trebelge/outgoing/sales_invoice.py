@@ -55,6 +55,7 @@ from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
+from trebelge.bindings import code_for
 from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.outgoing import export
@@ -741,16 +742,16 @@ def _item(item: Document) -> str:
 
 
 def _unit_code(item: Document) -> str:
-    code = frappe.db.get_value("UOM", item.uom, "common_code")
+    """The GİB unit code the line's UOM is bound to (e-Belge → GİB Kod Listeleri → Birim)."""
+    code = code_for("UBL TR Unitcodes", "UOM", item.uom)
     if not code:
         frappe.throw(
-            _("{0} biriminin UN/ECE kodu (Common Code) girilmemiş. Satır {1}.").format(item.uom, item.idx)
+            _("{0} birimi bir GİB birim koduna bağlı değil (GİB Kod Listeleri → Birim → ERPNext Kayıtları). Satır {1}.").format(
+                item.uom, item.idx
+            )
         )
-    return _named_record(
-        "UBL TR Unitcodes",
-        code,
-        {"unitcode": code, "unitcodename": item.uom, "type": "UNECE Rec.20"},
-    )
+    validate_for_production("UnitCode", code)
+    return code
 
 
 # Parties -----------------------------------------------------------------------------------
