@@ -160,4 +160,5 @@ class TestKapalıBelge(UnitTestCase):
                 for event in ("validate", "before_update_after_submit"):
                     methods = events[event] if isinstance(events[event], list) else [events[event]]
                     self.assertIn("trebelge.closed.validate", methods)
-                self.assertEqual(hooks.doctype_list_js[doctype], "public/js/ebelge_closed_list.js")
+                scripts = hooks.doctype_list_js[doctype]
+                self.assertIn("public/js/ebelge_closed_list.js", scripts if isinstance(scripts, list) else [scripts])

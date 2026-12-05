@@ -145,6 +145,14 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 - **İrsaliye (Delivery Note)**: teslimat adresi (posta kodu dolu), şoför + araç plakası ya da taşıyıcı gerekir. İsimsiz kişiye sevkte irsaliyede alıcı kişi (Contact) seçilir.
 - **Sıcak satış (Stock Entry)**: alıcısı sevk anında bilinmeyen mal araca yüklenirken Material Transfer tipinde stok hareketi yapılır; kaynak ve hedef depo adresi, Şoför ve Araç Plakası alanları dolu olmalıdır. İrsaliye "Muhtelif Müşteriler" (VKN 5555555555) adına yazılır.
 
+### Gelen e-Belgeleri yeniden alma
+
+Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), **Alış Faturası** veya **Alış İrsaliyesi** listesindeki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. Şirketi, e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Düğmeyi Sistem Yöneticisi ve Muhasebe Yöneticisi görür; düğme yalnız bunu destekleyen entegratörlerde çalışır (İzibiz).
+
+### Belge silindiğinde e-Belge dosyaları korunur
+
+Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin kaydı varken belge silinemez, gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
+
 ### Parti (lot) numaraları
 
 Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
