@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, nowdate
 from lxml import etree
 
+from trebelge.bindings import bind
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
 from trebelge.outgoing.sales_invoice import _address_record, amount_in_words, make_ubl_invoice, sent_despatches
@@ -82,7 +83,8 @@ class SalesInvoiceCase(IntegrationTestCase):
             },
         )
         if not frappe.db.exists("UOM", "_Test eBelge Adet"):
-            frappe.get_doc({"doctype": "UOM", "uom_name": "_Test eBelge Adet", "common_code": "C62"}).insert()
+            frappe.get_doc({"doctype": "UOM", "uom_name": "_Test eBelge Adet"}).insert()
+        bind("UBL TR Unitcodes", "C62", "UOM", ["_Test eBelge Adet"])
         for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
             if not frappe.db.exists("Item", code):
                 frappe.get_doc(
@@ -238,8 +240,11 @@ class TestSalesInvoiceMapping(SalesInvoiceCase):
             with self.subTest(args=args), self.assertRaises(frappe.ValidationError):
                 make_ubl_invoice(*args)
 
-        frappe.db.set_value("UOM", "_Test eBelge Adet", "common_code", None)
-        self.addCleanup(frappe.db.set_value, "UOM", "_Test eBelge Adet", "common_code", "C62")
+        row = frappe.db.get_value(
+            "UBL TR ERPNext Binding", {"parenttype": "UBL TR Unitcodes", "reference_name": "_Test eBelge Adet"}, "name"
+        )
+        frappe.db.set_value("UBL TR ERPNext Binding", row, "reference_name", "_Test eBelge Yok")
+        self.addCleanup(frappe.db.set_value, "UBL TR ERPNext Binding", row, "reference_name", "_Test eBelge Adet")
         with self.assertRaises(frappe.ValidationError):
             make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
 

@@ -107,3 +107,15 @@ def record_for(code_list: str, code: str | None) -> str | None:
         limit=1,
     )
     return rows[0].reference_name if rows else None
+
+
+def bind(code_list: str, code: str, doctype: str, names: list[str]) -> list[str]:
+    """Bind ERPNext records to ``code`` in ``code_list``; records already bound in the list are left
+    where they are. Returns the names bound now."""
+    doc = frappe.get_doc(code_list, code)
+    new = [name for name in names if name and not code_for(code_list, doctype, name)]
+    for name in new:
+        doc.append(TABLE, {"reference_doctype": doctype, "reference_name": name})
+    if new:
+        doc.save(ignore_permissions=True)
+    return new
