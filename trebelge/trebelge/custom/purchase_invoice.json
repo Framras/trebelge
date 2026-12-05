@@ -120,7 +120,7 @@
    "name": "Purchase Invoice-ebelge_closed",
    "no_copy": 1,
    "print_hide": 1,
-   "read_only_depends_on": "eval:doc.is_opening=='Yes'"
+   "read_only_depends_on": "eval:doc.is_opening=='Yes' && !doc.is_return"
   }
  ],
  "custom_perms": [],
