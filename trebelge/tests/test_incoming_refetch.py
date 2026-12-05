@@ -23,14 +23,13 @@ class FakeIntegrator(Integrator):
 class TestRefetch(UnitTestCase):
     def call(self, integrator, start="2026-12-01"):
         with (
-            patch.object(incoming_refetch.frappe, "only_for") as only_for,
-            patch.object(incoming_refetch.frappe, "has_permission"),
+            patch.object(incoming_refetch, "_company", return_value="FİA") as company,
             patch.object(incoming_refetch, "get_integrator", return_value=integrator),
             patch.object(incoming_refetch, "today", return_value="2026-12-05"),
             patch.object(incoming_refetch.frappe, "enqueue") as enqueue,
         ):
             message = incoming_refetch.refetch("FİA", "e-Fatura", start)
-        only_for.assert_called_once_with(incoming_refetch.ROLES)
+        company.assert_called_once_with("FİA")
         return message, enqueue
 
     def test_queues_one_job_per_company_and_type(self):
@@ -54,10 +53,17 @@ class TestRefetch(UnitTestCase):
             self.call(FakeIntegrator("FİA"), start="2026-12-06")
 
     def test_document_types_are_the_integrators(self):
-        with patch.object(incoming_refetch.frappe, "only_for"), patch.object(incoming_refetch, "get_integrator", return_value=FakeIntegrator("FİA")):
+        with patch.object(incoming_refetch, "_company", return_value="FİA"), patch.object(incoming_refetch, "get_integrator", return_value=FakeIntegrator("FİA")):
             self.assertEqual(incoming_refetch.document_types("FİA"), ["e-Fatura", "e-İrsaliye"])
-        with patch.object(incoming_refetch.frappe, "only_for"), patch.object(incoming_refetch, "get_integrator", return_value=None):
+        with patch.object(incoming_refetch, "_company", return_value="FİA"), patch.object(incoming_refetch, "get_integrator", return_value=None):
             self.assertEqual(incoming_refetch.document_types("FİA"), [])
+
+    def test_only_those_who_may_change_the_company_settings(self):
+        settings = MagicMock(company="FİA")
+        with patch.object(incoming_refetch.frappe, "get_doc", return_value=settings) as get_doc:
+            self.assertEqual(incoming_refetch._company("FİA"), "FİA")
+        get_doc.assert_called_once_with("TR GIB eBelge Company Settings", "FİA")
+        settings.check_permission.assert_called_once_with("write")
 
 
 class TestRun(UnitTestCase):
@@ -100,9 +106,14 @@ class TestRun(UnitTestCase):
 
 
 class TestWiring(UnitTestCase):
-    def test_the_button_is_on_the_purchase_lists(self):
-        self.assertIn("public/js/refetch_list.js", hooks.doctype_list_js["Purchase Invoice"])
-        self.assertEqual(hooks.doctype_list_js["Purchase Receipt"], "public/js/refetch_list.js")
+    def test_the_button_is_on_the_company_settings_not_on_the_lists(self):
+        import os
+
+        path = os.path.join(os.path.dirname(incoming_refetch.__file__), "trebelge", "doctype", "tr_gib_ebelge_company_settings", "tr_gib_ebelge_company_settings.js")
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("trebelge.incoming_refetch.refetch", handle.read())
+        scripts = [s for v in hooks.doctype_list_js.values() for s in (v if isinstance(v, list) else [v])]
+        self.assertNotIn("public/js/refetch_list.js", scripts)
 
     def test_an_integrator_without_receiving_refuses(self):
         with self.assertRaises(NotImplementedError):

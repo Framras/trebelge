@@ -64,6 +64,17 @@ def keep_signed(
     return _keep(record, values, number, xml, pdf)
 
 
+def keep_copy(record, source_name: str, document_type: str, ettn: str, number: str, xml: bytes, pdf: bytes) -> str:
+    """Keep a document issued without an integrator here (GİB Portal, or another system's, matched by
+    "Eşleştir") for its sending record: as the signed copy when it is signed, else as sent."""
+    from trebelge.visual import PARSER
+
+    if etree.fromstring(xml, PARSER).find(f".//{SIGNATURE}") is not None:
+        return keep_signed(record, source_name, document_type, ettn, number, xml, pdf)
+    values = {"copy_type": SENT, "document_type": document_type, "document_number": number, "ettn": ettn, "source_name": source_name}
+    return _keep(record, values, number, xml, pdf)
+
+
 def _keep(record, values: dict, file_name: str, xml: bytes, pdf: bytes) -> str:
     doc = frappe.get_doc(
         {
@@ -79,6 +90,10 @@ def _keep(record, values: dict, file_name: str, xml: bytes, pdf: bytes) -> str:
         doc.set(f"{kind}_sha256", hashlib.sha256(content).hexdigest())
     doc.flags.ignore_permissions = True
     doc.submit()
+    # The e-Belge is the UBL record: it gets each copy too (trebelge.ubl_files).
+    from trebelge.ubl_files import keep
+
+    keep(xml, pdf, file_name)
     return doc.name
 
 
