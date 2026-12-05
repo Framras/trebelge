@@ -291,11 +291,14 @@ class TestInvoiceXml(SalesInvoiceCase):
 
     def _mode(self, name: str, code: str | None, type: str = "Bank", account: str | None = None) -> str:
         mode = frappe.get_doc(
-            {"doctype": "Mode of Payment", "mode_of_payment": f"_Test eBelge {name}", "type": type, "gib_payment_means": code}
+            {"doctype": "Mode of Payment", "mode_of_payment": f"_Test eBelge {name}", "type": type}
         )
         if account:
             mode.append("accounts", {"company": self.company, "default_account": account})
-        return mode.insert().name
+        mode.insert()
+        if code:
+            bind("UBL TR Paymentmeanscode", code, "Mode of Payment", [mode.name])
+        return mode.name
 
     def _payment_means(self, *modes: str) -> list[tuple[str, str | None]]:
         """(code, IBAN) of each PaymentMeans of an invoice paid in equal parts by ``modes``."""

@@ -55,7 +55,7 @@ from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
-from trebelge.bindings import code_for
+from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.outgoing import export
@@ -928,30 +928,29 @@ def _address_record(values: dict) -> str:
 def _payment_means(si: Document) -> list[str]:
     """How and to which account the invoice is paid: one record per payment code and account.
 
-    The modes come from the payment schedule (from the payments of a POS invoice); a mode without
-    a "GİB Ödeme Şekli" is not written.
+    The modes come from the payment schedule (from the payments of a POS invoice); their codes from
+    GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları. A mode bound to no code is not written.
     """
     if si.is_return:
         return []
     rows = si.payments if si.is_pos else si.payment_schedule
     names = sorted({row.mode_of_payment for row in rows if row.mode_of_payment})
-    modes = {
-        mode.name: mode
-        for mode in frappe.get_all(
-            "Mode of Payment", filters={"name": ["in", names]}, fields=["name", "type", "gib_payment_means"]
-        )
-    } if names else {}
+    codes = codes_for("UBL TR Paymentmeanscode", "Mode of Payment", names)
+    types = dict(
+        frappe.get_all("Mode of Payment", filters={"name": ["in", list(codes)]}, fields=["name", "type"], as_list=True)
+    ) if codes else {}
     accounts = {}  # mode -> payee account: a mode on several rows is looked up once
     found = {}
     for row in rows:
-        mode = modes.get(row.mode_of_payment)
-        if not mode or not mode.gib_payment_means:
+        code = codes.get(row.mode_of_payment)
+        if not code:
             continue
-        validate_for_production("PaymentMeansCode", mode.gib_payment_means)
+        validate_for_production("PaymentMeansCode", code)
+        mode = row.mode_of_payment
         # Only a mode of type Bank is paid into a bank account.
-        if mode.name not in accounts:
-            accounts[mode.name] = _payee_account(si, mode.name) if mode.type == "Bank" else None
-        found[mode.gib_payment_means, accounts[mode.name]] = None
+        if mode not in accounts:
+            accounts[mode] = _payee_account(si, mode) if types.get(mode) == "Bank" else None
+        found[code, accounts[mode]] = None
     return [
         _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
         for code, account in found
