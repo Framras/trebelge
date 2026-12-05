@@ -12,7 +12,9 @@
   "code",
   "percent",
   "rate",
-  "description"
+  "description",
+  "disabled",
+  "standard_disabled"
  ],
  "fields": [
   {
@@ -49,11 +51,27 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Açıklama"
+  },
+  {
+   "default": "0",
+   "description": "Kullanıcının: güncellemeler değiştirmez.",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Devre Dışı"
+  },
+  {
+   "default": "0",
+   "description": "GİB kodu listeden çıkardığında trebelge güncellemesi işaretler. Devre Dışı alanına dokunmaz.",
+   "fieldname": "standard_disabled",
+   "fieldtype": "Check",
+   "label": "Standart Dışı",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-29 04:00:00.000000",
+ "modified": "2026-12-05 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR Withholdingtaxcode",
@@ -82,10 +100,10 @@
    "role": "Accounts User"
   }
  ],
+ "search_fields": "code",
+ "show_title_field_in_link": 1,
  "sort_field": "modified",
  "sort_order": "DESC",
- "track_changes": 1,
  "title_field": "description",
- "show_title_field_in_link": 1,
- "search_fields": "code"
+ "track_changes": 1
 }
