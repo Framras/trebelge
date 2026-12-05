@@ -24,6 +24,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, fmt_money
 
+from trebelge.bindings import codes_for
+
 KDV = "0015"
 TOLERANCE = 0.05
 SUBTOTAL_FIELDS = ["percent", "taxtypecode", "taxschemename", "taxableamount", "taxamount"]
@@ -144,9 +146,10 @@ def _templates(company: str) -> list:
     templates = frappe.get_all(
         "Item Tax Template",
         filters={"company": company, "disabled": 0},
-        fields=["name", "gib_purchase_template", "gib_withholding_code"],
+        fields=["name", "gib_purchase_template"],
         order_by="gib_purchase_template desc, name",
     )
+    withholding = codes_for("UBL TR Withholdingtaxcode", "Item Tax Template", [t.name for t in templates])
     rates = defaultdict(dict)
     for row in frappe.get_all(
         "Item Tax Template Detail",
@@ -156,6 +159,7 @@ def _templates(company: str) -> list:
         rates[row.parent][row.tax_type] = flt(row.tax_rate)
     for template in templates:
         template.rates = rates[template.name]
+        template.gib_withholding_code = withholding.get(template.name)
     return templates
 
 

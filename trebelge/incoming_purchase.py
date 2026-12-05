@@ -21,6 +21,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
 
+from trebelge.bindings import record_for
 from trebelge.incoming_taxes import differs, keep_stated_taxes, taxes_from_ubl
 from trebelge.supplier_item_names import as_kept, items_by_name
 
@@ -53,6 +54,8 @@ def purchase_invoice_from_ubl(
         items = _items_by_part_no(supplier, lines)
     taxes, templates = taxes_from_ubl(inv, lines, company)
 
+    # The ERPNext currency the received code is bound to; the code itself when none is.
+    currency = record_for("UBL TR CurrencyCode", inv.documentcurrencycode) or inv.documentcurrencycode
     pi = frappe.new_doc("Purchase Invoice")
     pi.update(
         {
@@ -61,12 +64,12 @@ def purchase_invoice_from_ubl(
             "bill_no": inv.id,
             "bill_date": inv.issuedate,
             "posting_date": nowdate(),
-            "currency": inv.documentcurrencycode,
+            "currency": currency,
             "ebelge_taxes": 1,
         }
     )
     _set_due_date(pi, inv)
-    if inv.documentcurrencycode != frappe.get_cached_value("Company", company, "default_currency"):
+    if currency != frappe.get_cached_value("Company", company, "default_currency"):
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
             pi.conversion_rate = rate
@@ -327,9 +330,8 @@ def _item_codes(names: list[str]) -> dict[str, tuple[str | None, str | None]]:
 
 
 def _uom(unit_code: str | None) -> str | None:
-    if not unit_code:
-        return None
-    return frappe.db.get_value("UOM", {"common_code": unit_code}, "name")
+    """The UOM a received unit code is bound to (the Varsayılan row when several)."""
+    return record_for("UBL TR Unitcodes", unit_code)
 
 
 # Dates and differences --------------------------------------------------------------------------
