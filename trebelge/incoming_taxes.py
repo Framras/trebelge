@@ -159,7 +159,7 @@ def _templates(company: str) -> list:
         rates[row.parent][row.tax_type] = flt(row.tax_rate)
     for template in templates:
         template.rates = rates[template.name]
-        template.gib_withholding_code = withholding.get(template.name)
+        template.withholding_code = withholding.get(template.name)
     return templates
 
 
@@ -170,7 +170,7 @@ def _account(tax, templates: list, company: str) -> str | None:
         for template in templates
         if template.gib_purchase_template and (tax.code == KDV or withheld)
         for account, rate in template.rates.items()
-        if (rate < 0 and template.gib_withholding_code == tax.key if withheld else rate == tax.percent)
+        if (rate < 0 and template.withholding_code == tax.key if withheld else rate == tax.percent)
     }
     if len(marked) == 1:
         return marked.pop()
