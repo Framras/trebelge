@@ -11,6 +11,7 @@
   "field_order": [
     "currencycode",
     "currencyname",
+    "currency",
     "disabled",
     "standard_disabled"
   ],
@@ -28,6 +29,13 @@
       "fieldtype": "Data",
       "in_list_view": 1,
       "label": "Currency Name"
+    },
+    {
+      "description": "Bu koda bağlı ERPNext para birimi.",
+      "fieldname": "currency",
+      "fieldtype": "Link",
+      "label": "Para Birimi",
+      "options": "Currency"
     },
     {
       "default": "0",
@@ -48,7 +56,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-05 13:00:00.000000",
+  "modified": "2026-12-05 14:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR CurrencyCode",
