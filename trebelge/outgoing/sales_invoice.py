@@ -58,7 +58,7 @@ from frappe.utils import flt, get_time
 
 from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
-from trebelge.codelists import validate_for_production
+from trebelge.codelists import is_usable, validate_for_production
 from trebelge.outgoing import export
 from trebelge.outgoing.order_lines import order_line_references
 
@@ -172,7 +172,8 @@ def make_ubl_invoice(
     is_diib = export.is_diib(exemptions)
     gtip = export.gtip_codes(si) if is_export or is_diib else {}
 
-    currency = si.currency
+    currency = _currency_code(si.currency)
+    si.flags.ebelge_currency_code = currency  # read by every line (_invoice_line)
     invoice = frappe.get_doc(
         {
             "doctype": "UBL TR Invoice",
@@ -632,7 +633,7 @@ def _price(item: Document) -> tuple[float, float, float]:
 def _invoice_line(
     si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
 ) -> tuple[str, float, float]:
-    currency = si.currency
+    currency = si.flags.get("ebelge_currency_code") or _currency_code(si.currency)
     price, gross, allowance = _price(item)
     line = frappe.get_doc(
         {
@@ -862,7 +863,8 @@ def _address_values(name: str) -> dict:
     code, "buildingnumber" a text); what it returns is written. The last app's hook wins.
     """
     address = frappe.get_cached_doc("Address", name)
-    country = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
+    # The GİB code the address's country is bound to (GİB Kod Listeleri → Ülke).
+    country = code_for("UBL TR Country", "Country", address.country) or ""
     values = {
         "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
         # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
@@ -882,10 +884,15 @@ def _address_problem(name: str, label: str, values: dict) -> str | None:
         for field, key in (("City", "cityname"), ("County", "citysubdivisionname"), ("Country", "country"))
         if not values.get(key)
     ]
+    country = frappe.get_cached_value("Address", name, "country")
+    if not values.get("country") and country:
+        return _("{0}: {1} ülkesi bir GİB ülke koduna bağlı değil (GİB Kod Listeleri → Ülke).").format(label, country)
     if missing:
         return _("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing))
     if not frappe.db.exists("UBL TR Country", values["country"]):
         return _("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, values["country"])
+    if not is_usable("CountryCode", values["country"]):
+        return _("{0}: {1} ülke kodu devre dışı veya standart dışı.").format(label, values["country"])
     return None
 
 
@@ -952,6 +959,15 @@ def _payment_means(si: Document) -> list[str]:
     ]
 
 
+def _currency_code(currency: str) -> str:
+    """The GİB code an ERPNext currency is bound to (GİB Kod Listeleri → Para Birimi)."""
+    code = code_for("UBL TR CurrencyCode", "Currency", currency)
+    if not code:
+        frappe.throw(_("{0} para birimi bir GİB para birimi koduna bağlı değil (GİB Kod Listeleri → Para Birimi).").format(currency))
+    validate_for_production("CurrencyCode", code)
+    return code
+
+
 def _payee_account(si: Document, mode_of_payment: str) -> str | None:
     """The company's bank account the invoice is paid into, the first with an IBAN of: the
     customer's "Company Bank Account", the one of the mode of payment's account, the default one."""
@@ -972,7 +988,7 @@ def _payee_account(si: Document, mode_of_payment: str) -> str | None:
             currency = frappe.get_cached_value("Account", bank.account, "account_currency")
             return _record(
                 "UBL TR FinancialAccount",
-                {"id": "".join(bank.iban.split()).upper(), "currencycode": currency},
+                {"id": "".join(bank.iban.split()).upper(), "currencycode": _currency_code(currency) if currency else None},
             )
     return None
 

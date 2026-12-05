@@ -57,7 +57,7 @@ Her kodun iki işareti vardır:
 
 **ERPNext kayıtlarını bağlama.** ERPNext'in kendi kayıtları değişmez; hangi kaydın hangi koda karşılık geldiğini kod listesinde siz belirlersiniz:
 - **Birim**, **Ödeme Şekli**, **İstisna** ve **Tevkifat** kodlarında **ERPNext Kayıtları** tablosu vardır. Bir koda birden çok kayıt bağlanabilir (örneğin "Adet" ve "Nos" birimleri → C62). Bir kayıt aynı listede yalnız bir koda bağlanır. Gelen belgede kod okunurken **Varsayılan** işaretli kayıt kullanılır.
-- **Para Birimi** ve **Ülke** kodları tek bir ERPNext kaydına bağlanır. Bir ERPNext ülkesi birden çok koda bağlıysa belge üretilmez; birini bırakın.
+- **Para Birimi** ve **Ülke** kodları tek bir ERPNext kaydına bağlanır. Belgede para biriminin ve adres ülkesinin bağlı olduğu kod yazılır. Bağı boş olan koda her güncellemede aynı kodlu ERPNext kaydı bağlanır (TRY → TRY, TR → Türkiye); sizin bağlarınız değişmez. Bir ERPNext ülkesi birden çok koda bağlıysa belge üretilmez; birini bırakın.
 
 ## e-Belge serileri
 
