@@ -25,6 +25,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
+from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.outgoing.order_lines import order_line_references
 from trebelge.outgoing.sales_invoice import (
@@ -57,6 +58,7 @@ def make_ubl_despatch(
     """Create the UBL TR Despatch Advice for a submitted Delivery Note and return its UUID (``ettn``
     when given: a despatch sent again keeps its ETTN)."""
     dn: Document = frappe.get_doc("Delivery Note", delivery_note)
+    refuse_closed(dn)
     _check(dn, despatch_id, profile_id)
     despatch = new_despatch(
         dn,

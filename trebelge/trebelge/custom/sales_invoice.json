@@ -126,6 +126,22 @@
    "name": "Sales Invoice-efatura_scenario",
    "options": "\nTicari\nTemel",
    "print_hide": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "İşaretliyse belge e-belge olarak gönderilmez: devreye alma sırasında yüklenmiş, başka sistemden gönderilmiş ya da e-belge gerektirmeyen belgeler için. Açılış faturaları her zaman kapalıdır. Gönderilmiş belgede değiştirilemez.",
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice",
+   "fieldname": "ebelge_closed",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "insert_after": "gib_transport_mode",
+   "label": "e-Belge Gönderimine Kapalı",
+   "module": "Trebelge",
+   "name": "Sales Invoice-ebelge_closed",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only_depends_on": "eval:doc.is_opening=='Yes'"
   }
  ],
  "custom_perms": [],

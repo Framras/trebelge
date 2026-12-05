@@ -15,7 +15,7 @@
 			load_series(frm);
 			// Sent: the e-Belge fields are fixed (the server refuses a change: trebelge.sent).
 			if (frm.doc.__onload && frm.doc.__onload.ebelge_sent) {
-				["efatura_alias", "eirsaliye_alias", "ebelge_series", "efatura_scenario"].forEach((field) => {
+				["efatura_alias", "eirsaliye_alias", "ebelge_series", "efatura_scenario", "ebelge_closed"].forEach((field) => {
 					if (frm.fields_dict[field]) frm.set_df_property(field, "read_only", 1);
 				});
 			}
