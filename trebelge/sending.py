@@ -33,6 +33,31 @@ STATUS_INTERVAL_MINUTES = 25
 STATUS_BATCH = 100
 SAVEPOINT = "trebelge_sending"
 COMMERCIAL = "TICARIFATURA"  # the buyer may still accept or reject it once it is delivered
+# Records of documents no integrator sends, so none is asked about them: a GİB Portal package
+# (trebelge.portal) and a document sent from another system, matched by "Eşleştir" (trebelge.assign_sent).
+PORTAL, MATCHED = "gib_portal", "eslestir"
+NO_STATUS = (PORTAL, MATCHED)
+LINK_FIELDS = {"Sales Invoice": "sales_invoice", "Delivery Note": "delivery_note"}
+
+
+def record_without_integrator(source, kind: str, document_type: str, status: str, number: str, ettn: str, profile: str):
+    """The sending record of ``source`` (Sales Invoice, Delivery Note) when no integrator sends it
+    (``kind``: PORTAL or MATCHED). Its archive copies hold the e-Belge's XML and PDF."""
+    return frappe.get_doc(
+        {
+            "doctype": RECORD,
+            LINK_FIELDS[source.doctype]: source.name,
+            "company": source.company,
+            "customer": source.get("customer"),
+            "integrator": kind,
+            "status": status,
+            "document_type": document_type,
+            "profile_id": profile,
+            "invoice_number": number,
+            "ettn": ettn,
+            "sent_at": now_datetime(),
+        }
+    ).insert(ignore_permissions=True)
 
 
 # Entry point ------------------------------------------------------------------------------------
@@ -205,7 +230,7 @@ def check_open() -> None:
     cutoff = add_to_date(now_datetime(), minutes=-STATUS_INTERVAL_MINUTES)
     names = frappe.get_all(
         RECORD,
-        filters={"status": ["in", (SENT, "Tamamlandı")]},
+        filters={"status": ["in", (SENT, "Tamamlandı")], "integrator": ["not in", NO_STATUS]},
         or_filters=[["checked_at", "<", cutoff], ["checked_at", "is", "not set"]],
         fields=["name", "status", "profile_id"],
         order_by="checked_at asc",

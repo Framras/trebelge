@@ -11,8 +11,11 @@ that the portal accepts as it is:
   the company gave elsewhere (by hand, another integrator) are not reused, and each year starts
   again at 1. The number is written to "Fatura No".
 - the XML is signed with the company's mali mühür (Sunucu İmzası, trebelge.signing) and zipped
-  as ``<number>.zip`` holding ``<number>.xml``; the ZIP is attached to the invoice, and asking
-  again gives the same file.
+  as ``<number>.zip`` holding ``<number>.xml``;
+- the e-Belge is kept as for every sent document: a sending record ("TR GIB Giden e-Belge",
+  Entegratör ``gib_portal``) holds the ZIP, the archive keeps the signed XML and its PDF under it,
+  and so does the UBL record (trebelge.ubl_files). The invoice gets only the PDF. Asking again
+  gives the same ZIP.
 
 GİB's portal takes uploads only with the prefix "FYS" (it refuses others, also the account's own
 "Fatura Ön Eki"); another prefix is allowed here but warned about. e-Arşiv invoices cannot be
@@ -135,11 +138,7 @@ def portal_package(sales_invoice: str) -> dict:
     may_send(doc.company, series.EFATURA, NAME, doc.doctype, throw=True)
     number = (doc.get(NUMBER_FIELD) or "").strip()
     if number:
-        existing = frappe.db.get_value(
-            "File",
-            {"attached_to_doctype": "Sales Invoice", "attached_to_name": doc.name, "file_name": f"{number}.zip"},
-            "file_url",
-        )
+        existing = _package_url(doc, number)
         if existing:
             return {"number": number, "file_url": existing}
         frappe.throw(
@@ -165,18 +164,63 @@ def portal_package(sales_invoice: str) -> dict:
         signed = xades.sign(xml, signer)
 
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(f"{number}.xml", signed)
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as package:
+        package.writestr(f"{number}.xml", signed)
     doc.db_set(NUMBER_FIELD, number)
-    file = frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": f"{number}.zip",
-            "attached_to_doctype": "Sales Invoice",
-            "attached_to_name": doc.name,
-            "is_private": 1,
-            "content": buffer.getvalue(),
-        }
-    ).insert(ignore_permissions=True)
+    file_url = _keep_ebelge(doc, number, signed, buffer.getvalue())
     doc.add_comment("Info", _("GİB Portal paketi hazırlandı: {0}").format(number))
-    return {"number": number, "file_url": file.file_url}
+    return {"number": number, "file_url": file_url}
+
+
+def _keep_ebelge(doc, number: str, signed: bytes, package: bytes) -> str:
+    """Sending record with the ZIP, archive copy (and so the UBL record) with the signed XML and its
+    PDF, only the PDF on the invoice; returns the ZIP's URL."""
+    from lxml import etree
+
+    from trebelge import archive, sending
+    from trebelge.incoming import CBC
+    from trebelge.visual import PARSER
+    from trebelge.visual import pdf as render_pdf
+    from trebelge.visual import render_received
+
+    root = etree.fromstring(signed, PARSER)
+    ettn = (root.findtext(f"{CBC}UUID") or "").strip()
+    profile = (root.findtext(f"{CBC}ProfileID") or "").strip()
+    pdf = render_pdf(render_received(signed))
+    record = sending.record_without_integrator(doc, sending.PORTAL, "e-Fatura", sending.SENT, number, ettn, profile)
+    archive.keep_signed(record, doc.name, "e-Fatura", ettn, number, signed, pdf)
+    _file(doc.doctype, doc.name, f"{number}.pdf", pdf)
+    return _file(record.doctype, record.name, f"{number}.zip", package)
+
+
+def _package_url(doc, number: str) -> str | None:
+    """The ZIP made before: on the invoice's GİB Portal sending record (or, made before that record
+    existed, on the invoice)."""
+    from trebelge import sending
+
+    record = frappe.db.get_value(sending.RECORD, {"sales_invoice": doc.name, "integrator": sending.PORTAL})
+    for doctype, name in ((sending.RECORD, record), ("Sales Invoice", doc.name)):
+        if name:
+            url = frappe.db.get_value(
+                "File", {"attached_to_doctype": doctype, "attached_to_name": name, "file_name": f"{number}.zip"}, "file_url"
+            )
+            if url:
+                return url
+    return None
+
+
+def _file(doctype: str, name: str, file_name: str, content: bytes) -> str:
+    return (
+        frappe.get_doc(
+            {
+                "doctype": "File",
+                "file_name": file_name,
+                "attached_to_doctype": doctype,
+                "attached_to_name": name,
+                "is_private": 1,
+                "content": content,
+            }
+        )
+        .insert(ignore_permissions=True)
+        .file_url
+    )

@@ -155,7 +155,7 @@ e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice*
 
 ### Belge silindiğinde e-Belge dosyaları korunur
 
-Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin kaydı varken belge silinemez, gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
+Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin (GİB Portal paketi ve "Eşleştir" ile eşleşenler dahil) gönderim kaydı varken belge silinemez, iptal edilebilir; gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
 
 ### Parti (lot) numaraları
 
@@ -193,7 +193,7 @@ Bir XML şu koşullarla belgeye eşleştirilir:
 Eşleşen belgede:
 - **e-Belge ETTN** alanına XML'in ETTN'si yazılır; belge gönderilmiş sayılır, e-Belge alanları (posta kutusu, seri, senaryo) değiştirilemez;
 - **e-Belge Gönderimine Kapalı** işaretlenir;
-- XML belgeye eklenir; e-Faturada senaryo XML'deki senaryo (Ticari ya da Temel) olur.
+- XML belgenin e-Belgesi olarak saklanır: UBL kaydına okunur, **TR GIB Giden e-Belge** listesinde Entegratörü `eslestir`, durumu Tamamlandı olan bir gönderim kaydı açılır ve XML ile PDF'i e-Belge Arşivine ve UBL kaydına eklenir. Belgeye yalnız PDF eklenir. e-Faturada senaryo XML'deki senaryo (Ticari ya da Temel) olur.
 
 Eşleşmeyen dosyalar nedeniyle listelenir; belgeye dokunulmaz. Aynı dosya tekrar yüklenirse eşleşmiş belgeler "zaten eşleşmiş" görünür. Alış iadeleri ve stok hareketlerinde belge numarası alanı olmadığından eşleştirilemez.
 
@@ -268,7 +268,7 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
   fazlasını girin). Elle ya da başka yoldan verilmiş numaralar
   da sayılır. Her yeni yıl 1'den başlar. Verilen numara faturanın Fatura No alanına yazılır.
 - **İmza:** Sunucu İmzası (mali mühür kartı sunucuda) gerekir.
-- **ZIP** faturaya eklenir; düğmeye yeniden basmak aynı dosyayı verir, yeni numara almaz.
+- **TR GIB Giden e-Belge** listesinde Entegratörü `gib_portal` olan bir gönderim kaydı açılır; **ZIP** bu kayda eklenir, imzalı XML ve PDF'i e-Belge Arşivine ve UBL kaydına. Faturaya yalnız PDF eklenir. Düğmeye yeniden basmak aynı dosyayı verir, yeni numara almaz.
 - Fatura No'su dolu bir faturaya paket hazırlanmaz (başka yoldan gönderilmiş olabilir).
 - **e-Arşiv** faturaları GİB e-Arşiv Portalına XML olarak yüklenemez; orada elle düzenlenir.
 - Fatura, imzalanmadan önce GİB XSD ve şematron kurallarıyla denetlenir; hata varsa paket
