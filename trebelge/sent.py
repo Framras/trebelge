@@ -3,7 +3,8 @@
 
 """The e-Belge fields of a document (mailbox, series, scenario) stay editable after submit, until it
 is sent. A document counts as sent while the archive holds a copy of it whose sending record has not
-failed or been cancelled, whichever app sent it; or once its GİB Portal package is made."""
+failed or been cancelled, whichever app sent it; once its GİB Portal package is made; or once the
+XML it was sent with from another system is assigned to it (its "e-Belge ETTN", trebelge.assign_sent)."""
 
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ NOT_SENT = ("Hata", "İptal Edildi")
 def is_sent(doc) -> bool:
     from trebelge.archive import ARCHIVE
 
+    if doc.get("ebelge_ettn"):
+        return True
     link = LINKS[doc.doctype]
     copies = frappe.get_all(
         ARCHIVE,
