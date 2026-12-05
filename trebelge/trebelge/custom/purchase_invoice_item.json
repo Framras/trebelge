@@ -69,6 +69,22 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "creation": "2026-12-05 22:00:00.000000",
+   "description": "Gönderenin e-belgede yazdığı parti (lot) numaraları ve son kullanma tarihleri; parti (Batch) kaydı oluşturulmaz.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice Item",
+   "fieldname": "ebelge_lots",
+   "fieldtype": "Small Text",
+   "insert_after": "ebelge_item_name",
+   "label": "e-Belge Lotları",
+   "modified": "2026-12-05 22:00:00.000000",
+   "module": "Trebelge",
+   "name": "Purchase Invoice Item-ebelge_lots",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],
