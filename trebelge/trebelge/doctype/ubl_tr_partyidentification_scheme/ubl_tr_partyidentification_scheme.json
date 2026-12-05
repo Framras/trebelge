@@ -8,7 +8,9 @@
   "engine": "InnoDB",
   "field_order": [
     "schemeid",
-    "description"
+    "description",
+    "disabled",
+    "standard_disabled"
   ],
   "fields": [
     {
@@ -24,11 +26,27 @@
       "fieldtype": "Small Text",
       "in_list_view": 1,
       "label": "Description"
+    },
+    {
+      "default": "0",
+      "description": "Kullanıcının: güncellemeler değiştirmez.",
+      "fieldname": "disabled",
+      "fieldtype": "Check",
+      "label": "Devre Dışı"
+    },
+    {
+      "default": "0",
+      "description": "GİB kodu listeden çıkardığında trebelge güncellemesi işaretler. Devre Dışı alanına dokunmaz.",
+      "fieldname": "standard_disabled",
+      "fieldtype": "Check",
+      "label": "Standart Dışı",
+      "no_copy": 1,
+      "read_only": 1
     }
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2021-12-02 07:56:48.373421",
+  "modified": "2026-12-05 13:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR PartyIdentification Scheme",
