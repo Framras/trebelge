@@ -187,9 +187,11 @@ doctype_js = {
 # "e-Belge Gönderimine Kapat / Aç" on the lists of the documents sent as e-documents (trebelge.closed).
 doctype_list_js = {
     "Sales Invoice": "public/js/ebelge_closed_list.js",
-    "Purchase Invoice": "public/js/ebelge_closed_list.js",
+    # "Gelen e-Belgeleri Yeniden Al" (trebelge.incoming_refetch) on the purchase lists.
+    "Purchase Invoice": ["public/js/ebelge_closed_list.js", "public/js/refetch_list.js"],
     "Delivery Note": "public/js/ebelge_closed_list.js",
     "Stock Entry": "public/js/ebelge_closed_list.js",
+    "Purchase Receipt": "public/js/refetch_list.js",
 }
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
