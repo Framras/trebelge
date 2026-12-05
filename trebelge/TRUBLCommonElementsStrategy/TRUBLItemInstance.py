@@ -23,7 +23,14 @@ class TRUBLItemInstance(TRUBLCommonElement):
                 if field_.text is not None:
                     frappedoc[elementtag_.lower()] = field_.text
         # ['AdditionalItemProperty'] = ('cac', 'AdditionalItemProperty', 'Seçimli (0...1)')
-        # ['LotIdentification'] = ('cac', 'LotIdentification', 'Seçimli (0...1)')
+        # ['LotIdentification'] = ('cac', 'LotIdentification', 'Seçimli (0...1)'): the sender's lot
+        # (LotNumberID) and its expiry date (ExpiryDate), as trebelge writes them on outgoing lines.
+        lot: Element = element.find('./' + cacnamespace + 'LotIdentification')
+        if lot is not None:
+            for tag, field in (('LotNumberID', 'lotidentification'), ('ExpiryDate', 'lotexpirydate')):
+                value = lot.findtext('./' + cbcnamespace + tag)
+                if value is not None and value.strip():
+                    frappedoc[field] = value.strip()
         if frappedoc == {}:
             return None
         return self._get_frappedoc(self._frappeDoctype, frappedoc)
