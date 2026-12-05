@@ -35,10 +35,10 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 
 ### Kalem vergi şablonları ve GİB kodları
 
-KDV oranı ve GİB kodları Item Tax Template üzerinde tutulur. Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
+KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesinde bağlanır (**GİB Kod Listeleri → İstisna / Tevkifat → ERPNext Kayıtları**). Şablondaki **GİB Muafiyet Kodu** ve **GİB Tevkifat Kodu** alanları artık okunmaz; güncelleme mevcut değerleri bir kez bağlamıştır. Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
 
-- **GİB Muafiyet Kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer.
-- **GİB Tevkifat Kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
+- **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer.
+- **Tevkifat kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
 - **GİB Alış Şablonu**: isteğe bağlı; gelen e-faturadan alış faturası taslaklaştırılırken vergi hesabının alınacağı şablonları işaretler.
 - İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
 - Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
@@ -281,8 +281,8 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | müşteri adresi seçilmemiş | Faturada müşteri adresi yok | Müşteriye adres ekleyip faturada seçin |
 | ilçe / CitySubdivisionName boş | Adreste İlçe (County) boş | Adrese ilçeyi girin |
 | … birimi bir GİB birim koduna bağlı değil | Birim hiçbir koda bağlı değil | GİB Kod Listeleri → Birim → koda girin, ERPNext Kayıtları'na birimi ekleyin (ör. C62 → Adet) |
-| KDV %0 ama kalem vergi şablonunda GİB muafiyet kodu seçilmemiş | %0 KDV'li şablonda kod yok | Şablona istisna kodunu, istisna değilse 351'i seçin |
-| faturasında KDV satırı yok | Faturada vergi satırı hiç yok | %0 KDV ve GİB muafiyet kodlu şablon kullanın |
+| KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil | %0 KDV'li şablon bir koda bağlı değil | GİB Kod Listeleri → İstisna'da istisna kodunun (istisna değilse 351'in) ERPNext Kayıtları'na şablonu ekleyin |
+| faturasında KDV satırı yok | Faturada vergi satırı hiç yok | %0 KDV'li ve bir muafiyet koduna bağlı şablon kullanın |
 | Hatalı Posta Kodu (e-İrsaliye) | Teslimat adresinde posta kodu yok | Adrese posta kodunu girin |
 | taşıyıcı (Transporter) veya şoför (Driver) ister | İrsaliyede taşıma bilgisi yok | Şoför + plaka ya da taşıyıcı seçin |
 | TCKN (11 hane) veya pasaport numarası girilmemiş | Şoför kaydında kimlik no eksik | Driver → TCKN / Pasaport No |

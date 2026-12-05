@@ -9,6 +9,7 @@ import frappe
 from frappe.tests import UnitTestCase
 from frappe.utils import flt
 
+from trebelge.bindings import bind
 from trebelge.incoming import read_despatch, read_invoice
 from trebelge.incoming_purchase import (
     _items_by_part_no,
@@ -105,20 +106,22 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
             return name
-        return (
+        name = (
             frappe.get_doc(
                 {
                     "doctype": "Item Tax Template",
                     "title": title,
                     "company": self.company,
                     "gib_purchase_template": 1,
-                    "gib_withholding_code": withholding,
                     "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
                 }
             )
             .insert()
             .name
         )
+        if withholding:
+            bind("UBL TR Withholdingtaxcode", withholding, "Item Tax Template", [name])
+        return name
 
     def _received(self, si, profile: str = "TICARIFATURA") -> str:
         name = make_ubl_invoice(si.name, INVOICE_ID, profile)
