@@ -79,6 +79,10 @@ def _keep(record, values: dict, file_name: str, xml: bytes, pdf: bytes) -> str:
         doc.set(f"{kind}_sha256", hashlib.sha256(content).hexdigest())
     doc.flags.ignore_permissions = True
     doc.submit()
+    # The e-Belge is the UBL record: it gets each copy too (trebelge.ubl_files).
+    from trebelge.ubl_files import keep
+
+    keep(xml, pdf, file_name)
     return doc.name
 
 
