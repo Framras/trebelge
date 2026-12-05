@@ -8,7 +8,11 @@
   "engine": "InnoDB",
   "field_order": [
     "last_run",
-    "check_xml_files"
+    "check_xml_files",
+    "sent_section",
+    "sent_files",
+    "assign_sent",
+    "assign_result"
   ],
   "fields": [
     {
@@ -20,11 +24,33 @@
       "fieldname": "last_run",
       "fieldtype": "Datetime",
       "label": "Last Run"
+    },
+    {
+      "fieldname": "sent_section",
+      "fieldtype": "Section Break",
+      "label": "Gönderilmiş e-Belgeleri Eşleştir",
+      "description": "Başka sistemden gönderilmiş e-Fatura, e-Arşiv ve e-İrsaliye XML'lerini (tek XML ya da ZIP) yükleyin. Her XML, belge numarası (Fatura No / İrsaliye No) ve müşterinin vergi numarası tutan onaylanmış belgeye eşleştirilir; belge gönderilmiş sayılır ve e-belge gönderimine kapatılır."
+    },
+    {
+      "fieldname": "sent_files",
+      "fieldtype": "Attach",
+      "label": "XML ya da ZIP"
+    },
+    {
+      "fieldname": "assign_sent",
+      "fieldtype": "Button",
+      "label": "Eşleştir"
+    },
+    {
+      "fieldname": "assign_result",
+      "fieldtype": "Long Text",
+      "label": "Son eşleştirme",
+      "read_only": 1
     }
   ],
   "issingle": 1,
   "links": [],
-  "modified": "2021-11-17 11:48:48.010033",
+  "modified": "2026-12-05 12:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Process Files",

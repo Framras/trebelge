@@ -152,6 +152,25 @@ Devreye alma sırasında sisteme girilen ya da başka bir sistemden e-belge olar
 - **Gönderilmiş** bir belge kapatılamaz, kapalıyken gönderilmiş sayılan bir belge de açılamaz.
 - Gönderime kapalı bir irsaliye, faturasının gönderilmesini durdurmaz. İrsaliye No'su GİB biçimindeyse faturada yine irsaliye referansı olarak yazılır.
 
+## Başka sistemden gönderilmiş belgeleri eşleştirme
+
+Devreye almadan önce başka bir sistemden (eski entegratör, GİB Portalı) gönderilmiş e-Fatura, e-Arşiv ve e-İrsaliyelerin XML'leri belgelerine eşleştirilebilir. Böylece belge gönderilmiş sayılır ve yeniden gönderilmez.
+
+1. **UBL TR Process Files** ekranında **XML ya da ZIP** alanına dosyayı yükleyin: tek bir XML ya da çok sayıda XML içeren bir ZIP.
+2. **Eşleştir** düğmesine basın. Dosya arka planda okunur; bitince bildirim gelir, sonuç **Son eşleştirme** alanına yazılır.
+
+Bir XML şu koşullarla belgeye eşleştirilir:
+- XML'deki belge numarası, onaylanmış bir Satış Faturasının **Fatura No**'su ya da İrsaliyenin **İrsaliye No**'su olmalı;
+- XML'deki alıcının vergi numarası (VKN ya da TCKN), belgedeki müşterinin vergi numarasıyla aynı olmalı;
+- XML'deki gönderen, belgenin şirketi olmalı (gelen belgeler eşleştirilmez).
+
+Eşleşen belgede:
+- **e-Belge ETTN** alanına XML'in ETTN'si yazılır; belge gönderilmiş sayılır, e-Belge alanları (posta kutusu, seri, senaryo) değiştirilemez;
+- **e-Belge Gönderimine Kapalı** işaretlenir;
+- XML belgeye eklenir; e-Faturada senaryo XML'deki senaryo (Ticari ya da Temel) olur.
+
+Eşleşmeyen dosyalar nedeniyle listelenir; belgeye dokunulmaz. Aynı dosya tekrar yüklenirse eşleşmiş belgeler "zaten eşleşmiş" görünür. Alış iadeleri ve stok hareketlerinde belge numarası alanı olmadığından eşleştirilemez.
+
 ## Gönderilen belgelerin arşivi
 
 Gönderilen her e-belge **TR GIB e-Belge Arsivi** listesinde XML'i, PDF'i ve görsel şablonuyla saklanır. Kayıtlar ve dosyaları değiştirilemez, iptal edilemez ve silinemez. İki tür kopya vardır:

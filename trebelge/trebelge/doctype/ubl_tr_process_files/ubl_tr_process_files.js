@@ -13,6 +13,12 @@ frappe.ui.form.on('UBL TR Process Files', {
                 frm.save();
             }
         })
-	}
+	},
+	// Sent e-documents from another system: assigned to their documents on a worker (trebelge.assign_sent).
+	assign_sent(frm) {
+		const run = () => frappe.xcall("trebelge.assign_sent.assign").then((message) => frappe.msgprint(message));
+		if (frm.is_dirty()) frm.save().then(run);
+		else run();
+	},
 	// }
 });
