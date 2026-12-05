@@ -34,6 +34,7 @@ def read_invoice(xml: bytes) -> str:
         builder = TRUBLInvoiceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_invoice()
         builder.get_document()
+    _keep_files(xml)
     return uuid
 
 
@@ -52,6 +53,7 @@ def read_despatch(xml: bytes) -> str:
         builder = TRUBLDespatchAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_despatchadvice()
         builder.get_document()
+    _keep_files(xml)
     return uuid
 
 
@@ -70,4 +72,12 @@ def read_receipt(xml: bytes) -> str:
         builder = TRUBLReceiptAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_receiptadvice()
         builder.get_document()
+    _keep_files(xml)
     return uuid
+
+
+def _keep_files(xml: bytes) -> None:
+    """The document's XML and PDF on the UBL record just read (trebelge.ubl_files)."""
+    from trebelge.ubl_files import keep
+
+    keep(xml)
