@@ -118,7 +118,8 @@ def purchase_receipt_from_ubl(
     if pr.meta.has_field("irsaliye_tarihi"):
         # trtaxoffices: the supplier's despatch date is mandatory on a Purchase Receipt.
         pr.irsaliye_tarihi = despatch.issuedate
-    for line in lines:
+    made_from = []  # the despatch line of each receipt row
+    for index, line in enumerate(lines):
         received, rejected = flt(line.get("received_qty")), flt(line.get("rejected_qty"))
         if not received and not rejected:
             continue
@@ -137,8 +138,10 @@ def purchase_receipt_from_ubl(
         if rejected:
             row["rejected_warehouse"] = rejected_warehouse
         pr.append("items", row)
+        made_from.append(index)
     if not pr.items:
         frappe.throw(_("Teslim alınan satır yok."))
+    _add_despatch_lots(pr, despatch, lines, made_from)
     pr.insert()
     return pr
 
@@ -160,6 +163,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         "ebelge_item_name": as_kept(item.itemname),
         "ebelge_qty": qty,
         "ebelge_uom": _unit_label(line.invoicedquantityunitcode, uom),
+        "ebelge_lots": ebelge_lots(item),
     }
     row["ebelge_rate"] = row["rate"]
     if item_code:
@@ -184,6 +188,44 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         }
     )
     return row
+
+
+def ebelge_lots(item: Document) -> str | None:
+    """The sender's lots of an e-document item, read-only on the row: "LOT-A (SKT 31-01-2027), LOT-B".
+    Creating ERPNext Batches from them is left to the user."""
+    from frappe.utils import formatdate
+
+    names = [row.iteminstance for row in item.get("iteminstance") or [] if row.iteminstance]
+    if not names:
+        return None
+    instances = {
+        i.name: i
+        for i in frappe.get_all(
+            "UBL TR ItemInstance", filters={"name": ["in", names]}, fields=["name", "lotidentification", "lotexpirydate"]
+        )
+    }
+    lots = []
+    for name in names:
+        instance = instances.get(name)
+        if not instance or not instance.lotidentification:
+            continue
+        lot = instance.lotidentification
+        if instance.lotexpirydate:
+            lot += " " + _("(SKT {0})").format(formatdate(instance.lotexpirydate))
+        lots.append(lot)
+    return ", ".join(lots) or None
+
+
+def _add_despatch_lots(pr: Document, despatch: Document, lines: list[dict], made_from: list[int]) -> None:
+    """The sender's lots on each receipt row, from the despatch line it was made from. The lines
+    given are the despatch's lines in order; when their number differs, no lots are written."""
+    summary = despatch.get("despatchline") or []
+    if len(summary) != len(lines):
+        return
+    for row, index in zip(pr.items, made_from):
+        item = frappe.db.get_value("UBL TR DespatchLine", summary[index].despatchline, "item")
+        if item:
+            row.ebelge_lots = ebelge_lots(frappe.get_doc("UBL TR Item", item))
 
 
 def ebelge_item_label(item: Document) -> str:
