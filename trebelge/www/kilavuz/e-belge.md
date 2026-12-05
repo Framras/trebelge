@@ -35,7 +35,7 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 
 ### Kalem vergi şablonları ve GİB kodları
 
-KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesinde bağlanır (**GİB Kod Listeleri → İstisna / Tevkifat → ERPNext Kayıtları**). Şablondaki **GİB Muafiyet Kodu** ve **GİB Tevkifat Kodu** alanları artık okunmaz; güncelleme mevcut değerleri bir kez bağlamıştır. Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
+KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesinde bağlanır (**GİB Kod Listeleri → İstisna / Tevkifat → ERPNext Kayıtları**). (Şablondaki eski **GİB Muafiyet Kodu** ve **GİB Tevkifat Kodu** alanları kaldırıldı; değerleri güncellemede bu tablolara aktarıldı.) Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
 
 - **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer.
 - **Tevkifat kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
@@ -80,7 +80,7 @@ Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşs
 
 ## Ödeme bilgisi ve IBAN
 
-Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'e ödeme şekli ve IBAN yazılır. Ödeme şeklinin kodu **GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları**'nda bağlanır (ör. 42 → Havale/EFT); hiçbir koda bağlı olmayan ödeme şekli yazılmaz. Mode of Payment'taki **GİB Ödeme Şekli** alanı artık okunmaz, güncelleme mevcut değerleri bir kez bağlamıştır; iade faturalarında ödeme bilgisi olmaz. GİB'in standart görseli IBAN'ı yalnız 42 (banka hesabına ödeme) kodunda gösterir.
+Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'e ödeme şekli ve IBAN yazılır. Ödeme şeklinin kodu **GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları**'nda bağlanır (ör. 42 → Havale/EFT); hiçbir koda bağlı olmayan ödeme şekli yazılmaz. (Mode of Payment'taki eski **GİB Ödeme Şekli** alanı kaldırıldı; değerleri güncellemede bu tabloya aktarıldı.) iade faturalarında ödeme bilgisi olmaz. GİB'in standart görseli IBAN'ı yalnız 42 (banka hesabına ödeme) kodunda gösterir.
 
 IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **Bank Account** kayıtlarından, şu sırayla ilk bulunandan gelir (devre dışı ya da IBAN'ı boş hesaplar atlanır):
 
@@ -144,6 +144,10 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 
 - **İrsaliye (Delivery Note)**: teslimat adresi (posta kodu dolu), şoför + araç plakası ya da taşıyıcı gerekir. İsimsiz kişiye sevkte irsaliyede alıcı kişi (Contact) seçilir.
 - **Sıcak satış (Stock Entry)**: alıcısı sevk anında bilinmeyen mal araca yüklenirken Material Transfer tipinde stok hareketi yapılır; kaynak ve hedef depo adresi, Şoför ve Araç Plakası alanları dolu olmalıdır. İrsaliye "Muhtelif Müşteriler" (VKN 5555555555) adına yazılır.
+
+### Parti (lot) numaraları
+
+Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
 
 ## Görsel şablonlar
 

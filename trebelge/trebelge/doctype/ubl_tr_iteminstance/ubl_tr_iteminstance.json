@@ -2,7 +2,7 @@
   "actions": [],
   "allow_rename": 1,
   "creation": "2021-12-03 18:09:16.586458",
-  "description": "\u00dcr\u00fcn Bilgisi: Parti lot bilgisi, \u00fcr\u00fcn takip numaras\u0131, \u00fcretim zaman\u0131, seri numaras\u0131 ve kay\u0131t numaras\u0131 gibi bilgiler girilebilir.",
+  "description": "Ürün Bilgisi: Parti lot bilgisi, ürün takip numarası, üretim zamanı, seri numarası ve kayıt numarası gibi bilgiler girilebilir.",
   "doctype": "DocType",
   "editable_grid": 1,
   "engine": "InnoDB",
@@ -14,68 +14,74 @@
     "registrationid",
     "serialid",
     "additionalitemproperty",
-    "lotidentification"
+    "lotidentification",
+    "lotexpirydate"
   ],
   "fields": [
     {
-      "description": "\u00dcr\u00fcn \u0130z Numaras\u0131 girilebilir.",
+      "description": "Ürün İz Numarası girilebilir.",
       "fieldname": "producttraceid",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "\u00dcr\u00fcn \u0130z Numaras\u0131"
+      "label": "Ürün İz Numarası"
     },
     {
-      "description": "\u00dcretim tarihi girilir.",
+      "description": "Üretim tarihi girilir.",
       "fieldname": "manufactureddate",
       "fieldtype": "Date",
       "in_list_view": 1,
-      "label": "\u00dcretim tarihi"
+      "label": "Üretim tarihi"
     },
     {
-      "description": "\u00dcretim zaman\u0131 girilir.",
+      "description": "Üretim zamanı girilir.",
       "fieldname": "manufacturedtime",
       "fieldtype": "Time",
-      "label": "\u00dcretim zaman\u0131"
+      "label": "Üretim zamanı"
     },
     {
-      "description": "Son kullan\u0131m tarihi girilir.",
+      "description": "Son kullanım tarihi girilir.",
       "fieldname": "bestbeforedate",
       "fieldtype": "Date",
       "in_list_view": 1,
-      "label": "Son kullan\u0131m tarihi"
+      "label": "Son kullanım tarihi"
     },
     {
-      "description": "Kay\u0131t numaras\u0131 girilir.",
+      "description": "Kayıt numarası girilir.",
       "fieldname": "registrationid",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Kay\u0131t numaras\u0131"
+      "label": "Kayıt numarası"
     },
     {
-      "description": "Seri numaras\u0131 girilir.",
+      "description": "Seri numarası girilir.",
       "fieldname": "serialid",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Seri numaras\u0131"
+      "label": "Seri numarası"
     },
     {
-      "description": "\u00dcr\u00fcn hakk\u0131nda ba\u015fka \u00f6zellikler var ise girilir.",
+      "description": "Ürün hakkında başka özellikler var ise girilir.",
       "fieldname": "additionalitemproperty",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Di\u011fer \u00d6zellikler"
+      "label": "Diğer Özellikler"
     },
     {
-      "description": "Lot numaras\u0131 girilir.",
+      "description": "Lot numarası girilir.",
       "fieldname": "lotidentification",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Lot numaras\u0131"
+      "label": "Lot numarası"
+    },
+    {
+      "fieldname": "lotexpirydate",
+      "fieldtype": "Date",
+      "label": "Lot son kullanma tarihi"
     }
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2021-12-03 18:09:16.586458",
+  "modified": "2026-12-05 15:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR ItemInstance",
