@@ -128,7 +128,7 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
       return {**values, "district": address.get("custom_mahalle"), "buildingnumber": address.get("custom_kapi_no")}
   ```
 - **e-Arşiv gönderim şekli**: alıcının e-postası veya cep telefonu varsa ELEKTRONIK, yoksa KAGIT yazılır (kağıt çıktı imzalanıp teslim edilir). E-posta şu sırayla alınır: fatura adresinin e-postası (faturadaki adres, yoksa carinin varsayılan fatura adresi), carinin varsayılan e-postası, faturadaki kişinin e-postası.
-- **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir.
+- **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir. Tevkifat ya kalem vergi şablonundaki tevkifat koduyla ya da gelen e-faturadan oluşturulan alışta tutar olarak girilmiş olabilir; ikincisinde tevkifat kodu ve oranı asıl alışın **e-Belge Vergisi** satırından alınır ve bütün kalemlere uygulanır. Tutar olarak girilmiş ama e-faturadan gelmemiş tevkifat (oranı bilinmeyen) ya da birden çok tevkifat kodu içeren alışın iadesi gönderilemez.
 
 ### e-İrsaliye
 

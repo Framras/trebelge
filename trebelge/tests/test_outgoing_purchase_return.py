@@ -162,6 +162,49 @@ class TestPurchaseReturnInvoice(PurchaseReturnCase):
         self.assertEqual(root.findtext("cac:TaxTotal/cbc:TaxAmount", namespaces=NS), "40.00")
         self.assertEqual(root.findtext("cac:TaxTotal/cac:TaxSubtotal/cbc:Percent", namespaces=NS), "20")
 
+    def _purchase_with_amount_withholding(self, key: str | None):
+        """A purchase made from a received e-Fatura: KDV by rate, the withholding as the amount it stated."""
+        withholding = {"charge_type": "Actual", "account_head": self.withheld, "description": "Tevkifat", "tax_amount": -28}
+        if key:
+            withholding.update({"ebelge_tax": "Tevkifat 603 %70", "ebelge_tax_key": key, "ebelge_tax_amount": -28})
+        pi = frappe.get_doc(
+            {
+                "doctype": "Purchase Invoice",
+                "company": self.company,
+                "supplier": self.supplier,
+                "supplier_address": self.supplier_address,
+                "bill_no": SUPPLIER_INVOICE,
+                "bill_date": nowdate(),
+                "posting_date": nowdate(),
+                "items": [
+                    {"item_code": "_Test eBelge Kalem 1", "qty": 2, "uom": "_Test eBelge Adet", "rate": 100, "expense_account": self.expense}
+                ],
+                "taxes": [
+                    {"charge_type": "On Net Total", "account_head": self.input_vat, "description": "KDV", "rate": 20},
+                    withholding,
+                ],
+            }
+        ).insert()
+        pi.submit()
+        debit_note = make_debit_note(pi.name)
+        debit_note.insert()
+        debit_note.submit()
+        return debit_note
+
+    def test_return_of_withholding_typed_as_amount(self):
+        """The rate and code come from the original's e-Fatura row: TEVKIFATIADE as with a template."""
+        debit_note = self._purchase_with_amount_withholding("603-70")
+        self.assertEqual(flt(debit_note.grand_total), -212)
+        root = self._validated(debit_note.name)
+        self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=NS), "TEVKIFATIADE")
+        self.assertEqual(root.findtext("cac:TaxTotal/cac:TaxSubtotal/cbc:TaxAmount", namespaces=NS), "12.00")
+        self.assertEqual(root.findtext("cac:LegalMonetaryTotal/cbc:PayableAmount", namespaces=NS), "212.00")
+
+    def test_withholding_typed_as_amount_without_its_rate_is_refused(self):
+        debit_note = self._purchase_with_amount_withholding(None)
+        with self.assertRaisesRegex(frappe.ValidationError, "oranı bilinmiyor"):
+            make_ubl_purchase_return(debit_note.name, RETURN_ID, "TEMELFATURA")
+
     def test_refusals(self):
         template = self._template("_Test eBelge Alış KDV %20", (self.input_vat, 20))
         debit_note = self._purchase(template, self.input_vat)
