@@ -148,6 +148,7 @@ Devreye alma sırasında sisteme girilen ya da başka bir sistemden e-belge olar
 - **Tek belge:** belgede kutuyu işaretleyip kaydedin. Kutu onaylanmış belgede de değiştirilebilir.
 - **Toplu:** belgenin listesinde belgeleri seçin, **İşlemler → e-Belge Gönderimine Kapat** (geri almak için **e-Belge Gönderimine Aç**). Listede **e-Belge Gönderimine Kapalı** süzgeciyle kapalı belgeleri görebilirsiniz. 20'den çok belge arka planda işlenir; bitince bildirim gelir. Her belge tek tek kaydedilir; kaydedilemeyenler nedeniyle birlikte listelenir.
 - **Açılış faturaları** (Açılış Kaydı = Evet) her zaman kapalıdır; kutu kendiliğinden işaretlenir ve kaldırılamaz.
+- Açılış faturasının **iadesi** kapalı sayılmaz: ERPNext iadeye de Açılış Kaydı = Evet yazar, ama iade bugün düzenlenir ve e-belge olarak gönderilir. Gönderim için asıl faturanın e-belge numarası gerekir: satışta asıl faturanın **Fatura No**'su, alışta **Supplier Invoice No**'su. Başka yoldan gönderildiyse iadede kutuyu işaretleyin.
 - **Gönderilmiş** bir belge kapatılamaz, kapalıyken gönderilmiş sayılan bir belge de açılamaz.
 - Gönderime kapalı bir irsaliye, faturasının gönderilmesini durdurmaz. İrsaliye No'su GİB biçimindeyse faturada yine irsaliye referansı olarak yazılır.
 
