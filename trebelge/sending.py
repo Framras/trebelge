@@ -24,6 +24,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
+from trebelge.closed import refuse_closed
 from trebelge.integrators import Integrator, Outgoing
 
 RECORD = "TR GIB Giden e-Belge"
@@ -46,6 +47,7 @@ def send_sales_invoice(sales_invoice: str) -> str:
     si.check_permission("submit")
     if si.docstatus != 1:
         frappe.throw(_("Yalnız onaylanmış faturalar gönderilebilir."), title=_("e-Belge"))
+    refuse_closed(si)
     document_type = series.document_type(si)
     key, integrator = _integrator(si.company, document_type)
 

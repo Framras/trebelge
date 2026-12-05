@@ -11,7 +11,12 @@ import frappe
 from frappe import _
 
 # The link field of a sending record to the document it sends.
-LINKS = {"Sales Invoice": "sales_invoice", "Purchase Invoice": "purchase_invoice", "Delivery Note": "delivery_note"}
+LINKS = {
+    "Sales Invoice": "sales_invoice",
+    "Purchase Invoice": "purchase_invoice",
+    "Delivery Note": "delivery_note",
+    "Stock Entry": "stock_entry",
+}
 FIELDS = ("efatura_alias", "eirsaliye_alias", "ebelge_series", "efatura_scenario")
 NOT_SENT = ("Hata", "İptal Edildi")
 
