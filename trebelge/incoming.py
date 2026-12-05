@@ -19,7 +19,7 @@ CAC = "{urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2
 CBC = "{urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2}"
 
 
-def read_invoice(xml: bytes) -> str:
+def read_invoice(xml: bytes, draw_pdf: bool = True) -> str:
     """Store a UBL-TR Invoice as a UBL TR Invoice and return its name (the UUID).
 
     An invoice whose UUID is already stored is not read again. Does not commit.
@@ -34,11 +34,11 @@ def read_invoice(xml: bytes) -> str:
         builder = TRUBLInvoiceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_invoice()
         builder.get_document()
-    _keep_files(xml)
+    _keep_files(xml, draw_pdf)
     return uuid
 
 
-def read_despatch(xml: bytes) -> str:
+def read_despatch(xml: bytes, draw_pdf: bool = True) -> str:
     """Store a UBL-TR DespatchAdvice as a UBL TR Despatch Advice and return its name (the UUID).
 
     A despatch whose UUID is already stored is not read again. Does not commit.
@@ -53,11 +53,11 @@ def read_despatch(xml: bytes) -> str:
         builder = TRUBLDespatchAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_despatchadvice()
         builder.get_document()
-    _keep_files(xml)
+    _keep_files(xml, draw_pdf)
     return uuid
 
 
-def read_receipt(xml: bytes) -> str:
+def read_receipt(xml: bytes, draw_pdf: bool = True) -> str:
     """Store a UBL-TR ReceiptAdvice (e-İrsaliye yanıtı) as a UBL TR Receipt Advice; return its UUID.
 
     A receipt advice whose UUID is already stored is not read again. Does not commit.
@@ -72,12 +72,16 @@ def read_receipt(xml: bytes) -> str:
         builder = TRUBLReceiptAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_receiptadvice()
         builder.get_document()
-    _keep_files(xml)
+    _keep_files(xml, draw_pdf)
     return uuid
 
 
-def _keep_files(xml: bytes) -> None:
-    """The document's XML and PDF on the UBL record just read (trebelge.ubl_files)."""
+def _keep_files(xml: bytes, draw_pdf: bool = True) -> None:
+    """The document's XML and PDF on the UBL record just read (trebelge.ubl_files).
+
+    ``draw_pdf`` False: the XML only; an integrator that supplies the document's PDF gives it with
+    ``trebelge.ubl_files.keep(xml, pdf)`` (drawn only when it has none).
+    """
     from trebelge.ubl_files import keep
 
-    keep(xml)
+    keep(xml, draw=draw_pdf)

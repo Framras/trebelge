@@ -159,7 +159,7 @@ Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Bel
 
 ### e-Belgenin XML'i ve PDF'i
 
-e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice**, **UBL TR Receipt Advice**; adı belgenin ETTN'si): hangi entegratörle gelmiş ya da gönderilmiş olursa olsun, XML'i ve PDF'i bu kayda eklenir. Gelen belge okunurken eklenir; gönderilen belgede entegratöre verilen kopya ve imzalı kopya arşivlenirken eklenir. PDF entegratörün verdiği dosyadır, yoksa XML'in taşıdığı şablonla üretilir. ERPNext belgesine (fatura, irsaliye) yalnız PDF eklenir; ERPNext belgesi silinse de UBL kaydı ve dosyaları kalır.
+e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice**, **UBL TR Receipt Advice**; adı belgenin ETTN'si): hangi entegratörle gelmiş ya da gönderilmiş olursa olsun, XML'i ve PDF'i bu kayda eklenir. Gelen belge okunurken eklenir; gönderilen belgede entegratöre verilen kopya ve imzalı kopya arşivlenirken eklenir. PDF entegratörün verdiği dosyadır, yoksa XML'in taşıdığı şablonla üretilir. ERPNext belgesine (fatura, irsaliye) yalnız PDF eklenir; ERPNext belgesi silinse de UBL kaydı ve dosyaları kalır. Dosyalar belge numarasıyla adlandırılır (`GVN2026000043160.pdf`); aynı numarayla içeriği farklı ikinci bir dosya (örneğin entegratörün PDF'i ve şablonla üretilen PDF) diskte ayrı bir adla saklansa da kayıtta yine numarayla görünür.
 
 ### Belge silindiğinde e-Belge dosyaları korunur
 
@@ -168,6 +168,10 @@ Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok harek
 ### Parti (lot) numaraları
 
 Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
+
+### Müşteri ve tedarikçide e-Belgeler
+
+Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o müşteri ya da tedarikçiye bağlı e-Belge kayıtlarını sayısıyla gösterir; tıklayınca liste bu müşteri ya da tedarikçiye süzülmüş açılır. trebelge burada müşteriye gönderilen **TR GIB Giden e-Belge** kayıtlarını gösterir; entegratör uygulaması kendi kayıtlarını aynı gruba ekler. Kayıtlar yalnız müşteri ya da tedarikçi alanı dolu olduğunda görünür. Kaydı okuma yetkiniz olmayan türler gösterilmez.
 
 ## Görsel şablonlar
 
