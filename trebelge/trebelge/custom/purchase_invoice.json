@@ -121,6 +121,27 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only_depends_on": "eval:doc.is_opening=='Yes' && !doc.is_return"
+  },
+  {
+   "allow_on_submit": 1,
+   "creation": "2026-12-05 20:00:00.000000",
+   "description": "Belgenin en son e-Belge gönderim kaydının durumu, entegratörün verdiği şekliyle; entegrasyon yazar, elle değiştirilmez.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice",
+   "fieldname": "ebelge_status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "insert_after": "ebelge_closed",
+   "label": "e-Belge Durumu",
+   "length": 140,
+   "modified": "2026-12-05 20:00:00.000000",
+   "module": "Trebelge",
+   "name": "Purchase Invoice-ebelge_status",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "read_only_depends_on": null
   }
  ],
  "custom_perms": [],

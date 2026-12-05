@@ -149,6 +149,10 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 
 Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), şirketin **e-Belge Şirket Ayarları** (TR GIB eBelge Company Settings) ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere (Sistem Yöneticisi) ve yalnız bunu destekleyen bir entegratör seçiliyken görünür (İzibiz).
 
+### e-Belge Durumu
+
+Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge Durumu** alanı belgenin en son e-Belge gönderim kaydının durumunu gösterir (Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi...). UBL-TR belgesinin kendisinde durum yoktur; durumu entegratör bildirir ve her entegratör kendi ifadesini kullanabilir. Alan salt okunurdur, entegrasyon yazar; listede sütun ve filtre olarak kullanılabilir. Boşsa belge e-Belge olarak gönderilmemiştir.
+
 ### e-Belgenin XML'i ve PDF'i
 
 e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice**, **UBL TR Receipt Advice**; adı belgenin ETTN'si): hangi entegratörle gelmiş ya da gönderilmiş olursa olsun, XML'i ve PDF'i bu kayda eklenir. Gelen belge okunurken eklenir; gönderilen belgede entegratöre verilen kopya ve imzalı kopya arşivlenirken eklenir. PDF entegratörün verdiği dosyadır, yoksa XML'in taşıdığı şablonla üretilir. ERPNext belgesine (fatura, irsaliye) yalnız PDF eklenir; ERPNext belgesi silinse de UBL kaydı ve dosyaları kalır.
