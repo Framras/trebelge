@@ -1,0 +1,109 @@
+"""ERPNext records bound to GİB code-list entries.
+
+ERPNext's own records are not changed: the user binds them to a code on the code-list entry.
+- Lists where several ERPNext records may share one code have the table "ERPNext Kayıtları"
+  (UBL TR ERPNext Binding): units (UOM "Adet" and "Nos" -> C62), payment means, exemption and
+  withholding codes. One row may be "Varsayılan": the record a received document's code is read into.
+- One-to-one lists use a single Link: UBL TR CurrencyCode.currency, UBL TR Country.country.
+A record is bound to one code per list.
+
+``code_for`` gives the code of an ERPNext record (outgoing documents), ``record_for`` the record of
+a code (received documents). Neither looks at "Devre Dışı" / "Standart Dışı": a bound code that is
+closed is refused by ``codelists.validate_for_production``, with that reason, not reported as unbound.
+"""
+
+from __future__ import annotations
+
+import frappe
+from frappe import _
+
+BINDING = "UBL TR ERPNext Binding"
+TABLE = "erpnext_records"
+# code list -> the ERPNext doctypes it binds
+BOUND: dict[str, tuple[str, ...]] = {
+    "UBL TR Unitcodes": ("UOM",),
+    "UBL TR Paymentmeanscode": ("Mode of Payment",),
+    "UBL TR TaxExemptionReasonCode": ("Item Tax Template",),
+    "UBL TR Withholdingtaxcode": ("Item Tax Template",),
+}
+# one-to-one code list -> (Link field, ERPNext doctype)
+SINGLE: dict[str, tuple[str, str]] = {
+    "UBL TR CurrencyCode": ("currency", "Currency"),
+    "UBL TR Country": ("country", "Country"),
+}
+
+
+def validate(doc, method=None) -> None:
+    """doc_events validate on the code lists: allowed doctypes, one default, each record once per list."""
+    if doc.doctype in SINGLE:
+        field, _erpnext = SINGLE[doc.doctype]
+        value = doc.get(field)
+        if value:
+            other = frappe.db.get_value(doc.doctype, {field: value, "name": ["!=", doc.name or ""]}, "name")
+            if other:
+                frappe.throw(_("{0} zaten {1} koduna bağlı.").format(value, other))
+        return
+    allowed = BOUND[doc.doctype]
+    seen = set()
+    for row in doc.get(TABLE) or []:
+        if row.reference_doctype not in allowed:
+            frappe.throw(
+                _("Satır {0}: bu listeye yalnız {1} bağlanabilir.").format(row.idx, ", ".join(_(d) for d in allowed))
+            )
+        key = (row.reference_doctype, row.reference_name)
+        if key in seen:
+            frappe.throw(_("Satır {0}: {1} iki kez bağlanmış.").format(row.idx, row.reference_name))
+        seen.add(key)
+        other = frappe.db.get_value(
+            BINDING,
+            {
+                "parenttype": doc.doctype,
+                "parentfield": TABLE,
+                "reference_doctype": row.reference_doctype,
+                "reference_name": row.reference_name,
+                "parent": ["!=", doc.name or ""],
+            },
+            "parent",
+        )
+        if other:
+            frappe.throw(_("Satır {0}: {1} zaten {2} koduna bağlı.").format(row.idx, row.reference_name, other))
+    if sum(1 for row in doc.get(TABLE) or [] if row.is_default) > 1:
+        frappe.throw(_("Yalnız bir kayıt Varsayılan olabilir."))
+
+
+def code_for(code_list: str, doctype: str, name: str | None) -> str | None:
+    """The code an ERPNext record is bound to in ``code_list``, or None."""
+    if not name:
+        return None
+    if code_list in SINGLE:
+        field, erpnext = SINGLE[code_list]
+        if doctype != erpnext:
+            return None
+        codes = frappe.get_all(code_list, filters={field: name}, pluck="name", order_by="name")
+        if len(codes) > 1:  # bound before the check above existed
+            frappe.throw(_("{0} birden çok koda bağlı ({1}): {2} listesinde birini bırakın.").format(name, ", ".join(codes), _(code_list)))
+        return codes[0] if codes else None
+    if doctype not in BOUND.get(code_list, ()):
+        return None
+    return frappe.db.get_value(
+        BINDING,
+        {"parenttype": code_list, "parentfield": TABLE, "reference_doctype": doctype, "reference_name": name},
+        "parent",
+    )
+
+
+def record_for(code_list: str, code: str | None) -> str | None:
+    """The ERPNext record a code is read into: the only one bound, else the "Varsayılan" one, else the
+    first row. None when nothing is bound."""
+    if not code:
+        return None
+    if code_list in SINGLE:
+        return frappe.db.get_value(code_list, code, SINGLE[code_list][0])
+    rows = frappe.get_all(
+        BINDING,
+        filters={"parenttype": code_list, "parentfield": TABLE, "parent": code},
+        fields=["reference_name", "is_default"],
+        order_by="is_default desc, idx asc",
+        limit=1,
+    )
+    return rows[0].reference_name if rows else None
