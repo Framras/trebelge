@@ -109,17 +109,6 @@ def write_number(record, number: str) -> None:
 
 
 def _attach(doc, field: str, file_name: str, content: bytes) -> str:
-    file = frappe.get_doc(
-        {
-            "doctype": "File",
-            "file_name": file_name,
-            "attached_to_doctype": doc.doctype,
-            "attached_to_name": doc.name,
-            "attached_to_field": field,
-            "is_private": 1,
-            "content": content,
-        }
-    ).insert(ignore_permissions=True)
-    # Frappe lets a file's owner change it, whatever the record allows.
-    file.db_set("owner", "Administrator", update_modified=False)
-    return file.file_url
+    from trebelge.files import attach
+
+    return attach(doc.doctype, doc.name, file_name, content, field=field, owner="Administrator").file_url
