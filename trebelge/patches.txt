@@ -5,3 +5,4 @@ trebelge.patches.v16.remove_sgk_profileid
 trebelge.patches.v16.integrator_ids
 trebelge.patches.v16.series_xslt_templates
 trebelge.patches.v16.bind_units
+trebelge.patches.v16.bind_payment_means
