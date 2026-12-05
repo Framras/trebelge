@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "sales_invoice",
+  "delivery_note",
   "company",
   "customer",
   "integrator",
@@ -32,26 +33,35 @@
   {
    "fieldname": "sales_invoice",
    "fieldtype": "Link",
-   "options": "Sales Invoice",
+   "in_list_view": 1,
    "label": "Satış Faturası",
-   "read_only": 1,
-   "in_list_view": 1
+   "options": "Sales Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "İrsaliye",
+   "options": "Delivery Note",
+   "read_only": 1
   },
   {
    "fieldname": "company",
    "fieldtype": "Link",
-   "options": "Company",
    "label": "Şirket",
+   "options": "Company",
    "read_only": 1
   },
   {
    "fieldname": "customer",
    "fieldtype": "Link",
-   "options": "Customer",
    "label": "Müşteri",
+   "options": "Customer",
    "read_only": 1
   },
   {
+   "description": "Entegratörün kimliği; gib_portal: GİB Portal paketi, eslestir: başka sistemden gönderilmiş, Eşleştir ile eşleşen belge.",
    "fieldname": "integrator",
    "fieldtype": "Data",
    "label": "Entegratör",
@@ -62,14 +72,14 @@
    "fieldtype": "Column Break"
   },
   {
+   "default": "Kuyrukta",
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Kuyrukta\nGönderildi\nTamamlandı\nKabul Edildi\nReddedildi\nHata\nİptal Edildi",
-   "default": "Kuyrukta",
-   "label": "Durum",
-   "read_only": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "label": "Durum",
+   "options": "Kuyrukta\nGönderildi\nTamamlandı\nKabul Edildi\nReddedildi\nHata\nİptal Edildi",
+   "read_only": 1
   },
   {
    "fieldname": "status_code",
@@ -91,10 +101,10 @@
   {
    "fieldname": "document_type",
    "fieldtype": "Select",
-   "options": "e-Fatura\ne-Arşiv",
+   "in_list_view": 1,
    "label": "Belge Türü",
-   "read_only": 1,
-   "in_list_view": 1
+   "options": "e-Fatura\ne-Arşiv\ne-İrsaliye",
+   "read_only": 1
   },
   {
    "fieldname": "profile_id",
@@ -105,9 +115,9 @@
   {
    "fieldname": "invoice_number",
    "fieldtype": "Data",
+   "in_list_view": 1,
    "label": "Fatura No",
-   "read_only": 1,
-   "in_list_view": 1
+   "read_only": 1
   },
   {
    "fieldname": "ettn",
@@ -132,11 +142,11 @@
    "read_only": 1
   },
   {
+   "description": "Yanıtı alınamayan son gönderim denemesi; sonraki denemeden önce entegratöre faturayı alıp almadığı sorulur.",
    "fieldname": "attempted_at",
    "fieldtype": "Datetime",
    "label": "Yanıtsız Deneme",
-   "read_only": 1,
-   "description": "Yanıtı alınamayan son gönderim denemesi; sonraki denemeden önce entegratöre faturayı alıp almadığı sorulur."
+   "read_only": 1
   },
   {
    "fieldname": "checked_at",
@@ -145,10 +155,10 @@
    "read_only": 1
   },
   {
+   "depends_on": "error",
    "fieldname": "section_error",
    "fieldtype": "Section Break",
-   "label": "Hata",
-   "depends_on": "error"
+   "label": "Hata"
   },
   {
    "fieldname": "error",
@@ -165,7 +175,7 @@
    "link_fieldname": "record_name"
   }
  ],
- "modified": "2026-12-03 20:00:00.000000",
+ "modified": "2026-12-05 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Giden e-Belge",

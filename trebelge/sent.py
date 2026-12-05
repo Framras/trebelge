@@ -45,6 +45,8 @@ def is_sent(doc) -> bool:
 
 
 def _has_portal_package(doc) -> bool:
+    """A GİB Portal package made before packages got a sending record: its ZIP is on the invoice.
+    Packages made since have a sending record and an archive copy, found above."""
     from trebelge.portal import NUMBER_FIELD
 
     number = (doc.get(NUMBER_FIELD) or "").strip() if doc.doctype == "Sales Invoice" else None

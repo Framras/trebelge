@@ -11,7 +11,10 @@ tax id is the one in the XML and the sender is the document's company. The docum
 - keeps the XML's ETTN in "e-Belge ETTN" (``ebelge_ettn``): it counts as sent (trebelge.sent),
   so its e-Belge fields are locked;
 - is closed for e-Belge sending (trebelge.closed), so it is never sent again;
-- gets the XML as an attachment and, on an e-Fatura, the scenario the XML was issued with.
+- gets, on an e-Fatura, the scenario the XML was issued with;
+- gets its e-Belge: the XML is read into its UBL record, a sending record ("TR GIB Giden e-Belge",
+  Entegratör ``eslestir``) is made, and the archive keeps the XML and PDF under it, and so does the
+  UBL record (trebelge.ubl_files). The document itself gets only the PDF.
 
 Nothing is guessed: a file that matches no document, or whose tax ids disagree, is listed with the
 reason and left alone.
@@ -193,17 +196,39 @@ def _write(name: str, read: dict, xml: bytes) -> None:
     if doc.doctype == "Sales Invoice" and scenario and not doc.is_return:
         doc.set(SCENARIO, scenario)
     doc.save()
+    _keep_ebelge(doc, read, xml)
+    doc.add_comment("Info", _("Başka sistemden gönderilmiş e-belge eşleştirildi: {0}, ETTN {1}.").format(read["number"], read["ettn"]))
+
+
+def _keep_ebelge(doc, read: dict, xml: bytes) -> None:
+    """The e-Belge of a matched document: UBL record, sending record and archive copy with XML and
+    PDF; only the PDF on the document."""
+    from trebelge import archive, sending
+    from trebelge.incoming import read_despatch, read_invoice
+    from trebelge.visual import pdf as render_pdf
+    from trebelge.visual import render_received
+
+    if doc.doctype == "Delivery Note":
+        document_type = "e-İrsaliye"
+        read_despatch(xml)
+    else:
+        document_type = "e-Arşiv" if read["profile"] == "EARSIVFATURA" else "e-Fatura"
+        read_invoice(xml)
+    pdf = render_pdf(render_received(xml))
+    record = sending.record_without_integrator(
+        doc, sending.MATCHED, document_type, "Tamamlandı", read["number"], read["ettn"], read["profile"]
+    )
+    archive.keep_copy(record, doc.name, document_type, read["ettn"], read["number"], xml, pdf)
     frappe.get_doc(
         {
             "doctype": "File",
-            "file_name": f"{read['number']}.xml",
+            "file_name": f"{read['number']}.pdf",
             "attached_to_doctype": doc.doctype,
             "attached_to_name": doc.name,
             "is_private": 1,
-            "content": xml,
+            "content": pdf,
         }
-    ).insert()
-    doc.add_comment("Info", _("Başka sistemden gönderilmiş e-belge eşleştirildi: {0}, ETTN {1}.").format(read["number"], read["ettn"]))
+    ).insert(ignore_permissions=True)
 
 
 def _xml_files(file_url: str) -> list[tuple[str, bytes]]:
