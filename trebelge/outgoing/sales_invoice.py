@@ -71,6 +71,8 @@ INVOICE_ID = re.compile(r"^[A-Z0-9]{3}\d{4}\d{9}$")
 # IADE is not allowed on TICARIFATURA (GİB schematron).
 RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
 PRECISION = 2
+# Unit prices are written with up to 4 decimals on Turkish invoices; a smaller gap is rounding.
+UNIT_PRICE_ROUNDING = 4
 # The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
 TAX_CHARGE_TYPES = ("On Net Total", "Actual")
 # GİB's identities for unnamed buyers: a Turkish person whose TCKN is not known, a foreign buyer.
@@ -619,13 +621,17 @@ def _withholding_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
 
 
 def _price(item: Document) -> tuple[float, float, float]:
-    """(unit price, gross amount, allowance) for a line, all positive."""
+    """(unit price, gross amount, allowance) for a line, all positive.
+
+    A rate that differs from the list price only past the 4th decimal (0.6918 against 0.691841)
+    is the list price rounded, not a discount: the line shows the rate and no discount.
+    """
     qty = abs(flt(item.qty))
     net = abs(flt(item.net_amount, PRECISION))
     list_price = abs(flt(item.price_list_rate))
     gross = flt(list_price * qty, PRECISION)
-    if not list_price or gross < net:
-        # No price list, or sold above it: no discount on the line.
+    if not list_price or gross < net or flt(list_price, UNIT_PRICE_ROUNDING) == flt(abs(flt(item.rate)), UNIT_PRICE_ROUNDING):
+        # No price list, sold above it, or the list price rounded: no discount on the line.
         return flt(net / qty, 6) if qty else net, net, 0.0
     return list_price, gross, flt(gross - net, PRECISION)
 
