@@ -10,7 +10,9 @@
     "unitcode",
     "unitcodename",
     "description",
-    "type"
+    "type",
+    "disabled",
+    "standard_disabled"
   ],
   "fields": [
     {
@@ -32,19 +34,35 @@
     {
       "fieldname": "description",
       "fieldtype": "Small Text",
-      "label": "Tan\u0131m",
+      "label": "Tanım",
       "translatable": 1
     },
     {
       "fieldname": "unitcodename",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Birim Ad\u0131"
+      "label": "Birim Adı"
+    },
+    {
+      "default": "0",
+      "description": "Kullanıcının: güncellemeler değiştirmez.",
+      "fieldname": "disabled",
+      "fieldtype": "Check",
+      "label": "Devre Dışı"
+    },
+    {
+      "default": "0",
+      "description": "GİB kodu listeden çıkardığında trebelge güncellemesi işaretler. Devre Dışı alanına dokunmaz.",
+      "fieldname": "standard_disabled",
+      "fieldtype": "Check",
+      "label": "Standart Dışı",
+      "no_copy": 1,
+      "read_only": 1
     }
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2022-01-01 12:54:45.180248",
+  "modified": "2026-12-05 13:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Unitcodes",
