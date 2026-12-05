@@ -48,6 +48,7 @@ from trebelge.outgoing.sales_invoice import (
     _price,
     _supplier_party,
     _tax_total,
+    _currency_code,
     _unit_code,
     _withholdings,
     add_sending_type,
@@ -101,7 +102,8 @@ def make_ubl_purchase_return(
     if invoice_type == WITHHOLDING_RETURN:
         _collected_only(pi, line_taxes, withholdings, amount_rows)
 
-    currency = pi.currency
+    currency = _currency_code(pi.currency)
+    pi.flags.ebelge_currency_code = currency  # read by every line (_invoice_line)
     invoice = frappe.get_doc(
         {
             "doctype": "UBL TR Invoice",

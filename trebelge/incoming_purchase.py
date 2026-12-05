@@ -54,6 +54,8 @@ def purchase_invoice_from_ubl(
         items = _items_by_part_no(supplier, lines)
     taxes, templates = taxes_from_ubl(inv, lines, company)
 
+    # The ERPNext currency the received code is bound to; the code itself when none is.
+    currency = record_for("UBL TR CurrencyCode", inv.documentcurrencycode) or inv.documentcurrencycode
     pi = frappe.new_doc("Purchase Invoice")
     pi.update(
         {
@@ -62,12 +64,12 @@ def purchase_invoice_from_ubl(
             "bill_no": inv.id,
             "bill_date": inv.issuedate,
             "posting_date": nowdate(),
-            "currency": inv.documentcurrencycode,
+            "currency": currency,
             "ebelge_taxes": 1,
         }
     )
     _set_due_date(pi, inv)
-    if inv.documentcurrencycode != frappe.get_cached_value("Company", company, "default_currency"):
+    if currency != frappe.get_cached_value("Company", company, "default_currency"):
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
             pi.conversion_rate = rate

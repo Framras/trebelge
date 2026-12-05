@@ -7,3 +7,4 @@ trebelge.patches.v16.series_xslt_templates
 trebelge.patches.v16.bind_units
 trebelge.patches.v16.bind_payment_means
 trebelge.patches.v16.bind_tax_codes
+trebelge.patches.v16.bind_currencies_and_countries
