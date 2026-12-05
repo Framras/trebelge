@@ -932,17 +932,25 @@ def _payment_means(si: Document) -> list[str]:
     """
     if si.is_return:
         return []
-    found = {}
-    for row in si.payments if si.is_pos else si.payment_schedule:
-        mode = row.mode_of_payment and frappe.db.get_value(
-            "Mode of Payment", row.mode_of_payment, ["name", "type", "gib_payment_means"], as_dict=True
+    rows = si.payments if si.is_pos else si.payment_schedule
+    names = sorted({row.mode_of_payment for row in rows if row.mode_of_payment})
+    modes = {
+        mode.name: mode
+        for mode in frappe.get_all(
+            "Mode of Payment", filters={"name": ["in", names]}, fields=["name", "type", "gib_payment_means"]
         )
+    } if names else {}
+    accounts = {}  # mode -> payee account: a mode on several rows is looked up once
+    found = {}
+    for row in rows:
+        mode = modes.get(row.mode_of_payment)
         if not mode or not mode.gib_payment_means:
             continue
         validate_for_production("PaymentMeansCode", mode.gib_payment_means)
         # Only a mode of type Bank is paid into a bank account.
-        account = _payee_account(si, mode.name) if mode.type == "Bank" else None
-        found[mode.gib_payment_means, account] = None
+        if mode.name not in accounts:
+            accounts[mode.name] = _payee_account(si, mode.name) if mode.type == "Bank" else None
+        found[mode.gib_payment_means, accounts[mode.name]] = None
     return [
         _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
         for code, account in found
