@@ -68,6 +68,15 @@ class TestGibPortal(SalesInvoiceCase):
         self.assertEqual(xades.verify(signed)["serial_number"], "4242")
         self.assertIn(number.encode(), signed)
         self.assertEqual(self._package(si), result)  # same number, same file
+        # The e-Belge: the ZIP on the sending record, XML and PDF on the archive and the UBL record,
+        # only the PDF on the invoice.
+        from trebelge import sending
+
+        record = frappe.get_doc(sending.RECORD, {"sales_invoice": si.name, "integrator": sending.PORTAL})
+        files = lambda dt, name: sorted(frappe.get_all("File", filters={"attached_to_doctype": dt, "attached_to_name": name}, pluck="file_name"))
+        self.assertEqual(files(sending.RECORD, record.name), [f"{number}.zip"])
+        self.assertEqual(files("Sales Invoice", si.name), [f"{number}.pdf"])
+        self.assertEqual(files("UBL TR Invoice", record.ettn), [f"{number}.pdf", f"{number}.xml"])
 
     def test_refused_without_portal_for_earchive_or_with_a_number(self):
         si = self._efatura()

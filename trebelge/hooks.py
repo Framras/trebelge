@@ -170,9 +170,10 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 )}
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],
-    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js"],
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
+    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js"],
+    "Stock Entry": "public/js/signed_print.js",
     "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
     "Customer Group": "public/js/customer_group.js",
@@ -187,11 +188,9 @@ doctype_js = {
 # "e-Belge Gönderimine Kapat / Aç" on the lists of the documents sent as e-documents (trebelge.closed).
 doctype_list_js = {
     "Sales Invoice": "public/js/ebelge_closed_list.js",
-    # "Gelen e-Belgeleri Yeniden Al" (trebelge.incoming_refetch) on the purchase lists.
-    "Purchase Invoice": ["public/js/ebelge_closed_list.js", "public/js/refetch_list.js"],
+    "Purchase Invoice": "public/js/ebelge_closed_list.js",
     "Delivery Note": "public/js/ebelge_closed_list.js",
     "Stock Entry": "public/js/ebelge_closed_list.js",
-    "Purchase Receipt": "public/js/refetch_list.js",
 }
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
@@ -272,6 +271,8 @@ doc_events = {
         "on_trash": "trebelge.kept_attachments.keep",
     },
     "Purchase Receipt": {"on_trash": "trebelge.kept_attachments.keep"},
+    # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
+    "TR GIB Giden e-Belge": {"on_change": "trebelge.ebelge_status.follow"},
 }
 
 # The code lists' initial sets are in trebelge/code_lists (loaded by _CODE_LIST_SYNC), not in

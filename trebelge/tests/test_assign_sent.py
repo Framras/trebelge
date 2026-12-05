@@ -117,23 +117,48 @@ class TestGönderilmişEşleştirme(UnitTestCase):
         for expected in ("2.xml: SI-2 müşterisinin vergi numarası", "3.xml: Gönderen", "4.xml: SI-4 onaylanmış değil", "5.xml: SI-5 zaten", "6.xml: SI-6 başka bir ETTN", "7.xml: N7 numaralı", "1-kopya.xml: SI-1 zaten"):
             self.assertIn(expected, text)
 
-    def test_write_marks_sent_closed_scenario_and_attaches(self):
+    def test_write_marks_sent_closed_scenario_and_keeps_the_ebelge(self):
         doc = FakeDoc(doctype="Sales Invoice", name="SI-1", is_return=0)
-        files = []
         read = assign_sent._read(invoice(profile="TEMELFATURA"))
         with (
-            patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else files.append(a[0]) or MagicMock()),
+            patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else MagicMock()),
             patch("trebelge.sent.is_sent", return_value=False),
+            patch.object(assign_sent, "_keep_ebelge") as keep,
         ):
             assign_sent._write("SI-1", read, b"<xml/>")
         self.assertEqual((doc.ebelge_ettn, doc.ebelge_closed, doc.efatura_scenario, doc.saved), ("AAAA-1", 1, "Temel", True))
-        self.assertEqual(files[0]["file_name"], "ABC2025000000001.xml")
-        self.assertEqual((files[0]["attached_to_name"], files[0]["is_private"]), ("SI-1", 1))
+        keep.assert_called_once_with(doc, read, b"<xml/>")
+
+    def test_the_ebelge_is_ubl_record_sending_record_and_archive_and_the_document_gets_only_the_pdf(self):
+        from trebelge import archive, sending
+
+        for doctype, profile, kind, reader in (
+            ("Sales Invoice", "TICARIFATURA", "e-Fatura", "read_invoice"),
+            ("Sales Invoice", "EARSIVFATURA", "e-Arşiv", "read_invoice"),
+            ("Delivery Note", "TEMELIRSALIYE", "e-İrsaliye", "read_despatch"),
+        ):
+            with self.subTest(kind=kind):
+                doc = FakeDoc(doctype=doctype, name="D-1")
+                read = {"number": "ABC2025000000001", "ettn": "AAAA-1", "profile": profile}
+                files = []
+                with (
+                    patch(f"trebelge.incoming.{reader}") as read_ubl,
+                    patch("trebelge.visual.render_received", return_value="<html/>"),
+                    patch("trebelge.visual.pdf", return_value=b"%PDF"),
+                    patch.object(sending, "record_without_integrator", return_value="REC") as record,
+                    patch.object(archive, "keep_copy") as keep_copy,
+                    patch.object(assign_sent.frappe, "get_doc", side_effect=lambda values: files.append(values) or MagicMock()),
+                ):
+                    assign_sent._keep_ebelge(doc, read, b"<xml/>")
+                read_ubl.assert_called_once_with(b"<xml/>")
+                record.assert_called_once_with(doc, sending.MATCHED, kind, "Tamamlandı", "ABC2025000000001", "AAAA-1", profile)
+                keep_copy.assert_called_once_with("REC", "D-1", kind, "AAAA-1", "ABC2025000000001", b"<xml/>", b"%PDF")
+                self.assertEqual([(f["attached_to_name"], f["file_name"]) for f in files], [("D-1", "ABC2025000000001.pdf")])
 
     def test_write_leaves_scenario_of_returns_and_refuses_documents_sent_here(self):
         doc = FakeDoc(doctype="Sales Invoice", name="SI-1", is_return=1)
         read = assign_sent._read(invoice())
-        with patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else MagicMock()):
+        with patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else MagicMock()), patch.object(assign_sent, "_keep_ebelge"):
             with patch("trebelge.sent.is_sent", return_value=False):
                 assign_sent._write("SI-1", read, b"<xml/>")
             self.assertIsNone(doc.get("efatura_scenario"))
@@ -162,3 +187,33 @@ class TestGönderilmişEşleştirme(UnitTestCase):
             fields = json.loads((CUSTOM_DIR / f"{file}.json").read_text())["custom_fields"]
             field = next(f for f in fields if f["fieldname"] == assign_sent.ETTN)
             self.assertEqual((field["read_only"], field["allow_on_submit"], field["no_copy"]), (1, 1, 1), file)
+
+
+class TestRecordsWithoutIntegrator(UnitTestCase):
+    def test_the_status_job_skips_portal_and_matched_records(self):
+        from trebelge import sending
+
+        with patch.object(sending.frappe, "get_all", return_value=[]) as get_all:
+            sending.check_open()
+        self.assertEqual(get_all.call_args.kwargs["filters"]["integrator"], ["not in", (sending.PORTAL, sending.MATCHED)])
+
+    def test_the_sending_record_links_the_document(self):
+        from trebelge import sending
+
+        made = []
+        with patch.object(sending.frappe, "get_doc", side_effect=lambda values: made.append(values) or MagicMock()):
+            sending.record_without_integrator(
+                FakeDoc(doctype="Delivery Note", name="DN-1", company="FİA", customer="C"), sending.MATCHED, "e-İrsaliye", "Tamamlandı", "N1", "E1", "TEMELIRSALIYE"
+            )
+        values = made[0]
+        self.assertEqual((values["delivery_note"], values["integrator"], values["document_type"], values["status"]), ("DN-1", "eslestir", "e-İrsaliye", "Tamamlandı"))
+
+    def test_a_copy_from_elsewhere_is_signed_when_signed(self):
+        from trebelge import archive
+
+        signed = b'<Invoice xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignatureValue>x</ds:SignatureValue></Invoice>'
+        with patch.object(archive, "keep_signed", return_value="A1") as keep_signed, patch.object(archive, "_keep", return_value="A2") as keep:
+            self.assertEqual(archive.keep_copy("REC", "SI-1", "e-Fatura", "E1", "N1", signed, b"%PDF"), "A1")
+            self.assertEqual(archive.keep_copy("REC", "SI-1", "e-Fatura", "E1", "N1", b"<Invoice/>", b"%PDF"), "A2")
+        keep_signed.assert_called_once()
+        self.assertEqual(keep.call_args.args[1]["copy_type"], archive.SENT)

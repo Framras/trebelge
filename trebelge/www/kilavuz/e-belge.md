@@ -147,11 +147,23 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 
 ### Gelen e-Belgeleri yeniden alma
 
-Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), **Alış Faturası** veya **Alış İrsaliyesi** listesindeki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. Şirketi, e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Düğmeyi Sistem Yöneticisi ve Muhasebe Yöneticisi görür; düğme yalnız bunu destekleyen entegratörlerde çalışır (İzibiz).
+Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), şirketin **e-Belge Şirket Ayarları** (TR GIB eBelge Company Settings) ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere (Sistem Yöneticisi) ve yalnız bunu destekleyen bir entegratör seçiliyken görünür (İzibiz).
+
+### e-Belge Durumu
+
+Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge Durumu** alanı belgenin en son e-Belge gönderim kaydının durumunu gösterir (Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi...). UBL-TR belgesinin kendisinde durum yoktur; durumu entegratör bildirir ve her entegratör kendi ifadesini kullanabilir. Alan salt okunurdur, entegrasyon yazar; listede sütun ve filtre olarak kullanılabilir. Boşsa belge e-Belge olarak gönderilmemiştir.
+
+### İmzalı e-Belgeyi yazdırma
+
+İmzalanmış bir e-Belgesi olan satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge** menüsünde **Yazdır** çıkar. İmzalı e-Belgenin PDF'i açılır ve bilgisayarınızın yazdırma penceresi gelir. Teslim şekli ne olursa olsun (kağıt ya da elektronik e-Arşiv, e-Fatura, e-İrsaliye) yalnız imzalı belge yazdırılır; imzalanmamış, hata almış ya da iptal edilmiş bir gönderim için düğme çıkmaz. Kağıt teslimli e-Arşiv faturası alıcıya bu çıktıyla verilir.
+
+### e-Belgenin XML'i ve PDF'i
+
+e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice**, **UBL TR Receipt Advice**; adı belgenin ETTN'si): hangi entegratörle gelmiş ya da gönderilmiş olursa olsun, XML'i ve PDF'i bu kayda eklenir. Gelen belge okunurken eklenir; gönderilen belgede entegratöre verilen kopya ve imzalı kopya arşivlenirken eklenir. PDF entegratörün verdiği dosyadır, yoksa XML'in taşıdığı şablonla üretilir. ERPNext belgesine (fatura, irsaliye) yalnız PDF eklenir; ERPNext belgesi silinse de UBL kaydı ve dosyaları kalır.
 
 ### Belge silindiğinde e-Belge dosyaları korunur
 
-Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin kaydı varken belge silinemez, gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
+Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin (GİB Portal paketi ve "Eşleştir" ile eşleşenler dahil) gönderim kaydı varken belge silinemez, iptal edilebilir; gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
 
 ### Parti (lot) numaraları
 
@@ -189,7 +201,7 @@ Bir XML şu koşullarla belgeye eşleştirilir:
 Eşleşen belgede:
 - **e-Belge ETTN** alanına XML'in ETTN'si yazılır; belge gönderilmiş sayılır, e-Belge alanları (posta kutusu, seri, senaryo) değiştirilemez;
 - **e-Belge Gönderimine Kapalı** işaretlenir;
-- XML belgeye eklenir; e-Faturada senaryo XML'deki senaryo (Ticari ya da Temel) olur.
+- XML belgenin e-Belgesi olarak saklanır: UBL kaydına okunur, **TR GIB Giden e-Belge** listesinde Entegratörü `eslestir`, durumu Tamamlandı olan bir gönderim kaydı açılır ve XML ile PDF'i e-Belge Arşivine ve UBL kaydına eklenir. Belgeye yalnız PDF eklenir. e-Faturada senaryo XML'deki senaryo (Ticari ya da Temel) olur.
 
 Eşleşmeyen dosyalar nedeniyle listelenir; belgeye dokunulmaz. Aynı dosya tekrar yüklenirse eşleşmiş belgeler "zaten eşleşmiş" görünür. Alış iadeleri ve stok hareketlerinde belge numarası alanı olmadığından eşleştirilemez.
 
@@ -264,7 +276,7 @@ Yükle** ile olduğu gibi yüklenir, sonra **Yüklenmiş Belgeler**'den gönderi
   fazlasını girin). Elle ya da başka yoldan verilmiş numaralar
   da sayılır. Her yeni yıl 1'den başlar. Verilen numara faturanın Fatura No alanına yazılır.
 - **İmza:** Sunucu İmzası (mali mühür kartı sunucuda) gerekir.
-- **ZIP** faturaya eklenir; düğmeye yeniden basmak aynı dosyayı verir, yeni numara almaz.
+- **TR GIB Giden e-Belge** listesinde Entegratörü `gib_portal` olan bir gönderim kaydı açılır; **ZIP** bu kayda eklenir, imzalı XML ve PDF'i e-Belge Arşivine ve UBL kaydına. Faturaya yalnız PDF eklenir. Düğmeye yeniden basmak aynı dosyayı verir, yeni numara almaz.
 - Fatura No'su dolu bir faturaya paket hazırlanmaz (başka yoldan gönderilmiş olabilir).
 - **e-Arşiv** faturaları GİB e-Arşiv Portalına XML olarak yüklenemez; orada elle düzenlenir.
 - Fatura, imzalanmadan önce GİB XSD ve şematron kurallarıyla denetlenir; hata varsa paket
