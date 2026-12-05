@@ -11,8 +11,11 @@ named by its UUID, whichever integrator carried it. That record keeps the docume
   integrator and the signed one.
 
 The PDF is the integrator's when it gives one, else rendered from the XML with the template it
-carries (trebelge.visual). Each file is attached once (by name). ERPNext documents get only the PDF
-(the integrator apps); deleting them never touches the UBL record.
+carries (trebelge.visual). An integrator that supplies PDFs reads the received document without a
+PDF (``read_invoice(xml, draw_pdf=False)``) and then gives its own with ``keep(xml, pdf)``; the same
+file on the integrator's record and here is one file on disk. Each file is attached once (by name).
+ERPNext documents get only the PDF (the integrator apps); deleting them never touches the UBL
+record.
 """
 
 from __future__ import annotations
@@ -31,10 +34,11 @@ DOCTYPES = {
 }
 
 
-def keep(xml: bytes, pdf: bytes | None = None, file_name: str | None = None) -> str | None:
+def keep(xml: bytes, pdf: bytes | None = None, file_name: str | None = None, draw: bool = True) -> str | None:
     """Attach ``xml`` and its PDF to the UBL record of its UUID; returns the record's name, or None
     when there is no such record. ``file_name``: without extension; the document number by
-    default (its UUID when it has none)."""
+    default (its UUID when it has none). Without ``pdf`` one is drawn from the XML, unless
+    ``draw`` is False (the integrator will give its own)."""
     root = ET.fromstring(xml)
     doctype = DOCTYPES.get(root.tag)
     uuid = (root.findtext(CBC + "UUID") or "").strip()
@@ -42,7 +46,7 @@ def keep(xml: bytes, pdf: bytes | None = None, file_name: str | None = None) -> 
         return None
     base = file_name or (root.findtext(CBC + "ID") or "").strip() or uuid
     _attach(doctype, uuid, f"{base}.xml", xml)
-    if not _has(doctype, uuid, f"{base}.pdf"):
+    if (pdf is not None or draw) and not _has(doctype, uuid, f"{base}.pdf"):
         try:
             if pdf is None:
                 from trebelge.visual import pdf as render_pdf

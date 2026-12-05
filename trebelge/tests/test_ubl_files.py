@@ -17,7 +17,7 @@ DESPATCH_NO_ID = b"""<DespatchAdvice xmlns="urn:oasis:names:specification:ubl:sc
 
 
 class TestKeep(UnitTestCase):
-    def keep(self, xml, pdf=None, stored=True, have=(), render=b"%PDF-rendered", file_name=None):
+    def keep(self, xml, pdf=None, stored=True, have=(), render=b"%PDF-rendered", file_name=None, draw=True):
         attached = []
         with (
             patch.object(ubl_files.frappe.db, "exists", side_effect=lambda dt, f: (f.get("file_name") in have) if dt == "File" else stored),
@@ -26,7 +26,7 @@ class TestKeep(UnitTestCase):
             patch("trebelge.visual.pdf", side_effect=(lambda html: render) if not isinstance(render, Exception) else render),
             patch.object(ubl_files.frappe, "log_error") as log,
         ):
-            name = ubl_files.keep(xml, pdf, file_name)
+            name = ubl_files.keep(xml, pdf, file_name, draw=draw)
         return name, attached, log
 
     def test_a_received_invoice_gets_its_xml_and_rendered_pdf_by_number(self):
@@ -57,10 +57,28 @@ class TestKeep(UnitTestCase):
         log.assert_called_once()
 
 
+    def test_read_without_drawing_keeps_only_the_xml(self):
+        # An integrator that supplies PDFs reads with draw_pdf=False and gives its own afterwards.
+        _name, attached, _log = self.keep(INVOICE, draw=False)
+        self.assertEqual([a[2] for a in attached], ["ABC2026000000001.xml"])
+
+    def test_the_integrators_pdf_given_afterwards_is_kept_and_nothing_is_drawn(self):
+        with patch("trebelge.visual.pdf") as drawn:
+            _name, attached, _log = self.keep(INVOICE, pdf=b"%PDF-izibiz", have=("ABC2026000000001.xml",))
+        self.assertEqual([(a[2], a[3]) for a in attached], [("ABC2026000000001.pdf", b"%PDF-izibiz")])
+        drawn.assert_not_called()
+
+
 class TestWiring(UnitTestCase):
     def test_every_reader_keeps_the_files(self):
         for reader in (incoming.read_invoice, incoming.read_despatch, incoming.read_receipt):
-            self.assertIn("_keep_files(xml)", inspect.getsource(reader), reader.__name__)
+            self.assertIn("_keep_files(xml, draw_pdf)", inspect.getsource(reader), reader.__name__)
+            self.assertTrue(inspect.signature(reader).parameters["draw_pdf"].default, reader.__name__)
+
+    def test_drawing_can_be_left_to_the_integrator(self):
+        with patch("trebelge.ubl_files.keep") as keep:
+            incoming._keep_files(INVOICE, False)
+        keep.assert_called_once_with(INVOICE, draw=False)
 
     def test_every_archived_copy_goes_to_the_ubl_record(self):
         self.assertIn("keep(xml, pdf, file_name)", inspect.getsource(archive._keep))
