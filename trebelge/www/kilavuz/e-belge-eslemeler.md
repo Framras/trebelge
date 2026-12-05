@@ -23,6 +23,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Alıcı kalem kodu (`BuyersItemIdentification`) | 2. eşleşme: Item Code |
 | Kalem adı (`Item/Name`) | 3. eşleşme: Item → Supplier Items → Supplier Part Name |
 | Kod ve ad birlikte | e-Belge Kalemi (`ebelge_item`), salt okunur |
+| Parti (`ItemInstance/LotIdentification`: `LotNumberID`, `ExpiryDate`) | e-Belge Lotları (`ebelge_lots`), salt okunur: "LOT-A (SKT 31-01-2027), LOT-B"; parti (Batch) kaydı oluşturulmaz |
 | Miktar, birim | `qty`, `uom` (UOM → Common Code ile); ayrıca e-Belge Miktarı, e-Belge Birimi |
 | Satır tutarı ÷ miktar | `rate`; ayrıca e-Belge Birim Fiyatı |
 
@@ -44,6 +45,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | İrsaliye no | Supplier Delivery Note (`supplier_delivery_note`) |
 | Satıcı kalem kodu | Item → Supplier Items → `supplier_part_no` |
 | Kalem adı, miktar, birim | e-Belge Kalemi, e-Belge Miktarı, e-Belge Birimi |
+| Parti (`ItemInstance/LotIdentification`: `LotNumberID`, `ExpiryDate`) | e-Belge Lotları (`ebelge_lots`), salt okunur: "LOT-A (SKT 31-01-2027), LOT-B"; parti (Batch) kaydı oluşturulmaz |
 | Sizin girdiğiniz teslim alınan / reddedilen | `qty`, `rejected_qty` |
 
 ## Gelen iade faturası → Satış İadesi
