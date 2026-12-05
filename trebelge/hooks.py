@@ -271,6 +271,8 @@ doc_events = {
         "on_trash": "trebelge.kept_attachments.keep",
     },
     "Purchase Receipt": {"on_trash": "trebelge.kept_attachments.keep"},
+    # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
+    "TR GIB Giden e-Belge": {"on_change": "trebelge.ebelge_status.follow"},
 }
 
 # The code lists' initial sets are in trebelge/code_lists (loaded by _CODE_LIST_SYNC), not in
