@@ -8,7 +8,8 @@ comes from ERPNext's item-wise tax details, so it may come from an Item Tax Temp
 tax row itself has rate 0; a KDV row may be "On Net Total" or "Actual". Export (IHRACAT) is
 handled in ``export``; other taxes are refused with a clear message.
 
-The GİB exemption code of a line comes from its Item Tax Template ("GİB Muafiyet Kodu"); the
+The GİB exemption code of a line is the one its Item Tax Template is bound to (GİB Kod Listeleri →
+İstisna → ERPNext Kayıtları); the
 code's family sets the invoice type. Export-registered sales (ihraç kayıtlı, code 701): KDV is
 calculated but not collected, so the template adds the KDV and takes it back on a deferral
 account (+rate and -rate); the e-invoice shows the calculated KDV with the code, and the payable
@@ -361,8 +362,8 @@ def _check(
         if 0.0 in line_rates and not zero_rate_code:
             frappe.throw(
                 _(
-                    "Kalem {0}: KDV %0 ama kalem vergi şablonunda GİB muafiyet kodu seçilmemiş "
-                    "(istisna kodu ya da istisna değilse 351)."
+                    "Kalem {0}: KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil "
+                    "(GİB Kod Listeleri → İstisna: istisna kodu ya da istisna değilse 351)."
                 ).format(item.idx)
             )
     if invoice_type == EXPORT_REGISTERED:
@@ -378,18 +379,14 @@ def _check(
 
 
 def _exemptions(si: Document) -> dict[str, dict]:
-    """Item row -> {"code", "name", "family"} from the GİB code of its Item Tax Template."""
+    """Item row -> {"code", "name", "family"} from the exemption code its Item Tax Template is bound
+    to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları)."""
     templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
-    if not templates or not frappe.get_meta("Item Tax Template").has_field("gib_tax_exemption_reason"):
+    codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates)
+    if not codes:
         return {}
-    codes = dict(
-        frappe.get_all(
-            "Item Tax Template",
-            filters={"name": ["in", templates]},
-            fields=["name", "gib_tax_exemption_reason"],
-            as_list=True,
-        )
-    )
+    for code in sorted(set(codes.values())):
+        validate_for_production("TaxExemptionReasonCode", code)
     details = {
         row.name: row
         for row in frappe.get_all(
@@ -410,26 +407,24 @@ def _exemptions(si: Document) -> dict[str, dict]:
 
 
 def _withholdings(si: Document) -> dict[str, dict]:
-    """Item row -> {"code", "percent"} from the GİB withholding code of its Item Tax Template."""
+    """Item row -> {"code", "percent"} from the withholding code its Item Tax Template is bound to
+    (GİB Kod Listeleri → Tevkifat → ERPNext Kayıtları)."""
     templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
-    if not templates or not frappe.get_meta("Item Tax Template").has_field("gib_withholding_code"):
+    codes = codes_for("UBL TR Withholdingtaxcode", "Item Tax Template", templates)
+    if not codes:
         return {}
-    codes = dict(
-        frappe.get_all(
-            "Item Tax Template",
-            filters={"name": ["in", templates]},
-            fields=["name", "gib_withholding_code"],
-            as_list=True,
-        )
-    )
     details = {
         row.name: row
         for row in frappe.get_all(
             "UBL TR Withholdingtaxcode",
-            filters={"name": ["in", [code for code in codes.values() if code]]},
-            fields=["name", "code", "percent"],
+            filters={"name": ["in", list(set(codes.values()))]},
+            fields=["name", "code", "percent", "disabled", "standard_disabled"],
         )
     }
+    # Checked by entry ("603-70"), not by code: validate_for_production looks codes up by "603".
+    for name, row in sorted(details.items()):
+        if row.disabled or row.standard_disabled:
+            frappe.throw(_("{0} kodu devre dışı veya standart dışı, belge üretilmedi: {1}").format("WithholdingTaxCode", name))
     return {
         item.name: {
             "code": details[codes[item.item_tax_template]].code,

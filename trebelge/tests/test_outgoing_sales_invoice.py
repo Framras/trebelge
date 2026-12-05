@@ -653,20 +653,23 @@ class ItemTaxTemplateCase(SalesInvoiceCase):
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
             return name
-        return (
+        name = (
             frappe.get_doc(
                 {
                     "doctype": "Item Tax Template",
                     "title": title,
                     "company": self.company,
-                    "gib_tax_exemption_reason": code,
-                    "gib_withholding_code": withholding,
                     "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
                 }
             )
             .insert()
             .name
         )
+        if code:
+            bind("UBL TR TaxExemptionReasonCode", code, "Item Tax Template", [name])
+        if withholding:
+            bind("UBL TR Withholdingtaxcode", withholding, "Item Tax Template", [name])
+        return name
 
     def _fia_invoice(self, template: str, *taxes: dict, second_template: str | None = None):
         items = [
