@@ -21,11 +21,16 @@ and which integrator is chosen, so an e-document is never issued by two routes.
 Sending is trebelge's (trebelge.sending: the queue, the UBL-TR built and checked against GİB's
 rules, the record "TR GIB Giden e-Belge", the number written back, the status followed). An
 integrator gives only its web service: ``send_invoice``, ``find_invoice`` and ``invoice_status``.
+
+Receiving is the integrator app's. trebelge only asks it, from the "Gelen e-Belgeleri Yeniden Al"
+button (trebelge.incoming_refetch), to list the received documents again from a date and store
+those the system does not hold (``incoming_types``, ``refetch_incoming``).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 
 import frappe
 from frappe import _
@@ -62,6 +67,18 @@ class Status:
     description: str | None = None
 
 
+@dataclass
+class Refetched:
+    """What a re-fetch of received documents found: ``listed`` by the integrator, ``added`` to the
+    system (the others it already held), ``failed`` to store (in the Error Log), and the days the
+    integrator may not have listed in full (it lists a limited number per call)."""
+
+    listed: int = 0
+    added: int = 0
+    failed: int = 0
+    incomplete_days: list[str] = field(default_factory=list)
+
+
 class Integrator:
     """One company's connection to its integrator."""
 
@@ -90,6 +107,15 @@ class Integrator:
     def sender_aliases(self) -> dict[str, list[str]]:
         """The company's active sender mailboxes (GB) at the integrator, newest first, per
         document type ("e-Fatura", "e-İrsaliye"). A type the integrator does not know is left out."""
+        raise NotImplementedError
+
+    # Received document types ("e-Fatura", "e-İrsaliye") ``refetch_incoming`` can list again.
+    incoming_types: tuple[str, ...] = ()
+
+    def refetch_incoming(self, document_type: str, start_date: date) -> Refetched:
+        """List again the ``document_type`` documents that reached the company from ``start_date`` to
+        today, those already received included, and store the ones the system does not hold (a
+        document is never stored twice). Runs on a worker."""
         raise NotImplementedError
 
 
