@@ -26,7 +26,7 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 | Şirket vergi dairesi | Company → Vergi Dairesi | İhracat faturası için zorunlu |
 | Müşteri adresi | Faturada seçili müşteri adresi | Her e-faturada zorunlu |
 | Teslimat adresi posta kodu | İrsaliyede seçili teslimat adresi → Postal Code | e-İrsaliyede GİB zorunlu |
-| Birim kodu | UOM → Common Code | Her satır biriminde UN/ECE kodu: Adet C62, Kg KGM, Metre MTR, Saat HUR, parti/şarj 5B |
+| Birim kodu | GİB Kod Listeleri → Birim → ERPNext Kayıtları | Her satır birimi bir koda bağlı: Adet C62, Kg KGM, Metre MTR, Saat HUR, parti/şarj 5B. UOM'daki Common Code artık okunmaz; güncelleme mevcut değerleri bir kez bağlamıştır |
 | Vergi numarası | Customer / Supplier → Tax ID | Belgenin alıcısı ve göndericisi için |
 | e-Fatura / e-İrsaliye işareti | Customer / Supplier → eFatura kullanıcısı, eIrsaliye kullanıcısı | Senaryoyu belirler; GİB listesinden otomatik dolar |
 | Şoför | Driver → Ad Soyad, TCKN / Pasaport No | e-İrsaliyede şoför ya da taşıyıcıdan biri gerekir |
@@ -280,7 +280,7 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | --- | --- | --- |
 | müşteri adresi seçilmemiş | Faturada müşteri adresi yok | Müşteriye adres ekleyip faturada seçin |
 | ilçe / CitySubdivisionName boş | Adreste İlçe (County) boş | Adrese ilçeyi girin |
-| … biriminin UN/ECE kodu (Common Code) girilmemiş | Birimde GİB kodu yok | UOM → Common Code (ör. Adet C62) |
+| … birimi bir GİB birim koduna bağlı değil | Birim hiçbir koda bağlı değil | GİB Kod Listeleri → Birim → koda girin, ERPNext Kayıtları'na birimi ekleyin (ör. C62 → Adet) |
 | KDV %0 ama kalem vergi şablonunda GİB muafiyet kodu seçilmemiş | %0 KDV'li şablonda kod yok | Şablona istisna kodunu, istisna değilse 351'i seçin |
 | faturasında KDV satırı yok | Faturada vergi satırı hiç yok | %0 KDV ve GİB muafiyet kodlu şablon kullanın |
 | Hatalı Posta Kodu (e-İrsaliye) | Teslimat adresinde posta kodu yok | Adrese posta kodunu girin |

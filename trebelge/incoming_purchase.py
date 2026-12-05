@@ -21,6 +21,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
 
+from trebelge.bindings import record_for
 from trebelge.incoming_taxes import differs, keep_stated_taxes, taxes_from_ubl
 from trebelge.supplier_item_names import as_kept, items_by_name
 
@@ -327,9 +328,8 @@ def _item_codes(names: list[str]) -> dict[str, tuple[str | None, str | None]]:
 
 
 def _uom(unit_code: str | None) -> str | None:
-    if not unit_code:
-        return None
-    return frappe.db.get_value("UOM", {"common_code": unit_code}, "name")
+    """The UOM a received unit code is bound to (the Varsayılan row when several)."""
+    return record_for("UBL TR Unitcodes", unit_code)
 
 
 # Dates and differences --------------------------------------------------------------------------
