@@ -187,9 +187,11 @@ doctype_js = {
 # "e-Belge Gönderimine Kapat / Aç" on the lists of the documents sent as e-documents (trebelge.closed).
 doctype_list_js = {
     "Sales Invoice": "public/js/ebelge_closed_list.js",
-    "Purchase Invoice": "public/js/ebelge_closed_list.js",
+    # "Gelen e-Belgeleri Yeniden Al" (trebelge.incoming_refetch) on the purchase lists.
+    "Purchase Invoice": ["public/js/ebelge_closed_list.js", "public/js/refetch_list.js"],
     "Delivery Note": "public/js/ebelge_closed_list.js",
     "Stock Entry": "public/js/ebelge_closed_list.js",
+    "Purchase Receipt": "public/js/refetch_list.js",
 }
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
@@ -217,6 +219,7 @@ doc_events = {
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
+        "on_trash": "trebelge.kept_attachments.keep",  # deleting the invoice keeps its e-Belge files
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
@@ -233,6 +236,7 @@ doc_events = {
     },
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
+        "on_trash": "trebelge.kept_attachments.keep",
         "on_update": "trebelge.supplier_item_names.remember",
         "before_validate": "trebelge.incoming_taxes.ignore_item_template_taxes",
         "validate": [
@@ -251,6 +255,7 @@ doc_events = {
     },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
+        "on_trash": "trebelge.kept_attachments.keep",
         "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series", "trebelge.closed.validate"],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": [
@@ -261,7 +266,12 @@ doc_events = {
         ],
     },
     # "e-Belge Gönderimine Kapalı": an opening invoice is closed; a sent document keeps its state.
-    "Stock Entry": {"validate": "trebelge.closed.validate", "before_update_after_submit": "trebelge.closed.validate"},
+    "Stock Entry": {
+        "validate": "trebelge.closed.validate",
+        "before_update_after_submit": "trebelge.closed.validate",
+        "on_trash": "trebelge.kept_attachments.keep",
+    },
+    "Purchase Receipt": {"on_trash": "trebelge.kept_attachments.keep"},
 }
 
 # The code lists' initial sets are in trebelge/code_lists (loaded by _CODE_LIST_SYNC), not in
