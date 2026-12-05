@@ -156,6 +156,8 @@ _CODE_LIST_SYNC = [
     "trebelge.codelists.sync_transport_modes",
     "trebelge.codelists.sync_payment_means",
     "trebelge.codelists.sync_standard_disabled",
+    # Currency and country codes: unbound ones get the ERPNext record of the same code.
+    "trebelge.bindings.sync_one_to_one",
 ]
 # A new install has the GİB code lists (official names, transport modes) before its first migrate.
 after_install = _CODE_LIST_SYNC

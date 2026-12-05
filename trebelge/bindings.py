@@ -133,3 +133,27 @@ def bind(code_list: str, code: str, doctype: str, names: list[str]) -> list[str]
     if new:
         doc.save(ignore_permissions=True)
     return new
+
+
+def sync_one_to_one() -> None:
+    """after_install and after_migrate: bind each currency and country code that has no ERPNext record
+    to the record GİB's code names (the currency of the same name, the country whose code it is),
+    unless that record is bound to another code. The user's bindings are never changed."""
+    _fill(
+        "UBL TR CurrencyCode", "currency", {name: name for name in frappe.get_all("Currency", pluck="name")}
+    )
+    _fill(
+        "UBL TR Country",
+        "country",
+        {c.code.upper(): c.name for c in frappe.get_all("Country", fields=["name", "code"]) if c.code},
+    )
+
+
+def _fill(code_list: str, field: str, record_of_code: dict[str, str]) -> None:
+    current = dict(frappe.get_all(code_list, fields=["name", field], as_list=True))
+    bound = {record for record in current.values() if record}
+    for code, record in sorted(current.items()):
+        target = record_of_code.get(code)
+        if not record and target and target not in bound:
+            frappe.db.set_value(code_list, code, field, target, update_modified=False)
+            bound.add(target)
