@@ -57,6 +57,16 @@ class TestKapalıBelge(UnitTestCase):
         self.assertFalse(closed.is_closed(doc("Stock Entry", is_opening="Yes")))
         self.assertFalse(closed.is_closed(doc(is_opening="No")))
 
+    def test_return_of_an_opening_invoice_can_be_sent(self):
+        """ERPNext copies is_opening into the return; the return is issued now, as an e-document."""
+        for doctype in closed.INVOICES:
+            with self.subTest(doctype=doctype):
+                credit_note = doc(doctype, is_opening="Yes", is_return=1, ebelge_closed=0)
+                self.assertFalse(closed.is_closed(credit_note))
+                closed.validate(credit_note)
+                self.assertEqual(credit_note.ebelge_closed, 0)
+                self.assertTrue(closed.is_closed(doc(doctype, is_opening="Yes", is_return=1, ebelge_closed=1)))
+
     def test_ticked_document_is_not_built(self):
         builders = (
             (sales_invoice, "make_ubl_invoice", ("ACC-0001", "ABC2026000000001", "TEMELFATURA")),
