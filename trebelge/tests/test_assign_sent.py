@@ -1,0 +1,164 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+import io
+import json
+import zipfile
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import frappe
+from frappe.tests import UnitTestCase
+
+from trebelge import assign_sent, sent
+
+CUSTOM_DIR = Path(__file__).resolve().parents[1] / "trebelge" / "custom"
+NS = (
+    'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" '
+    'xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"'
+)
+OURS, CUSTOMER = "1234567890", "9876543210"
+
+
+def party(tax_id: str, scheme: str = "VKN") -> str:
+    return f'<cac:Party><cac:PartyIdentification><cbc:ID schemeID="{scheme}">{tax_id}</cbc:ID></cac:PartyIdentification></cac:Party>'
+
+
+def invoice(number="ABC2025000000001", ettn="aaaa-1", sender=OURS, customer=CUSTOMER, profile="TICARIFATURA") -> bytes:
+    return (
+        f'<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" {NS}>'
+        f"<cbc:ProfileID>{profile}</cbc:ProfileID><cbc:ID>{number}</cbc:ID><cbc:UUID>{ettn}</cbc:UUID>"
+        f"<cac:AccountingSupplierParty>{party(sender)}</cac:AccountingSupplierParty>"
+        f"<cac:AccountingCustomerParty>{party(customer, 'TCKN' if len(customer) == 11 else 'VKN')}</cac:AccountingCustomerParty>"
+        "</Invoice>"
+    ).encode()
+
+
+def despatch(number="IRS2025000000001", ettn="bbbb-1") -> bytes:
+    return (
+        f'<DespatchAdvice xmlns="urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2" {NS}>'
+        f"<cbc:ProfileID>TEMELIRSALIYE</cbc:ProfileID><cbc:ID>{number}</cbc:ID><cbc:UUID>{ettn}</cbc:UUID>"
+        f"<cac:DespatchSupplierParty>{party(OURS)}</cac:DespatchSupplierParty>"
+        f"<cac:DeliveryCustomerParty>{party(CUSTOMER)}</cac:DeliveryCustomerParty>"
+        "</DespatchAdvice>"
+    ).encode()
+
+
+def row(name="ACC-SINV-1", docstatus=1, customer_tax_id=CUSTOMER, company_tax_id=OURS, ettn=None):
+    return frappe._dict(name=name, docstatus=docstatus, customer_tax_id=customer_tax_id, company="Şirket", company_tax_id=company_tax_id, ebelge_ettn=ettn)
+
+
+class FakeDoc:
+    def __init__(self, **values):
+        self.__dict__.update(values)
+        self.saved = False
+
+    def get(self, field, default=None):
+        return self.__dict__.get(field, default)
+
+    def set(self, field, value):
+        self.__dict__[field] = value
+
+    def check_permission(self, ptype=None):
+        pass
+
+    def save(self):
+        self.saved = True
+
+    def add_comment(self, *args):
+        pass
+
+
+class TestGönderilmişEşleştirme(UnitTestCase):
+    def test_reads_number_ettn_profile_and_both_tax_ids(self):
+        read = assign_sent._read(invoice(customer="12345678901"))
+        self.assertEqual(
+            (read["doctype"], read["field"], read["number"], read["ettn"], read["profile"]),
+            ("Sales Invoice", "fatura_no", "ABC2025000000001", "AAAA-1", "TICARIFATURA"),
+        )
+        self.assertEqual((read["sender"], read["customer"]), ({OURS}, {"12345678901"}))
+        read = assign_sent._read(despatch())
+        self.assertEqual((read["doctype"], read["field"], read["customer"]), ("Delivery Note", "custom_irsaliye_no", {CUSTOMER}))
+        self.assertIsInstance(assign_sent._read(b"<Order/>"), str)
+        self.assertIsInstance(assign_sent._read(b"<Invoice"), str)
+
+    def assign(self, files, found):
+        written = []
+        with (
+            patch.object(assign_sent, "_documents", return_value=found),
+            patch.object(assign_sent, "_write", side_effect=lambda name, read, xml: written.append((name, read["ettn"]))),
+            patch.object(assign_sent.frappe.db, "savepoint"),
+        ):
+            return assign_sent.assign_files(files), written
+
+    def test_assigned_only_when_number_and_tax_ids_agree(self):
+        found = {
+            ("Sales Invoice", "N1"): row("SI-1"),
+            ("Sales Invoice", "N2"): row("SI-2", customer_tax_id="1111111111"),
+            ("Sales Invoice", "N3"): row("SI-3", company_tax_id="2222222222"),
+            ("Sales Invoice", "N4"): row("SI-4", docstatus=0),
+            ("Sales Invoice", "N5"): row("SI-5", ettn="E5"),
+            ("Sales Invoice", "N6"): row("SI-6", ettn="OTHER"),
+        }
+        files = [
+            ("1.xml", invoice("N1", "e1")),
+            ("2.xml", invoice("N2", "e2")),
+            ("3.xml", invoice("N3", "e3")),
+            ("4.xml", invoice("N4", "e4")),
+            ("5.xml", invoice("N5", "e5")),
+            ("6.xml", invoice("N6", "e6")),
+            ("7.xml", invoice("N7", "e7")),
+            ("1-kopya.xml", invoice("N1", "e1")),
+        ]
+        lines, written = self.assign(files, found)
+        self.assertEqual(written, [("SI-1", "E1")])
+        self.assertIn("8 dosya: 1 eşleştirildi, 2 zaten eşleşmişti, 5 eşleştirilmedi.", lines[0])
+        text = "\n".join(lines)
+        for expected in ("2.xml: SI-2 müşterisinin vergi numarası", "3.xml: Gönderen", "4.xml: SI-4 onaylanmış değil", "5.xml: SI-5 zaten", "6.xml: SI-6 başka bir ETTN", "7.xml: N7 numaralı", "1-kopya.xml: SI-1 zaten"):
+            self.assertIn(expected, text)
+
+    def test_write_marks_sent_closed_scenario_and_attaches(self):
+        doc = FakeDoc(doctype="Sales Invoice", name="SI-1", is_return=0)
+        files = []
+        read = assign_sent._read(invoice(profile="TEMELFATURA"))
+        with (
+            patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else files.append(a[0]) or MagicMock()),
+            patch("trebelge.sent.is_sent", return_value=False),
+        ):
+            assign_sent._write("SI-1", read, b"<xml/>")
+        self.assertEqual((doc.ebelge_ettn, doc.ebelge_closed, doc.efatura_scenario, doc.saved), ("AAAA-1", 1, "Temel", True))
+        self.assertEqual(files[0]["file_name"], "ABC2025000000001.xml")
+        self.assertEqual((files[0]["attached_to_name"], files[0]["is_private"]), ("SI-1", 1))
+
+    def test_write_leaves_scenario_of_returns_and_refuses_documents_sent_here(self):
+        doc = FakeDoc(doctype="Sales Invoice", name="SI-1", is_return=1)
+        read = assign_sent._read(invoice())
+        with patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else MagicMock()):
+            with patch("trebelge.sent.is_sent", return_value=False):
+                assign_sent._write("SI-1", read, b"<xml/>")
+            self.assertIsNone(doc.get("efatura_scenario"))
+            with patch("trebelge.sent.is_sent", return_value=True), self.assertRaises(frappe.ValidationError):
+                assign_sent._write("SI-1", read, b"<xml/>")
+
+    def test_assigned_ettn_counts_as_sent(self):
+        self.assertTrue(sent.is_sent(FakeDoc(doctype="Sales Invoice", name="SI-1", ebelge_ettn="AAAA-1")))
+
+    def test_zip_gives_its_xml_files(self):
+        content = io.BytesIO()
+        with zipfile.ZipFile(content, "w") as archive:
+            archive.writestr("a/1.xml", invoice("N1"))
+            archive.writestr("2.XML", despatch())
+            archive.writestr("not.txt", "x")
+        file = MagicMock(file_name="eski.zip")
+        file.get_content.return_value = content.getvalue()
+        with patch.object(assign_sent.frappe, "get_doc", return_value=file):
+            self.assertEqual([name for name, _xml in assign_sent._xml_files("/private/files/eski.zip")], ["a/1.xml", "2.XML"])
+        file.get_content.return_value = invoice()
+        with patch.object(assign_sent.frappe, "get_doc", return_value=file):
+            self.assertEqual(len(assign_sent._xml_files("/private/files/1.xml")), 1)
+
+    def test_ettn_field_is_read_only_and_kept_after_submit(self):
+        for file in ("sales_invoice", "delivery_note"):
+            fields = json.loads((CUSTOM_DIR / f"{file}.json").read_text())["custom_fields"]
+            field = next(f for f in fields if f["fieldname"] == assign_sent.ETTN)
+            self.assertEqual((field["read_only"], field["allow_on_submit"], field["no_copy"]), (1, 1, 1), file)
