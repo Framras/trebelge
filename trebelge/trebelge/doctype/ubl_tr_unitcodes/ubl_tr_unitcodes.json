@@ -11,6 +11,7 @@
     "unitcodename",
     "description",
     "type",
+    "erpnext_records",
     "disabled",
     "standard_disabled"
   ],
@@ -44,6 +45,13 @@
       "label": "Birim Adı"
     },
     {
+      "description": "Bu koda bağlı ERPNext kayıtları. Bir kayıt bu listede yalnız bir koda bağlanabilir.",
+      "fieldname": "erpnext_records",
+      "fieldtype": "Table",
+      "label": "ERPNext Kayıtları",
+      "options": "UBL TR ERPNext Binding"
+    },
+    {
       "default": "0",
       "description": "Kullanıcının: güncellemeler değiştirmez.",
       "fieldname": "disabled",
@@ -62,7 +70,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-05 13:00:00.000000",
+  "modified": "2026-12-05 14:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Unitcodes",

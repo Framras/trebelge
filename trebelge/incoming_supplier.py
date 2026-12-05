@@ -15,6 +15,8 @@ import unicodedata
 import frappe
 from frappe.utils import validate_email_address, validate_phone_number
 
+from trebelge.bindings import record_for
+
 # "VERGİ DAİRESİ MÜDÜRLÜĞÜ", "V.D.", "VD", "Malmüdürlüğü" after the office's name (letters folded).
 _OFFICE_SUFFIX = re.compile(r"\W*\b(VERGI\s+D|V\W?\s?D\b|MAL\s?MUD).*$")
 
@@ -74,7 +76,7 @@ def _address(name: str | None) -> dict:
     address = frappe.get_doc("UBL TR Address", name)
     numbers = [row.buildingnumber for row in address.buildingnumber]
     street = " ".join(filter(None, (address.streetname, address.buildingname, *numbers)))
-    country = frappe.db.get_value("UBL TR Country", address.country, "country") if address.country else None
+    country = record_for("UBL TR Country", address.country)
     if not address.cityname or not country:
         return {}  # ERPNext makes no address without them
     return {

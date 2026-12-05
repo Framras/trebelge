@@ -8,7 +8,8 @@ comes from ERPNext's item-wise tax details, so it may come from an Item Tax Temp
 tax row itself has rate 0; a KDV row may be "On Net Total" or "Actual". Export (IHRACAT) is
 handled in ``export``; other taxes are refused with a clear message.
 
-The GİB exemption code of a line comes from its Item Tax Template ("GİB Muafiyet Kodu"); the
+The GİB exemption code of a line is the one its Item Tax Template is bound to (GİB Kod Listeleri →
+İstisna → ERPNext Kayıtları); the
 code's family sets the invoice type. Export-registered sales (ihraç kayıtlı, code 701): KDV is
 calculated but not collected, so the template adds the KDV and takes it back on a deferral
 account (+rate and -rate); the e-invoice shows the calculated KDV with the code, and the payable
@@ -55,8 +56,9 @@ from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
+from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
-from trebelge.codelists import validate_for_production
+from trebelge.codelists import is_usable, validate_for_production
 from trebelge.outgoing import export
 from trebelge.outgoing.order_lines import order_line_references
 
@@ -170,7 +172,8 @@ def make_ubl_invoice(
     is_diib = export.is_diib(exemptions)
     gtip = export.gtip_codes(si) if is_export or is_diib else {}
 
-    currency = si.currency
+    currency = _currency_code(si.currency)
+    si.flags.ebelge_currency_code = currency  # read by every line (_invoice_line)
     invoice = frappe.get_doc(
         {
             "doctype": "UBL TR Invoice",
@@ -360,8 +363,8 @@ def _check(
         if 0.0 in line_rates and not zero_rate_code:
             frappe.throw(
                 _(
-                    "Kalem {0}: KDV %0 ama kalem vergi şablonunda GİB muafiyet kodu seçilmemiş "
-                    "(istisna kodu ya da istisna değilse 351)."
+                    "Kalem {0}: KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil "
+                    "(GİB Kod Listeleri → İstisna: istisna kodu ya da istisna değilse 351)."
                 ).format(item.idx)
             )
     if invoice_type == EXPORT_REGISTERED:
@@ -377,18 +380,14 @@ def _check(
 
 
 def _exemptions(si: Document) -> dict[str, dict]:
-    """Item row -> {"code", "name", "family"} from the GİB code of its Item Tax Template."""
+    """Item row -> {"code", "name", "family"} from the exemption code its Item Tax Template is bound
+    to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları)."""
     templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
-    if not templates or not frappe.get_meta("Item Tax Template").has_field("gib_tax_exemption_reason"):
+    codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates)
+    if not codes:
         return {}
-    codes = dict(
-        frappe.get_all(
-            "Item Tax Template",
-            filters={"name": ["in", templates]},
-            fields=["name", "gib_tax_exemption_reason"],
-            as_list=True,
-        )
-    )
+    for code in sorted(set(codes.values())):
+        validate_for_production("TaxExemptionReasonCode", code)
     details = {
         row.name: row
         for row in frappe.get_all(
@@ -409,26 +408,24 @@ def _exemptions(si: Document) -> dict[str, dict]:
 
 
 def _withholdings(si: Document) -> dict[str, dict]:
-    """Item row -> {"code", "percent"} from the GİB withholding code of its Item Tax Template."""
+    """Item row -> {"code", "percent"} from the withholding code its Item Tax Template is bound to
+    (GİB Kod Listeleri → Tevkifat → ERPNext Kayıtları)."""
     templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
-    if not templates or not frappe.get_meta("Item Tax Template").has_field("gib_withholding_code"):
+    codes = codes_for("UBL TR Withholdingtaxcode", "Item Tax Template", templates)
+    if not codes:
         return {}
-    codes = dict(
-        frappe.get_all(
-            "Item Tax Template",
-            filters={"name": ["in", templates]},
-            fields=["name", "gib_withholding_code"],
-            as_list=True,
-        )
-    )
     details = {
         row.name: row
         for row in frappe.get_all(
             "UBL TR Withholdingtaxcode",
-            filters={"name": ["in", [code for code in codes.values() if code]]},
-            fields=["name", "code", "percent"],
+            filters={"name": ["in", list(set(codes.values()))]},
+            fields=["name", "code", "percent", "disabled", "standard_disabled"],
         )
     }
+    # Checked by entry ("603-70"), not by code: validate_for_production looks codes up by "603".
+    for name, row in sorted(details.items()):
+        if row.disabled or row.standard_disabled:
+            frappe.throw(_("{0} kodu devre dışı veya standart dışı, belge üretilmedi: {1}").format("WithholdingTaxCode", name))
     return {
         item.name: {
             "code": details[codes[item.item_tax_template]].code,
@@ -636,7 +633,7 @@ def _price(item: Document) -> tuple[float, float, float]:
 def _invoice_line(
     si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
 ) -> tuple[str, float, float]:
-    currency = si.currency
+    currency = si.flags.get("ebelge_currency_code") or _currency_code(si.currency)
     price, gross, allowance = _price(item)
     line = frappe.get_doc(
         {
@@ -741,16 +738,16 @@ def _item(item: Document) -> str:
 
 
 def _unit_code(item: Document) -> str:
-    code = frappe.db.get_value("UOM", item.uom, "common_code")
+    """The GİB unit code the line's UOM is bound to (e-Belge → GİB Kod Listeleri → Birim)."""
+    code = code_for("UBL TR Unitcodes", "UOM", item.uom)
     if not code:
         frappe.throw(
-            _("{0} biriminin UN/ECE kodu (Common Code) girilmemiş. Satır {1}.").format(item.uom, item.idx)
+            _("{0} birimi bir GİB birim koduna bağlı değil (GİB Kod Listeleri → Birim → ERPNext Kayıtları). Satır {1}.").format(
+                item.uom, item.idx
+            )
         )
-    return _named_record(
-        "UBL TR Unitcodes",
-        code,
-        {"unitcode": code, "unitcodename": item.uom, "type": "UNECE Rec.20"},
-    )
+    validate_for_production("UnitCode", code)
+    return code
 
 
 # Parties -----------------------------------------------------------------------------------
@@ -866,7 +863,8 @@ def _address_values(name: str) -> dict:
     code, "buildingnumber" a text); what it returns is written. The last app's hook wins.
     """
     address = frappe.get_cached_doc("Address", name)
-    country = (frappe.get_cached_value("Country", address.country, "code") or "").upper()
+    # The GİB code the address's country is bound to (GİB Kod Listeleri → Ülke).
+    country = code_for("UBL TR Country", "Country", address.country) or ""
     values = {
         "streetname": " ".join(filter(None, (address.address_line1, address.address_line2))),
         # GİB requires a district (CitySubdivisionName); abroad there is often none, so the city stands in.
@@ -886,10 +884,15 @@ def _address_problem(name: str, label: str, values: dict) -> str | None:
         for field, key in (("City", "cityname"), ("County", "citysubdivisionname"), ("Country", "country"))
         if not values.get(key)
     ]
+    country = frappe.get_cached_value("Address", name, "country")
+    if not values.get("country") and country:
+        return _("{0}: {1} ülkesi bir GİB ülke koduna bağlı değil (GİB Kod Listeleri → Ülke).").format(label, country)
     if missing:
         return _("{0}: {1} adresinde eksik alan: {2}.").format(label, name, ", ".join(missing))
     if not frappe.db.exists("UBL TR Country", values["country"]):
         return _("{0}: {1} ülkesinin GİB kodu bulunamadı.").format(label, values["country"])
+    if not is_usable("CountryCode", values["country"]):
+        return _("{0}: {1} ülke kodu devre dışı veya standart dışı.").format(label, values["country"])
     return None
 
 
@@ -927,34 +930,42 @@ def _address_record(values: dict) -> str:
 def _payment_means(si: Document) -> list[str]:
     """How and to which account the invoice is paid: one record per payment code and account.
 
-    The modes come from the payment schedule (from the payments of a POS invoice); a mode without
-    a "GİB Ödeme Şekli" is not written.
+    The modes come from the payment schedule (from the payments of a POS invoice); their codes from
+    GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları. A mode bound to no code is not written.
     """
     if si.is_return:
         return []
     rows = si.payments if si.is_pos else si.payment_schedule
     names = sorted({row.mode_of_payment for row in rows if row.mode_of_payment})
-    modes = {
-        mode.name: mode
-        for mode in frappe.get_all(
-            "Mode of Payment", filters={"name": ["in", names]}, fields=["name", "type", "gib_payment_means"]
-        )
-    } if names else {}
+    codes = codes_for("UBL TR Paymentmeanscode", "Mode of Payment", names)
+    types = dict(
+        frappe.get_all("Mode of Payment", filters={"name": ["in", list(codes)]}, fields=["name", "type"], as_list=True)
+    ) if codes else {}
     accounts = {}  # mode -> payee account: a mode on several rows is looked up once
     found = {}
     for row in rows:
-        mode = modes.get(row.mode_of_payment)
-        if not mode or not mode.gib_payment_means:
+        code = codes.get(row.mode_of_payment)
+        if not code:
             continue
-        validate_for_production("PaymentMeansCode", mode.gib_payment_means)
+        validate_for_production("PaymentMeansCode", code)
+        mode = row.mode_of_payment
         # Only a mode of type Bank is paid into a bank account.
-        if mode.name not in accounts:
-            accounts[mode.name] = _payee_account(si, mode.name) if mode.type == "Bank" else None
-        found[mode.gib_payment_means, accounts[mode.name]] = None
+        if mode not in accounts:
+            accounts[mode] = _payee_account(si, mode) if types.get(mode) == "Bank" else None
+        found[code, accounts[mode]] = None
     return [
         _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
         for code, account in found
     ]
+
+
+def _currency_code(currency: str) -> str:
+    """The GİB code an ERPNext currency is bound to (GİB Kod Listeleri → Para Birimi)."""
+    code = code_for("UBL TR CurrencyCode", "Currency", currency)
+    if not code:
+        frappe.throw(_("{0} para birimi bir GİB para birimi koduna bağlı değil (GİB Kod Listeleri → Para Birimi).").format(currency))
+    validate_for_production("CurrencyCode", code)
+    return code
 
 
 def _payee_account(si: Document, mode_of_payment: str) -> str | None:
@@ -977,7 +988,7 @@ def _payee_account(si: Document, mode_of_payment: str) -> str | None:
             currency = frappe.get_cached_value("Account", bank.account, "account_currency")
             return _record(
                 "UBL TR FinancialAccount",
-                {"id": "".join(bank.iban.split()).upper(), "currencycode": currency},
+                {"id": "".join(bank.iban.split()).upper(), "currencycode": _currency_code(currency) if currency else None},
             )
     return None
 

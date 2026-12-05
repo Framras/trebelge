@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, nowdate
 from lxml import etree
 
+from trebelge.bindings import bind
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
 from trebelge.outgoing.sales_invoice import _address_record, amount_in_words, make_ubl_invoice, sent_despatches
@@ -82,7 +83,8 @@ class SalesInvoiceCase(IntegrationTestCase):
             },
         )
         if not frappe.db.exists("UOM", "_Test eBelge Adet"):
-            frappe.get_doc({"doctype": "UOM", "uom_name": "_Test eBelge Adet", "common_code": "C62"}).insert()
+            frappe.get_doc({"doctype": "UOM", "uom_name": "_Test eBelge Adet"}).insert()
+        bind("UBL TR Unitcodes", "C62", "UOM", ["_Test eBelge Adet"])
         for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
             if not frappe.db.exists("Item", code):
                 frappe.get_doc(
@@ -238,8 +240,11 @@ class TestSalesInvoiceMapping(SalesInvoiceCase):
             with self.subTest(args=args), self.assertRaises(frappe.ValidationError):
                 make_ubl_invoice(*args)
 
-        frappe.db.set_value("UOM", "_Test eBelge Adet", "common_code", None)
-        self.addCleanup(frappe.db.set_value, "UOM", "_Test eBelge Adet", "common_code", "C62")
+        row = frappe.db.get_value(
+            "UBL TR ERPNext Binding", {"parenttype": "UBL TR Unitcodes", "reference_name": "_Test eBelge Adet"}, "name"
+        )
+        frappe.db.set_value("UBL TR ERPNext Binding", row, "reference_name", "_Test eBelge Yok")
+        self.addCleanup(frappe.db.set_value, "UBL TR ERPNext Binding", row, "reference_name", "_Test eBelge Adet")
         with self.assertRaises(frappe.ValidationError):
             make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
 
@@ -286,11 +291,14 @@ class TestInvoiceXml(SalesInvoiceCase):
 
     def _mode(self, name: str, code: str | None, type: str = "Bank", account: str | None = None) -> str:
         mode = frappe.get_doc(
-            {"doctype": "Mode of Payment", "mode_of_payment": f"_Test eBelge {name}", "type": type, "gib_payment_means": code}
+            {"doctype": "Mode of Payment", "mode_of_payment": f"_Test eBelge {name}", "type": type}
         )
         if account:
             mode.append("accounts", {"company": self.company, "default_account": account})
-        return mode.insert().name
+        mode.insert()
+        if code:
+            bind("UBL TR Paymentmeanscode", code, "Mode of Payment", [mode.name])
+        return mode.name
 
     def _payment_means(self, *modes: str) -> list[tuple[str, str | None]]:
         """(code, IBAN) of each PaymentMeans of an invoice paid in equal parts by ``modes``."""
@@ -645,20 +653,23 @@ class ItemTaxTemplateCase(SalesInvoiceCase):
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
             return name
-        return (
+        name = (
             frappe.get_doc(
                 {
                     "doctype": "Item Tax Template",
                     "title": title,
                     "company": self.company,
-                    "gib_tax_exemption_reason": code,
-                    "gib_withholding_code": withholding,
                     "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
                 }
             )
             .insert()
             .name
         )
+        if code:
+            bind("UBL TR TaxExemptionReasonCode", code, "Item Tax Template", [name])
+        if withholding:
+            bind("UBL TR Withholdingtaxcode", withholding, "Item Tax Template", [name])
+        return name
 
     def _fia_invoice(self, template: str, *taxes: dict, second_template: str | None = None):
         items = [
