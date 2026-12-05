@@ -5,23 +5,76 @@
  "description": "GİB taşıma gönderim şekli kodları (UBL-TR Kod Listeleri, TransportModeCode).",
  "doctype": "DocType",
  "engine": "InnoDB",
- "field_order": ["code", "transportmodename"],
+ "field_order": [
+  "code",
+  "transportmodename",
+  "disabled",
+  "standard_disabled"
+ ],
  "fields": [
-  {"fieldname": "code", "fieldtype": "Data", "in_list_view": 1, "label": "Kodu", "reqd": 1, "unique": 1},
-  {"fieldname": "transportmodename", "fieldtype": "Data", "in_list_view": 1, "label": "Adı"}
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Kodu",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "transportmodename",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Adı"
+  },
+  {
+   "default": "0",
+   "description": "Kullanıcının: güncellemeler değiştirmez.",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Devre Dışı"
+  },
+  {
+   "default": "0",
+   "description": "GİB kodu listeden çıkardığında trebelge güncellemesi işaretler. Devre Dışı alanına dokunmaz.",
+   "fieldname": "standard_disabled",
+   "fieldtype": "Check",
+   "label": "Standart Dışı",
+   "no_copy": 1,
+   "read_only": 1
+  }
  ],
  "links": [],
- "modified": "2026-11-29 05:00:00.000000",
+ "modified": "2026-12-05 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR TransportModeCode",
  "naming_rule": "By fieldname",
  "owner": "Administrator",
  "permissions": [
-  {"create": 1, "delete": 1, "export": 1, "read": 1, "report": 1, "role": "System Manager", "write": 1},
-  {"read": 1, "report": 1, "role": "Accounts Manager"},
-  {"read": 1, "report": 1, "role": "Accounts User"},
-  {"read": 1, "report": 1, "role": "Sales User"}
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Sales User"
+  }
  ],
  "show_title_field_in_link": 1,
  "sort_field": "code",

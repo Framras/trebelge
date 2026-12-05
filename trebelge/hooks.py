@@ -155,10 +155,17 @@ _CODE_LIST_SYNC = [
     "trebelge.codelists.sync_withholding_codes",
     "trebelge.codelists.sync_transport_modes",
     "trebelge.codelists.sync_payment_means",
+    "trebelge.codelists.sync_standard_disabled",
 ]
 # A new install has the GİB code lists (official names, transport modes) before its first migrate.
 after_install = _CODE_LIST_SYNC
 after_migrate = _CODE_LIST_SYNC
+# Code lists offer only codes neither the user ("Devre Dışı") nor GİB ("Standart Dışı") closed.
+standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
+    "UBL TR ProfileID", "UBL TR InvoiceTypeCode", "UBL TR Paymentmeanscode", "UBL TR TaxExemptionReasonCode",
+    "UBL TR Withholdingtaxcode", "UBL TR Unitcodes", "UBL TR CurrencyCode", "UBL TR Country", "UBL TR TaxTypeCode",
+    "UBL TR PartyIdentification Scheme", "UBL TR TransportModeCode",
+)}
 
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js"],

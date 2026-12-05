@@ -4,6 +4,13 @@ Read path: unknown codes are logged and parsing continues.
 Production path: ``validate_for_production`` throws and the document is not produced.
 Code lists are filled on install and migrate from ``code_lists``, ``gib/kod_listeleri`` and GİB's
 ``UBL-TR_Codelist.xml``. They belong to the users: only missing codes and empty names are filled.
+
+Two flags on every code list:
+- "Devre Dışı" (``disabled``) is the user's. Updates never change it.
+- "Standart Dışı" (``standard_disabled``, read-only) is ours: ``sync_standard_disabled`` sets it on
+  the codes in ``gib/kod_listeleri/withdrawn.json`` and clears it on the others.
+A code with either flag is not offered on forms (``search``) and not produced (``validate_for_production``);
+reading a received document only logs it.
 """
 
 from __future__ import annotations
@@ -27,7 +34,10 @@ _DOCTYPES: dict[str, tuple[str, str | None]] = {
     "CountryCode": ("UBL TR Country", None),
     "TaxTypeCode": ("UBL TR TaxTypeCode", None),
     "PartyIdentificationScheme": ("UBL TR PartyIdentification Scheme", None),
+    "TransportModeCode": ("UBL TR TransportModeCode", None),
 }
+CODE_LIST_DOCTYPES = tuple(sorted({doctype for doctype, _field in _DOCTYPES.values()}))
+_KOD_LISTELERI = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri")
 
 
 def is_known(kind: str, code: str | None) -> bool:
@@ -44,6 +54,14 @@ def is_known(kind: str, code: str | None) -> bool:
     return bool(frappe.db.exists(doctype, code))
 
 
+def is_usable(kind: str, code: str | None) -> bool:
+    """Known, and neither "Devre Dışı" nor "Standart Dışı"."""
+    if not is_known(kind, code):
+        return False
+    doctype, field = _DOCTYPES[kind]
+    return bool(frappe.db.exists(doctype, {field or "name": str(code).strip(), "disabled": 0, "standard_disabled": 0}))
+
+
 def warn_on_read(kind: str, code: str | None) -> None:
     """Log an unknown code. Never raises, so the parser keeps going."""
     if code is None or str(code).strip() == "":
@@ -56,6 +74,8 @@ def warn_on_read(kind: str, code: str | None) -> None:
         return
     if not known:
         logger.warning("Bilinmeyen %s kodu: %s. Okuma devam ediyor.", kind, str(code).strip())
+    elif not is_usable(kind, code):
+        logger.warning("Devre dışı veya standart dışı %s kodu: %s. Okuma devam ediyor.", kind, str(code).strip())
 
 
 def validate_for_production(kind: str, code: str | None) -> None:
@@ -66,6 +86,10 @@ def validate_for_production(kind: str, code: str | None) -> None:
         frappe.throw(_("{0} kodu boş, belge üretilmedi").format(kind))
     if not is_known(kind, code):
         frappe.throw(_("{0} kodu listede yok, belge üretilmedi: {1}").format(kind, str(code).strip()))
+    if not is_usable(kind, code):
+        frappe.throw(
+            _("{0} kodu devre dışı veya standart dışı, belge üretilmedi: {1}").format(kind, str(code).strip())
+        )
 
 
 def load_code_lists() -> None:
@@ -264,3 +288,47 @@ def sync_payment_means() -> None:
         empty = {field: value for field, value in initial.items() if not stored[row["code"]][field]}
         if empty:
             frappe.db.set_value(doctype, row["code"], empty)
+
+
+def withdrawn_codes() -> dict[str, set[str]]:
+    """DocType -> codes GİB withdrew (``gib/kod_listeleri/withdrawn.json``)."""
+    with open(os.path.join(_KOD_LISTELERI, "withdrawn.json"), encoding="utf-8") as handle:
+        return {doctype: set(codes) for doctype, codes in json.load(handle)["codes"].items()}
+
+
+def sync_standard_disabled() -> None:
+    """Set "Standart Dışı" on withdrawn codes and clear it on the others (after_migrate).
+    "Devre Dışı" is the user's and is not touched."""
+    withdrawn = withdrawn_codes()
+    for doctype in CODE_LIST_DOCTYPES:
+        codes = withdrawn.get(doctype, set())
+        flagged = set(frappe.get_all(doctype, filters={"standard_disabled": 1}, pluck="name"))
+        table = frappe.qb.DocType(doctype)
+        stored = set(frappe.get_all(doctype, filters={"name": ["in", sorted(codes)]}, pluck="name")) if codes else set()
+        if mark := sorted(stored - flagged):
+            frappe.qb.update(table).set(table.standard_disabled, 1).where(table.name.isin(mark)).run()
+        if clear := sorted(flagged - codes):
+            frappe.qb.update(table).set(table.standard_disabled, 0).where(table.name.isin(clear)).run()
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def search(
+    doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None, as_dict: bool = False
+) -> list:
+    """Link search on a code list: only codes neither the user nor GİB closed."""
+    if doctype not in CODE_LIST_DOCTYPES:
+        frappe.throw(_("{0} bir GİB kod listesi değil").format(doctype))
+    meta = frappe.get_meta(doctype)
+    fields = list(dict.fromkeys(["name", *([meta.title_field] if meta.title_field else []), *meta.get_search_fields()]))
+    fields = [f for f in fields if f == "name" or meta.has_field(f)]
+    return frappe.get_list(
+        doctype,
+        filters={**(filters if isinstance(filters, dict) else {}), "disabled": 0, "standard_disabled": 0},
+        or_filters=[[field, "like", f"%{txt}%"] for field in fields] if txt else None,
+        fields=fields,
+        order_by="name",
+        limit_start=start,
+        limit_page_length=page_len,
+        as_list=not as_dict,
+    )
