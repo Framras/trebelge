@@ -80,7 +80,7 @@ Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşs
 
 ## Ödeme bilgisi ve IBAN
 
-Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'e ödeme şekli ve IBAN yazılır. Mode of Payment → **GİB Ödeme Şekli** boşsa o ödeme şekli yazılmaz; iade faturalarında ödeme bilgisi olmaz. GİB'in standart görseli IBAN'ı yalnız 42 (banka hesabına ödeme) kodunda gösterir.
+Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'e ödeme şekli ve IBAN yazılır. Ödeme şeklinin kodu **GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları**'nda bağlanır (ör. 42 → Havale/EFT); hiçbir koda bağlı olmayan ödeme şekli yazılmaz. Mode of Payment'taki **GİB Ödeme Şekli** alanı artık okunmaz, güncelleme mevcut değerleri bir kez bağlamıştır; iade faturalarında ödeme bilgisi olmaz. GİB'in standart görseli IBAN'ı yalnız 42 (banka hesabına ödeme) kodunda gösterir.
 
 IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **Bank Account** kayıtlarından, şu sırayla ilk bulunandan gelir (devre dışı ya da IBAN'ı boş hesaplar atlanır):
 
