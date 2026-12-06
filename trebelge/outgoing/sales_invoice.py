@@ -54,13 +54,14 @@ import frappe
 from frappe import _
 from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
-from frappe.utils import flt, get_time
+from frappe.utils import cint, flt, get_time
 
 from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.outgoing import export
 from trebelge.outgoing.order_lines import order_line_references
+from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
 UBL_VERSION = "2.1"
 CUSTOMIZATION_ID = "TR1.2"
@@ -70,7 +71,6 @@ COMPANY_CURRENCY = "TRY"
 INVOICE_ID = re.compile(r"^[A-Z0-9]{3}\d{4}\d{9}$")
 # IADE is not allowed on TICARIFATURA (GİB schematron).
 RETURN_PROFILES = ("TEMELFATURA", "EARSIVFATURA")
-PRECISION = 2
 # The rate comes from the item-wise tax details (Item Tax Template or the row's own rate).
 TAX_CHARGE_TYPES = ("On Net Total", "Actual")
 # GİB's identities for unnamed buyers: a Turkish person whose TCKN is not known, a foreign buyer.
@@ -92,8 +92,6 @@ UNSUPPORTED_CODES = {
     "001": "konaklama vergisi kodu",
     **{str(code): "ÖTV kodu" for code in range(101, 109)},
 }
-# Largest per-line rounding gap accepted before the lines are reported as inconsistent.
-LINE_ROUNDING_TOLERANCE = 0.01
 ACTUAL = "Actual"
 # GİB's "KDV - İstisna Olmayan Diğer": the reason for a KDV of amount 0 that is not an exemption.
 NOT_EXEMPT_CODE = "351"
@@ -173,6 +171,7 @@ def make_ubl_invoice(
     gtip = export.gtip_codes(si) if is_export or is_diib else {}
 
     currency = _currency_code(si.currency)
+    precision = amount_precision(si.currency)
     si.flags.ebelge_currency_code = currency  # read by every line (_invoice_line)
     invoice = frappe.get_doc(
         {
@@ -240,8 +239,8 @@ def make_ubl_invoice(
             {
                 "itemname": item.item_name,
                 "invoiced": f"{abs(item.qty)} {_unit_code(item)}",
-                "price": f"{_price(item)[0]} {currency}",
-                "lineextension": f"{abs(flt(item.net_amount, PRECISION))} {currency}",
+                "price": f"{_price(item, precision)[0]} {currency}",
+                "lineextension": f"{abs(flt(item.net_amount, precision))} {currency}",
                 "invoiceline": line,
             },
         )
@@ -252,10 +251,10 @@ def make_ubl_invoice(
     if invoice_type == WITHHOLDING:
         invoice.append("withholdingtaxtotal", {"taxtotal": _withholding_total(si, line_taxes)})
         # The withheld KDV is paid by the buyer to the tax office: grand total = net + KDV - withheld.
-        tax_inclusive = flt(si.net_total, PRECISION) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
+        tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
     if invoice_type == EXPORT_REGISTERED:
         # The KDV is shown but not collected: the payable amount (grand total) excludes it.
-        tax_inclusive = flt(si.net_total, PRECISION) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
+        tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
     for field, value in (
         ("lineextensionamount", gross_total),
         ("allowancetotalamount", allowance_total),
@@ -264,7 +263,7 @@ def make_ubl_invoice(
         ("payableroundingamount", si.rounding_adjustment),
         ("payableamount", payable),
     ):
-        invoice.set(field, abs(flt(value, PRECISION)))
+        invoice.set(field, abs(flt(value, precision)))
         invoice.set(f"{field}currencyid", currency)
     invoice.insert(ignore_permissions=True)
     return invoice.name
@@ -505,6 +504,9 @@ def _line_taxes(
     items = {item.name: item for item in si.items}
     taxes = {tax.name: tax for tax in si.taxes}
     company_currency = si.currency == COMPANY_CURRENCY
+    precision = amount_precision(si.currency)
+    # Largest per-line rounding gap accepted: one smallest fraction of the currency.
+    tolerance = smallest_fraction(si.currency)
     by_tax: dict[str, dict[str, dict]] = defaultdict(dict)
     for row in si.get("item_wise_tax_details") or []:
         item, tax = items.get(row.item_row), taxes.get(row.tax_row)
@@ -513,15 +515,15 @@ def _line_taxes(
         if flt(row.rate) < 0:
             continue
         rate = row_rate(row, tax, item)
-        taxable = flt(item.net_amount, PRECISION)
+        taxable = flt(item.net_amount, precision)
         if tax.charge_type == ACTUAL:
             # The line's share of the typed amount, as ERPNext booked it (company currency).
             conversion = 1.0 if company_currency else flt(si.conversion_rate) or 1.0
-            amount = flt(flt(row.amount) / conversion, PRECISION)
+            amount = flt(flt(row.amount) / conversion, precision)
         elif company_currency:
-            amount = flt(row.amount, PRECISION)
+            amount = flt(row.amount, precision)
         else:
-            amount = flt(taxable * rate / 100, PRECISION)
+            amount = flt(taxable * rate / 100, precision)
         exemption = exemptions.get(item.name) or {}
         by_tax[tax.name][item.name] = {
             "rate": rate,
@@ -539,17 +541,17 @@ def _line_taxes(
         rows = by_tax.get(tax.name, {})
         if not rows:
             frappe.throw(_("Satır {0}: kalem bazında KDV bilgisi yok.").format(tax.idx))
-        header = flt(tax.tax_amount_after_discount_amount, PRECISION)
+        header = flt(tax.tax_amount_after_discount_amount, precision)
         if tax.charge_type == ACTUAL and not header and any(flt(other.tax_amount) for other in si.taxes):
             continue  # an account kept at 0 next to the real KDV
-        difference = flt(header - sum(r["tax"] for r in rows.values()), PRECISION)
-        if tax.charge_type != ACTUAL and abs(difference) > LINE_ROUNDING_TOLERANCE * len(rows):
+        difference = flt(header - sum(r["tax"] for r in rows.values()), precision)
+        if tax.charge_type != ACTUAL and abs(difference) > tolerance * len(rows):
             frappe.throw(
                 _("Satır {0}: kalem KDV'leri toplamı başlıktan {1} farklı.").format(tax.idx, difference)
             )
         if difference:
             largest = max(rows, key=lambda name: abs(rows[name]["taxable"]))
-            rows[largest]["tax"] = flt(rows[largest]["tax"] + difference, PRECISION)
+            rows[largest]["tax"] = flt(rows[largest]["tax"] + difference, precision)
         for name, row in rows.items():
             if not row["tax"] and not row["code"]:
                 row["code"], row["reason"] = NOT_EXEMPT_CODE, _not_exempt_reason()
@@ -567,23 +569,25 @@ def _not_exempt_reason() -> str:
 
 def _withheld(si: Document, line_taxes: dict, withholdings: dict[str, dict], deferrals: set) -> None:
     """Add the withheld KDV to each line's KDV, summing to the template's minus rows."""
+    precision = amount_precision(si.currency)
     for name, taxes in line_taxes.items():
         withholding = withholdings.get(name)
         for tax in taxes:
-            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, PRECISION) if withholding else 0.0
+            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, precision) if withholding else 0.0
             tax["withholding_code"] = withholding and withholding["code"]
             tax["withholding_percent"] = withholding and withholding["percent"]
-    header = abs(sum(flt(tax.tax_amount_after_discount_amount, PRECISION) for tax in si.taxes if tax.name in deferrals))
+    header = abs(sum(flt(tax.tax_amount_after_discount_amount, precision) for tax in si.taxes if tax.name in deferrals))
     rows = [tax for taxes in line_taxes.values() for tax in taxes if tax["withheld"]]
-    difference = flt(header - sum(tax["withheld"] for tax in rows), PRECISION)
-    if abs(difference) > LINE_ROUNDING_TOLERANCE * max(len(rows), 1):
+    difference = flt(header - sum(tax["withheld"] for tax in rows), precision)
+    if abs(difference) > smallest_fraction(si.currency) * max(len(rows), 1):
         frappe.throw(_("Tevkifat satırlarının toplamı kalemlerden {0} farklı.").format(difference))
     if difference and rows:
         largest = max(rows, key=lambda tax: tax["withheld"])
-        largest["withheld"] = flt(largest["withheld"] + difference, PRECISION)
+        largest["withheld"] = flt(largest["withheld"] + difference, precision)
 
 
 def _withholding_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
+    precision = amount_precision(si.currency)
     groups: dict[tuple, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
     for taxes in line_taxes.values():
         for tax in taxes:
@@ -597,9 +601,9 @@ def _withholding_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
             "taxsubtotal": _record(
                 "UBL TR TaxSubtotal",
                 {
-                    "taxableamount": flt(t["taxable"], PRECISION),
+                    "taxableamount": flt(t["taxable"], precision),
                     "taxableamountcurrencyid": si.currency,
-                    "taxamount": flt(t["tax"], PRECISION),
+                    "taxamount": flt(t["tax"], precision),
                     "taxamountcurrencyid": si.currency,
                     "percent": percent,
                     "taxtypecode": code,
@@ -611,30 +615,32 @@ def _withholding_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     return _insert(
         "UBL TR TaxTotal",
         {
-            "taxamount": flt(sum(t["tax"] for t in groups.values()), PRECISION),
+            "taxamount": flt(sum(t["tax"] for t in groups.values()), precision),
             "taxamountcurrencyid": si.currency,
             "taxsubtotal": subtotals,
         },
     )
 
 
-def _price(item: Document) -> tuple[float, float, float]:
-    """(unit price, gross amount, allowance) for a line, all positive."""
+def _price(item: Document, precision: int) -> tuple[float, float, float]:
+    """(unit price, gross amount, allowance) for a line, all positive; amounts to ``precision``
+    decimals (the currency's), the unit price to the system's precision."""
     qty = abs(flt(item.qty))
-    net = abs(flt(item.net_amount, PRECISION))
+    net = abs(flt(item.net_amount, precision))
     list_price = abs(flt(item.price_list_rate))
-    gross = flt(list_price * qty, PRECISION)
+    gross = flt(list_price * qty, precision)
     if not list_price or gross < net:
         # No price list, or sold above it: no discount on the line.
-        return flt(net / qty, 6) if qty else net, net, 0.0
-    return list_price, gross, flt(gross - net, PRECISION)
+        return flt(net / qty, unit_precision()) if qty else net, net, 0.0
+    return list_price, gross, flt(gross - net, precision)
 
 
 def _invoice_line(
     si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
 ) -> tuple[str, float, float]:
     currency = si.flags.get("ebelge_currency_code") or _currency_code(si.currency)
-    price, gross, allowance = _price(item)
+    precision = amount_precision(si.currency)
+    price, gross, allowance = _price(item, precision)
     line = frappe.get_doc(
         {
             "doctype": "UBL TR InvoiceLine",
@@ -644,7 +650,7 @@ def _invoice_line(
             "invoicedquantityunitcode": _unit_code(item),
             "priceamount": price,
             "priceamountcurrencyid": currency,
-            "lineextensionamount": abs(flt(item.net_amount, PRECISION)),
+            "lineextensionamount": abs(flt(item.net_amount, precision)),
             "lineextensionamountcurrencyid": currency,
             "taxamount": abs(sum(t["tax"] for t in taxes)),
             "taxamountcurrencyid": currency,
@@ -663,7 +669,7 @@ def _invoice_line(
                     "UBL TR AllowanceCharge",
                     {
                         "chargeindicator": "false",
-                        "multiplierfactornumeric": str(flt(allowance / gross, 6)),
+                        "multiplierfactornumeric": str(flt(allowance / gross, unit_precision())),
                         "amount": allowance,
                         "amountcurrencyid": currency,
                         "baseamount": gross,
@@ -694,6 +700,7 @@ def _tax_subtotal(tax: dict, currency: str) -> str:
 
 
 def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
+    precision = amount_precision(si.currency)
     # One subtotal per rate and exemption code.
     by_rate: dict[tuple, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
     for taxes in line_taxes.values():
@@ -705,7 +712,7 @@ def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     subtotals = [
         {
             "taxsubtotal": _tax_subtotal(
-                dict(t, taxable=flt(t["taxable"], PRECISION), tax=flt(t["tax"], PRECISION)), si.currency
+                dict(t, taxable=flt(t["taxable"], precision), tax=flt(t["tax"], precision)), si.currency
             )
         }
         for _key, t in sorted(by_rate.items())
@@ -713,7 +720,7 @@ def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     return _insert(
         "UBL TR TaxTotal",
         {
-            "taxamount": abs(flt(sum(t["tax"] for t in by_rate.values()), PRECISION)),
+            "taxamount": abs(flt(sum(t["tax"] for t in by_rate.values()), precision)),
             "taxamountcurrencyid": si.currency,
             "taxsubtotal": subtotals,
         },
@@ -1118,7 +1125,7 @@ def amount_in_words(si: Document) -> str:
     from frappe.translate import print_language
     from frappe.utils import money_in_words
 
-    amount = abs(flt(si.rounded_total or si.grand_total, PRECISION))
+    amount = abs(flt(si.rounded_total or si.grand_total, amount_precision(si.currency)))
     language = company_language(si.company)
     if language == "tr":
         return turkish_amount_in_words(amount, si.currency)
@@ -1134,7 +1141,9 @@ def turkish_amount_in_words(amount: float, currency: str) -> str:
     """
     from num2words import num2words
 
-    whole, fraction = divmod(round(abs(flt(amount, PRECISION)) * 100), 100)
+    # The fraction is counted in the currency's smallest unit: 100 kuruş to the TL.
+    units = 10 ** amount_precision(currency)
+    whole, fraction = divmod(cint(flt(abs(flt(amount)) * units, 0)), units)
     unit, fraction_unit = ("TL", "Kuruş") if currency == "TRY" else (
         currency,
         frappe.get_cached_value("Currency", currency, "fraction") or "",

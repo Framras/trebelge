@@ -27,9 +27,10 @@ from collections import defaultdict
 import frappe
 from frappe import _
 from frappe.model.document import Document
+
+from trebelge.precision import amount_precision
 from frappe.utils import flt, nowdate
 
-PRECISION = 2
 TOTAL_TOLERANCE = 0.05
 RETURN_TYPES = ("IADE", "TEVKIFATIADE")
 
@@ -75,7 +76,7 @@ def sales_return_from_ubl(ubl_invoice: str, sales_invoice: str) -> Document:
     ret.remarks = _("Müşterinin iade faturası {0} ({1}).").format(inv.id, inv.issuedate)
     ret.insert()
 
-    difference = flt(abs(flt(ret.grand_total)) - flt(inv.payableamount), PRECISION)
+    difference = flt(abs(flt(ret.grand_total)) - flt(inv.payableamount), amount_precision(ret.currency))
     if abs(difference) > TOTAL_TOLERANCE:
         ret.add_comment(
             "Comment",
