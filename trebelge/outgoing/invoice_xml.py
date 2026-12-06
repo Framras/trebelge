@@ -28,6 +28,7 @@ from frappe.utils import flt, get_time, getdate
 from lxml import etree
 
 from trebelge.gib_validation import GIB_DIR, Finding, validate_schematron, validate_xsd
+from trebelge.precision import amount_precision, quantity_precision, unit_precision
 
 NS_INVOICE = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 NS_CAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -112,11 +113,13 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
         element = _cac(root, "PaymentTerms")
         _cbc(element, "Note", terms.note)
         _cbc(element, "PaymentDueDate", _date(terms.paymentduedate))
+    for row in inv.get("allowancecharge") or []:
+        _allowance_charge(root, row.allowancecharge)
     if inv.pricingsourcecurrencycode:
         element = _cac(root, "PricingExchangeRate")
         _cbc(element, "SourceCurrencyCode", inv.pricingsourcecurrencycode)
         _cbc(element, "TargetCurrencyCode", inv.pricingtargetcurrencycode)
-        _cbc(element, "CalculationRate", _number(inv.pricingcalculationrate, 6))
+        _cbc(element, "CalculationRate", _number(inv.pricingcalculationrate, unit_precision()))
         _cbc(element, "Date", _date(inv.pricingcurrencydate))
 
     for row in inv.taxtotal:
@@ -325,22 +328,14 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     element = _cac(parent, "InvoiceLine")
     _cbc(element, "ID", line.id)
     _cbc(element, "Note", line.note)
-    _cbc(element, "InvoicedQuantity", _number(line.invoicedquantity, 6), unitCode=line.invoicedquantityunitcode)
+    _cbc(element, "InvoicedQuantity", _number(line.invoicedquantity, quantity_precision()), unitCode=line.invoicedquantityunitcode)
     _amount(element, "LineExtensionAmount", line.lineextensionamount, currency)
     for row in line.get("orderlinereference") or []:
         _order_line_reference(element, row.orderlinereference)
     for row in line.get("delivery") or []:
         _delivery(element, row.delivery)
     for row in line.allowancecharge:
-        charge = frappe.get_doc("UBL TR AllowanceCharge", row.allowancecharge)
-        element_charge = _cac(element, "AllowanceCharge")
-        _cbc(element_charge, "ChargeIndicator", charge.chargeindicator)
-        if charge.multiplierfactornumeric:
-            # Stored as text; a tiny ratio may read "1e-05", which is not an xs:decimal.
-            _cbc(element_charge, "MultiplierFactorNumeric", _number(charge.multiplierfactornumeric, 6))
-        _amount(element_charge, "Amount", charge.amount, charge.amountcurrencyid)
-        if charge.baseamount:
-            _amount(element_charge, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
+        _allowance_charge(element, row.allowancecharge)
     if line.taxsubtotals:
         tax_total = _cac(element, "TaxTotal")
         _amount(tax_total, "TaxAmount", line.taxamount, line.taxamountcurrencyid)
@@ -356,7 +351,21 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
     _item_instances(element_item, item)
-    _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=6)
+    _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=unit_precision())
+
+
+def _allowance_charge(parent: etree._Element, name: str) -> None:
+    """A discount (or charge): on a line, or on the whole invoice."""
+    charge = frappe.get_doc("UBL TR AllowanceCharge", name)
+    element = _cac(parent, "AllowanceCharge")
+    _cbc(element, "ChargeIndicator", charge.chargeindicator)
+    _cbc(element, "AllowanceChargeReason", charge.allowancechargereason)
+    if charge.multiplierfactornumeric:
+        # Stored as text; a tiny ratio may read "1e-05", which is not an xs:decimal.
+        _cbc(element, "MultiplierFactorNumeric", _number(charge.multiplierfactornumeric, unit_precision()))
+    _amount(element, "Amount", charge.amount, charge.amountcurrencyid)
+    if charge.baseamount:
+        _amount(element, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
 
 
 def _item_instances(element_item: etree._Element, item: Document) -> None:
@@ -431,8 +440,11 @@ def _cbc(parent: etree._Element, tag: str, value, **attributes) -> etree._Elemen
     return element
 
 
-def _amount(parent: etree._Element, tag: str, value, currency: str, places: int = 2) -> None:
-    _cbc(parent, tag, _number(value, places, minimum=2), currencyID=currency)
+def _amount(parent: etree._Element, tag: str, value, currency: str, places: int | None = None) -> None:
+    """An amount with the currency's decimals (Smallest Currency Fraction Value); a unit price may
+    carry more (``places``), never fewer."""
+    decimals = amount_precision(currency)
+    _cbc(parent, tag, _number(value, max(places or 0, decimals), minimum=decimals), currencyID=currency)
 
 
 def _number(value, places: int, minimum: int = 0) -> str:
