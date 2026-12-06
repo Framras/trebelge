@@ -23,9 +23,9 @@ from frappe.utils import flt, getdate, nowdate
 
 from trebelge.bindings import record_for
 from trebelge.incoming_taxes import differs, keep_stated_taxes, taxes_from_ubl
+from trebelge.precision import amount_precision, unit_precision
 from trebelge.supplier_item_names import as_kept, items_by_name
 
-PRECISION = 2
 # Largest difference between the draft's grand total and the e-invoice's payable amount
 # accepted without a warning.
 TOTAL_TOLERANCE = 0.05
@@ -83,7 +83,7 @@ def purchase_invoice_from_ubl(
     keep_stated_taxes(pi)
     pi.flags.ebelge_draft = False
 
-    difference = flt(flt(pi.grand_total) - flt(inv.payableamount), PRECISION)
+    difference = flt(flt(pi.grand_total) - flt(inv.payableamount), amount_precision(pi.currency))
     if abs(difference) > TOTAL_TOLERANCE:
         pi.add_comment(
             "Comment",
@@ -155,7 +155,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
     uom = _uom(line.invoicedquantityunitcode)
     row = {
         "qty": qty,
-        "rate": flt(flt(line.lineextensionamount) / qty, 6),
+        "rate": flt(flt(line.lineextensionamount) / qty, unit_precision()),
         "item_tax_template": template,
         "description": item.description or item.itemname,
         # What the sender wrote, kept read-only on the row: the user matches the ERPNext item by it.
@@ -314,7 +314,7 @@ def received_invoice_lines(ubl_invoice: str) -> list[dict]:
                 "item_name": row.itemname,
                 "qty": qty,
                 "unit": line.invoicedquantityunitcode,
-                "rate": flt(flt(line.lineextensionamount) / qty, 6),
+                "rate": flt(flt(line.lineextensionamount) / qty, unit_precision()),
                 "amount": flt(line.lineextensionamount),
             }
         )
