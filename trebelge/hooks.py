@@ -170,9 +170,9 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 )}
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
-    "Purchase Invoice": ["public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js"],
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
+    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js"],
     "Stock Entry": "public/js/signed_print.js",
     "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
@@ -224,13 +224,16 @@ doc_events = {
             "trebelge.series.fill_series",
             "trebelge.outgoing.preview.fill_scenario",
             "trebelge.closed.validate",
+            "trebelge.notes.refresh",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": [
             "trebelge.sent.lock_fields",
+            "trebelge.notes.lock",
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
             "trebelge.closed.validate",
+            "trebelge.notes.refresh",
         ],
     },
     "Purchase Invoice": {
@@ -243,25 +246,35 @@ doc_events = {
             "trebelge.series.fill_series",
             "trebelge.incoming_purchase.warn_ebelge_differences",
             "trebelge.closed.validate",
+            "trebelge.notes.refresh",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": [
             "trebelge.sent.lock_fields",
+            "trebelge.notes.lock",
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
             "trebelge.closed.validate",
+            "trebelge.notes.refresh",
         ],
     },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
         "on_trash": "trebelge.kept_attachments.keep",
-        "validate": ["trebelge.aliases.fill_receiver_alias", "trebelge.series.fill_series", "trebelge.closed.validate"],
-        # The mailbox and the series stay editable after submit (until sent): checked there too.
-        "before_update_after_submit": [
-            "trebelge.sent.lock_fields",
+        "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
             "trebelge.closed.validate",
+            "trebelge.notes.refresh",
+        ],
+        # The mailbox and the series stay editable after submit (until sent): checked there too.
+        "before_update_after_submit": [
+            "trebelge.sent.lock_fields",
+            "trebelge.notes.lock",
+            "trebelge.aliases.fill_receiver_alias",
+            "trebelge.series.fill_series",
+            "trebelge.closed.validate",
+            "trebelge.notes.refresh",
         ],
     },
     # "e-Belge Gönderimine Kapalı": an opening invoice is closed; a sent document keeps its state.
