@@ -25,6 +25,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, fmt_money
 
 from trebelge.bindings import codes_for
+from trebelge.precision import amount_precision
 
 KDV = "0015"
 TOLERANCE = 0.05
@@ -38,7 +39,7 @@ def taxes_from_ubl(inv: Document, lines: list[Document], company: str) -> tuple[
     rows = []
     for tax in taxes:
         tax.account = _account(tax, templates, company)
-        stated = [fmt_money(amount, 2, inv.documentcurrencycode) for amount in (tax.taxable, tax.amount)]
+        stated = [fmt_money(amount, amount_precision(inv.documentcurrencycode), inv.documentcurrencycode) for amount in (tax.taxable, tax.amount)]
         rows.append(
             {
                 "category": "Total",
@@ -97,6 +98,7 @@ def differs(row: Document) -> bool:
 def stated_taxes(inv: Document) -> list:
     """The invoice's taxes other than 0: {key, code, percent, label, taxable, amount}; withheld ones negative."""
     found: dict[str, frappe._dict] = {}
+    precision = amount_precision(inv.documentcurrencycode)
     for table, sign in (("taxtotal", 1), ("withholdingtaxtotal", -1)):
         for row in inv.get(table):
             for subtotal in _subtotals(row.taxtotal):
@@ -114,8 +116,8 @@ def stated_taxes(inv: Document) -> list:
                         label=f"{name} %{flt(subtotal.percent):g}",
                     ),
                 )
-                tax.taxable = flt(tax.taxable + flt(subtotal.taxableamount), 2)
-                tax.amount = flt(tax.amount + sign * flt(subtotal.taxamount), 2)
+                tax.taxable = flt(tax.taxable + flt(subtotal.taxableamount), precision)
+                tax.amount = flt(tax.amount + sign * flt(subtotal.taxamount), precision)
     return list(found.values())
 
 
