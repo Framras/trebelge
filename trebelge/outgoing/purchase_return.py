@@ -34,14 +34,13 @@ from trebelge.outgoing.sales_invoice import (
     COMPANY_CURRENCY,
     CUSTOMIZATION_ID,
     INVOICE_ID,
-    LINE_ROUNDING_TOLERANCE,
-    PRECISION,
     RETURN_PROFILES,
     UBL_VERSION,
     _check_withholding_rates,
     _exemptions,
     _insert,
     _invoice_line,
+    add_document_discount,
     _line_taxes,
     _notes,
     _party,
@@ -53,6 +52,7 @@ from trebelge.outgoing.sales_invoice import (
     _withholdings,
     add_sending_type,
 )
+from trebelge.precision import amount_precision, smallest_fraction
 
 RETURN = "IADE"
 WITHHOLDING_RETURN = "TEVKIFATIADE"
@@ -139,41 +139,42 @@ def make_ubl_purchase_return(
     )
     invoice.append("billingreference", {"billingreference": _insert("UBL TR BillingReference", {"invoice": reference})})
 
-    gross_total = allowance_total = 0.0
+    precision = amount_precision(pi.currency)
+    line_total = 0.0
     for item in pi.items:
-        line, gross, allowance = _invoice_line(pi, item, line_taxes[item.name])
-        gross_total += gross
-        allowance_total += allowance
+        line, amount = _invoice_line(pi, item, line_taxes[item.name])
+        line_total += amount
         invoice.append(
             "invoicelinesummary",
             {
                 "itemname": item.item_name,
                 "invoiced": f"{abs(item.qty)} {_unit_code(item)}",
-                "price": f"{_price(item)[0]} {currency}",
-                "lineextension": f"{abs(flt(item.net_amount, PRECISION))} {currency}",
+                "price": f"{_price(item, precision)[0]} {currency}",
+                "lineextension": f"{abs(flt(item.amount, precision))} {currency}",
                 "invoiceline": line,
             },
         )
     invoice.append("taxtotal", {"taxtotal": _tax_total(pi, line_taxes)})
-    tax_inclusive = abs(flt(pi.net_total, PRECISION)) + sum(
+    tax_inclusive = abs(flt(pi.net_total, precision)) + sum(
         abs(t["tax"]) for taxes in line_taxes.values() for t in taxes
     )
-    payable = abs(flt(pi.rounded_total or pi.grand_total, PRECISION))
-    if abs(flt(tax_inclusive - abs(flt(pi.grand_total, PRECISION)), PRECISION)) > LINE_ROUNDING_TOLERANCE:
+    payable = abs(flt(pi.rounded_total or pi.grand_total, precision))
+    if abs(flt(tax_inclusive - abs(flt(pi.grand_total, precision)), precision)) > smallest_fraction(pi.currency):
         frappe.throw(
             _("{0}: genel toplam {1}, e-belgedeki vergiler dahil tutardan ({2}) farklı.").format(
-                pi.name, abs(flt(pi.grand_total, PRECISION)), flt(tax_inclusive, PRECISION)
+                pi.name, abs(flt(pi.grand_total, precision)), flt(tax_inclusive, precision)
             )
         )
+    document_discount = add_document_discount(invoice, pi, line_total, currency)
     for field, value in (
-        ("lineextensionamount", gross_total),
-        ("allowancetotalamount", allowance_total),
+        ("lineextensionamount", line_total),
+        ("allowancetotalamount", document_discount),
         ("taxexclusiveamount", pi.net_total),
         ("taxinclusiveamount", tax_inclusive),
         ("payableroundingamount", pi.rounding_adjustment),
         ("payableamount", payable),
     ):
-        invoice.set(field, abs(flt(value, PRECISION)))
+        invoice.set(field, abs(flt(value, precision)))
         invoice.set(f"{field}currencyid", currency)
     invoice.insert(ignore_permissions=True)
     return invoice.name
@@ -280,27 +281,28 @@ def _collected_only(
     pi: Document, line_taxes: dict[str, list[dict]], withholdings: dict[str, dict], amount_rows: set[str] = frozenset()
 ) -> None:
     """Each line's KDV becomes the part the supplier collected (KDV - withheld)."""
+    precision = amount_precision(pi.currency)
     rows = []
     for name, taxes in line_taxes.items():
         withholding = withholdings.get(name)
         for tax in taxes:
             tax["taxable"], tax["tax"] = abs(tax["taxable"]), abs(tax["tax"])
-            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, PRECISION) if withholding else 0.0
+            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, precision) if withholding else 0.0
             if tax["withheld"]:
                 rows.append(tax)
     deferrals = {row.tax_row for row in pi.get("item_wise_tax_details") or [] if flt(row.rate) < 0} | set(amount_rows)
     header = abs(
-        sum(flt(tax.tax_amount_after_discount_amount, PRECISION) for tax in pi.taxes if tax.name in deferrals)
+        sum(flt(tax.tax_amount_after_discount_amount, precision) for tax in pi.taxes if tax.name in deferrals)
     )
-    difference = flt(header - sum(tax["withheld"] for tax in rows), PRECISION)
-    if abs(difference) > LINE_ROUNDING_TOLERANCE * max(len(rows), 1):
+    difference = flt(header - sum(tax["withheld"] for tax in rows), precision)
+    if abs(difference) > smallest_fraction(pi.currency) * max(len(rows), 1):
         frappe.throw(_("Tevkifat satırlarının toplamı kalemlerden {0} farklı.").format(difference))
     if difference and rows:
         largest = max(rows, key=lambda tax: tax["withheld"])
-        largest["withheld"] = flt(largest["withheld"] + difference, PRECISION)
+        largest["withheld"] = flt(largest["withheld"] + difference, precision)
     for taxes in line_taxes.values():
         for tax in taxes:
-            tax["tax"] = flt(tax["tax"] - tax.pop("withheld"), PRECISION)
+            tax["tax"] = flt(tax["tax"] - tax.pop("withheld"), precision)
 
 
 def _supplier_as_customer(pi: Document) -> str:
