@@ -30,6 +30,7 @@ from frappe.utils import flt, get_time
 
 from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
+from trebelge.notes import ebelge_notes
 from trebelge.outgoing.sales_invoice import (
     COMPANY_CURRENCY,
     CUSTOMIZATION_ID,
@@ -120,7 +121,7 @@ def make_ubl_purchase_return(
             "linecountnumeric": len(pi.items),
             "accountingsupplierparty": _supplier_party(pi),
             "accountingcustomerparty": _supplier_as_customer(pi),
-            "note": [{"note": n} for n in _notes(pi, line_taxes)],
+            "note": [{"note": n} for n in ebelge_notes(pi, _notes(pi, line_taxes))],
         }
     )
     add_sending_type(invoice, pi, profile_id)
