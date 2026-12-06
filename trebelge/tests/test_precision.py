@@ -5,7 +5,7 @@ import frappe
 from frappe.tests import UnitTestCase
 
 from trebelge import precision as precision_module
-from trebelge.outgoing.sales_invoice import _price, turkish_amount_in_words
+from trebelge.outgoing.sales_invoice import _discount_ratio, _price, turkish_amount_in_words
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
 CURRENCIES = {
@@ -54,14 +54,13 @@ class TestAmountPrecision(PrecisionCase):
 
 
 class TestEbelgeAmounts(PrecisionCase):
-    def test_unit_price_without_a_list_price_has_the_system_precision(self) -> None:
-        item = SimpleNamespace(qty=3, net_amount=10, price_list_rate=0)
-        self.assertEqual(_price(item, 2), (3.3333, 10.0, 0.0))
+    def test_discount_ratio_has_the_system_precision(self) -> None:
+        self.assertEqual(_discount_ratio(0, 1, 3), "0.3333")
 
     def test_amounts_of_a_three_decimal_currency(self) -> None:
-        item = SimpleNamespace(qty=3, net_amount=10.0004, price_list_rate=3.5)
+        item = SimpleNamespace(qty=3, rate=3.333468, amount=10.0004, price_list_rate=3.5)
         self.assertEqual(_price(item, amount_precision("KWD")), (3.5, 10.5, 0.5))
-        item = SimpleNamespace(qty=1, net_amount=1.2344, price_list_rate=1.5)
+        item = SimpleNamespace(qty=1, rate=1.2344, amount=1.2344, price_list_rate=1.5)
         self.assertEqual(_price(item, amount_precision("KWD"))[2], 0.266)
 
     def test_fraction_in_words_counts_the_currency_smallest_unit(self) -> None:
