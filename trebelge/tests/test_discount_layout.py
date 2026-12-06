@@ -38,8 +38,8 @@ class TestLineDiscount(DiscountCase):
         self.assertEqual(_price(item, 2), (50.25, 100.5, 0.0))
 
     def test_unit_price_without_a_price_list_is_the_rate(self) -> None:
-        item = _row(qty=152000, rate=0.685648, amount=104218.5, net_amount=104218.5, price_list_rate=0)
-        self.assertEqual(_price(item, 2), (0.685648, 104218.5, 0.0))
+        item = _row(qty=1000, rate=1.234567, amount=1234.57, net_amount=1234.57, price_list_rate=0)
+        self.assertEqual(_price(item, 2), (1.234567, 1234.57, 0.0))
 
 
 class TestDocumentDiscount(DiscountCase):
