@@ -140,6 +140,23 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "creation": "2026-12-06 12:00:00.000000",
+   "description": "e-Belgenin notları. Otomatik satırlar belgeden her kayıtta yeniden oluşturulur, değiştirilemez; elle eklenen satırlar onların ardından e-Belgeye yazılır. Gönderildikten sonra değiştirilemez.",
+   "doctype": "Custom Field",
+   "dt": "Delivery Note",
+   "fieldname": "ebelge_notes",
+   "fieldtype": "Table",
+   "insert_after": "ebelge_status",
+   "label": "e-Belge Notları",
+   "modified": "2026-12-06 12:00:00.000000",
+   "module": "Trebelge",
+   "name": "Delivery Note-ebelge_notes",
+   "no_copy": 1,
+   "options": "TR GIB eBelge Note",
+   "print_hide": 1
   }
  ],
  "custom_perms": [],
