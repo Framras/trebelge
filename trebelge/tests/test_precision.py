@@ -68,3 +68,17 @@ class TestEbelgeAmounts(PrecisionCase):
         with patch("trebelge.outgoing.sales_invoice.frappe.get_cached_value", return_value="Fils"):
             self.assertEqual(turkish_amount_in_words(1.25, "KWD"), "Yalnız Bir KWD İkiyüzelli Fils")
         self.assertEqual(turkish_amount_in_words(43425.80, "TRY"), "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş")
+
+
+class TestXmlNumbers(PrecisionCase):
+    def test_amounts_and_prices_take_their_decimals_from_settings(self) -> None:
+        from lxml import etree
+
+        from trebelge.outgoing.invoice_xml import _amount
+
+        root = etree.Element("root")
+        _amount(root, "A", 10.5, "KWD")
+        _amount(root, "B", 1234, "JPY")
+        _amount(root, "C", 13.772912, "TRY", places=unit_precision())
+        _amount(root, "D", 13.7, "TRY", places=unit_precision())
+        self.assertEqual([element.text for element in root], ["10.500", "1234", "13.7729", "13.70"])

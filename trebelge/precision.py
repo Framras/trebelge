@@ -2,8 +2,8 @@
 
 - Amounts (line totals, taxes, totals) are on the currency's Smallest Currency Fraction Value
   (Currency); without one, on the decimals of the currency's number format.
-- Unit prices and ratios keep the system's precision (System Settings: Currency Precision, else
-  Float Precision).
+- Unit prices, exchange rates and ratios keep the system's precision (System Settings: Currency
+  Precision, else Float Precision); quantities its Float Precision.
 """
 
 from __future__ import annotations
@@ -35,9 +35,14 @@ def amount_precision(currency: str | None) -> int:
     return max(0, -cint(exponent))
 
 
+def quantity_precision() -> int:
+    """System Settings: Float Precision; else Frappe's default for floats."""
+    return cint(frappe.db.get_default("float_precision")) or 3
+
+
 def unit_precision() -> int:
     """System Settings: Currency Precision, else Float Precision; else Frappe's default for floats."""
     precision = get_currency_precision()
     if precision is None:
-        precision = cint(frappe.db.get_default("float_precision")) or 3
+        precision = quantity_precision()
     return precision
