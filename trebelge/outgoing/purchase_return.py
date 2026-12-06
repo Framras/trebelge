@@ -40,6 +40,7 @@ from trebelge.outgoing.sales_invoice import (
     _exemptions,
     _insert,
     _invoice_line,
+    add_document_discount,
     _line_taxes,
     _notes,
     _party,
@@ -139,18 +140,17 @@ def make_ubl_purchase_return(
     invoice.append("billingreference", {"billingreference": _insert("UBL TR BillingReference", {"invoice": reference})})
 
     precision = amount_precision(pi.currency)
-    gross_total = allowance_total = 0.0
+    line_total = 0.0
     for item in pi.items:
-        line, gross, allowance = _invoice_line(pi, item, line_taxes[item.name])
-        gross_total += gross
-        allowance_total += allowance
+        line, amount = _invoice_line(pi, item, line_taxes[item.name])
+        line_total += amount
         invoice.append(
             "invoicelinesummary",
             {
                 "itemname": item.item_name,
                 "invoiced": f"{abs(item.qty)} {_unit_code(item)}",
                 "price": f"{_price(item, precision)[0]} {currency}",
-                "lineextension": f"{abs(flt(item.net_amount, precision))} {currency}",
+                "lineextension": f"{abs(flt(item.amount, precision))} {currency}",
                 "invoiceline": line,
             },
         )
@@ -165,9 +165,10 @@ def make_ubl_purchase_return(
                 pi.name, abs(flt(pi.grand_total, precision)), flt(tax_inclusive, precision)
             )
         )
+    document_discount = add_document_discount(invoice, pi, line_total, currency)
     for field, value in (
-        ("lineextensionamount", gross_total),
-        ("allowancetotalamount", allowance_total),
+        ("lineextensionamount", line_total),
+        ("allowancetotalamount", document_discount),
         ("taxexclusiveamount", pi.net_total),
         ("taxinclusiveamount", tax_inclusive),
         ("payableroundingamount", pi.rounding_adjustment),

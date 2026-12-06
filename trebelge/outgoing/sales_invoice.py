@@ -224,23 +224,22 @@ def make_ubl_invoice(
         )
 
     order_lines = {} if si.is_return else order_line_references(si.items)
-    gross_total = allowance_total = 0.0
+    line_total = 0.0
     for item in si.items:
         delivery = None
         if is_export:
             delivery = export.line_delivery(si, item, gtip[item.item_code])
         elif is_diib:
             delivery = export.diib_line_delivery(si, item, gtip[item.item_code])
-        line, gross, allowance = _invoice_line(si, item, line_taxes[item.name], delivery, order_lines.get(item.name))
-        gross_total += gross
-        allowance_total += allowance
+        line, amount = _invoice_line(si, item, line_taxes[item.name], delivery, order_lines.get(item.name))
+        line_total += amount
         invoice.append(
             "invoicelinesummary",
             {
                 "itemname": item.item_name,
                 "invoiced": f"{abs(item.qty)} {_unit_code(item)}",
                 "price": f"{_price(item, precision)[0]} {currency}",
-                "lineextension": f"{abs(flt(item.net_amount, precision))} {currency}",
+                "lineextension": f"{abs(flt(item.amount, precision))} {currency}",
                 "invoiceline": line,
             },
         )
@@ -255,9 +254,10 @@ def make_ubl_invoice(
     if invoice_type == EXPORT_REGISTERED:
         # The KDV is shown but not collected: the payable amount (grand total) excludes it.
         tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
+    document_discount = add_document_discount(invoice, si, line_total, currency)
     for field, value in (
-        ("lineextensionamount", gross_total),
-        ("allowancetotalamount", allowance_total),
+        ("lineextensionamount", line_total),
+        ("allowancetotalamount", document_discount),
         ("taxexclusiveamount", si.net_total),
         ("taxinclusiveamount", tax_inclusive),
         ("payableroundingamount", si.rounding_adjustment),
@@ -623,24 +623,67 @@ def _withholding_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
 
 
 def _price(item: Document, precision: int) -> tuple[float, float, float]:
-    """(unit price, gross amount, allowance) for a line, all positive; amounts to ``precision``
-    decimals (the currency's), the unit price to the system's precision."""
+    """(unit price, line amount, line discount) for a line, all positive, amounts to ``precision``
+    decimals (the currency's).
+
+    The line amount is quantity × rate: after the line's own discount (percentage or amount), before
+    the invoice's discount, which the e-document shows in its totals (``add_document_discount``).
+    With a discount the unit price is the list price and the discount is the line's allowance.
+    """
     qty = abs(flt(item.qty))
-    net = abs(flt(item.net_amount, precision))
+    amount = abs(flt(item.amount, precision))
     list_price = abs(flt(item.price_list_rate))
     gross = flt(list_price * qty, precision)
-    if not list_price or gross < net:
-        # No price list, or sold above it: no discount on the line.
-        return flt(net / qty, unit_precision()) if qty else net, net, 0.0
-    return list_price, gross, flt(gross - net, precision)
+    if not list_price or gross <= amount:
+        # No price list, no line discount, or sold above the list price.
+        return abs(flt(item.rate)), amount, 0.0
+    return list_price, gross, flt(gross - amount, precision)
+
+
+def _discount_ratio(percentage: float, allowance: float, base: float) -> str:
+    """MultiplierFactorNumeric: the percentage entered, else the amount over its base."""
+    ratio = flt(percentage) / 100 if flt(percentage) else (allowance / base if base else 0)
+    return str(flt(ratio, unit_precision()))
+
+
+def add_document_discount(invoice: Document, doc: Document, line_total: float, currency: str) -> float:
+    """The invoice's own discount (ERPNext's Additional Discount) as a document-level allowance.
+
+    The lines add up to ``line_total``; the discount is what separates it from the net total, so it
+    is the same whether the discount was entered on the net or on the grand total.
+    """
+    precision = amount_precision(doc.currency)
+    discount = flt(line_total - abs(flt(doc.net_total, precision)), precision)
+    if discount <= 0:
+        return 0.0
+    percentage = doc.additional_discount_percentage if doc.apply_discount_on == "Net Total" else 0
+    invoice.append(
+        "allowancecharge",
+        {
+            "allowancecharge": _record(
+                "UBL TR AllowanceCharge",
+                {
+                    "chargeindicator": "false",
+                    "multiplierfactornumeric": _discount_ratio(percentage, discount, line_total),
+                    "amount": discount,
+                    "amountcurrencyid": currency,
+                    "baseamount": flt(line_total, precision),
+                    "baseamountcurrencyid": currency,
+                },
+            )
+        },
+    )
+    return discount
 
 
 def _invoice_line(
     si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
-) -> tuple[str, float, float]:
+) -> tuple[str, float]:
+    """The e-document line and its LineExtensionAmount (after the line's discount)."""
     currency = si.flags.get("ebelge_currency_code") or _currency_code(si.currency)
     precision = amount_precision(si.currency)
     price, gross, allowance = _price(item, precision)
+    amount = abs(flt(item.amount, precision))
     line = frappe.get_doc(
         {
             "doctype": "UBL TR InvoiceLine",
@@ -650,7 +693,7 @@ def _invoice_line(
             "invoicedquantityunitcode": _unit_code(item),
             "priceamount": price,
             "priceamountcurrencyid": currency,
-            "lineextensionamount": abs(flt(item.net_amount, precision)),
+            "lineextensionamount": amount,
             "lineextensionamountcurrencyid": currency,
             "taxamount": abs(sum(t["tax"] for t in taxes)),
             "taxamountcurrencyid": currency,
@@ -669,7 +712,7 @@ def _invoice_line(
                     "UBL TR AllowanceCharge",
                     {
                         "chargeindicator": "false",
-                        "multiplierfactornumeric": str(flt(allowance / gross, unit_precision())),
+                        "multiplierfactornumeric": _discount_ratio(item.discount_percentage, allowance, gross),
                         "amount": allowance,
                         "amountcurrencyid": currency,
                         "baseamount": gross,
@@ -679,7 +722,7 @@ def _invoice_line(
             },
         )
     line.insert(ignore_permissions=True)
-    return line.name, gross, allowance
+    return line.name, amount
 
 
 def _tax_subtotal(tax: dict, currency: str) -> str:
