@@ -159,7 +159,12 @@ class SalesInvoiceCase(IntegrationTestCase):
         tax_total = frappe.get_doc("UBL TR TaxTotal", invoice.taxtotal[0].taxtotal)
         self.assertAlmostEqual(sum(flt(line.taxamount) for line in lines), flt(tax_total.taxamount), 2)
         self.assertAlmostEqual(flt(tax_total.taxamount), abs(flt(si.total_taxes_and_charges)), 2)
-        self.assertAlmostEqual(sum(flt(line.lineextensionamount) for line in lines), flt(invoice.taxexclusiveamount), 2)
+        # The lines add up to the invoice's LineExtensionAmount; the invoice's own discount is
+        # the only thing between it and the net total.
+        self.assertAlmostEqual(sum(flt(line.lineextensionamount) for line in lines), flt(invoice.lineextensionamount), 2)
+        self.assertAlmostEqual(
+            flt(invoice.lineextensionamount) - flt(invoice.allowancetotalamount), flt(invoice.taxexclusiveamount), 2
+        )
         return lines
 
 
@@ -183,9 +188,12 @@ class TestSalesInvoiceMapping(SalesInvoiceCase):
         self.assertEqual((invoice.invoicetypecode, invoice.profileid, invoice.id), ("SATIS", "TICARIFATURA", INVOICE_ID))
         self.assertEqual(invoice.documentcurrencycode, "TRY")
         self.assertEqual(invoice.linecountnumeric, 2)
-        # Gross = 3 x 100 + 2 x 50.25; all discounts are line allowances.
-        self.assertAlmostEqual(flt(invoice.lineextensionamount), 400.50, 2)
-        self.assertAlmostEqual(flt(invoice.allowancetotalamount), 400.50 - flt(si.net_total), 2)
+        # Lines after their own discount: 3 x 90 + 2 x 50.25; the 5 % invoice discount is in the totals.
+        self.assertAlmostEqual(flt(invoice.lineextensionamount), 370.50, 2)
+        self.assertAlmostEqual(flt(invoice.allowancetotalamount), 370.50 - flt(si.net_total), 2)
+        self.assertEqual(len(invoice.allowancecharge), 1)
+        document_discount = frappe.get_doc("UBL TR AllowanceCharge", invoice.allowancecharge[0].allowancecharge)
+        self.assertEqual((document_discount.multiplierfactornumeric, flt(document_discount.baseamount)), ("0.05", 370.5))
         self.assertAlmostEqual(flt(invoice.taxexclusiveamount), flt(si.net_total), 2)
         self.assertAlmostEqual(flt(invoice.payableamount), flt(si.grand_total), 2)
         lines = self._assert_lines_add_up(si, invoice)
