@@ -59,6 +59,7 @@ from frappe.utils import cint, flt, get_time
 from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
+from trebelge.notes import ebelge_notes
 from trebelge.outgoing import export
 from trebelge.outgoing.order_lines import order_line_references
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
@@ -190,7 +191,7 @@ def make_ubl_invoice(
             "accountingsupplierparty": _supplier_party(si),
             "accountingcustomerparty": export.gtb_party() if is_export else _customer_party(si),
             "buyercustomerparty": export.buyer_party(si) if is_export else None,
-            "note": [{"note": n} for n in _notes(si, line_taxes)],
+            "note": [{"note": n} for n in ebelge_notes(si, _notes(si, line_taxes))],
         }
     )
     if currency != COMPANY_CURRENCY:

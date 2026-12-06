@@ -27,6 +27,7 @@ from frappe.utils import flt, get_time
 
 from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
+from trebelge.notes import automatic_notes, ebelge_notes
 from trebelge.outgoing.order_lines import order_line_references
 from trebelge.outgoing.sales_invoice import (
     CUSTOMIZATION_ID,
@@ -103,9 +104,7 @@ def new_despatch(
             "despatchsupplierparty": _supplier_party(source),
             "deliverycustomerparty": customer_party,
             "shipment": shipment,
-            "note": [{"note": source.remarks}]
-            if source.get("remarks") and source.remarks != "No Remarks"
-            else [],
+            "note": [{"note": note} for note in ebelge_notes(source, automatic_notes(source))],
         }
     )
 
