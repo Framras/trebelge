@@ -113,6 +113,8 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
         element = _cac(root, "PaymentTerms")
         _cbc(element, "Note", terms.note)
         _cbc(element, "PaymentDueDate", _date(terms.paymentduedate))
+    for row in inv.get("allowancecharge") or []:
+        _allowance_charge(root, row.allowancecharge)
     if inv.pricingsourcecurrencycode:
         element = _cac(root, "PricingExchangeRate")
         _cbc(element, "SourceCurrencyCode", inv.pricingsourcecurrencycode)
@@ -333,15 +335,7 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     for row in line.get("delivery") or []:
         _delivery(element, row.delivery)
     for row in line.allowancecharge:
-        charge = frappe.get_doc("UBL TR AllowanceCharge", row.allowancecharge)
-        element_charge = _cac(element, "AllowanceCharge")
-        _cbc(element_charge, "ChargeIndicator", charge.chargeindicator)
-        if charge.multiplierfactornumeric:
-            # Stored as text; a tiny ratio may read "1e-05", which is not an xs:decimal.
-            _cbc(element_charge, "MultiplierFactorNumeric", _number(charge.multiplierfactornumeric, unit_precision()))
-        _amount(element_charge, "Amount", charge.amount, charge.amountcurrencyid)
-        if charge.baseamount:
-            _amount(element_charge, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
+        _allowance_charge(element, row.allowancecharge)
     if line.taxsubtotals:
         tax_total = _cac(element, "TaxTotal")
         _amount(tax_total, "TaxAmount", line.taxamount, line.taxamountcurrencyid)
@@ -358,6 +352,20 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
     _item_instances(element_item, item)
     _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=unit_precision())
+
+
+def _allowance_charge(parent: etree._Element, name: str) -> None:
+    """A discount (or charge): on a line, or on the whole invoice."""
+    charge = frappe.get_doc("UBL TR AllowanceCharge", name)
+    element = _cac(parent, "AllowanceCharge")
+    _cbc(element, "ChargeIndicator", charge.chargeindicator)
+    _cbc(element, "AllowanceChargeReason", charge.allowancechargereason)
+    if charge.multiplierfactornumeric:
+        # Stored as text; a tiny ratio may read "1e-05", which is not an xs:decimal.
+        _cbc(element, "MultiplierFactorNumeric", _number(charge.multiplierfactornumeric, unit_precision()))
+    _amount(element, "Amount", charge.amount, charge.amountcurrencyid)
+    if charge.baseamount:
+        _amount(element, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
 
 
 def _item_instances(element_item: etree._Element, item: Document) -> None:
