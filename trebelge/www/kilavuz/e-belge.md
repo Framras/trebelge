@@ -124,7 +124,7 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 - **İndirim**: satır indirimi ve fatura altı indirim, satırda indirim (AllowanceCharge) olarak görünür; birim fiyat liste fiyatıdır.
 - **Yazıyla tutar**: e-belge notunda ödenecek tutar yazıyla, şirket dilinde yer alır. Türkçede resmi biçimdedir: "Yalnız Kırküçbindörtyüzyirmibeş TL Seksen Kuruş" (rakamlar bitişik, büyük İ/I Türkçe kurala göre; dövizde "Yalnız Binikiyüzdoksaniki EUR Kırk Cent"). ERPNext'in belgelerdeki yazıyla tutarı (In Words) da "Yalnız" ile başlar.
 - **Döviz**: fatura dövizinde yazılır; satır KDV'lerinin toplamı her zaman başlığa eşittir.
-- **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları).
+- **Notlar**: e-belge notları yazıyla tutar ve Açıklama (Remarks) alanıdır. Başka bir uygulama `trebelge_invoice_notes` kancasıyla notları kendisi oluşturabilir (ör. kur, vade, banka hesapları). Notlar ve elle eklenecek notlar e-Belge sekmesindeki **e-Belge Notları** tablosundadır (aşağıya bakın).
 - **Sipariş satırı**: satış siparişinden gelen satırlarda e-fatura ve e-irsaliyeye müşterinin sipariş satır numarası (satırlarda `custom_po_line_no` alanı varsa ve doluysa), yoksa satış siparişindeki satır sırası yazılır; siparişteki müşteri sipariş no ve tarihi ikisi de doluysa eklenir. İade faturalarına yazılmaz.
 - **İrsaliye**: faturanın irsaliyelerinin (Delivery Note) e-İrsaliye numarası (İrsaliye No) ve tarihi e-faturaya yazılır. GİB numarası olmayan irsaliye yazılmaz; e-İrsaliyesi kuyrukta ya da hatalı olan irsaliye gönderilmeden fatura gönderilemez.
 - **Adres**: e-belgeye Adres (Address) kaydının adres satırları (StreetName), ilçesi, ili, posta kodu ve ülkesi yazılır. Başka bir uygulama `trebelge_address` kancasıyla bunları değiştirebilir veya mahalle, dış kapı no gibi alanları ekleyebilir; kanca gönderilen bütün e-belgelerde geçerlidir:
@@ -152,6 +152,16 @@ Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilm
 ### e-Belge Durumu
 
 Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge Durumu** alanı belgenin en son e-Belge gönderim kaydının durumunu gösterir (Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi...). UBL-TR belgesinin kendisinde durum yoktur; durumu entegratör bildirir ve her entegratör kendi ifadesini kullanabilir. Alan salt okunurdur, entegrasyon yazar; listede sütun ve filtre olarak kullanılabilir. Boşsa belge e-Belge olarak gönderilmemiştir.
+
+### e-Belge Notları
+
+Satış faturası, alış iadesi (Debit Note) ve irsaliyenin e-Belge sekmesindeki **e-Belge Notları** tablosu, e-Belgeye yazılacak notları (UBL `cbc:Note`) sırasıyla gösterir:
+
+- **Otomatik** satırlar belgeden oluşturulur: faturada yazıyla tutar, Açıklama (Remarks) ve başka uygulamaların eklediği notlar (ör. kur, vade); irsaliyede Açıklama. Her kayıtta yeniden oluşturulur; değiştirilemez, silinemez. Değişmesi gerekiyorsa belgenin kendisini (tutar, açıklama...) değiştirin.
+- **Elle** satırlar sizin notlarınızdır (ör. teslimat bilgisi). Tabloya satır ekleyin; Kaynak kendiliğinden "Elle" olur. Bu satırlar otomatik notlardan sonra, tablodaki sırayla e-Belgeye yazılır. Belge onaylandıktan (Submit) sonra da, gönderilene kadar eklenip değiştirilebilir.
+- Belge e-belge olarak gönderildikten sonra tablo değiştirilemez.
+
+Notların e-Belgede nasıl göründüğünü **e-Belge → PDF Önizle** ile (satış faturası ve irsaliyede **XML Önizle** ile de) görebilirsiniz. Gönderimde otomatik notlar o anki belgeden yeniden oluşturulur.
 
 ### İmzalı e-Belgeyi yazdırma
 
