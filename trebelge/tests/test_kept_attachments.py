@@ -62,7 +62,8 @@ class TestKeep(UnitTestCase):
 class TestWiring(UnitTestCase):
     def test_every_document_with_e_belge_keeps_its_files_on_delete(self):
         for doctype in kept_attachments.DOCTYPES:
-            self.assertEqual(hooks.doc_events[doctype]["on_trash"], "trebelge.kept_attachments.keep", doctype)
+            on_trash = hooks.doc_events[doctype]["on_trash"]
+            self.assertIn("trebelge.kept_attachments.keep", [on_trash] if isinstance(on_trash, str) else on_trash, doctype)
 
     def test_frappe_calls_on_trash_before_it_removes_attachments(self):
         source = inspect.getsource(delete_doc.delete_doc)
