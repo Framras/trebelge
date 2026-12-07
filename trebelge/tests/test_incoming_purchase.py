@@ -16,6 +16,7 @@ from trebelge.incoming_purchase import (
     items_by_part_no_for_despatch,
     purchase_invoice_from_ubl,
     purchase_receipt_from_ubl,
+    templates_for_invoice,
 )
 from trebelge.outgoing.delivery_note import make_ubl_despatch
 from trebelge.outgoing.despatch_xml import despatch_xml
@@ -259,6 +260,74 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
 
         self.assertEqual((pi.taxes[0].ebelge_tax_key, flt(pi.taxes[0].tax_amount)), ("0015-20", 74.1))
         self.assertIn("KDV %20", pi.taxes[0].ebelge_tax)
+
+    def test_line_discount_shows_on_the_senders_price(self):
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        template = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        sold = self._invoice(
+            items=[
+                {
+                    "item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "price_list_rate": 100,
+                    "discount_percentage": 10, "rate": 90, "income_account": self.income, "item_tax_template": template,
+                },
+                {
+                    "item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25,
+                    "income_account": self.income, "item_tax_template": template,
+                },
+            ],
+            taxes=[self._kdv()],
+        )
+
+        pi = purchase_invoice_from_ubl(self._received(sold), self.company, self.supplier)
+
+        discounted, plain = pi.items
+        self.assertEqual(
+            (flt(discounted.price_list_rate), flt(discounted.discount_amount), flt(discounted.rate)), (100, 10, 90)
+        )
+        self.assertFalse(flt(plain.discount_amount))
+        self.assertEqual((flt(pi.net_total), flt(pi.grand_total)), (370.5, 444.6))
+
+    def test_amounts_with_kdv_included_are_taken_as_such(self):
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+        # A sender stating its line amounts with KDV, against UBL-TR; its totals show it.
+        for row in frappe.get_doc("UBL TR Invoice", ubl).invoicelinesummary:
+            net = frappe.db.get_value("UBL TR InvoiceLine", row.invoiceline, "lineextensionamount")
+            frappe.db.set_value("UBL TR InvoiceLine", row.invoiceline, "lineextensionamount", flt(flt(net) * 1.2, 2))
+        frappe.db.set_value(
+            "UBL TR Invoice", ubl, {"taxexclusiveamount": 444.6, "taxinclusiveamount": 444.6, "payableamount": 444.6}
+        )
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)  # refused before: item-wise tax mismatch
+
+        self.assertEqual((flt(pi.net_total), flt(pi.total_taxes_and_charges), flt(pi.grand_total)), (370.5, 74.1, 444.6))
+        self.assertTrue(pi.taxes[0].included_in_print_rate)
+
+    def test_chosen_template_goes_to_the_row_and_books_its_account(self):
+        suggested = self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        other_vat = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İndirilecek KDV 2")
+        chosen = frappe.db.get_value("Item Tax Template", {"title": "_Test eBelge Alış %20 B", "company": self.company})
+        chosen = chosen or (
+            frappe.get_doc(
+                {
+                    "doctype": "Item Tax Template",
+                    "title": "_Test eBelge Alış %20 B",
+                    "company": self.company,
+                    "taxes": [{"tax_type": other_vat, "tax_rate": 20}],
+                }
+            )
+            .insert()
+            .name
+        )
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+        lines = [row.invoiceline for row in frappe.get_doc("UBL TR Invoice", ubl).invoicelinesummary]
+        self.assertEqual(templates_for_invoice(self.company, lines), dict.fromkeys(lines, suggested))
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier, templates=dict.fromkeys(lines, chosen))
+
+        self.assertEqual([row.item_tax_template for row in pi.items], [chosen, chosen])
+        self.assertEqual([tax.account_head for tax in pi.taxes], [other_vat])
+        self.assertEqual(flt(pi.grand_total), 444.6)
 
 
 class TestPurchaseReceiptFromEIrsaliye(DeliveryNoteCase):

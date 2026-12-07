@@ -136,9 +136,13 @@ scheduler_events = {
             [
                 "trebelge.tasks.every_day_at_02_38"
             ],
-        # Entegratör: status of the invoices sent through it (trebelge.sending)
+        # Entegratör: status of the documents sent through it (trebelge.sending)
         "*/10 * * * *": [
             "trebelge.sending.check_open",
+        ],
+        # Entegratör: the signed originals of the documents GİB completed (trebelge.sending)
+        "10 * * * *": [
+            "trebelge.sending.queue_signed_copies",
         ],
     }
 }
@@ -170,10 +174,10 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 )}
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js"],
-    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js"],
-    "Stock Entry": "public/js/signed_print.js",
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Stock Entry": ["public/js/signed_print.js", "public/js/ebelge_send.js"],
     "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
     "Customer Group": "public/js/customer_group.js",
@@ -213,12 +217,18 @@ doc_events = {
     "Supplier": {
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
-        "on_update": "trebelge.aliases.lookup_on_tax_id",
+        # Saving a supplier connects the e-Fatura received from its tax number.
+        "on_update": ["trebelge.aliases.lookup_on_tax_id", "trebelge.received.connect_supplier"],
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
-        "on_trash": "trebelge.kept_attachments.keep",  # deleting the invoice keeps its e-Belge files
+        "before_cancel": "trebelge.sending.block_cancel",
+        # Deleting the invoice keeps its e-Belge files; a received return's record is unlinked.
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+        # "ERPNext İşlemi" of a received return invoice follows its Sales Invoice return.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
@@ -238,7 +248,11 @@ doc_events = {
     },
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
-        "on_trash": "trebelge.kept_attachments.keep",
+        "before_cancel": "trebelge.sending.block_cancel",
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+        # "ERPNext İşlemi" of the received e-Fatura follows its Purchase Invoice.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
         "on_update": "trebelge.supplier_item_names.remember",
         "before_validate": "trebelge.incoming_taxes.ignore_item_template_taxes",
         "validate": [
@@ -258,8 +272,15 @@ doc_events = {
             "trebelge.notes.refresh",
         ],
     },
+    "Purchase Receipt": {
+        # "ERPNext İşlemi" of the received e-İrsaliye follows its Purchase Receipt.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+    },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
+        "before_cancel": "trebelge.sending.block_cancel",
         "on_trash": "trebelge.kept_attachments.keep",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
@@ -279,11 +300,13 @@ doc_events = {
     },
     # "e-Belge Gönderimine Kapalı": an opening invoice is closed; a sent document keeps its state.
     "Stock Entry": {
+        "onload": "trebelge.sent.onload",
+        # A document at GİB is not cancelled here (trebelge.sending).
+        "before_cancel": "trebelge.sending.block_cancel",
         "validate": "trebelge.closed.validate",
         "before_update_after_submit": "trebelge.closed.validate",
         "on_trash": "trebelge.kept_attachments.keep",
     },
-    "Purchase Receipt": {"on_trash": "trebelge.kept_attachments.keep"},
     # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
     "TR GIB Giden e-Belge": {"on_change": "trebelge.ebelge_status.follow"},
 }
@@ -303,4 +326,5 @@ doc_events = {
 # along with any modifications made in other Frappe apps
 override_doctype_dashboards = {
 	"Customer": "trebelge.connections.customer_dashboard",
+	"Supplier": "trebelge.connections.supplier_dashboard",
 }

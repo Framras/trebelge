@@ -26,5 +26,12 @@ def add_items(data: dict, items: list[str]) -> dict:
 
 
 def customer_dashboard(data: dict) -> dict:
-	"""override_doctype_dashboards on Customer: the documents sent to the customer."""
-	return add_items(data, ["TR GIB Giden e-Belge"])
+	"""override_doctype_dashboards on Customer: the documents sent to the customer, and the return
+	invoices and İrsaliye Yanıtı received from it."""
+	return add_items(data, ["TR GIB Giden e-Belge", "TR GIB Gelen e-Belge"])
+
+
+def supplier_dashboard(data: dict) -> dict:
+	"""override_doctype_dashboards on Supplier: the return invoices sent to the supplier, and the
+	e-Fatura and e-İrsaliye received from it."""
+	return add_items(data, ["TR GIB Giden e-Belge", "TR GIB Gelen e-Belge"])

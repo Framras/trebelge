@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 0,
- "autoname": "hash",
+ "autoname": "field:ettn",
  "creation": "2026-12-03 14:00:00.000000",
  "description": "Bir satış faturasının şirketin Entegratörü üzerinden e-Fatura ya da e-Arşiv olarak gönderimi: numarası, ETTN'si ve durumu.",
  "doctype": "DocType",
@@ -9,8 +9,11 @@
  "field_order": [
   "sales_invoice",
   "delivery_note",
+  "purchase_invoice",
+  "stock_entry",
   "company",
   "customer",
+  "supplier",
   "integrator",
   "column_break_1",
   "status",
@@ -23,11 +26,22 @@
   "ettn",
   "column_break_2",
   "receiver_alias",
+  "receipt",
+  "receipt_result",
   "sent_at",
   "attempted_at",
   "checked_at",
+  "signed_copy",
   "section_error",
-  "error"
+  "error",
+  "section_email",
+  "email_to",
+  "email_sent_on",
+  "email_error",
+  "section_export",
+  "gtb_refno",
+  "gcb_tescil_no",
+  "fiili_ihracat_tarihi"
  ],
  "fields": [
   {
@@ -47,6 +61,21 @@
    "read_only": 1
   },
   {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Alış Faturası (İade)",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "stock_entry",
+   "fieldtype": "Link",
+   "label": "Stok Hareketi",
+   "options": "Stock Entry",
+   "read_only": 1
+  },
+  {
    "fieldname": "company",
    "fieldtype": "Link",
    "label": "Şirket",
@@ -58,6 +87,13 @@
    "fieldtype": "Link",
    "label": "Müşteri",
    "options": "Customer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Tedarikçi",
+   "options": "Supplier",
    "read_only": 1
   },
   {
@@ -123,7 +159,9 @@
    "fieldname": "ettn",
    "fieldtype": "Data",
    "label": "ETTN",
-   "read_only": 1
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
   },
   {
    "fieldname": "column_break_2",
@@ -134,6 +172,21 @@
    "fieldtype": "Data",
    "label": "Alıcı Posta Kutusu",
    "read_only": 1
+  },
+  {
+   "fieldname": "receipt",
+   "fieldtype": "Link",
+   "label": "Gelen İrsaliye Yanıtı",
+   "options": "TR GIB Gelen e-Belge",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
+   "fieldname": "receipt_result",
+   "fieldtype": "Data",
+   "label": "Yanıt Sonucu",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
   },
   {
    "fieldname": "sent_at",
@@ -155,6 +208,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "signed_copy",
+   "fieldtype": "Link",
+   "label": "İmzalı Kopya",
+   "options": "TR GIB e-Belge Arsivi",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "depends_on": "error",
    "fieldname": "section_error",
    "fieldtype": "Section Break",
@@ -164,6 +225,57 @@
    "fieldname": "error",
    "fieldtype": "Small Text",
    "label": "Hata",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_email",
+   "fieldtype": "Section Break",
+   "label": "e-Arşiv E-postası",
+   "depends_on": "eval:doc.email_to",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "email_to",
+   "fieldtype": "Data",
+   "label": "Alıcı E-postası",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Gönderildi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email_error",
+   "fieldtype": "Small Text",
+   "label": "E-posta Hatası",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_export",
+   "fieldtype": "Section Break",
+   "label": "İhracat (Gümrük)",
+   "depends_on": "eval:doc.gtb_refno || doc.gcb_tescil_no || doc.fiili_ihracat_tarihi",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "gtb_refno",
+   "fieldtype": "Data",
+   "label": "GTB Referans No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gcb_tescil_no",
+   "fieldtype": "Data",
+   "label": "GÇB Tescil No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fiili_ihracat_tarihi",
+   "fieldtype": "Data",
+   "label": "Fiili İhracat Tarihi",
    "read_only": 1
   }
  ],
@@ -175,16 +287,15 @@
    "link_fieldname": "record_name"
   }
  ],
- "modified": "2026-12-05 18:00:00.000000",
+ "modified": "2026-12-08 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Giden e-Belge",
- "naming_rule": "Random",
+ "naming_rule": "By fieldname",
  "owner": "Administrator",
  "permissions": [
   {
    "create": 1,
-   "delete": 1,
    "email": 1,
    "export": 1,
    "print": 1,
@@ -196,7 +307,6 @@
   },
   {
    "create": 1,
-   "delete": 1,
    "email": 1,
    "export": 1,
    "print": 1,
@@ -208,7 +318,6 @@
   },
   {
    "create": 1,
-   "delete": 1,
    "email": 1,
    "export": 1,
    "print": 1,
