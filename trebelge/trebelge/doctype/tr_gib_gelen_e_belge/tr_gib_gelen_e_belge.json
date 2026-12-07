@@ -1,23 +1,25 @@
 {
  "actions": [],
  "allow_attach": 1,
- "autoname": "format:GEF-{YYYY}-{#####}",
  "creation": "2026-12-08 12:00:00.000000",
- "description": "Şirkete gelen e-Belge (entegratörün aldığı XML): okunmuş hali, satırları ve ERPNext'te işlenişi.",
+ "description": "Şirkete gelen e-Belge (e-Fatura, e-İrsaliye, İrsaliye Yanıtı): entegratörden gelen XML'i, okunmuş hali, satırları ve ERPNext'te işlenişi. Entegratör değişse de kalır.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "invoice_number",
   "issue_date",
+  "despatch_date",
   "supplier_name",
   "supplier",
   "purchase_invoice",
   "customer",
   "sales_invoice",
+  "purchase_receipt",
   "erp_status",
   "column_break_doc",
   "document_type",
   "status",
+  "result",
   "company",
   "profile_id",
   "invoice_type_code",
@@ -25,12 +27,23 @@
   "currency",
   "section_lines",
   "lines",
+  "despatch_lines",
+  "receipt_lines",
+  "section_referenced",
+  "referenced_number",
+  "referenced_ettn",
+  "sent_record",
+  "column_break_referenced",
+  "delivery_note",
+  "stock_entry",
   "section_ids",
   "uuid",
   "sender_vkn",
   "column_break_ids",
   "integrator",
   "ubl_invoice",
+  "ubl_despatch",
+  "ubl_receipt",
   "received_on",
   "section_answer",
   "answer",
@@ -38,6 +51,8 @@
   "column_break_answer",
   "answered_on",
   "answer_error",
+  "receipt_number",
+  "receipt_uuid",
   "section_error",
   "error"
  ],
@@ -45,7 +60,7 @@
   {
    "fieldname": "invoice_number",
    "fieldtype": "Data",
-   "label": "Fatura No",
+   "label": "Belge No",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
@@ -56,6 +71,13 @@
    "label": "Fatura Tarihi",
    "in_list_view": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "despatch_date",
+   "fieldtype": "Date",
+   "label": "Sevk Tarihi",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
   },
   {
    "fieldname": "supplier_name",
@@ -79,7 +101,8 @@
    "label": "Alış Faturası",
    "options": "Purchase Invoice",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
   },
   {
    "fieldname": "customer",
@@ -96,7 +119,17 @@
    "label": "Satış İadesi",
    "options": "Sales Invoice",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
+  },
+  {
+   "fieldname": "purchase_receipt",
+   "fieldtype": "Link",
+   "label": "Alış İrsaliyesi",
+   "options": "Purchase Receipt",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
   },
   {
    "default": "İşlenmedi",
@@ -118,20 +151,30 @@
    "fieldname": "document_type",
    "fieldtype": "Select",
    "label": "Belge Türü",
-   "options": "e-Fatura",
-   "default": "e-Fatura",
+   "options": "e-Fatura\ne-İrsaliye\nİrsaliye Yanıtı",
    "read_only": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "in_list_view": 1
   },
   {
    "default": "Alındı",
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Durum",
-   "options": "Alındı\nOkunamadı\nYanıt Kuyrukta\nKabul Edildi\nReddedildi",
+   "options": "Alındı\nOkunamadı\nYanıt Kuyrukta\nKabul Edildi\nReddedildi\nYanıtlandı",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "label": "Yanıt Sonucu",
+   "options": "\nTam Kabul\nKısmi Kabul\nRed\nOkunamadı",
+   "read_only": 1,
+   "in_list_view": 0,
+   "in_standard_filter": 1,
+   "depends_on": "eval:doc.document_type=='İrsaliye Yanıtı'"
   },
   {
    "fieldname": "company",
@@ -146,13 +189,15 @@
    "fieldname": "profile_id",
    "fieldtype": "Data",
    "label": "Senaryo",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": null
   },
   {
    "fieldname": "invoice_type_code",
    "fieldtype": "Data",
    "label": "Fatura Tipi",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
   },
   {
    "fieldname": "payable_amount",
@@ -160,14 +205,16 @@
    "label": "Ödenecek Tutar",
    "options": "currency",
    "in_list_view": 1,
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
   },
   {
    "fieldname": "currency",
    "fieldtype": "Link",
    "label": "Para Birimi",
    "options": "Currency",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
   },
   {
    "fieldname": "section_lines",
@@ -179,7 +226,66 @@
    "fieldname": "lines",
    "fieldtype": "Table",
    "label": "Satırlar",
-   "options": "TR GIB Gelen e-Belge Satiri"
+   "options": "TR GIB Gelen e-Belge Satiri",
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
+  },
+  {
+   "fieldname": "despatch_lines",
+   "fieldtype": "Table",
+   "label": "İrsaliye Satırları",
+   "options": "TR GIB Gelen e-Belge Irsaliye Satiri",
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
+   "fieldname": "receipt_lines",
+   "fieldtype": "Table",
+   "label": "Yanıt Satırları",
+   "options": "TR GIB Gelen e-Belge Yanit Satiri",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='İrsaliye Yanıtı'"
+  },
+  {
+   "fieldname": "section_referenced",
+   "fieldtype": "Section Break",
+   "label": "Yanıtlanan İrsaliye",
+   "depends_on": "eval:doc.document_type=='İrsaliye Yanıtı'"
+  },
+  {
+   "fieldname": "referenced_number",
+   "fieldtype": "Data",
+   "label": "İrsaliye No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "referenced_ettn",
+   "fieldtype": "Data",
+   "label": "İrsaliye ETTN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sent_record",
+   "fieldtype": "Link",
+   "label": "Giden e-Belge",
+   "options": "TR GIB Giden e-Belge",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_referenced",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "label": "İrsaliye",
+   "options": "Delivery Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_entry",
+   "fieldtype": "Link",
+   "label": "Stok Hareketi",
+   "options": "Stock Entry",
+   "read_only": 1
   },
   {
    "fieldname": "section_ids",
@@ -189,7 +295,7 @@
   {
    "fieldname": "uuid",
    "fieldtype": "Data",
-   "label": "ETTN (UUID)",
+   "label": "ETTN",
    "reqd": 1,
    "unique": 1,
    "read_only": 1
@@ -217,7 +323,24 @@
    "fieldtype": "Link",
    "label": "UBL TR Fatura",
    "options": "UBL TR Invoice",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-Fatura'"
+  },
+  {
+   "fieldname": "ubl_despatch",
+   "fieldtype": "Link",
+   "label": "UBL TR İrsaliye",
+   "options": "UBL TR Despatch Advice",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
+   "fieldname": "ubl_receipt",
+   "fieldtype": "Link",
+   "label": "UBL TR İrsaliye Yanıtı",
+   "options": "UBL TR Receipt Advice",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='İrsaliye Yanıtı'"
   },
   {
    "fieldname": "received_on",
@@ -228,7 +351,7 @@
   },
   {
    "collapsible": 1,
-   "depends_on": "eval:doc.answer || doc.answer_error",
+   "depends_on": "eval:doc.answer || doc.answer_error || doc.receipt_number",
    "fieldname": "section_answer",
    "fieldtype": "Section Break",
    "label": "Kabul / Red"
@@ -238,13 +361,15 @@
    "fieldtype": "Select",
    "label": "Yanıt",
    "options": "\nKABUL\nRED",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": null
   },
   {
    "fieldname": "answer_description",
    "fieldtype": "Small Text",
    "label": "Yanıt Açıklaması",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": null
   },
   {
    "fieldname": "column_break_answer",
@@ -263,6 +388,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "receipt_number",
+   "fieldtype": "Data",
+   "label": "Gönderilen Yanıt No",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
+   "fieldname": "receipt_uuid",
+   "fieldtype": "Data",
+   "label": "Gönderilen Yanıt ETTN",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
    "collapsible": 1,
    "depends_on": "error",
    "fieldname": "section_error",
@@ -279,7 +418,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Gelen e-Belge",
@@ -309,6 +448,20 @@
    "read": 1,
    "report": 1,
    "role": "Accounts User"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Stock Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Stock User"
   }
  ],
  "row_format": "Dynamic",
@@ -316,5 +469,7 @@
  "sort_order": "DESC",
  "states": [],
  "title_field": "invoice_number",
- "track_changes": 1
+ "track_changes": 1,
+ "naming_rule": "By fieldname",
+ "autoname": "field:uuid"
 }
