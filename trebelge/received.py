@@ -86,6 +86,7 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
         if not is_return:
             doc.set("lines", received_invoice_lines(doc.ubl_invoice))
             match_items(doc)
+            suggest_templates(doc)
     except Exception as e:
         # The XML is kept on the record; reading can be repeated once the cause is fixed.
         frappe.db.rollback(save_point=savepoint)
@@ -110,6 +111,19 @@ def match_items(doc: Document) -> None:
     items = items_by_part_no_for_invoice(doc.supplier, [line.ubl_line for line in doc.lines])
     for line in doc.lines:
         line.item_code = line.item_code or items.get(line.ubl_line)
+
+
+def suggest_templates(doc: Document) -> None:
+    """Fill the lines' Ürün Vergisi left empty with the Item Tax Template of the KDV rate the line
+    states; what the user chose stays."""
+    from trebelge.incoming_purchase import templates_for_invoice
+
+    empty = [line for line in doc.lines if not line.item_tax_template]
+    if not empty:
+        return
+    templates = templates_for_invoice(doc.company, [line.ubl_line for line in empty])
+    for line in empty:
+        line.item_tax_template = templates.get(line.ubl_line)
 
 
 def _party(doctype: str, tax_id: str | None) -> str | None:
@@ -205,8 +219,10 @@ def make_purchase_invoice(name: str) -> str:
     if not doc.supplier:
         frappe.throw(_("Gönderen ({0}) bir tedarikçiyle eşleşmedi; VKN/TCKN'si bu olan tedarikçiyi oluşturun.").format(doc.sender_vkn))
     match_items(doc)  # items matched on other invoices since this one was received
+    suggest_templates(doc)
     items = {line.ubl_line: line.item_code for line in doc.lines} or None
-    pi = purchase_invoice_from_ubl(doc.ubl_invoice, doc.company, doc.supplier, items=items)
+    templates = {line.ubl_line: line.item_tax_template for line in doc.lines} or None
+    pi = purchase_invoice_from_ubl(doc.ubl_invoice, doc.company, doc.supplier, items=items, templates=templates)
     _link(doc, "Purchase Invoice", pi.name)
     return pi.name
 

@@ -106,6 +106,16 @@ class TestStore(ReceivedCase):
         self.assertFalse(doc.lines)
 
 
+class TestTemplates(ReceivedCase):
+    def test_lines_get_the_template_of_their_kdv_rate_and_the_choice_stays(self):
+        doc = self._store()
+        with patch("trebelge.incoming_purchase.templates_for_invoice", side_effect=lambda company, lines: dict.fromkeys(lines, "T-20")):
+            doc.lines[0].item_tax_template = "Seçilen"
+            received.suggest_templates(doc)
+        self.assertEqual(doc.lines[0].item_tax_template, "Seçilen")
+        self.assertTrue(all(line.item_tax_template == "T-20" for line in doc.lines[1:]))
+
+
 class TestSupplier(ReceivedCase):
     def test_new_supplier_values_and_connection_by_tax_number(self):
         doc = self._store()
@@ -181,6 +191,8 @@ class TestErpnextDocuments(ReceivedCase):
         with patch("trebelge.incoming_purchase.purchase_invoice_from_ubl", return_value=frappe._dict(name="ACC-PINV-TEST-1")) as make:
             self.assertEqual(received.make_purchase_invoice(doc.name), "ACC-PINV-TEST-1")
         make.assert_called_once()
+        chosen = {line.ubl_line: line.item_tax_template for line in frappe.get_doc(received.DOCTYPE, doc.name).lines}
+        self.assertEqual(make.call_args.kwargs["templates"], chosen)  # the user's choice per line goes to the PI
         self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, ["purchase_invoice", "erp_status"]), ("ACC-PINV-TEST-1", "Taslak"))
 
         pi = frappe._dict(doctype="Purchase Invoice", name="ACC-PINV-TEST-1")

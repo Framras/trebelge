@@ -61,13 +61,25 @@ class TestTaxesFromEFatura(UnitTestCase):
                 frappe._dict(charge_type="On Net Total", tax_amount=20, ebelge_tax_amount=20),
                 frappe._dict(charge_type="On Net Total", tax_amount=30, ebelge_tax_amount=18),
                 frappe._dict(charge_type="On Net Total", tax_amount=5),  # added by an item's own template
+                # included in the rate: cannot be Actual, ERPNext's rounding stays
+                frappe._dict(charge_type="On Net Total", tax_amount=6.68, ebelge_tax_amount=6.75, included_in_print_rate=1),
             ]
         )
         incoming_taxes.keep_stated_taxes(pi)
         self.assertEqual(
-            [(row.charge_type, row.tax_amount) for row in pi.taxes], [("On Net Total", 20), ("Actual", 18), ("Actual", 0)]
+            [(row.charge_type, row.tax_amount) for row in pi.taxes],
+            [("On Net Total", 20), ("Actual", 18), ("Actual", 0), ("On Net Total", 6.68)],
         )
         pi.save.assert_called_once()
+
+    def test_amounts_with_kdv_included_are_recognised_by_the_totals(self):
+        kdv = [frappe._dict(code="0015", amount=20)]
+        included = frappe._dict(taxinclusiveamount=120, taxexclusiveamount=120)
+        standard = frappe._dict(taxinclusiveamount=120, taxexclusiveamount=100)
+        self.assertTrue(incoming_taxes.kdv_included(included, [frappe._dict(lineextensionamount=120)], kdv))
+        self.assertFalse(incoming_taxes.kdv_included(standard, [frappe._dict(lineextensionamount=100)], kdv))
+        self.assertFalse(incoming_taxes.kdv_included(included, [frappe._dict(lineextensionamount=120)], []))  # no KDV
+        self.assertFalse(incoming_taxes.kdv_included(frappe._dict(), [], kdv))  # no totals
 
     def test_item_templates_add_no_tax(self):
         stated = frappe._dict(set_by_item_tax_template=1, ebelge_tax="KDV %20", charge_type="Actual", tax_amount=20)

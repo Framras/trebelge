@@ -13,6 +13,9 @@ this order:
 
 KDV is calculated by its rate (by each line's own, when there are several), as on any invoice, so a
 partial return works. Where that does not give the stated amount, the row gets the amount itself.
+A line's Item Tax Template is the one the user chose for it, else the one with its KDV rate; the
+chosen template's account books that rate. When the e-Fatura's line amounts include KDV (against
+UBL-TR, but its totals show it), the KDV rows are marked "included in the rate".
 """
 
 from __future__ import annotations
@@ -32,13 +35,23 @@ TOLERANCE = 0.05
 SUBTOTAL_FIELDS = ["percent", "taxtypecode", "taxschemename", "taxableamount", "taxamount"]
 
 
-def taxes_from_ubl(inv: Document, lines: list[Document], company: str) -> tuple[list[dict], dict[str, str]]:
-    """(tax rows, invoice line -> Item Tax Template)"""
+def taxes_from_ubl(
+    inv: Document, lines: list[Document], company: str, chosen: dict[str, str | None] | None = None
+) -> tuple[list[dict], dict[str, str]]:
+    """(tax rows, invoice line -> Item Tax Template)
+
+    ``chosen``: invoice line -> the Item Tax Template the user picked for it. It is the line's
+    template, and its account for the line's KDV rate is the account of that KDV row.
+    """
     taxes = stated_taxes(inv)
     templates = _templates(company)
+    chosen = {line: template for line, template in (chosen or {}).items() if template}
+    line_rates = _line_rates(lines)
+    picked = _chosen_accounts(chosen, line_rates, templates)
+    included = kdv_included(inv, lines, taxes)
     rows = []
     for tax in taxes:
-        tax.account = _account(tax, templates, company)
+        tax.account = (picked.get(tax.percent) if _is_kdv(tax) else None) or _account(tax, templates, company)
         stated = [fmt_money(amount, amount_precision(inv.documentcurrencycode), inv.documentcurrencycode) for amount in (tax.taxable, tax.amount)]
         rows.append(
             {
@@ -55,21 +68,58 @@ def taxes_from_ubl(inv: Document, lines: list[Document], company: str) -> tuple[
                 "ebelge_tax_amount": tax.amount,
             }
         )
-    kdv = [(tax, row) for tax, row in zip(taxes, rows) if tax.code == KDV and tax.account]
+    kdv = [(tax, row) for tax, row in zip(taxes, rows) if _is_kdv(tax) and tax.account]
     for tax, row in kdv:
-        row.update({"charge_type": "On Net Total", "rate": tax.percent if len(kdv) == 1 else 0, "tax_amount": 0})
-    if len(kdv) < 2:
-        return rows, {}
-    by_rate = {
-        tax.percent: next((t.name for t in templates if t.rates == {tax.account: tax.percent}), None) for tax, _row in kdv
-    }
-    return rows, {line: by_rate[rate] for line, rate in _line_rates(lines).items() if by_rate.get(rate)}
+        row.update(
+            {
+                "charge_type": "On Net Total",
+                "rate": tax.percent if len(kdv) == 1 else 0,
+                "tax_amount": 0,
+                "included_in_print_rate": 1 if included else 0,
+            }
+        )
+    by_rate = {tax.percent: _template_for(tax.account, tax.percent, templates) for tax, _row in kdv} if len(kdv) > 1 else {}
+    suggested = {line: by_rate[rate] for line, rate in line_rates.items() if by_rate.get(rate)}
+    return rows, {**suggested, **chosen}
+
+
+def suggested_templates(company: str, lines: list[str]) -> dict[str, str]:
+    """Invoice line -> the Item Tax Template for the KDV rate it states: the company's template
+    with only that rate, on the account the conversion books that rate to. For the user to check
+    or change before the Purchase Invoice is made."""
+    templates = _templates(company)
+    line_rates = _line_rates_by_name(lines)
+    by_rate = {}
+    for rate in set(line_rates.values()):
+        if rate:
+            tax = frappe._dict(key=f"{KDV}-{rate:g}", code=KDV, percent=rate, amount=1)
+            by_rate[rate] = _template_for(_account(tax, templates, company), rate, templates)
+    return {line: by_rate[rate] for line, rate in line_rates.items() if by_rate.get(rate)}
+
+
+def kdv_included(inv: Document, lines: list[Document], taxes: list) -> bool:
+    """Does the e-Fatura state its line amounts with KDV included?
+
+    UBL-TR states line amounts without KDV; some senders include it. Their own totals show it: the
+    tax-inclusive amount is the sum of the lines and no more than the tax-exclusive amount,
+    though KDV is stated.
+    """
+    if sum(tax.amount for tax in taxes if _is_kdv(tax)) <= TOLERANCE:
+        return False
+    lines_total = sum(flt(line.lineextensionamount) for line in lines)
+    inclusive = flt(inv.get("taxinclusiveamount"))
+    return (
+        inclusive > TOLERANCE
+        and abs(inclusive - lines_total) <= TOLERANCE
+        and abs(inclusive - flt(inv.get("taxexclusiveamount"))) <= TOLERANCE
+    )
 
 
 def keep_stated_taxes(pi: Document) -> None:
     """The saved draft has the taxes the e-Fatura states and no others: the items' own tax templates
     may have changed a rate or added an account."""
-    wrong = [row for row in pi.taxes if differs(row)]
+    # A row included in the rate cannot carry a fixed amount; its rounding stays as ERPNext calculates it.
+    wrong = [row for row in pi.taxes if differs(row) and not row.get("included_in_print_rate")]
     for row in wrong:
         row.update({"charge_type": "Actual", "rate": 0, "tax_amount": flt(row.ebelge_tax_amount)})
     if wrong:
@@ -131,13 +181,35 @@ def _subtotals(total_name: str) -> list:
 
 def _line_rates(lines: list[Document]) -> dict[str, float]:
     """Invoice line -> its KDV rate, for lines that state one."""
+    return _line_rates_by_name([line.name for line in lines])
+
+
+def _line_rates_by_name(lines: list[str]) -> dict[str, float]:
+    if not lines:
+        return {}
+    links = frappe.get_all(
+        "UBL TR TaxSubtotals",
+        filters={"parent": ["in", lines], "parenttype": "UBL TR InvoiceLine"},
+        fields=["parent", "taxsubtotal"],
+    )
+    subtotals = {
+        row.name: row
+        for row in frappe.get_all(
+            "UBL TR TaxSubtotal",
+            filters={"name": ["in", [link.taxsubtotal for link in links]]},
+            fields=["name", "percent", "taxtypecode"],
+        )
+    }
     rates = {}
-    for line in lines:
-        for row in line.taxsubtotals:
-            subtotal = frappe.db.get_value("UBL TR TaxSubtotal", row.taxsubtotal, ["percent", "taxtypecode"], as_dict=True)
-            if (subtotal.taxtypecode or KDV) == KDV:
-                rates[line.name] = flt(subtotal.percent)
+    for link in links:
+        subtotal = subtotals.get(link.taxsubtotal)
+        if subtotal and (subtotal.taxtypecode or KDV) == KDV:
+            rates[link.parent] = flt(subtotal.percent)
     return rates
+
+
+def _is_kdv(tax) -> bool:
+    return tax.code == KDV and tax.amount > 0
 
 
 # Accounts and templates -------------------------------------------------------------------------
@@ -163,6 +235,22 @@ def _templates(company: str) -> list:
         template.rates = rates[template.name]
         template.withholding_code = withholding.get(template.name)
     return templates
+
+
+def _template_for(account: str | None, rate: float, templates: list) -> str | None:
+    """The template with only ``rate`` on ``account``; GİB Alış Şablonu ones first."""
+    return next((t.name for t in templates if account and t.rates == {account: rate}), None)
+
+
+def _chosen_accounts(chosen: dict[str, str], line_rates: dict[str, float], templates: list) -> dict[float, str]:
+    """KDV rate -> the account of that rate in the templates chosen for the lines of that rate, when they agree."""
+    by_name = {template.name: template for template in templates}
+    found = defaultdict(set)
+    for line, name in chosen.items():
+        rate, template = line_rates.get(line), by_name.get(name)
+        if rate and template:
+            found[rate] |= {account for account, value in template.rates.items() if value == rate}
+    return {rate: accounts.pop() for rate, accounts in found.items() if len(accounts) == 1}
 
 
 def _account(tax, templates: list, company: str) -> str | None:
