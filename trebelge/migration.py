@@ -134,3 +134,55 @@ def carry_over_list_settings(old: str, new: str) -> None:
             ).run()
             held.add(user)
     frappe.clear_cache(doctype=new)
+
+
+def name_by(doctype: str, field: str) -> list[str]:
+    """Name every ``doctype`` record by its ``field`` (e.g. its ETTN) where it is named otherwise:
+    its child rows, the Link fields to it and everything pointing at it follow. Returns the new
+    names. A record without the value stops the migration."""
+    from frappe.query_builder import Case
+
+    rows = frappe.db.sql(
+        f"select name, `{field}` as value from `tab{doctype}` where `{field}` is not null and `{field}` != '' "
+        f"and name != `{field}` order by creation",
+        as_dict=True,
+    )
+    refs = references(doctype)
+    children = [f.options for f in frappe.get_meta(doctype).get_table_fields()]
+    links = _links_to(doctype)
+    for start in range(0, len(rows), CHUNK):
+        names = {row.name: row.value for row in rows[start : start + CHUNK]}
+        table = frappe.qb.DocType(doctype)
+        case = Case()
+        for old, new in names.items():
+            case = case.when(table.name == old, new)
+        frappe.qb.update(table).set(table.name, case.else_(table.name)).where(table.name.isin(list(names))).run()
+        for child in children:
+            rename_lines(child, doctype, names)
+        move_references(refs, doctype, doctype, names)
+        for link_doctype, link_field in links:
+            link = frappe.qb.DocType(link_doctype)
+            case = Case()
+            for old, new in names.items():
+                case = case.when(link[link_field] == old, new)
+            frappe.qb.update(link).set(link[link_field], case.else_(link[link_field])).where(link[link_field].isin(list(names))).run()
+    unnamed = frappe.get_all(doctype, filters={field: ["is", "not set"]}, pluck="name")
+    if unnamed:
+        frappe.throw(f"{doctype}: {field} değeri olmayan kayıt: {', '.join(unnamed[:10])}")
+    return [row.value for row in rows]
+
+
+def _links_to(doctype: str) -> list[tuple[str, str]]:
+    """(DocType, field) of the Link fields to ``doctype``."""
+    found = {
+        (f.parent, f.fieldname)
+        for f in frappe.get_all("DocField", filters={"fieldtype": "Link", "options": doctype}, fields=["parent", "fieldname"])
+    } | {
+        (f.dt, f.fieldname)
+        for f in frappe.get_all("Custom Field", filters={"fieldtype": "Link", "options": doctype}, fields=["dt", "fieldname"])
+    }
+    return [
+        (dt, field)
+        for dt, field in sorted(found)
+        if frappe.db.table_exists(dt) and frappe.db.has_column(dt, field) and not frappe.get_meta(dt).issingle
+    ]

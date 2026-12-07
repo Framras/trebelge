@@ -45,18 +45,18 @@ SETTINGS_DOCTYPE = "TR GIB eBelge Company Settings"
 
 @dataclass
 class Outgoing:
-    """An invoice ready for the integrator: GİB-valid UBL-TR, not signed (the integrator signs)."""
+    """A document ready for the integrator: GİB-valid UBL-TR, not signed (the integrator signs)."""
 
-    document_type: str  # "e-Fatura" or "e-Arşiv"
+    document_type: str  # "e-Fatura", "e-Arşiv", "e-İrsaliye" or "İrsaliye Yanıtı"
     profile: str  # ProfileID, e.g. TICARIFATURA, EARSIVFATURA
     xml: bytes
     ettn: str  # the same for every attempt, so a lost answer is found again (find_invoice)
     number: str  # the final number, or the series' placeholder when the integrator numbers
     prefix: str | None  # the series prefix when the integrator is to number it; None: ``number`` is final
     sender_tax_id: str
-    sender_alias: str | None  # the company's GB, e-Fatura only
+    sender_alias: str | None  # the company's GB (e-Fatura, e-İrsaliye)
     receiver_tax_id: str
-    receiver_alias: str | None  # the receiver's PK, e-Fatura only
+    receiver_alias: str | None  # the receiver's PK (e-Fatura, e-İrsaliye)
     emails: list[str] = field(default_factory=list)  # e-Arşiv sent electronically
     template: str | None = None  # the visual template (TR GIB eBelge XSLT) in ``xml``; None: GİB's standard one
 
@@ -69,6 +69,11 @@ class Status:
     status: str
     code: str | None = None
     description: str | None = None
+    # e-Arşiv: the integrator has signed it (its signed copy can be kept, the buyer e-mailed).
+    signed: bool = False
+    # Values GİB reports back for the record, by its field name (e.g. an export invoice's customs
+    # declaration: gtb_refno, gcb_tescil_no, fiili_ihracat_tarihi).
+    details: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -84,12 +89,19 @@ class Refetched:
 
 
 class Integrator:
-    """One company's connection to its integrator."""
+    """One company's integrator app: it implements the transfer of the UBL-TR documents trebelge
+    builds and keeps, in both directions (sending, status, receiving); trebelge never transfers one itself."""
 
     label = ""  # the name shown in the Entegratör list; the id when empty
     # True: the integrator gives the number from the series prefix (``send_invoice`` returns
     # it). False: trebelge numbers the invoice when it is queued, as the GİB Portal would.
     assigns_numbers = True
+    # True: an e-Fatura is refused here without the receiver's mailbox (PK). False: the integrator
+    # chooses one of the receiver's mailboxes itself.
+    needs_receiver_alias = True
+    # True: the integrator e-mails an e-Arşiv invoice only when asked (``email_invoice``), and
+    # trebelge asks once the invoice is signed. False: it e-mails ``outgoing.emails`` itself.
+    emails_after_signing = False
 
     def __init__(self, company: str):
         self.company = company
@@ -107,6 +119,31 @@ class Integrator:
         """The status of a sent invoice (``profile``: its ProfileID, e.g. TICARIFATURA, whose
         buyer may accept or reject it)."""
         raise NotImplementedError
+
+    def send_despatch(self, outgoing: Outgoing) -> str:
+        """Send an e-İrsaliye; returns its number. Raise on any refusal (the message is shown)."""
+        raise NotImplementedError
+
+    def find_despatch(self, outgoing: Outgoing) -> str | None:
+        """The number of the e-İrsaliye the integrator already holds under ``outgoing.ettn``, or None."""
+        raise NotImplementedError
+
+    def despatch_status(self, ettn: str) -> Status:
+        """The status of a sent e-İrsaliye."""
+        raise NotImplementedError
+
+    def cancel_invoice(self, document_type: str, ettn: str, number: str, note: str | None, emails: list[str]) -> None:
+        """Cancel a sent e-Arşiv invoice (reported to GİB as cancelled); ``emails``: the buyer's, to
+        be told. Raise on any refusal."""
+        raise NotImplementedError
+
+    def email_invoice(self, document_type: str, ettn: str, emails: list[str]) -> None:
+        """E-mail a signed e-Arşiv invoice to the buyer. Raise on any refusal."""
+        raise NotImplementedError
+
+    def signed_xml(self, document_type: str, ettn: str) -> bytes | None:
+        """The signed XML of a sent document, the legal original, or None while there is none."""
+        return None
 
     def sender_aliases(self) -> dict[str, list[str]]:
         """The company's active sender mailboxes (GB) at the integrator, newest first, per

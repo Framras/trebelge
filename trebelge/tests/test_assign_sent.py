@@ -200,8 +200,16 @@ class TestRecordsWithoutIntegrator(UnitTestCase):
     def test_the_sending_record_links_the_document(self):
         from trebelge import sending
 
-        made = []
-        with patch.object(sending.frappe, "get_doc", side_effect=lambda values: made.append(values) or MagicMock()):
+        made, get_doc = [], frappe.get_doc
+
+        def capture(*args, **kwargs):
+            # Only the record made here; anything else (e.g. cached System Settings) is the real one.
+            if len(args) == 1 and isinstance(args[0], dict):
+                made.append(args[0])
+                return MagicMock()
+            return get_doc(*args, **kwargs)
+
+        with patch.object(sending.frappe, "get_doc", side_effect=capture):
             sending.record_without_integrator(
                 FakeDoc(doctype="Delivery Note", name="DN-1", company="FİA", customer="C"), sending.MATCHED, "e-İrsaliye", "Tamamlandı", "N1", "E1", "TEMELIRSALIYE"
             )

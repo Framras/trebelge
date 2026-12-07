@@ -1,18 +1,24 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""Sending a Sales Invoice as e-Fatura or e-Arşiv through the company's Entegratör, the same way
-for every integrator: the integrator app gives only its web service (trebelge.integrators).
+"""Outgoing e-documents, the same way for every integrator. trebelge never transfers a document
+itself: it builds the UBL-TR, checks it, keeps it and its state, and hands it (``Outgoing``: the XML
+and its envelope data) to the company's integrator app, which implements the transfer in both
+directions (trebelge.integrators; received documents come back the same way, trebelge.received).
 
-- ``send_sales_invoice`` queues a submitted invoice on a "TR GIB Giden e-Belge" record, once the
-  chosen integrator may send its type (``may_send``). An integrator that does not number gets
-  its number here, as the GİB Portal would; the ETTN is kept for every attempt.
+- A submitted Sales Invoice (e-Fatura, e-Arşiv), Purchase Invoice return (e-Fatura, e-Arşiv to the
+  supplier), Delivery Note or Stock Entry (e-İrsaliye) is queued on a "TR GIB Giden e-Belge"
+  record, named by its ETTN, once the chosen integrator may send its type (``may_send``). An
+  integrator that does not number gets its number here, as the GİB Portal would.
 - ``process`` (background job) builds the UBL-TR, checks it against GİB's XSD and schematron and
-  hands it to the integrator. Before an invoice is sent again the integrator is asked whether it
+  hands it to the integrator. Before a document is sent again the integrator is asked whether it
   already holds it (an earlier answer lost), so it is never issued twice. What is sent is kept
-  first (trebelge.archive). The number goes into the invoice's Fatura No.
-- ``check_open`` (scheduler) asks the integrator about sent invoices.
+  first (trebelge.archive). The number goes into the document's number field.
+- ``check_open`` (scheduler) asks the integrator about sent documents; a signed e-Arşiv invoice is
+  e-mailed to the buyer when the integrator leaves that to us; ``keep_signed_copies`` keeps the
+  signed originals.
 
+Apps that want to know about a sent or checked record use the hook ``trebelge_document_update``.
 No HTTP call happens inside a document event or a web request; both run on a worker.
 """
 
@@ -22,22 +28,43 @@ import uuid
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, get_datetime, now_datetime
+from frappe.utils import add_days, add_to_date, get_datetime, now_datetime
 
 from trebelge.closed import refuse_closed
 from trebelge.integrators import Integrator, Outgoing
 
 RECORD = "TR GIB Giden e-Belge"
-QUEUED, SENT, FAILED = "Kuyrukta", "Gönderildi", "Hata"
+QUEUED, SENT, COMPLETED, FAILED, CANCELLED = "Kuyrukta", "Gönderildi", "Tamamlandı", "Hata", "İptal Edildi"
+# The document is at GİB (sent or answered): it is followed, and cannot be sent again or cancelled.
+AT_GIB = (SENT, COMPLETED, "Kabul Edildi", "Reddedildi")
 STATUS_INTERVAL_MINUTES = 25
 STATUS_BATCH = 100
+SIGNED_COPY_DAYS = 30
+SIGNED_COPY_BATCH = 50
 SAVEPOINT = "trebelge_sending"
 COMMERCIAL = "TICARIFATURA"  # the buyer may still accept or reject it once it is delivered
 # Records of documents no integrator sends, so none is asked about them: a GİB Portal package
 # (trebelge.portal) and a document sent from another system, matched by "Eşleştir" (trebelge.assign_sent).
 PORTAL, MATCHED = "gib_portal", "eslestir"
 NO_STATUS = (PORTAL, MATCHED)
-LINK_FIELDS = {"Sales Invoice": "sales_invoice", "Delivery Note": "delivery_note"}
+# Document -> (its link field on the record, its party: DocType and field)
+SOURCES = {
+    "Sales Invoice": ("sales_invoice", "Customer", "customer"),
+    "Purchase Invoice": ("purchase_invoice", "Supplier", "supplier"),
+    "Delivery Note": ("delivery_note", "Customer", "customer"),
+    "Stock Entry": ("stock_entry", None, None),
+}
+LINK_FIELDS = {doctype: link for doctype, (link, _party, _field) in SOURCES.items()}
+HOOK = "trebelge_document_update"
+# Set on a document (``doc.flags``) by an app that lets a System Manager cancel the ERPNext document
+# after a warning: the document is cancelled, its sending record and the e-Belge stay as they are.
+CONFIRMED_CANCEL = "ebelge_cancel_confirmed"
+
+# GİB e-İrsaliye Uygulama Kılavuzu (v1.2, 8 and 15.29): a receiver that is not an e-İrsaliye user,
+# and GİB's placeholder buyers, get the despatch through GİB's virtual receiver (Sanal Alıcı).
+VIRTUAL_RECEIVER = "3900892152"
+VIRTUAL_RECEIVER_ALIAS = "urn:mail:irsaliyepk@gib.gov.tr"
+PLACEHOLDER_TAX_IDS = ("11111111111", "2222222222", "5555555555")
 
 
 def record_without_integrator(source, kind: str, document_type: str, status: str, number: str, ettn: str, profile: str):
@@ -60,39 +87,77 @@ def record_without_integrator(source, kind: str, document_type: str, status: str
     ).insert(ignore_permissions=True)
 
 
-# Entry point ------------------------------------------------------------------------------------
+# Entry points -----------------------------------------------------------------------------------
 
 
 @frappe.whitelist(methods=["POST"])
 def send_sales_invoice(sales_invoice: str) -> str:
     """Queue a submitted Sales Invoice for its integrator; returns the record."""
+    return _queue(frappe.get_doc("Sales Invoice", sales_invoice))
+
+
+@frappe.whitelist(methods=["POST"])
+def send_purchase_return(purchase_invoice: str) -> str:
+    """Queue a submitted Purchase Invoice return as a return invoice to the supplier; returns the record."""
+    pi = frappe.get_doc("Purchase Invoice", purchase_invoice)
+    if not pi.is_return:
+        frappe.throw(_("Yalnız alış iadeleri tedarikçiye iade faturası olarak gönderilir."), title=_("e-Belge"))
+    return _queue(pi)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_delivery_note(delivery_note: str) -> str:
+    """Queue a submitted Delivery Note as e-İrsaliye; returns the record."""
+    return _queue(frappe.get_doc("Delivery Note", delivery_note))
+
+
+@frappe.whitelist(methods=["POST"])
+def send_stock_entry(stock_entry: str) -> str:
+    """Queue a submitted hot-sale Stock Entry as e-İrsaliye; returns the record."""
+    from trebelge.outgoing.stock_entry import TRANSFER
+
+    se = frappe.get_doc("Stock Entry", stock_entry)
+    if se.purpose != TRANSFER:
+        frappe.throw(_("Yalnız sıcak satış yüklemesi (Malzeme Transferi) e-İrsaliye olarak gönderilir."), title=_("e-Belge"))
+    return _queue(se)
+
+
+def _queue(source) -> str:
     from trebelge import portal, series
 
-    si = frappe.get_doc("Sales Invoice", sales_invoice)
-    si.check_permission("submit")
-    if si.docstatus != 1:
-        frappe.throw(_("Yalnız onaylanmış faturalar gönderilebilir."), title=_("e-Belge"))
-    refuse_closed(si)
-    document_type = series.document_type(si)
-    key, integrator = _integrator(si.company, document_type)
+    source.check_permission("submit")
+    if source.docstatus != 1:
+        frappe.throw(_("Yalnız onaylanmış belgeler gönderilebilir."), title=_("e-Belge"))
+    refuse_closed(source)
+    document_type = series.document_type(source)
+    key, integrator = _integrator(source.company, document_type, source.doctype)
 
-    name = frappe.db.get_value(RECORD, {"sales_invoice": si.name})
-    record = frappe.get_doc(RECORD, name) if name else frappe.new_doc(RECORD)
-    if name and record.status != FAILED:
-        frappe.throw(_("{0} zaten gönderimde: {1}.").format(si.name, _(record.status)), title=_("e-Belge"))
-    if not record.ettn:
+    link, _party_type, party_field = SOURCES[source.doctype]
+    last = newest_record(source.doctype, source.name)
+    if last and last.status != FAILED:
+        frappe.throw(_("{0} zaten gönderimde: {1}.").format(source.name, _(last.status)), title=_("e-Belge"))
+    if last and not (document_type == series.EIRSALIYE and last.sent_at):
+        # Sent again under the same ETTN (an invoice keeps its number and ETTN, as GİB requires).
+        record = frappe.get_doc(RECORD, last.name)
+    else:
+        # The first attempt, or an e-İrsaliye GİB refused after it was sent: a new document.
+        record = frappe.new_doc(RECORD)
         record.ettn = str(uuid.uuid4()).upper()
     if not integrator.assigns_numbers and not record.invoice_number:
-        record.invoice_number = portal.assign_number(si, _("e-Belge"))
+        if source.doctype not in portal.NUMBER_FIELDS:
+            frappe.throw(_("{0} {1} belgesini numaralamıyor.").format(integrator.label or key, _(source.doctype)), title=_("e-Belge"))
+        record.invoice_number = portal.assign_number(source, _("e-Belge"))
     record.update(
         {
-            "sales_invoice": si.name,
-            "company": si.company,
-            "customer": si.customer,
+            link: source.name,
+            "company": source.company,
+            "customer": source.get("customer") if party_field == "customer" else None,
+            "supplier": source.get("supplier") if party_field == "supplier" else None,
             "integrator": key,
             "document_type": document_type,
             "status": QUEUED,
             "error": None,
+            "email_to": _earchive_email(source) if document_type == series.EARSIV and integrator.emails_after_signing else None,
         }
     )
     record.save(ignore_permissions=True)
@@ -101,12 +166,14 @@ def send_sales_invoice(sales_invoice: str) -> str:
 
 
 @frappe.whitelist()
-def sends(company: str) -> bool:
-    """Does ``company``'s integrator send invoices by web service (the "Entegratöre Gönder" button)?"""
+def sends(company: str, doctype: str = "Sales Invoice") -> bool:
+    """Does ``company``'s integrator send ``doctype`` by web service (the "Entegratöre Gönder" button)?"""
     from trebelge.integrators import SETTINGS_DOCTYPE, may_send
-    from trebelge.series import EARSIV, EFATURA
+    from trebelge.series import EARSIV, EFATURA, EIRSALIYE
 
-    frappe.has_permission("Sales Invoice", "read", throw=True)
+    if doctype not in SOURCES:
+        return False
+    frappe.has_permission(doctype, "read", throw=True)
     key = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "integrator")
     if not key:
         return False
@@ -114,16 +181,30 @@ def sends(company: str) -> bool:
         integrator = _load(key, company)
     except frappe.ValidationError:
         return False
-    if type(integrator).send_invoice is Integrator.send_invoice:
+    despatch = doctype in ("Delivery Note", "Stock Entry")
+    if not _offers(integrator, "send_despatch" if despatch else "send_invoice"):
         return False
-    return any(may_send(company, document_type, key, "Sales Invoice") for document_type in (EFATURA, EARSIV))
+    types = (EIRSALIYE,) if despatch else (EFATURA, EARSIV)
+    return any(may_send(company, document_type, key, doctype) for document_type in types)
+
+
+def newest_record(doctype: str, name: str):
+    """The newest sending record of a document, or None."""
+    rows = frappe.get_all(
+        RECORD,
+        filters={LINK_FIELDS[doctype]: name},
+        fields=["name", "status", "sent_at", "invoice_number", "document_type", "integrator"],
+        order_by="creation desc",
+        limit=1,
+    )
+    return rows[0] if rows else None
 
 
 # Worker -----------------------------------------------------------------------------------------
 
 
 def process(record: str) -> None:
-    """Build, check and send one queued invoice (background job)."""
+    """Build, check and send one queued document (background job)."""
     doc = frappe.get_doc(RECORD, record)
     if doc.status != QUEUED:
         return
@@ -139,26 +220,30 @@ def process(record: str) -> None:
 
 
 def _send(doc) -> None:
-    from trebelge import archive
+    from trebelge import archive, series
 
-    si = frappe.get_doc("Sales Invoice", doc.sales_invoice)
-    key, integrator = _integrator(si.company, doc.document_type)
+    source = source_of(doc)
+    key, integrator = _integrator(source.company, doc.document_type, source.doctype)
     if key != doc.integrator:
-        frappe.throw(_("{0} için Entegratör değişti; faturayı yeniden gönderin.").format(si.company), title=_("e-Belge"))
-    outgoing = outgoing_invoice(si, doc, integrator)
-    # An attempt whose answer never came: the integrator may hold the invoice already. (One
-    # it accepted that failed later at GİB is sent again with its number and ETTN.)
+        frappe.throw(_("{0} için Entegratör değişti; belgeyi yeniden gönderin.").format(source.company), title=_("e-Belge"))
+    despatch = doc.document_type == series.EIRSALIYE
+    row = series.document_series(source)
+    outgoing = outgoing_despatch(source, doc, integrator, row) if despatch else outgoing_invoice(source, doc, integrator, row)
+    # An attempt whose answer never came: the integrator may hold the document already. (An
+    # invoice it accepted that failed later at GİB is sent again with its number and ETTN.)
     unanswered = doc.attempted_at and (not doc.sent_at or get_datetime(doc.attempted_at) > get_datetime(doc.sent_at))
-    number = integrator.find_invoice(outgoing) if unanswered else None
+    number = None
+    if unanswered:
+        number = integrator.find_despatch(outgoing) if despatch else integrator.find_invoice(outgoing)
     if not number:
-        archive.keep_sent(doc, si.name, outgoing)
+        archive.keep_sent(doc, source.name, outgoing)
         # The integrator may have it from here on: asked before the next attempt.
         doc.db_set("attempted_at", now_datetime())
         # The copy and the attempt stay, whatever happens to this job while it is being sent.
         if not frappe.in_test:
             frappe.db.commit()
         frappe.db.savepoint(SAVEPOINT)
-        number = integrator.send_invoice(outgoing)
+        number = integrator.send_despatch(outgoing) if despatch else integrator.send_invoice(outgoing)
     doc.update(
         {
             "status": SENT,
@@ -170,41 +255,59 @@ def _send(doc) -> None:
         }
     )
     doc.save(ignore_permissions=True)
-    archive.write_number(doc, number)
-    _write_number(si, number)
+    # Sent: from here on nothing may undo it.
+    try:
+        frappe.db.set_value("UBL TR Despatch Advice" if despatch else "UBL TR Invoice", doc.ettn, "id", number)
+        archive.write_number(doc, number)
+        _attach(RECORD, doc.name, f"{number}.xml", outgoing.xml)
+    except Exception:
+        frappe.log_error(title=_("e-Belge kaydı: {0}").format(doc.name))
+    _write_number(source, number)
+    _warn_below_start(source, row, number)
+    run_update_hooks(doc)
 
 
-def outgoing_invoice(si, doc, integrator: Integrator) -> Outgoing:
-    """The UBL-TR of ``si`` as the integrator gets it, checked against GİB's rules."""
+def outgoing_invoice(source, doc, integrator: Integrator, row=None) -> Outgoing:
+    """The UBL-TR invoice of a Sales Invoice, or of a Purchase Invoice return, as the integrator
+    gets it, checked against GİB's rules."""
     from trebelge import aliases, series
-    from trebelge.integrators import SETTINGS_DOCTYPE
     from trebelge.outgoing import export
-    from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
-    from trebelge.outgoing.preview import invoice_profile
-    from trebelge.outgoing.sales_invoice import ELECTRONIC, buyer_contact, make_ubl_invoice, sending_type
+    from trebelge.outgoing.invoice_xml import invoice_xml
 
-    profile = invoice_profile(si)
-    row = series.document_series(si)
-    number = doc.invoice_number or series.placeholder(row, si.posting_date)
+    row = row or series.document_series(source)
+    number = doc.invoice_number or series.placeholder(row, source.posting_date)
     # The integrator numbers it only the first time; a number once given stays.
     prefix = row.prefix if integrator.assigns_numbers and not doc.invoice_number else None
     if frappe.db.exists("UBL TR Invoice", doc.ettn):  # left from an earlier attempt
         frappe.delete_doc("UBL TR Invoice", doc.ettn, force=True, ignore_permissions=True)
-    ubl = make_ubl_invoice(si.name, number, profile, _original_number(si) if si.is_return else None, ettn=doc.ettn)
+    if source.doctype == "Purchase Invoice":
+        from trebelge.outgoing.purchase_return import make_ubl_purchase_return, return_profile
+
+        profile = return_profile(source)
+        ubl = make_ubl_purchase_return(source.name, number, profile, ettn=doc.ettn)
+        party_type, party = "Supplier", source.supplier
+    else:
+        from trebelge.outgoing.preview import invoice_profile
+        from trebelge.outgoing.sales_invoice import make_ubl_invoice
+
+        profile = invoice_profile(source)
+        original = _original_number(source) if source.is_return else None
+        ubl = make_ubl_invoice(
+            source.name, number, profile, original, despatch_references=despatch_references(source), ettn=doc.ettn
+        )
+        party_type, party = "Customer", source.customer
     xml = invoice_xml(ubl, xslt=series.series_template(row))
-    problems, _expected = validate_unsigned(xml, profile)
-    if problems:
-        frappe.throw("<br>".join(frappe.utils.escape_html(f.message) for f in problems[:20]), title=_("GİB doğrulama hataları"))
+    _check(xml, profile)
 
     efatura = doc.document_type == series.EFATURA
     if profile == export.EXPORT_PROFILE:  # to the Ministry of Trade's customs mailbox
         receiver_tax_id, receiver_alias = export.GTB_VKN, export.GTB_ALIAS
     else:
-        receiver_tax_id = (si.get("tax_id") or frappe.db.get_value("Customer", si.customer, "tax_id") or "").strip()
-        receiver_alias = aliases.receiver_alias(si) if efatura else None
-        if efatura and not receiver_alias:
-            frappe.throw(_("{0} carisinin e-Fatura posta kutusu yok.").format(si.customer), title=_("Posta Kutusu"))
-    email = buyer_contact(si)[0] if not efatura and sending_type(si) == ELECTRONIC else None
+        receiver_tax_id = (source.get("tax_id") or frappe.db.get_value(party_type, party, "tax_id") or "").strip()
+        receiver_alias = aliases.receiver_alias(source) if efatura else None
+        if efatura and not receiver_alias and integrator.needs_receiver_alias:
+            frappe.throw(_("{0} carisinin e-Fatura posta kutusu yok.").format(party), title=_("Posta Kutusu"))
+    email = _earchive_email(source) if doc.document_type == series.EARSIV and not integrator.emails_after_signing else None
     return Outgoing(
         document_type=doc.document_type,
         profile=profile,
@@ -212,8 +315,8 @@ def outgoing_invoice(si, doc, integrator: Integrator) -> Outgoing:
         ettn=doc.ettn,
         number=number,
         prefix=prefix,
-        sender_tax_id=(frappe.get_cached_value("Company", si.company, "tax_id") or "").strip(),
-        sender_alias=frappe.db.get_value(SETTINGS_DOCTYPE, {"company": si.company}, "efatura_sender_alias") if efatura else None,
+        sender_tax_id=(frappe.get_cached_value("Company", source.company, "tax_id") or "").strip(),
+        sender_alias=_sender_alias(source.company, series.EFATURA) if efatura else None,
         receiver_tax_id=receiver_tax_id,
         receiver_alias=receiver_alias,
         emails=[email] if email else [],
@@ -221,23 +324,91 @@ def outgoing_invoice(si, doc, integrator: Integrator) -> Outgoing:
     )
 
 
+def outgoing_despatch(source, doc, integrator: Integrator, row=None) -> Outgoing:
+    """The UBL-TR despatch of a Delivery Note, or of a hot-sale Stock Entry, as the integrator
+    gets it, checked against GİB's rules."""
+    from trebelge import aliases, series
+    from trebelge.outgoing.delivery_note import DESPATCH_PROFILE, make_ubl_despatch
+    from trebelge.outgoing.despatch_xml import despatch_xml
+
+    row = row or series.document_series(source)
+    number = doc.invoice_number or series.placeholder(row, source.posting_date)
+    prefix = row.prefix if integrator.assigns_numbers and not doc.invoice_number else None
+    if frappe.db.exists("UBL TR Despatch Advice", doc.ettn):  # left from an earlier attempt
+        frappe.delete_doc("UBL TR Despatch Advice", doc.ettn, force=True, ignore_permissions=True)
+    if source.doctype == "Stock Entry":
+        from trebelge.outgoing.stock_entry import make_ubl_despatch_from_stock_entry
+
+        ubl = make_ubl_despatch_from_stock_entry(source.name, number, ettn=doc.ettn)
+        receiver = VIRTUAL_RECEIVER  # "Muhtelif Müşteriler" (Kılavuz 8, 15.37)
+    else:
+        ubl = make_ubl_despatch(source.name, number, ettn=doc.ettn)
+        receiver = despatch_receiver(source.customer)
+    alias = VIRTUAL_RECEIVER_ALIAS if receiver == VIRTUAL_RECEIVER else aliases.receiver_alias(source)
+    xml = despatch_xml(ubl, xslt=series.series_template(row))
+    _check(xml, DESPATCH_PROFILE)
+    return Outgoing(
+        document_type=series.EIRSALIYE,
+        profile=DESPATCH_PROFILE,
+        xml=xml,
+        ettn=doc.ettn,
+        number=number,
+        prefix=prefix,
+        sender_tax_id=(frappe.get_cached_value("Company", source.company, "tax_id") or "").strip(),
+        sender_alias=_sender_alias(source.company, series.EIRSALIYE),
+        receiver_tax_id=receiver,
+        receiver_alias=alias,
+        template=row.template,
+    )
+
+
+def despatch_receiver(customer: str) -> str:
+    """VKN the e-İrsaliye goes to: the customer when it is an e-İrsaliye user, else GİB's virtual receiver."""
+    tax_id, registered = frappe.db.get_value("Customer", customer, ["tax_id", "is_eirsaliye_user"])
+    if registered and (tax_id or "").strip() not in PLACEHOLDER_TAX_IDS:
+        return tax_id.strip()
+    return VIRTUAL_RECEIVER
+
+
+def despatch_references(si) -> list[tuple[str, object]]:
+    """(number, date) of the e-İrsaliye sent for the invoice's Delivery Notes.
+
+    A Delivery Note with no e-İrsaliye (paper despatch, or none needed) is not referenced; one whose
+    e-İrsaliye is not at GİB yet stops the invoice, which must name it."""
+    references, unsent = [], []
+    for delivery_note in sorted({item.delivery_note for item in si.items if item.get("delivery_note")}):
+        record = newest_record("Delivery Note", delivery_note)
+        if not record or record.document_type != "e-İrsaliye":
+            continue
+        if record.status not in AT_GIB:
+            unsent.append(delivery_note)
+            continue
+        date = frappe.db.get_value("UBL TR Despatch Advice", record.name, "issuedate") or frappe.db.get_value(
+            "Delivery Note", delivery_note, "posting_date"
+        )
+        references.append((record.invoice_number, date))
+    if unsent:
+        frappe.throw(_("Faturadaki irsaliyelerin e-İrsaliyesi henüz gönderilmedi: {0}.").format(", ".join(unsent)), title=_("e-Belge"))
+    return references
+
+
 # Status -----------------------------------------------------------------------------------------
 
 
 def check_open() -> None:
-    """Scheduler: ask the integrators about sent invoices not asked recently; a commercial
+    """Scheduler: ask the integrators about sent documents not asked recently; a commercial
     invoice also after delivery, until the buyer answers."""
     cutoff = add_to_date(now_datetime(), minutes=-STATUS_INTERVAL_MINUTES)
     names = frappe.get_all(
         RECORD,
-        filters={"status": ["in", (SENT, "Tamamlandı")], "integrator": ["not in", NO_STATUS]},
+        filters={"status": ["in", (SENT, COMPLETED)], "integrator": ["not in", NO_STATUS]},
         or_filters=[["checked_at", "<", cutoff], ["checked_at", "is", "not set"]],
-        fields=["name", "status", "profile_id"],
+        fields=["name", "status", "profile_id", "document_type"],
         order_by="checked_at asc",
         limit=STATUS_BATCH,
     )
     for row in names:
-        if row.status == "Tamamlandı" and row.profile_id != COMMERCIAL:
+        if row.status == COMPLETED and row.profile_id != COMMERCIAL:
             continue
         try:
             refresh(row.name)
@@ -245,63 +416,315 @@ def check_open() -> None:
             frappe.log_error(title=_("e-Belge durum sorgusu: {0}").format(row.name))
 
 
-def refresh(record: str) -> str:
+@frappe.whitelist(methods=["POST"])
+def refresh_status(record: str) -> str:
+    """Ask the integrator about one record now (from its form); runs on a worker."""
     doc = frappe.get_doc(RECORD, record)
-    status = _load(doc.integrator, doc.company).invoice_status(doc.document_type, doc.profile_id, doc.ettn)
+    doc.check_permission("read")
+    source_of(doc).check_permission("submit")
+    if doc.status not in (SENT, COMPLETED) or doc.integrator in NO_STATUS:
+        frappe.throw(_("{0} durumundaki e-belge sorgulanmaz.").format(_(doc.status)), title=_("e-Belge"))
+    frappe.enqueue("trebelge.sending.refresh", record=record, enqueue_after_commit=True)
+    return doc.status
+
+
+def refresh(record: str) -> str:
+    from trebelge.series import EARSIV, EIRSALIYE
+
+    doc = frappe.get_doc(RECORD, record)
+    integrator = _load(doc.integrator, doc.company)
+    if doc.document_type == EIRSALIYE:
+        status = integrator.despatch_status(doc.ettn)
+    else:
+        status = integrator.invoice_status(doc.document_type, doc.profile_id, doc.ettn)
     doc.update(
         {"status": status.status, "status_code": status.code, "status_description": status.description, "checked_at": now_datetime()}
     )
+    doc.update({field: value for field, value in (status.details or {}).items() if value and doc.meta.has_field(field)})
     doc.save(ignore_permissions=True)
+    if status.signed and doc.document_type == EARSIV:
+        _queue_signed(doc)
+    _attach_pdf(doc, integrator)
+    run_update_hooks(doc)
     return doc.status
+
+
+def _queue_signed(doc) -> None:
+    """A signed e-Arşiv invoice: its signed copy is kept and the buyer e-mailed, in the background
+    (once each)."""
+    if not doc.signed_copy:
+        frappe.enqueue(
+            "trebelge.sending.keep_signed_copy", queue="long", record=doc.name,
+            job_id=f"trebelge_signed_copy::{doc.name}", deduplicate=True, enqueue_after_commit=True,
+        )
+    if doc.email_to and not doc.email_sent_on:
+        frappe.enqueue(
+            "trebelge.sending.send_earchive_mail", queue="long", record=doc.name,
+            job_id=f"trebelge_earchive_mail::{doc.name}", deduplicate=True, enqueue_after_commit=True,
+        )
+
+
+def send_earchive_mail(record: str) -> None:
+    """Worker: the integrator e-mails the signed e-Arşiv invoice to the buyer; a failure is noted and
+    tried again on the next status check."""
+    doc = frappe.get_doc(RECORD, record)
+    if not doc.email_to or doc.email_sent_on or doc.status not in AT_GIB:
+        return
+    try:
+        _load(doc.integrator, doc.company).email_invoice(doc.document_type, doc.ettn, [doc.email_to])
+    except Exception as e:
+        frappe.db.set_value(RECORD, record, "email_error", str(e)[:500], update_modified=False)
+        frappe.log_error(title=_("e-Arşiv e-postası: {0}").format(record))
+        return
+    frappe.db.set_value(RECORD, record, {"email_sent_on": now_datetime(), "email_error": None}, update_modified=False)
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_earchive(record: str, note: str | None = None) -> str:
+    """Cancel a sent e-Arşiv invoice at the integrator (reported to GİB as cancelled); afterwards the
+    invoice can be cancelled too. The buyer is told by e-mail when the invoice has one."""
+    from trebelge.series import EARSIV
+
+    doc = frappe.get_doc(RECORD, record)
+    doc.check_permission("write")
+    source = source_of(doc)
+    source.check_permission("cancel")
+    if doc.document_type != EARSIV or doc.status not in (SENT, COMPLETED) or doc.integrator in NO_STATUS:
+        frappe.throw(_("Yalnız gönderilmiş bir e-Arşiv faturası iptal edilebilir."), title=_("e-Arşiv"))
+    email = _earchive_email(source)
+    _load(doc.integrator, doc.company).cancel_invoice(doc.document_type, doc.ettn, doc.invoice_number, note, [email] if email else [])
+    doc.update({"status": CANCELLED, "status_description": note or _("e-Arşiv iptal edildi."), "error": None})
+    doc.save(ignore_permissions=True)
+    run_update_hooks(doc)
+    return doc.status
+
+
+# Signed copies ----------------------------------------------------------------------------------
+
+
+def queue_signed_copies() -> None:
+    """Scheduler: fetching takes long, so it runs on the long queue, one job at a time."""
+    frappe.enqueue("trebelge.sending.keep_signed_copies", queue="long", job_id="trebelge_signed_copies", deduplicate=True)
+
+
+def keep_signed_copies() -> None:
+    """Keep the signed originals of the documents GİB has completed, for ``SIGNED_COPY_DAYS`` days
+    after sending (an integrator may not have one at once)."""
+    for name in frappe.get_all(
+        RECORD,
+        filters={
+            "status": ["in", (COMPLETED, "Kabul Edildi", "Reddedildi", CANCELLED)],
+            "integrator": ["not in", NO_STATUS],
+            "signed_copy": ["is", "not set"],
+            "sent_at": [">", add_days(now_datetime(), -SIGNED_COPY_DAYS)],
+        },
+        pluck="name",
+        order_by="sent_at desc",
+        limit=SIGNED_COPY_BATCH,
+    ):
+        frappe.db.savepoint("trebelge_signed_copy")
+        try:
+            keep_signed_copy(name)
+        except Exception:
+            frappe.db.rollback(save_point="trebelge_signed_copy")
+            frappe.log_error(title=_("İmzalı e-belge saklanamadı: {0}").format(name))
+        if not frappe.in_test:
+            frappe.db.commit()  # each copy stays, whatever happens to the rest
+
+
+def keep_signed_copy(record: str) -> None:
+    from trebelge import archive
+
+    doc = frappe.get_doc(RECORD, record)
+    if doc.signed_copy or not doc.invoice_number:
+        return
+    integrator = _load(doc.integrator, doc.company)
+    xml = integrator.signed_xml(doc.document_type, doc.ettn)
+    if not xml:
+        return
+    pdf = integrator.document_pdf(doc.document_type, doc.ettn, "OUT") or _render(xml)
+    name = archive.keep_signed(doc, source_of(doc).name, doc.document_type, doc.ettn, doc.invoice_number, xml, pdf)
+    frappe.db.set_value(RECORD, doc.name, "signed_copy", name, update_modified=False)
+
+
+# Document events --------------------------------------------------------------------------------
+
+
+def block_cancel(doc, method=None) -> None:
+    """before_cancel: a document at GİB is not cancelled here (GİB has no cancellation; an e-Arşiv
+    invoice is cancelled at the integrator first)."""
+    from trebelge.series import EARSIV
+
+    if doc.flags.get(CONFIRMED_CANCEL) and "System Manager" in frappe.get_roles():
+        return
+    record = newest_record(doc.doctype, doc.name)
+    # A GİB Portal package or a matched document: the user handles it at GİB.
+    if not record or record.status in (FAILED, CANCELLED) or record.integrator in NO_STATUS:
+        return
+    if record.status == QUEUED:
+        frappe.throw(_("{0} e-belge olarak gönderilmek üzere kuyrukta; iptal edilemez.").format(doc.name), title=_("e-Belge"))
+    if record.document_type == EARSIV:
+        frappe.throw(
+            _("{0} e-Arşiv olarak gönderildi ({1}); önce {2} kaydında e-Arşiv İptal ile iptal edin.").format(
+                doc.name, record.invoice_number or record.name, record.name
+            ),
+            title=_("e-Belge"),
+        )
+    frappe.throw(
+        _("{0} e-belge olarak gönderildi ({1}); iptal edilemez. Düzeltme için iade belgesi kesin.").format(
+            doc.name, record.invoice_number or record.name
+        ),
+        title=_("e-Belge"),
+    )
+
+
+def run_update_hooks(record) -> None:
+    """Tell other apps a record was sent or its status checked (hook ``trebelge_document_update``,
+    e.g. to archive its files); a failing app never stops sending."""
+    for method in frappe.get_hooks(HOOK):
+        try:
+            frappe.get_attr(method)(record)
+        except Exception:
+            frappe.log_error(title=_("{0}: {1}").format(HOOK, record.name))
 
 
 # Helpers ----------------------------------------------------------------------------------------
 
 
-def _integrator(company: str, document_type: str) -> tuple[str, Integrator]:
+def source_of(doc):
+    """The document a record sends."""
+    for doctype, link in LINK_FIELDS.items():
+        if doc.get(link):
+            return frappe.get_doc(doctype, doc.get(link))
+    frappe.throw(_("{0} kaydının belgesi yok.").format(doc.name), title=_("e-Belge"))
+
+
+def _integrator(company: str, document_type: str, doctype: str = "Sales Invoice") -> tuple[str, Integrator]:
     """(id, instance) of the company's integrator, when it may send ``document_type`` here."""
     from trebelge.integrators import SETTINGS_DOCTYPE, may_send
+    from trebelge.series import EIRSALIYE
 
     key = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, "integrator")
     if not key:
         frappe.throw(_("{0} için Entegratör seçilmemiş.").format(company), title=_("e-Belge"))
-    may_send(company, document_type, key, "Sales Invoice", throw=True)
+    may_send(company, document_type, key, doctype, throw=True)
     integrator = _load(key, company)
-    if type(integrator).send_invoice is Integrator.send_invoice:
-        frappe.throw(_("{0} faturayı web servisle göndermiyor.").format(integrator.label or key), title=_("e-Belge"))
+    if not _offers(integrator, "send_despatch" if document_type == EIRSALIYE else "send_invoice"):
+        frappe.throw(_("{0} {1} belgesini web servisle göndermiyor.").format(integrator.label or key, document_type), title=_("e-Belge"))
     return key, integrator
 
 
-def _load(key: str, company: str) -> Integrator:
-    from trebelge.integrators import integrators
+def _offers(integrator: Integrator, method: str) -> bool:
+    return getattr(type(integrator), method) is not getattr(Integrator, method)
 
-    path = integrators().get(key)
-    if not path:
-        frappe.throw(_("{0} entegratörü kurulu değil.").format(key), title=_("e-Belge"))
-    return frappe.get_attr(path)(company)
+
+def _load(key: str, company: str) -> Integrator:
+    from trebelge.integrators import integrator_by_id
+
+    return integrator_by_id(company, key)
+
+
+def _check(xml: bytes, profile: str) -> None:
+    from trebelge.outgoing.invoice_xml import validate_unsigned
+
+    problems, _expected = validate_unsigned(xml, profile)
+    if problems:
+        frappe.throw("<br>".join(frappe.utils.escape_html(f.message) for f in problems[:20]), title=_("GİB doğrulama hataları"))
+
+
+def _sender_alias(company: str, document_type: str) -> str | None:
+    from trebelge.integrators import SETTINGS_DOCTYPE
+    from trebelge.sender_aliases import FIELDS
+
+    return frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, FIELDS[document_type]) or None
+
+
+def _earchive_email(source) -> str | None:
+    """The buyer's e-mail for an e-Arşiv invoice sent electronically."""
+    if source.doctype != "Sales Invoice":
+        return None
+    from trebelge.outgoing.sales_invoice import ELECTRONIC, buyer_contact, sending_type
+
+    return buyer_contact(source)[0] if sending_type(source) == ELECTRONIC else None
 
 
 def _original_number(si) -> str:
     from trebelge import portal
 
+    if not si.return_against:
+        frappe.throw(
+            _("{0} iadesi bir faturaya bağlı değil (İade Edilen Fatura boş); e-belge iadesi aslının numarasını taşır.").format(si.name),
+            title=_("e-Belge"),
+        )
     number = (frappe.db.get_value("Sales Invoice", si.return_against, portal.NUMBER_FIELD) or "").strip()
     if not number:
         frappe.throw(_("İade edilen faturanın ({0}) e-belge numarası yok.").format(si.return_against), title=_("e-Belge"))
     return number
 
 
-def _write_number(si, number: str) -> None:
-    """The number into the invoice's Fatura No; one another invoice holds is reported, not
-    written (the invoice is sent either way)."""
+def _write_number(source, number: str) -> None:
+    """The number into the document's number field (Fatura No, İrsaliye No); one another document
+    holds is reported, not written (the document is sent either way)."""
     from trebelge import portal
 
-    field = portal.NUMBER_FIELD
-    if not si.meta.has_field(field) or (si.get(field) or "").strip() == number:
+    field = portal.NUMBER_FIELDS.get(source.doctype)
+    if not field or not source.meta.has_field(field) or (source.get(field) or "").strip() == number:
         return
-    holder = frappe.db.get_value("Sales Invoice", {field: number, "name": ["!=", si.name]}, "name")
-    if holder:
-        message = _("Entegratör {0} numarasını verdi ama bu numara {1} faturasında; seri sayacını kontrol edin.").format(number, holder)
-        si.add_comment("Comment", message)
-        frappe.log_error(title=_("Fatura numarası çakışması: {0}").format(number), message=message)
+    try:
+        holder = frappe.db.get_value(source.doctype, {field: number, "name": ["!=", source.name]}, "name")
+        if holder:
+            message = _("Entegratör {0} numarasını verdi ama bu numara {1} belgesinde; seri sayacını kontrol edin.").format(number, holder)
+            source.add_comment("Comment", message)
+            frappe.log_error(title=_("Belge numarası çakışması: {0}").format(number), message=message)
+            return
+        source.db_set(field, number)
+    except Exception:
+        frappe.log_error(title=_("Belge numarası yazılamadı: {0}").format(source.name))
+
+
+def _warn_below_start(source, row, number: str) -> None:
+    """The integrator returned a number below the series' starting counter: its counter and the
+    series disagree; noted on the document, never an error (it is sent)."""
+    from trebelge.series import counter_below_start
+
+    if counter_below_start(row, number):
+        message = _("Entegratör {0} numarasını verdi; {1} serisinin başlangıç sayacı {2}. Entegratör sayacını kontrol edin.").format(
+            number, row.prefix, row.start_counter
+        )
+        source.add_comment("Comment", message)
+        frappe.log_error(title=_("Seri sayacı: {0}").format(number), message=message)
+
+
+def _attach(doctype: str, name: str, file_name: str, content: bytes) -> None:
+    from trebelge.files import attach
+
+    if not frappe.db.exists("File", {"attached_to_doctype": doctype, "attached_to_name": name, "file_name": file_name}):
+        attach(doctype, name, file_name, content)
+
+
+def _attach_pdf(doc, integrator: Integrator) -> None:
+    """The integrator's PDF of the sent document on the record and on the document, once it has one
+    (the ERPNext document gets only the PDF)."""
+    if doc.status not in AT_GIB or not doc.invoice_number:
         return
-    si.db_set(field, number)
+    file_name = f"{doc.invoice_number}.pdf"
+    if frappe.db.exists("File", {"attached_to_doctype": RECORD, "attached_to_name": doc.name, "file_name": file_name}):
+        return
+    try:
+        pdf = integrator.document_pdf(doc.document_type, doc.ettn, "OUT")
+        if pdf:
+            source = source_of(doc)
+            _attach(RECORD, doc.name, file_name, pdf)
+            _attach(source.doctype, source.name, file_name, pdf)
+    except Exception:
+        frappe.log_error(title=_("e-Belge PDF eklenemedi: {0}").format(doc.name))
+
+
+def _render(xml: bytes) -> bytes | None:
+    from trebelge.visual import pdf, render_received
+
+    try:
+        return pdf(render_received(xml))
+    except Exception:
+        frappe.log_error(title=_("e-Belge PDF çizilemedi"))
+        return None

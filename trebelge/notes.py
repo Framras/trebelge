@@ -23,7 +23,8 @@ MANUAL = "Elle"
 
 def automatic_notes(doc) -> list[str]:
     """The notes the document's e-Belge gets from the document itself."""
-    if doc.doctype == "Delivery Note":
+    # A despatch (Delivery Note, hot-sale Stock Entry) carries no taxes: its remarks only.
+    if doc.doctype in ("Delivery Note", "Stock Entry"):
         remarks = (doc.get("remarks") or "").strip()
         return [remarks] if remarks and remarks != "No Remarks" else []
     from trebelge.outgoing.sales_invoice import _exemptions, _notes
