@@ -7,7 +7,9 @@
   The item is the one whose "Item Supplier" part number is the line's seller item id, else the
   one the supplier's item name was matched to before (``supplier_item_names``); a line
   without such an item is a description line on the company's default expense account. Net
-  line amounts become rates. The taxes are the ones the e-Fatura states (``incoming_taxes``).
+  line amounts become rates; a line's stated discounts show as the row's discount on the sender's
+  price. Each line's Item Tax Template is the user's choice, else the one of its KDV rate. The
+  taxes are the ones the e-Fatura states (``incoming_taxes``).
 - e-İrsaliye (UBL TR Despatch Advice) -> Purchase Receipt: the lines the caller passes (item,
   received and rejected quantity), with the despatch number as the supplier's delivery note.
 
@@ -22,7 +24,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
 
 from trebelge.bindings import record_for
-from trebelge.incoming_taxes import differs, keep_stated_taxes, taxes_from_ubl
+from trebelge.incoming_taxes import differs, keep_stated_taxes, suggested_templates, taxes_from_ubl
 from trebelge.precision import amount_precision, unit_precision
 from trebelge.supplier_item_names import as_kept, items_by_name
 
@@ -32,11 +34,17 @@ TOTAL_TOLERANCE = 0.05
 
 
 def purchase_invoice_from_ubl(
-    ubl_invoice: str, company: str, supplier: str, items: dict[str, str | None] | None = None
+    ubl_invoice: str,
+    company: str,
+    supplier: str,
+    items: dict[str, str | None] | None = None,
+    templates: dict[str, str | None] | None = None,
 ) -> Document:
     """Insert a draft Purchase Invoice for a received e-Fatura and return it.
 
     ``items``: UBL TR InvoiceLine -> Item as the user matched them; without it they are matched by code.
+    ``templates``: UBL TR InvoiceLine -> Item Tax Template as the user chose them; a line without one
+    gets the template of its KDV rate when the invoice has several rates.
     """
     from trebelge.incoming_sales_return import RETURN_TYPES
 
@@ -52,7 +60,7 @@ def purchase_invoice_from_ubl(
         frappe.throw(_("{0} faturasının satırları okunamamış.").format(inv.id))
     if items is None:
         items = _items_by_part_no(supplier, lines)
-    taxes, templates = taxes_from_ubl(inv, lines, company)
+    taxes, templates = taxes_from_ubl(inv, lines, company, chosen=templates)
 
     # The ERPNext currency the received code is bound to; the code itself when none is.
     currency = record_for("UBL TR CurrencyCode", inv.documentcurrencycode) or inv.documentcurrencycode
@@ -166,6 +174,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         "ebelge_lots": ebelge_lots(item),
     }
     row["ebelge_rate"] = row["rate"]
+    row.update(_line_discount(line))
     if item_code:
         row["item_code"] = item_code
         if uom:
@@ -188,6 +197,15 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         }
     )
     return row
+
+
+def _line_discount(line: Document) -> dict:
+    """The sender's unit price before the line's discounts and charges, when the line states any:
+    ERPNext shows its difference to the net rate as the row's discount (or margin)."""
+    price = flt(line.priceamount) / (flt(line.basequantity) or 1)
+    if not line.get("allowancecharge") or not price:
+        return {}
+    return {"price_list_rate": flt(price, unit_precision())}
 
 
 def ebelge_lots(item: Document) -> str | None:
@@ -319,6 +337,11 @@ def received_invoice_lines(ubl_invoice: str) -> list[dict]:
             }
         )
     return rows
+
+
+def templates_for_invoice(company: str, ubl_lines: list[str]) -> dict[str, str]:
+    """UBL TR InvoiceLine -> the Item Tax Template of the KDV rate it states, for the user to check."""
+    return suggested_templates(company, ubl_lines)
 
 
 def items_by_part_no_for_invoice(supplier: str, ubl_lines: list[str]) -> dict[str, str]:

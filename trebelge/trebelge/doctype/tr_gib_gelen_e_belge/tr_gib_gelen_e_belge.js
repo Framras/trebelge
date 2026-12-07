@@ -2,6 +2,9 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on("TR GIB Gelen e-Belge", {
+	setup(frm) {
+		frm.set_query("item_tax_template", "lines", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
+	},
 	refresh(frm) {
 		const grid = frm.fields_dict.lines.grid;
 		grid.cannot_add_rows = true;
