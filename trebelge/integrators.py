@@ -121,6 +121,11 @@ class Integrator:
         """Send KABUL or RED for a received commercial invoice. Raise on any refusal."""
         raise NotImplementedError
 
+    def send_receipt_advice(self, outgoing: Outgoing) -> str:
+        """Send our İrsaliye Yanıtı (ReceiptAdvice) to a received e-İrsaliye; returns its number.
+        ``outgoing.document_type`` is "İrsaliye Yanıtı"; the receiver is the despatch's sender."""
+        raise NotImplementedError
+
     def document_pdf(self, document_type: str, ettn: str, direction: str) -> bytes | None:
         """The integrator's own PDF of an e-document (``direction`` "IN" received, "OUT" sent), or None."""
         return None

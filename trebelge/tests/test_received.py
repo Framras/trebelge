@@ -215,9 +215,11 @@ class TestErpnextDocuments(ReceivedCase):
 
 
 class TestFetch(ReceivedCase):
-    def test_fetch_asks_the_companys_integrator(self):
+    def test_fetch_asks_the_companys_integrator_for_every_type(self):
         received.fetch_now(self.company)
-        self.integrator.fetch_incoming.assert_called_once_with("e-Fatura")
+        self.assertEqual(
+            [c.args for c in self.integrator.fetch_incoming.call_args_list], [("e-Fatura",), ("e-İrsaliye",), ("İrsaliye Yanıtı",)]
+        )
 
     def test_fetch_needs_read_permission(self):
         frappe.set_user("Guest")

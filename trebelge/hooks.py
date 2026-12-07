@@ -266,6 +266,12 @@ doc_events = {
             "trebelge.notes.refresh",
         ],
     },
+    "Purchase Receipt": {
+        # "ERPNext İşlemi" of the received e-İrsaliye follows its Purchase Receipt.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+    },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
         "on_trash": "trebelge.kept_attachments.keep",
@@ -291,7 +297,6 @@ doc_events = {
         "before_update_after_submit": "trebelge.closed.validate",
         "on_trash": "trebelge.kept_attachments.keep",
     },
-    "Purchase Receipt": {"on_trash": "trebelge.kept_attachments.keep"},
     # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
     "TR GIB Giden e-Belge": {"on_change": "trebelge.ebelge_status.follow"},
 }

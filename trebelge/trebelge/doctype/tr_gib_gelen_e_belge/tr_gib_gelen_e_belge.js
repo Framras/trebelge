@@ -6,10 +6,12 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 		frm.set_query("item_tax_template", "lines", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
 	},
 	refresh(frm) {
-		const grid = frm.fields_dict.lines.grid;
-		grid.cannot_add_rows = true;
-		grid.cannot_delete_rows = true;
-		grid.refresh();
+		for (const table of ["lines", "despatch_lines", "receipt_lines"]) {
+			const grid = frm.fields_dict[table].grid;
+			grid.cannot_add_rows = true;
+			grid.cannot_delete_rows = true;
+			grid.refresh();
+		}
 		if (frm.is_new()) return;
 
 		frm.add_custom_button(__("Görüntüle (PDF)"), () => {
@@ -17,6 +19,7 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 			window.open(frappe.urllib.get_full_url(`/api/method/trebelge.received.view?${query}`));
 		});
 
+		if (frm.doc.document_type === "İrsaliye Yanıtı") return;
 		const is_return = ["IADE", "TEVKIFATIADE"].includes(frm.doc.invoice_type_code);
 		if (!frm.doc.supplier && frm.doc.sender_vkn && !is_return && frappe.model.can_create("Supplier")) {
 			// No supplier has the sender's tax number: the standard form opens filled in from the
@@ -24,6 +27,10 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 			frm.add_custom_button(__("Tedarikçi Oluştur"), () =>
 				frappe.xcall("trebelge.received.new_supplier_values", { name: frm.doc.name }).then(open_new_supplier)
 			).addClass("btn-primary");
+		}
+		if (frm.doc.document_type === "e-İrsaliye") {
+			despatch_buttons(frm);
+			return;
 		}
 		if (is_return && frm.doc.sales_invoice) {
 			frm.add_custom_button(__("Satış İadesi: {0}", [frm.doc.sales_invoice]), () =>
@@ -77,6 +84,61 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 		);
 	},
 });
+
+function despatch_buttons(frm) {
+	if (frm.doc.purchase_receipt) {
+		frm.add_custom_button(__("Alış İrsaliyesi: {0}", [frm.doc.purchase_receipt]), () =>
+			frappe.set_route("Form", "Purchase Receipt", frm.doc.purchase_receipt)
+		);
+	} else if (frm.doc.supplier && frm.doc.ubl_despatch && frappe.model.can_create("Purchase Receipt")) {
+		frm.add_custom_button(__("Alış İrsaliyesi Oluştur"), () => make_purchase_receipt(frm));
+	}
+	if (frm.doc.status !== "Alındı" || !frm.perm[0]?.write || !(frm.doc.despatch_lines || []).length) return;
+	frm.add_custom_button(__("Yanıtı Gönder"), () => {
+		if (frm.is_dirty()) {
+			frappe.msgprint(__("Önce satırlardaki değişiklikleri kaydedin."));
+			return;
+		}
+		frappe.confirm(
+			__("{0} irsaliyesine satırlardaki miktarlarla yanıt gönderilsin mi? Gönderilen yanıt geri alınamaz.", [
+				frm.doc.invoice_number,
+			]),
+			() =>
+				frappe.xcall("trebelge.received.send_receipt_advice", { name: frm.doc.name }).then(() => {
+					frappe.show_alert({ message: __("Yanıt entegratöre gönderiliyor."), indicator: "blue" });
+					frm.reload_doc();
+				})
+		);
+	});
+}
+
+function make_purchase_receipt(frm) {
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Önce satırlardaki değişiklikleri kaydedin."));
+		return;
+	}
+	const create = (rejected_warehouse) =>
+		frappe
+			.xcall("trebelge.received.make_purchase_receipt", { name: frm.doc.name, rejected_warehouse })
+			.then((name) => frappe.set_route("Form", "Purchase Receipt", name));
+	if (!(frm.doc.despatch_lines || []).some((line) => line.rejected_qty > 0)) {
+		create();
+		return;
+	}
+	frappe.prompt(
+		{
+			fieldname: "rejected_warehouse",
+			fieldtype: "Link",
+			options: "Warehouse",
+			label: __("Red Deposu"),
+			reqd: 1,
+			get_query: () => ({ filters: { company: frm.doc.company, is_group: 0 } }),
+		},
+		({ rejected_warehouse }) => create(rejected_warehouse),
+		__("Reddedilen miktarlar"),
+		__("Oluştur")
+	);
+}
 
 function open_new_supplier({ written_tax_office, ...values }) {
 	frappe.model.with_doctype("Supplier", () => {

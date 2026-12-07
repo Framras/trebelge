@@ -1,0 +1,117 @@
+{
+ "actions": [],
+ "creation": "2026-12-08 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "line_id",
+  "item_name",
+  "item_code",
+  "delivered_qty",
+  "unit",
+  "received_qty",
+  "short_qty",
+  "rejected_qty",
+  "oversupply_qty",
+  "reject_reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "line_id",
+   "fieldtype": "Data",
+   "label": "Satır",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Small Text",
+   "label": "Mal / Hizmet",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Kalem",
+   "options": "Item",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Tedarikçi parça numarasıyla otomatik eşleşir; alış irsaliyesi için gerekli."
+  },
+  {
+   "fieldname": "delivered_qty",
+   "fieldtype": "Float",
+   "label": "Sevk Edilen",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Data",
+   "label": "Birim",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "received_qty",
+   "fieldtype": "Float",
+   "label": "Teslim Alınan",
+   "in_list_view": 1,
+   "columns": 1,
+   "non_negative": 1,
+   "read_only_depends_on": "eval:parent.status != 'Alındı'"
+  },
+  {
+   "fieldname": "short_qty",
+   "fieldtype": "Float",
+   "label": "Eksik",
+   "in_list_view": 1,
+   "columns": 1,
+   "non_negative": 1,
+   "read_only_depends_on": "eval:parent.status != 'Alındı'"
+  },
+  {
+   "fieldname": "rejected_qty",
+   "fieldtype": "Float",
+   "label": "Reddedilen",
+   "in_list_view": 1,
+   "columns": 1,
+   "non_negative": 1,
+   "read_only_depends_on": "eval:parent.status != 'Alındı'"
+  },
+  {
+   "fieldname": "oversupply_qty",
+   "fieldtype": "Float",
+   "label": "Fazla",
+   "in_list_view": 1,
+   "columns": 1,
+   "non_negative": 1,
+   "read_only_depends_on": "eval:parent.status != 'Alındı'"
+  },
+  {
+   "fieldname": "reject_reason",
+   "fieldtype": "Small Text",
+   "label": "Red Gerekçesi",
+   "mandatory_depends_on": "eval:doc.rejected_qty > 0",
+   "read_only_depends_on": "eval:parent.status != 'Alındı'"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-08 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "TR GIB Gelen e-Belge Irsaliye Satiri",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": []
+}

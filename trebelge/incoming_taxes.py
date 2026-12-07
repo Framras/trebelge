@@ -104,15 +104,27 @@ def kdv_included(inv: Document, lines: list[Document], taxes: list) -> bool:
     tax-inclusive amount is the sum of the lines and no more than the tax-exclusive amount,
     though KDV is stated.
     """
-    if sum(tax.amount for tax in taxes if _is_kdv(tax)) <= TOLERANCE:
+    # Equal up to the rounding of one amount: the currency's Smallest Currency Fraction Value.
+    fraction = _smallest_fraction(inv.documentcurrencycode)
+    if sum(tax.amount for tax in taxes if _is_kdv(tax)) <= fraction:
         return False
     lines_total = sum(flt(line.lineextensionamount) for line in lines)
     inclusive = flt(inv.get("taxinclusiveamount"))
     return (
-        inclusive > TOLERANCE
-        and abs(inclusive - lines_total) <= TOLERANCE
-        and abs(inclusive - flt(inv.get("taxexclusiveamount"))) <= TOLERANCE
+        inclusive > fraction
+        and abs(flt(inclusive - lines_total, amount_precision(inv.documentcurrencycode))) <= fraction
+        and abs(flt(inclusive - flt(inv.get("taxexclusiveamount")), amount_precision(inv.documentcurrencycode))) <= fraction
     )
+
+
+def _smallest_fraction(code: str | None) -> float:
+    """The Smallest Currency Fraction Value of the ERPNext currency the code is bound to; one unit of
+    the amount precision when it has none."""
+    from trebelge.bindings import record_for
+
+    currency = record_for("UBL TR CurrencyCode", code) or code
+    value = flt(frappe.get_cached_value("Currency", currency, "smallest_currency_fraction_value")) if currency else 0
+    return value or 10.0 ** -amount_precision(currency)
 
 
 def keep_stated_taxes(pi: Document) -> None:

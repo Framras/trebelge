@@ -1,7 +1,10 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""Received e-Fatura: the record "TR GIB Gelen e-Belge" and what is done with it.
+"""Received e-Belge: the record "TR GIB Gelen e-Belge" and what is done with it.
+
+Received e-Fatura, e-İrsaliye and İrsaliye Yanıtı (the receivers' answers to our e-İrsaliye) are
+trebelge's records, kept whatever the integrator; the UBL TR documents they were read into too.
 
 The integrator app only connects (trebelge.integrators): it lists the documents that reached the
 company, hands each one's XML to ``store_invoice`` and marks it received at its side. Here the
@@ -28,15 +31,17 @@ from frappe.model.document import Document
 from frappe.utils import add_days, flt, get_datetime, now_datetime
 
 DOCTYPE = "TR GIB Gelen e-Belge"
-EFATURA = "e-Fatura"
+SENT = "TR GIB Giden e-Belge"
+EFATURA, EIRSALIYE, RECEIPT = "e-Fatura", "e-İrsaliye", "İrsaliye Yanıtı"
 ANSWER_PROFILE = "TICARIFATURA"
 ANSWER_DAYS = 8
 ANSWERABLE_STATUSES = ("Alındı", "Okunamadı")
 RETURN_TYPES = ("IADE", "TEVKIFATIADE")
 ANSWER_STATUS = {"KABUL": "Kabul Edildi", "RED": "Reddedildi"}
 NOT_PROCESSED, DRAFT, PROCESSED = "İşlenmedi", "Taslak", "İşlendi"
-# ERPNext DocType made from a received e-Fatura -> the record's link field
-LINKS = {"Purchase Invoice": "purchase_invoice", "Sales Invoice": "sales_invoice"}
+# ERPNext DocType made from a received document -> the record's link field
+LINKS = {"Purchase Invoice": "purchase_invoice", "Sales Invoice": "sales_invoice", "Purchase Receipt": "purchase_receipt"}
+RESULT_UNREAD = "Okunamadı"
 
 
 # Storing -------------------------------------------------------------------------------------------
@@ -63,7 +68,7 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
             "integrator": integrator,
             "uuid": listed["uuid"],
             "invoice_number": listed.get("number"),
-            "issue_date": (listed.get("issue_date") or "")[:10] or None,
+            "issue_date": _date(listed.get("issue_date")),
             "supplier_name": listed.get("sender_name"),
             "sender_vkn": listed.get("sender"),
             "supplier": _party("Supplier", listed.get("sender")),
@@ -91,21 +96,242 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
         # The XML is kept on the record; reading can be repeated once the cause is fixed.
         frappe.db.rollback(save_point=savepoint)
         frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
-        doc.update({"status": "Okunamadı", "error": str(e) or type(e).__name__})
+        _unread(doc, e)
     doc.save(ignore_permissions=True)
     keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
     return doc
 
 
+def store_despatch(company: str, integrator: str, xml: bytes | str, listed: dict[str, Any]) -> Document:
+    """Keep a received e-İrsaliye: the record with its XML, read, its lines preset as received and
+    matched to Items. ``listed``: ``uuid`` (required), ``number``, ``issue_date``, ``despatch_date``,
+    ``sender``, ``profile_id``, ``received_on``."""
+    from trebelge.files import attach
+    from trebelge.incoming import read_despatch
+
+    doc = frappe.get_doc(
+        {
+            "doctype": DOCTYPE,
+            "document_type": EIRSALIYE,
+            "company": company,
+            "integrator": integrator,
+            "uuid": listed["uuid"],
+            "invoice_number": listed.get("number"),
+            "issue_date": _date(listed.get("issue_date")),
+            "despatch_date": _date(listed.get("despatch_date")),
+            "sender_vkn": listed.get("sender"),
+            "supplier": _party("Supplier", listed.get("sender")),
+            "profile_id": listed.get("profile_id"),
+            "received_on": listed.get("received_on") or now_datetime(),
+            "status": "Alındı",
+            "erp_status": NOT_PROCESSED,
+        }
+    ).insert(ignore_permissions=True)
+    attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
+    savepoint = "trebelge_received_read"
+    frappe.db.savepoint(savepoint)
+    try:
+        doc.ubl_despatch = read_despatch(xml, draw_pdf=False)
+        doc.supplier_name = _despatch_sender_name(doc.ubl_despatch)
+        doc.set("despatch_lines", _despatch_lines(doc.ubl_despatch))
+        match_items(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=savepoint)
+        frappe.log_error(title=_("Gelen e-İrsaliye okunamadı: {0}").format(doc.name))
+        _unread(doc, e)
+    doc.save(ignore_permissions=True)
+    keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
+    return doc
+
+
+def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[str, Any]) -> Document:
+    """Keep a receiver's answer (İrsaliye Yanıtı) to our e-İrsaliye and show its result on our
+    sending record. ``listed``: ``uuid`` (required), ``number``, ``issue_date``, ``sender``,
+    ``despatch_uuid``, ``despatch_number``, ``received_on``."""
+    from trebelge.files import attach
+    from trebelge.incoming import read_receipt
+
+    doc = frappe.get_doc(
+        {
+            "doctype": DOCTYPE,
+            "document_type": RECEIPT,
+            "company": company,
+            "integrator": integrator,
+            "uuid": listed["uuid"],
+            "invoice_number": listed.get("number"),
+            "issue_date": _date(listed.get("issue_date")),
+            "sender_vkn": listed.get("sender"),
+            "referenced_ettn": listed.get("despatch_uuid"),
+            "referenced_number": listed.get("despatch_number"),
+            "received_on": listed.get("received_on") or now_datetime(),
+            "status": "Alındı",
+            "erp_status": NOT_PROCESSED,
+        }
+    ).insert(ignore_permissions=True)
+    attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
+    savepoint = "trebelge_received_read"
+    frappe.db.savepoint(savepoint)
+    try:
+        doc.ubl_receipt = read_receipt(xml, draw_pdf=False)
+        receipt = frappe.get_doc("UBL TR Receipt Advice", doc.ubl_receipt)
+        doc.referenced_number = doc.referenced_number or frappe.db.get_value(
+            "UBL TR DocumentReference", receipt.despatchdocumentreference, "id"
+        )
+        doc.supplier_name = frappe.db.get_value("UBL TR Party", receipt.deliverycustomerparty, "partyname")
+        doc.set("receipt_lines", _receipt_lines(receipt))
+        doc.result = receipt_result(doc.receipt_lines)
+        _link_sent_despatch(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=savepoint)
+        frappe.log_error(title=_("Gelen irsaliye yanıtı okunamadı: {0}").format(doc.name))
+        _unread(doc, e)
+        doc.result = RESULT_UNREAD
+    doc.save(ignore_permissions=True)
+    keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
+    return doc
+
+
+def _unread(doc: Document, error: Exception) -> None:
+    """The record of a document that could not be read: its XML stays attached (reading can be
+    repeated once the cause is fixed); what the rolled-back reading set is cleared."""
+    doc.update({"ubl_invoice": None, "ubl_despatch": None, "ubl_receipt": None})
+    for table in ("lines", "despatch_lines", "receipt_lines"):
+        doc.set(table, [])
+    doc.update({"status": "Okunamadı", "error": str(error) or type(error).__name__})
+
+
+def receipt_result(lines) -> str:
+    """Tam Kabul, Kısmi Kabul (something short or rejected) or Red (nothing received)."""
+    if not any(flt(line.get("received_qty")) for line in lines):
+        return "Red"
+    if any(flt(line.get("short_qty")) or flt(line.get("rejected_qty")) for line in lines):
+        return "Kısmi Kabul"
+    return "Tam Kabul"
+
+
+def _despatch_lines(despatch: str) -> list[dict]:
+    """The despatch's lines, with everything preset as received."""
+    rows = frappe.get_all(
+        "UBL TR DespatchLine Summary",
+        filters={"parent": despatch, "parenttype": "UBL TR Despatch Advice"},
+        fields=["despatchline", "itemname"],
+        order_by="idx",
+    )
+    lines = {
+        line.name: line
+        for line in frappe.get_all(
+            "UBL TR DespatchLine",
+            filters={"name": ["in", [row.despatchline for row in rows] or [""]]},
+            fields=["name", "id", "deliveredquantity", "deliveredquantityunitcode"],
+        )
+    }
+    return [
+        {
+            "line_id": lines[row.despatchline].id,
+            "item_name": row.itemname,
+            "delivered_qty": lines[row.despatchline].deliveredquantity,
+            "unit": lines[row.despatchline].deliveredquantityunitcode,
+            "received_qty": lines[row.despatchline].deliveredquantity,
+        }
+        for row in rows
+        if row.despatchline in lines
+    ]
+
+
+def _receipt_lines(receipt: Document) -> list[dict]:
+    names = [row.receiptline for row in receipt.receiptline]
+    lines = {
+        line.name: line
+        for line in frappe.get_all(
+            "UBL TR ReceiptLine",
+            filters={"name": ["in", names or [""]]},
+            fields=["name", "id", "item", "receivedquantity", "receivedquantityunitcode", "shortquantity",
+                    "rejectedquantity", "oversupplyquantity"],
+        )
+    }
+    item_names = dict(
+        frappe.get_all(
+            "UBL TR Item",
+            filters={"name": ["in", [line.item for line in lines.values()] or [""]]},
+            fields=["name", "itemname"],
+            as_list=True,
+        )
+    )
+    reasons: dict[str, list[str]] = {}
+    for row in frappe.get_all(
+        "UBL TR Notes",
+        filters={"parent": ["in", names or [""]], "parenttype": "UBL TR ReceiptLine", "parentfield": "rejectreason"},
+        fields=["parent", "note"],
+        order_by="idx",
+    ):
+        reasons.setdefault(row.parent, []).append(row.note)
+    return [
+        {
+            "line_id": lines[name].id,
+            "item_name": item_names.get(lines[name].item),
+            "unit": lines[name].receivedquantityunitcode,
+            "received_qty": flt(lines[name].receivedquantity),
+            "short_qty": flt(lines[name].shortquantity),
+            "rejected_qty": flt(lines[name].rejectedquantity),
+            "oversupply_qty": flt(lines[name].oversupplyquantity),
+            "reject_reason": "\n".join(reasons.get(name, [])) or None,
+        }
+        for name in names
+        if name in lines
+    ]
+
+
+def _link_sent_despatch(doc: Document) -> None:
+    """Link the answer and our e-İrsaliye's sending record; show the result there."""
+    meta = frappe.get_meta(SENT)
+    fields = ["name", *(f for f in ("delivery_note", "stock_entry", "customer") if meta.has_field(f))]
+    sent = None
+    if doc.referenced_ettn:
+        sent = frappe.db.get_value(SENT, {"ettn": doc.referenced_ettn, "document_type": EIRSALIYE}, fields, as_dict=True)
+    if not sent and doc.referenced_number:
+        sent = frappe.db.get_value(
+            SENT, {"invoice_number": doc.referenced_number, "company": doc.company, "document_type": EIRSALIYE}, fields, as_dict=True
+        )
+    if not sent:
+        return
+    doc.update({"sent_record": sent.name, **{f: sent.get(f) for f in fields[1:]}})
+    frappe.db.set_value(SENT, sent.name, {"receipt": doc.name, "receipt_result": doc.result})
+
+
+def _despatch_sender_name(despatch: str) -> str | None:
+    party = frappe.db.get_value("UBL TR Despatch Advice", despatch, "despatchsupplierparty")
+    if not party:
+        return None
+    name, person = frappe.db.get_value("UBL TR Party", party, ["partyname", "person"])
+    if name:
+        return name
+    if person:
+        return " ".join(filter(None, frappe.db.get_value("UBL TR Person", person, ["firstname", "familyname"])))
+    return None
+
+
+def _date(value):
+    from frappe.utils import getdate
+
+    return getdate(str(value)[:10]) if value else None
+
+
 def is_stored(uuid: str) -> bool:
-    return bool(frappe.db.exists(DOCTYPE, {"uuid": uuid}))
+    """Is the document with this ETTN kept? The record is named by it."""
+    return bool(frappe.db.exists(DOCTYPE, uuid))
 
 
 def match_items(doc: Document) -> None:
     """Fill the lines' ERPNext item where the supplier's part number, our item code or the
     supplier's item name matches; what the user chose stays."""
-    from trebelge.incoming_purchase import items_by_part_no_for_invoice
+    from trebelge.incoming_purchase import items_by_part_no_for_despatch, items_by_part_no_for_invoice
 
+    if doc.document_type == EIRSALIYE:
+        if doc.supplier and doc.ubl_despatch:
+            found = items_by_part_no_for_despatch(doc.supplier, doc.ubl_despatch)
+            for line in doc.despatch_lines:
+                line.item_code = line.item_code or found.get(line.line_id)
+        return
     if not doc.supplier or not doc.lines:
         return
     items = items_by_part_no_for_invoice(doc.supplier, [line.ubl_line for line in doc.lines])
@@ -137,15 +363,21 @@ def _party(doctype: str, tax_id: str | None) -> str | None:
 
 @frappe.whitelist(methods=["POST"])
 def fetch_now(company: str) -> None:
-    """Ask the company's integrator for its new received e-Fatura now; runs on a worker."""
+    """Ask the company's integrator for its new received e-Belge of every type now; runs on a worker."""
     from trebelge.integrators import get_integrator
 
     frappe.has_permission(DOCTYPE, "read", throw=True)
     frappe.has_permission("Company", "read", doc=company, throw=True)
     integrator = get_integrator(company)
-    if not integrator or EFATURA not in integrator.incoming_types:
-        frappe.throw(_("{0} için gelen e-Faturaları alan bir Entegratör seçilmemiş.").format(company))
-    integrator.fetch_incoming(EFATURA)
+    fetched = False
+    for document_type in (EFATURA, EIRSALIYE, RECEIPT):
+        try:
+            integrator and integrator.fetch_incoming(document_type)
+            fetched = fetched or bool(integrator)
+        except NotImplementedError:
+            continue
+    if not fetched:
+        frappe.throw(_("{0} için gelen e-Belgeleri alan bir Entegratör seçilmemiş.").format(company))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -197,6 +429,157 @@ def send_answer(name: str) -> None:
     else:
         doc.update({"status": ANSWER_STATUS[doc.answer], "answered_on": now_datetime(), "answer_error": None})
     doc.save(ignore_permissions=True)
+
+
+def requeue_answers(names: list[str]) -> None:
+    """Queue again the answers of these records waiting to be sent (moved or renamed: a job queued
+    before names the record as it was, and finds nothing)."""
+    if not names:
+        return
+    for row in frappe.get_all(DOCTYPE, filters={"name": ["in", names], "status": "Yanıt Kuyrukta"}, fields=["name", "document_type"]):
+        method = "process_receipt_advice" if row.document_type == EIRSALIYE else "send_answer"
+        frappe.enqueue(f"trebelge.received.{method}", queue="long", name=row.name, enqueue_after_commit=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_receipt_advice(name: str) -> str:
+    """Queue our answer (İrsaliye Yanıtı) to a received e-İrsaliye; it is sent on a worker."""
+    from trebelge.series import RECEIPT as RECEIPT_SERIES
+    from trebelge.series import get_series
+
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("write")
+    if doc.document_type != EIRSALIYE:
+        frappe.throw(_("Yalnız gelen e-İrsaliyeye yanıt gönderilir."))
+    if doc.status != "Alındı":
+        frappe.throw(_("{0} durumundaki irsaliyeye yanıt gönderilemez.").format(doc.status))
+    if not doc.despatch_lines:
+        frappe.throw(_("İrsaliyenin satırları yok."))
+    get_series(doc.company, RECEIPT_SERIES)  # refuses when no İrsaliye Yanıtı series is defined
+    doc.update({"status": "Yanıt Kuyrukta", "answer_error": None})
+    doc.save(ignore_permissions=True)
+    frappe.enqueue("trebelge.received.process_receipt_advice", queue="long", name=doc.name, enqueue_after_commit=True)
+    return doc.status
+
+
+def process_receipt_advice(name: str) -> None:
+    """Build, validate and send one queued İrsaliye Yanıtı (background job)."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    if doc.status != "Yanıt Kuyrukta":
+        return
+    savepoint = "trebelge_receipt_advice"
+    frappe.db.savepoint(savepoint)
+    try:
+        number, uuid = _send_receipt_advice(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=savepoint)
+        frappe.log_error(title=_("e-İrsaliye yanıtı: {0}").format(doc.name))
+        doc.reload()
+        doc.update({"status": "Alındı", "answer_error": str(e) or type(e).__name__})
+    else:
+        doc.update({"status": "Yanıtlandı", "receipt_number": number, "receipt_uuid": uuid, "answered_on": now_datetime(), "answer_error": None})
+    doc.save(ignore_permissions=True)
+
+
+def _send_receipt_advice(doc: Document) -> tuple[str, str]:
+    from trebelge.files import attach
+    from trebelge.integrators import SETTINGS_DOCTYPE, Outgoing, get_integrator, may_send
+    from trebelge.outgoing.invoice_xml import validate_unsigned
+    from trebelge.outgoing.receipt_advice import make_ubl_receipt
+    from trebelge.outgoing.receipt_xml import receipt_xml
+    from trebelge.sender_aliases import FIELDS
+    from trebelge.series import RECEIPT as RECEIPT_SERIES
+    from trebelge.series import get_series
+    from trebelge.series import placeholder as series_placeholder
+
+    settings = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": doc.company}, ["integrator", FIELDS[EIRSALIYE]], as_dict=True)
+    if not (settings and settings.integrator):
+        frappe.throw(_("{0} için Entegratör seçilmemiş.").format(doc.company))
+    may_send(doc.company, RECEIPT, settings.integrator, DOCTYPE, throw=True)
+    integrator = get_integrator(doc.company)
+    series = get_series(doc.company, RECEIPT_SERIES)
+    # The integrator replaces this number with the next one in the series.
+    placeholder = series_placeholder(series, now_datetime().date())
+    lines = [
+        {
+            "line_id": line.line_id,
+            "received": flt(line.received_qty),
+            "short": flt(line.short_qty),
+            "rejected": flt(line.rejected_qty),
+            "oversupply": flt(line.oversupply_qty),
+            "reject_reason": line.reject_reason,
+        }
+        for line in doc.despatch_lines
+    ]
+    ubl_name = make_ubl_receipt(doc.ubl_despatch, placeholder, doc.company, lines)
+    xml = receipt_xml(ubl_name)
+    errors, _expected = validate_unsigned(xml, doc.profile_id or "TEMELIRSALIYE")
+    if errors:
+        frappe.throw(
+            _("GİB doğrulaması başarısız:") + "\n" + "\n".join(f"- {f.message}" for f in errors[:20]),
+            title=_("İrsaliye yanıtı"),
+        )
+    number = integrator.send_receipt_advice(
+        Outgoing(
+            document_type=RECEIPT,
+            profile=doc.profile_id or "TEMELIRSALIYE",
+            xml=xml,
+            ettn=ubl_name,
+            number=placeholder,
+            prefix=series.prefix,
+            sender_tax_id=frappe.db.get_value("Company", doc.company, "tax_id"),
+            sender_alias=settings.get(FIELDS[EIRSALIYE]) or None,
+            receiver_tax_id=doc.sender_vkn,
+            receiver_alias=None,
+        )
+    )
+    # Sent: from here on a failure must not undo the answer (it would be sent twice).
+    try:
+        frappe.db.set_value("UBL TR Receipt Advice", ubl_name, "id", number)
+        attach(DOCTYPE, doc.name, f"{number}.xml", xml)
+    except Exception:
+        frappe.log_error(title=_("İrsaliye yanıtı kaydı: {0}").format(doc.name))
+    return number, ubl_name
+
+
+@frappe.whitelist(methods=["POST"])
+def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> str:
+    """Create a draft Purchase Receipt from a received e-İrsaliye and link it; returns its name."""
+    from trebelge.incoming_purchase import purchase_receipt_from_ubl
+
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("read")
+    frappe.has_permission("Purchase Receipt", "create", throw=True)
+    if doc.document_type != EIRSALIYE:
+        frappe.throw(_("Alış irsaliyesi yalnız gelen e-İrsaliyeden oluşturulur."))
+    if doc.purchase_receipt and frappe.db.exists("Purchase Receipt", {"name": doc.purchase_receipt, "docstatus": ["<", 2]}):
+        frappe.throw(_("Bu e-irsaliyeden zaten alış irsaliyesi oluşturuldu: {0}.").format(doc.purchase_receipt))
+    if not doc.ubl_despatch or not doc.despatch_lines:
+        frappe.throw(_("İrsaliye okunamadığı için alış irsaliyesi oluşturulamaz."))
+    if not doc.supplier:
+        frappe.throw(_("Gönderen ({0}) bir tedarikçiyle eşleşmedi; VKN/TCKN'si bu olan tedarikçiyi oluşturun.").format(doc.sender_vkn))
+    if any(flt(line.rejected_qty) for line in doc.despatch_lines) and not rejected_warehouse:
+        frappe.throw(_("Reddedilen miktar var; red deposunu seçin."))
+    pr = purchase_receipt_from_ubl(
+        doc.ubl_despatch,
+        doc.company,
+        doc.supplier,
+        [
+            {
+                "item_code": line.item_code,
+                "received_qty": line.received_qty,
+                "rejected_qty": line.rejected_qty,
+                "unit": line.unit,
+                # The sender's item and quantity, shown read-only on the receipt row.
+                "ebelge_item": line.item_name,
+                "delivered_qty": line.delivered_qty,
+            }
+            for line in doc.despatch_lines
+        ],
+        rejected_warehouse=rejected_warehouse,
+    )
+    _link(doc, "Purchase Receipt", pr.name)
+    return pr.name
 
 
 # ERPNext documents ---------------------------------------------------------------------------------
@@ -332,7 +715,7 @@ def record_pdf(doc: Document, xml: bytes | None = None) -> bytes | None:
         content = frappe.get_doc("File", {"file_url": url}).get_content()
         return content.encode() if isinstance(content, str) else content
     pdf = _integrator_pdf(doc)
-    if not pdf:
+    if not pdf and doc.document_type != RECEIPT:  # no drawing of an İrsaliye Yanıtı: the integrator's only
         from trebelge.visual import pdf as render_pdf
         from trebelge.visual import render_received
 
@@ -360,7 +743,7 @@ def keep_pdf(doc: Document, xml: bytes) -> None:
 
 @frappe.whitelist()
 def view(name: str) -> None:
-    """The received e-Fatura as a PDF, as its sender designed it."""
+    """The received e-Belge as a PDF, as its sender designed it."""
     doc = frappe.get_doc(DOCTYPE, name)
     doc.check_permission("read")
     frappe.local.response.filename = f"{name}.pdf"
@@ -396,7 +779,7 @@ def _attach_once(doctype: str, name: str, file_name: str, content: bytes) -> Non
 
 @frappe.whitelist()
 def new_supplier_values(name: str) -> dict:
-    """Values for a new Supplier from a received e-Fatura's sender. Saves nothing."""
+    """Values for a new Supplier from a received e-Fatura's or e-İrsaliye's sender. Saves nothing."""
     from trebelge.incoming_supplier import supplier_values
 
     doc = frappe.get_doc(DOCTYPE, name)
@@ -404,12 +787,17 @@ def new_supplier_values(name: str) -> dict:
     frappe.has_permission("Supplier", "create", throw=True)
     if not doc.sender_vkn:
         frappe.throw(_("Belgede gönderenin VKN/TCKN'si yok."))
-    party = frappe.db.get_value("UBL TR Invoice", doc.ubl_invoice, "accountingsupplierparty") if doc.ubl_invoice else None
+    if doc.document_type == RECEIPT:
+        frappe.throw(_("İrsaliye yanıtını gönderen müşteridir."))
+    if doc.ubl_despatch:
+        party = frappe.db.get_value("UBL TR Despatch Advice", doc.ubl_despatch, "despatchsupplierparty")
+    else:
+        party = frappe.db.get_value("UBL TR Invoice", doc.ubl_invoice, "accountingsupplierparty") if doc.ubl_invoice else None
     return supplier_values(party, doc.sender_vkn, doc.supplier_name)
 
 
 def connect_supplier(doc, method=None) -> None:
-    """on_update on Supplier: connect the e-Fatura received from its tax number.
+    """on_update on Supplier: connect the e-Fatura and e-İrsaliye received from its tax number.
 
     A new supplier always connects. On insert, ERPNext's own Supplier.on_update runs first and
     db_sets the primary contact, which loads the just-inserted row as the "before" copy, so
@@ -419,7 +807,8 @@ def connect_supplier(doc, method=None) -> None:
         return
     if not (doc.flags.in_insert or doc.has_value_changed("tax_id") or doc.has_value_changed("disabled")):
         return
-    for name in frappe.get_all(DOCTYPE, filters={"sender_vkn": doc.tax_id, "supplier": ["is", "not set"]}, pluck="name"):
+    filters = {"sender_vkn": doc.tax_id, "supplier": ["is", "not set"], "document_type": ["in", [EFATURA, EIRSALIYE]]}
+    for name in frappe.get_all(DOCTYPE, filters=filters, pluck="name"):
         received = frappe.get_doc(DOCTYPE, name)
         received.supplier = doc.name
         match_items(received)

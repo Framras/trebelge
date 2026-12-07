@@ -3,11 +3,11 @@
 
 frappe.listview_settings["TR GIB Gelen e-Belge"] = {
 	get_indicator(doc) {
-		const color = { Alındı: "blue", Okunamadı: "red", "Yanıt Kuyrukta": "orange", "Kabul Edildi": "green", Reddedildi: "gray" };
+		const color = { Alındı: "blue", Okunamadı: "red", "Yanıt Kuyrukta": "orange", "Kabul Edildi": "green", Reddedildi: "gray", Yanıtlandı: "green" };
 		return [__(doc.status), color[doc.status] || "blue", `status,=,${doc.status}`];
 	},
 	onload(listview) {
-		listview.page.add_inner_button(__("Gelen Faturaları Al"), () => {
+		listview.page.add_inner_button(__("Gelen e-Belgeleri Al"), () => {
 			frappe.prompt(
 				{
 					fieldname: "company",
@@ -20,8 +20,8 @@ frappe.listview_settings["TR GIB Gelen e-Belge"] = {
 				({ company }) =>
 					frappe
 						.xcall("trebelge.received.fetch_now", { company })
-						.then(() => frappe.show_alert({ message: __("Gelen faturalar alınıyor."), indicator: "blue" })),
-				__("Gelen Faturaları Al"),
+						.then(() => frappe.show_alert({ message: __("Gelen e-Belgeler alınıyor."), indicator: "blue" })),
+				__("Gelen e-Belgeleri Al"),
 				__("Al")
 			);
 		});

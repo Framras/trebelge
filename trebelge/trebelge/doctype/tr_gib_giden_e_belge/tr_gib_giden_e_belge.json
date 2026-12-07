@@ -23,6 +23,8 @@
   "ettn",
   "column_break_2",
   "receiver_alias",
+  "receipt",
+  "receipt_result",
   "sent_at",
   "attempted_at",
   "checked_at",
@@ -136,6 +138,21 @@
    "read_only": 1
   },
   {
+   "fieldname": "receipt",
+   "fieldtype": "Link",
+   "label": "Gelen İrsaliye Yanıtı",
+   "options": "TR GIB Gelen e-Belge",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
+   "fieldname": "receipt_result",
+   "fieldtype": "Data",
+   "label": "Yanıt Sonucu",
+   "read_only": 1,
+   "depends_on": "eval:doc.document_type=='e-İrsaliye'"
+  },
+  {
    "fieldname": "sent_at",
    "fieldtype": "Datetime",
    "label": "Gönderim Zamanı",
@@ -175,7 +192,7 @@
    "link_fieldname": "record_name"
   }
  ],
- "modified": "2026-12-05 18:00:00.000000",
+ "modified": "2026-12-08 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Giden e-Belge",
