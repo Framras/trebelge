@@ -213,12 +213,17 @@ doc_events = {
     "Supplier": {
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
-        "on_update": "trebelge.aliases.lookup_on_tax_id",
+        # Saving a supplier connects the e-Fatura received from its tax number.
+        "on_update": ["trebelge.aliases.lookup_on_tax_id", "trebelge.received.connect_supplier"],
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
-        "on_trash": "trebelge.kept_attachments.keep",  # deleting the invoice keeps its e-Belge files
+        # Deleting the invoice keeps its e-Belge files; a received return's record is unlinked.
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+        # "ERPNext İşlemi" of a received return invoice follows its Sales Invoice return.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
@@ -238,7 +243,10 @@ doc_events = {
     },
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
-        "on_trash": "trebelge.kept_attachments.keep",
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+        # "ERPNext İşlemi" of the received e-Fatura follows its Purchase Invoice.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
         "on_update": "trebelge.supplier_item_names.remember",
         "before_validate": "trebelge.incoming_taxes.ignore_item_template_taxes",
         "validate": [
@@ -257,6 +265,12 @@ doc_events = {
             "trebelge.closed.validate",
             "trebelge.notes.refresh",
         ],
+    },
+    "Purchase Receipt": {
+        # "ERPNext İşlemi" of the received e-İrsaliye follows its Purchase Receipt.
+        "on_submit": "trebelge.received.on_submit",
+        "on_cancel": "trebelge.received.on_cancel",
+        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
     },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
@@ -283,7 +297,6 @@ doc_events = {
         "before_update_after_submit": "trebelge.closed.validate",
         "on_trash": "trebelge.kept_attachments.keep",
     },
-    "Purchase Receipt": {"on_trash": "trebelge.kept_attachments.keep"},
     # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
     "TR GIB Giden e-Belge": {"on_change": "trebelge.ebelge_status.follow"},
 }
@@ -303,4 +316,5 @@ doc_events = {
 # along with any modifications made in other Frappe apps
 override_doctype_dashboards = {
 	"Customer": "trebelge.connections.customer_dashboard",
+	"Supplier": "trebelge.connections.supplier_dashboard",
 }

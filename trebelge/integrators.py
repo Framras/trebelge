@@ -22,9 +22,13 @@ Sending is trebelge's (trebelge.sending: the queue, the UBL-TR built and checked
 rules, the record "TR GIB Giden e-Belge", the number written back, the status followed). An
 integrator gives only its web service: ``send_invoice``, ``find_invoice`` and ``invoice_status``.
 
-Receiving is the integrator app's. trebelge only asks it, from the "Gelen e-Belgeleri Yeniden Al"
-button (trebelge.incoming_refetch), to list the received documents again from a date and store
-those the system does not hold (``incoming_types``, ``refetch_incoming``).
+Receiving: the integrator app only connects. It lists the received documents, hands each one's
+XML to trebelge (trebelge.received.store_invoice), which keeps the record "TR GIB Gelen e-Belge",
+and marks it received at its side. trebelge asks it to fetch now (``fetch_incoming``), to answer a
+commercial invoice (``answer_invoice``), for its own PDF of a document (``document_pdf``), and,
+from the "Gelen e-Belgeleri Yeniden Al" button (trebelge.incoming_refetch), to list the received
+documents again from a date and store those the system does not hold (``incoming_types``,
+``refetch_incoming``).
 """
 
 from __future__ import annotations
@@ -109,6 +113,23 @@ class Integrator:
         document type ("e-Fatura", "e-İrsaliye"). A type the integrator does not know is left out."""
         raise NotImplementedError
 
+    def fetch_incoming(self, document_type: str) -> None:
+        """Take the ``document_type`` documents received since the last fetch now, on a worker."""
+        raise NotImplementedError
+
+    def answer_invoice(self, ettn: str, answer: str, description: str | None) -> None:
+        """Send KABUL or RED for a received commercial invoice. Raise on any refusal."""
+        raise NotImplementedError
+
+    def send_receipt_advice(self, outgoing: Outgoing) -> str:
+        """Send our İrsaliye Yanıtı (ReceiptAdvice) to a received e-İrsaliye; returns its number.
+        ``outgoing.document_type`` is "İrsaliye Yanıtı"; the receiver is the despatch's sender."""
+        raise NotImplementedError
+
+    def document_pdf(self, document_type: str, ettn: str, direction: str) -> bytes | None:
+        """The integrator's own PDF of an e-document (``direction`` "IN" received, "OUT" sent), or None."""
+        return None
+
     # Received document types ("e-Fatura", "e-İrsaliye") ``refetch_incoming`` can list again.
     incoming_types: tuple[str, ...] = ()
 
@@ -170,6 +191,14 @@ def get_integrator(company: str) -> Integrator | None:
     path = integrators().get(name)
     if not path:
         frappe.throw(_("{0} entegratörü kurulu değil.").format(name), title=_("Entegratör"))
+    return frappe.get_attr(path)(company)
+
+
+def integrator_by_id(company: str, key: str) -> Integrator:
+    """The integrator ``key`` (its id) for ``company``: the one a received document came through."""
+    path = integrators().get(key)
+    if not path:
+        frappe.throw(_("{0} entegratörü kurulu değil.").format(key), title=_("Entegratör"))
     return frappe.get_attr(path)(company)
 
 
