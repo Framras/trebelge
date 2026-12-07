@@ -63,7 +63,11 @@ def lock_fields(doc, method=None) -> None:
     before = doc.get_doc_before_save()
     if not before:
         return
-    changed = [f for f in FIELDS if doc.meta.has_field(f) and (doc.get(f) or "") != (before.get(f) or "")]
+    from trebelge.portal import NUMBER_FIELDS
+
+    # The number field (Fatura No, İrsaliye No) too: it holds the number the document was sent with.
+    fields = (*FIELDS, NUMBER_FIELDS[doc.doctype]) if doc.doctype in NUMBER_FIELDS else FIELDS
+    changed = [f for f in fields if doc.meta.has_field(f) and (doc.get(f) or "") != (before.get(f) or "")]
     if changed and is_sent(before):
         frappe.throw(
             _("{0} e-belge olarak gönderildi; {1} değiştirilemez.").format(
