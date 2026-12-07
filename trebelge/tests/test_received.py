@@ -1,0 +1,214 @@
+# Copyright (c) 2026, Framras AS-Izmir and Contributors
+# See license.txt
+
+"""The received e-Fatura record (trebelge.received), with GİB's sample invoice and a fake integrator."""
+
+import uuid as uuidlib
+from unittest.mock import MagicMock, patch
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, now_datetime
+
+from trebelge import received
+from trebelge.codelists import sync_gib_code_lists
+from trebelge.gib_validation import GIB_DIR
+
+SAMPLE = (GIB_DIR / "samples" / "TicariFaturaOrnegi.xml").read_bytes()
+SAMPLE_UUID = b"F47AC10B-58CC-4372-A567-0E02B2C3D479"
+SENDER = "1111111111"  # a tax number no supplier has
+
+
+def _pdf() -> bytes:
+    """A real one-page PDF: Frappe reads a PDF before it keeps it."""
+    from io import BytesIO
+
+    from pypdf import PdfWriter
+
+    writer, out = PdfWriter(), BytesIO()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(out)
+    return out.getvalue()
+
+
+def _listed(content: bytes = SAMPLE, **values) -> tuple[bytes, dict]:
+    """GİB's sample with a fresh UUID, and what an integrator lists about it."""
+    uuid = str(uuidlib.uuid4()).upper()
+    listed = {
+        "uuid": uuid,
+        "number": "GIB2009000000011",
+        "issue_date": "2009-01-05+02:00",
+        "sender": SENDER,
+        "sender_name": "AAA Anonim Şirketi",
+        "profile_id": "TICARIFATURA",
+        "invoice_type_code": "SATIS",
+        "payable_amount": "29755.47",
+        "currency": "TRY",
+        "received_on": now_datetime(),
+        **values,
+    }
+    return content.replace(SAMPLE_UUID, uuid.encode()), listed
+
+
+class ReceivedCase(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        sync_gib_code_lists()  # the sample uses unit codes from GİB's full list
+        cls.company = frappe.get_all("Company", pluck="name", limit=1)[0]
+
+    def setUp(self):
+        self.integrator = MagicMock(incoming_types=("e-Fatura",))
+        self.integrator.document_pdf.return_value = _pdf()
+        for target in ("integrator_by_id", "get_integrator"):
+            patcher = patch(f"trebelge.integrators.{target}", return_value=self.integrator)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _store(self, content: bytes = SAMPLE, **values):
+        xml, listed = _listed(content, **values)
+        return received.store_invoice(self.company, "fake", xml, listed)
+
+
+class TestStore(ReceivedCase):
+    def test_invoice_is_kept_read_and_its_lines_listed(self):
+        doc = self._store()
+
+        self.assertEqual((doc.status, doc.document_type, doc.integrator), ("Alındı", "e-Fatura", "fake"))
+        self.assertEqual((doc.invoice_number, str(doc.issue_date), doc.payable_amount), ("GIB2009000000011", "2009-01-05", 29755.47))
+        self.assertEqual(doc.ubl_invoice, doc.uuid)
+        self.assertTrue(doc.lines)
+        self.assertTrue(all(line.item_name and line.ubl_line for line in doc.lines))
+        files = frappe.get_all("File", filters={"attached_to_doctype": received.DOCTYPE, "attached_to_name": doc.name}, pluck="file_name")
+        self.assertEqual(sorted(files), ["GIB2009000000011.pdf", "GIB2009000000011.xml"])  # the integrator's PDF
+        self.integrator.document_pdf.assert_called_once_with("e-Fatura", doc.uuid, "IN")
+        self.assertTrue(received.is_stored(doc.uuid))
+
+    def test_read_without_a_drawing_the_pdf_is_kept_once(self):
+        import inspect
+
+        source = inspect.getsource(received.store_invoice)
+        self.assertIn("read_invoice(xml, draw_pdf=False)", source)
+        self.assertIn("keep_pdf(doc,", source)
+
+    def test_unreadable_invoice_is_kept_with_its_xml(self):
+        doc = self._store(SAMPLE.replace(b"<cbc:ProfileID>", b"<cbc:Broken>", 1))
+
+        self.assertEqual(doc.status, "Okunamadı")
+        self.assertTrue(doc.error)
+        self.assertFalse(doc.ubl_invoice)
+        self.assertTrue(
+            frappe.db.exists("File", {"attached_to_doctype": received.DOCTYPE, "attached_to_name": doc.name, "file_name": "GIB2009000000011.xml"})
+        )
+
+    def test_return_invoice_has_no_lines_to_match(self):
+        doc = self._store(invoice_type_code="IADE")
+        self.assertFalse(doc.lines)
+
+
+class TestSupplier(ReceivedCase):
+    def test_new_supplier_values_and_connection_by_tax_number(self):
+        doc = self._store()
+        self.assertFalse(doc.supplier)
+        values = received.new_supplier_values(doc.name)
+        self.assertEqual(values["tax_id"], SENDER)
+        self.assertTrue(values["supplier_name"])
+
+        supplier = frappe.get_all("Supplier", pluck="name", limit=1)[0]
+        saved = frappe._dict(name=supplier, tax_id=SENDER, disabled=0, flags=frappe._dict(in_insert=True))
+        received.connect_supplier(saved)
+
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "supplier"), supplier)
+
+
+class TestAnswer(ReceivedCase):
+    def setUp(self):
+        super().setUp()
+        patcher = patch.object(received.frappe, "enqueue")
+        self.enqueue = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _answer(self, name, answer, description=None, error=None):
+        received.answer_invoice(name, answer, description)
+        self.enqueue.assert_called()
+        self.integrator.answer_invoice.reset_mock(side_effect=True)
+        self.integrator.answer_invoice.side_effect = error
+        received.send_answer(name)
+        return frappe.get_doc(received.DOCTYPE, name)
+
+    def test_accept_through_the_integrator_it_came_by(self):
+        name = self._store().name
+        doc = self._answer(name, "KABUL")
+        self.integrator.answer_invoice.assert_called_once_with(doc.uuid, "KABUL", None)
+        self.assertEqual((doc.status, doc.answer), ("Kabul Edildi", "KABUL"))
+        self.assertTrue(doc.answered_on)
+
+    def test_reject_needs_a_reason(self):
+        name = self._store().name
+        with self.assertRaises(frappe.ValidationError):
+            received.answer_invoice(name, "RED", "  ")
+        doc = self._answer(name, "RED", "Fiyat hatalı")
+        self.integrator.answer_invoice.assert_called_once_with(doc.uuid, "RED", "Fiyat hatalı")
+        self.assertEqual((doc.status, doc.answer_description), ("Reddedildi", "Fiyat hatalı"))
+
+    def test_failed_answer_can_be_repeated(self):
+        name = self._store().name
+        doc = self._answer(name, "KABUL", error=frappe.ValidationError("Entegratör hatası (10002)"))
+        self.assertEqual((doc.status, doc.answer), ("Alındı", None))
+        self.assertIn("10002", doc.answer_error)
+        self.assertEqual(self._answer(name, "KABUL").status, "Kabul Edildi")
+
+    def test_answered_invoice_is_not_answered_again(self):
+        name = self._store().name
+        self._answer(name, "KABUL")
+        with self.assertRaises(frappe.ValidationError):
+            received.answer_invoice(name, "RED", "Geç fark edildi")
+
+    def test_only_commercial_invoice_within_eight_days(self):
+        basic = self._store(profile_id="TEMELFATURA").name
+        with self.assertRaises(frappe.ValidationError):
+            received.answer_invoice(basic, "KABUL")
+        late = self._store(received_on=add_days(now_datetime(), -9)).name
+        with self.assertRaises(frappe.ValidationError):
+            received.answer_invoice(late, "KABUL")
+        self.enqueue.assert_not_called()
+
+
+class TestErpnextDocuments(ReceivedCase):
+    def test_purchase_invoice_is_made_once_linked_and_followed(self):
+        doc = self._store()
+        frappe.db.set_value(received.DOCTYPE, doc.name, "supplier", frappe.get_all("Supplier", pluck="name", limit=1)[0])
+        with patch("trebelge.incoming_purchase.purchase_invoice_from_ubl", return_value=frappe._dict(name="ACC-PINV-TEST-1")) as make:
+            self.assertEqual(received.make_purchase_invoice(doc.name), "ACC-PINV-TEST-1")
+        make.assert_called_once()
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, ["purchase_invoice", "erp_status"]), ("ACC-PINV-TEST-1", "Taslak"))
+
+        pi = frappe._dict(doctype="Purchase Invoice", name="ACC-PINV-TEST-1")
+        received.on_submit(pi)
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "erp_status"), "İşlendi")
+        received.on_cancel(pi)
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "erp_status"), "İşlenmedi")
+        received.on_trash(pi)
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, ["purchase_invoice", "erp_status"]), (None, "İşlenmedi"))
+
+    def test_unmatched_sender_is_explained(self):
+        doc = self._store()
+        with self.assertRaisesRegex(frappe.ValidationError, SENDER):
+            received.make_purchase_invoice(doc.name)
+
+    def test_return_is_not_a_purchase(self):
+        doc = self._store(invoice_type_code="IADE")
+        with self.assertRaises(frappe.ValidationError):
+            received.make_purchase_invoice(doc.name)
+
+
+class TestFetch(ReceivedCase):
+    def test_fetch_asks_the_companys_integrator(self):
+        received.fetch_now(self.company)
+        self.integrator.fetch_incoming.assert_called_once_with("e-Fatura")
+
+    def test_fetch_needs_read_permission(self):
+        frappe.set_user("Guest")
+        self.addCleanup(frappe.set_user, "Administrator")
+        with self.assertRaises(frappe.PermissionError):
+            received.fetch_now(self.company)
