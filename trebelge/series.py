@@ -151,8 +151,9 @@ def counter_below_start(row, number: str | None) -> bool:
 
 
 def document_type(doc) -> str:
-    """e-Fatura or e-Arşiv for an invoice (by its GİB profile), e-İrsaliye for a delivery note."""
-    if doc.doctype == "Delivery Note":
+    """e-Fatura or e-Arşiv for an invoice (by its GİB profile), e-İrsaliye for a delivery note or a
+    stock entry."""
+    if doc.doctype in ("Delivery Note", "Stock Entry"):
         return EIRSALIYE
     if doc.doctype == "Purchase Invoice":
         from trebelge.outgoing.purchase_return import return_profile

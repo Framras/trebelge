@@ -160,7 +160,7 @@ class TestOrtakGönderim(test_direct.DirectCase):
         with self.assertRaises(frappe.LinkExistsError):
             frappe.get_doc(series.TEMPLATE, template).cancel()
 
-    def test_kept_copy_cannot_be_changed_and_the_invoice_can_still_be_cancelled(self):
+    def test_kept_copy_and_record_stay_and_only_a_confirmed_cancel_passes(self):
         si = self._efatura()
         record = self._process(self._queue(si))
         [kept] = self._archive(record)
@@ -174,7 +174,16 @@ class TestOrtakGönderim(test_direct.DirectCase):
         self.assertTrue(file.has_permission("read", user=user.name))
         self.assertFalse(file.has_permission("write", user=user.name))
         self.assertFalse(frappe.has_permission(archive.ARCHIVE, "cancel", user=user.name))
-        frappe.get_doc("Sales Invoice", si.name).cancel()
+        self.assertFalse(frappe.has_permission(sending.RECORD, "delete", user=user.name))
+        # At GİB: the invoice is not cancelled here, unless a System Manager confirmed it (the
+        # record and the kept copies stay as they are).
+        with self.assertRaisesRegex(frappe.ValidationError, "iptal edilemez"):
+            frappe.get_doc("Sales Invoice", si.name).cancel()
+        invoice = frappe.get_doc("Sales Invoice", si.name)
+        invoice.flags[sending.CONFIRMED_CANCEL] = True
+        invoice.cancel()
+        self.assertEqual(frappe.db.get_value(sending.RECORD, record.name, "status"), "Gönderildi")
+        self.assertEqual(len(self._archive(record)), 1)
 
     def test_integrator_that_does_not_number_gets_the_number_when_queued(self):
         si = self._efatura()

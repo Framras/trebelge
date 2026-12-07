@@ -181,7 +181,7 @@ Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye
 
 ### Müşteri ve tedarikçide e-Belgeler
 
-Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o müşteri ya da tedarikçiye bağlı e-Belge kayıtlarını sayısıyla gösterir; tıklayınca liste bu müşteri ya da tedarikçiye süzülmüş açılır. trebelge burada müşteriye gönderilen **TR GIB Giden e-Belge** kayıtlarını gösterir; entegratör uygulaması kendi kayıtlarını aynı gruba ekler. Kayıtlar yalnız müşteri ya da tedarikçi alanı dolu olduğunda görünür. Kaydı okuma yetkiniz olmayan türler gösterilmez.
+Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o müşteri ya da tedarikçiye bağlı e-Belge kayıtlarını sayısıyla gösterir; tıklayınca liste bu müşteri ya da tedarikçiye süzülmüş açılır. trebelge burada müşteriye ya da tedarikçiye gönderilen (**TR GIB Giden e-Belge**) ve ondan gelen (**TR GIB Gelen e-Belge**) kayıtları gösterir. Kayıtlar yalnız müşteri ya da tedarikçi alanı dolu olduğunda görünür. Kaydı okuma yetkiniz olmayan türler gösterilmez.
 
 ## Görsel şablonlar
 
@@ -219,6 +219,23 @@ Eşleşen belgede:
 
 Eşleşmeyen dosyalar nedeniyle listelenir; belgeye dokunulmaz. Aynı dosya tekrar yüklenirse eşleşmiş belgeler "zaten eşleşmiş" görünür. Alış iadeleri ve stok hareketlerinde belge numarası alanı olmadığından eşleştirilemez.
 
+## Entegratörle gönderme
+
+Şirketin Entegratörü web servisle gönderiyorsa onaylı belgede **e-Belge → Entegratöre Gönder** düğmesi çıkar (onay sorulur; GİB'e giden belge iptal edilemez):
+
+| Belge | Giden e-Belge |
+| --- | --- |
+| Satış faturası | e-Fatura (müşteri e-Fatura kullanıcısıysa; ihracat GTB'ye), değilse e-Arşiv |
+| Alış iadesi (Debit Note) | Tedarikçiye iade faturası: e-Fatura kullanıcısıysa TEMELFATURA, değilse e-Arşiv |
+| İrsaliye (Delivery Note) | e-İrsaliye: müşteri e-İrsaliye kullanıcısıysa ona, değilse GİB'in sanal alıcısına (VKN 3900892152) |
+| Sıcak satış (Stock Entry, Material Transfer) | e-İrsaliye, "Muhtelif Müşteriler" adına, GİB'in sanal alıcısına |
+
+Belge **TR GIB Giden e-Belge** kaydında "Kuyrukta" olur; arka planda UBL-TR yeniden denetlenir, gönderilen kopya arşive alınır ve entegratöre verilir. Numara entegratörden (ya da serinin sayacından) gelir ve belgenin **Fatura No** / **İrsaliye No** alanına yazılır; o andan sonra numara, seri, senaryo ve posta kutusu değiştirilemez. Faturadaki irsaliyelerin e-İrsaliyesi gönderilmişse fatura onları numarasıyla anar; gönderilmemişse fatura gönderilmez. Belge formunda **e-Belge: <numara>** düğmesi kaydı açar.
+
+Durum her 10 dakikada entegratöre sorulur (kayıtta **Durumu Sorgula** hemen sorar): Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi (ticari fatura), Hata, İptal Edildi. **Hata**: neden kayıtta yazar; veriyi düzeltip yeniden **Entegratöre Gönder**. GİB'de hata alan fatura aynı numara ve ETTN ile yeniden gider; GİB'in reddettiği bir e-İrsaliye yeniden gönderilirse yeni bir belge (yeni ETTN) olur. İmzalanan e-Arşiv faturası alıcının e-postasına gönderilir (zamanı ve hatası kayıtta); her saat GİB'in tamamladığı belgelerin imzalı XML ve PDF'i arşive alınır. Entegratörün PDF'i hazır olunca kayda ve belgeye eklenir.
+
+Gönderilmiş (Hata ya da İptal Edildi olmayan) belge iptal edilemez; düzeltme iade faturasıyla (irsaliyede yeni irsaliyeyle) yapılır. **e-Arşiv** faturası kayıttaki **e-Arşiv İptal** (gerekçesiyle) ile entegratörde iptal edilir; durum İptal Edildi olur, ardından fatura iptal edilebilir. Gönderim kayıtları silinemez; bağlı olduğu ERPNext belgesi de silinemez.
+
 ## Gönderilen belgelerin arşivi
 
 Gönderilen her e-belge **TR GIB e-Belge Arsivi** listesinde XML'i, PDF'i ve görsel şablonuyla saklanır. Kayıtlar ve dosyaları değiştirilemez, iptal edilemez ve silinemez. İki tür kopya vardır:
@@ -255,7 +272,7 @@ Yalnız vergi numarası dolu, aktif cariler değişir.
 
 **TR GIB eBelge Company Settings → Entegratör**: şirketin e-belgeyi GİB'e nasıl ilettiği. **GİB Portal** trebelge ile gelir; diğerleri kurulu entegratör uygulamalarıdır (ör. izibiz_erpnext kuruluysa "İzibiz"). Boş bırakılırsa yalnız GİB listesi kullanılır. trebelge entegratörden bağımsızdır; entegratör uygulaması kendini `trebelge_integrators` hook'u ile, değişmeyen bir kimlikle tanıtır (ör. `{"izibiz": "izibiz_erpnext.integrator.Izibiz"}`); listede sınıfın `label` adı görünür, ayarda kimlik saklanır. Uygulama adı `<entegratör>_erpnext`, kimlik entegratörün küçük harfli adıdır. Aynı kimliği iki uygulama tanımlarsa trebelge hata verir. trebelge'nin kendi yöntemi: `gib_portal` (GİB Portal). Entegratör uygulaması bir belgeyi göndermeden önce trebelge'ye `may_send(şirket, belge türü, kimlik, kaynak belge)` ile sorar: o tür Doğrudan Entegrasyonla gidiyorsa ya da seçili Entegratör o değilse göndermez. Böylece bir belge iki yoldan düzenlenmez ve yeni bir entegratör uygulaması bu kuralı kendisi yazmaz. Doğrudan Entegrasyon bir entegratör değildir; ayrı bölümde belge türü başına açılır (aşağıda).
 
-**Ortak gönderim (entegratör uygulaması yazanlar için):** satış faturasını e-Fatura / e-Arşiv olarak göndermenin akışı trebelge'dedir (`trebelge.sending`): kuyruk, GİB şeması ve şematronuyla denetlenmiş UBL-TR, **TR GIB Giden e-Belge** kaydı, numaranın Fatura No'ya yazılması ve durum takibi. Entegratör sınıfı yalnız web servisini verir: `send_invoice(outgoing)` (numarayı döndürür), `find_invoice(outgoing)` (aynı ETTN'li faturayı zaten aldıysa numarası; yanıtı alınamamış bir denemeden sonra, faturayı ikinci kez göndermemek için sorulur) ve `invoice_status(belge türü, ETTN)`. Entegratör numarayı kendisi veriyorsa (`assigns_numbers = True`) seri önekini alır; vermiyorsa numarayı trebelge kuyruğa alırken GİB Portalındaki kuralla verir. GİB'de hata alan fatura aynı numara ve ETTN ile yeniden gönderilir. İzibiz ve Doğrudan Entegrasyon şimdilik kendi akışlarını kullanır; bu akışa sonraki adımlarda taşınacaklar. Seçili Entegratör web servisle gönderiyorsa onaylı satış faturasında **e-Belge → Entegratöre Gönder** düğmesi çıkar; kayıtlar menüde "Entegratör Gönderimleri" altındadır.
+**Entegratör uygulaması yazanlar için:** belgeyi trebelge yapar ve saklar; entegratör uygulaması yalnız taşır. trebelge UBL-TR'yi oluşturur, GİB şeması ve şematronuyla denetler, gönderilen kopyayı arşive alır, **TR GIB Giden e-Belge** / **TR GIB Gelen e-Belge** kaydını (adı ETTN), durumunu ve ERPNext belgesiyle bağını tutar; ERPNext belgelerini de trebelge oluşturur. Entegratör sınıfı (`trebelge.integrators.Integrator`) iki yönde aktarımı uygular: gönderimde `send_invoice(outgoing)` / `send_despatch(outgoing)` / `send_receipt_advice(outgoing)` (numarayı döndürür), `find_invoice` / `find_despatch` (aynı ETTN'li belgeyi zaten aldıysa numarası: yanıtı alınamamış bir denemeden sonra belge ikinci kez gönderilmez), `invoice_status` / `despatch_status` (`Status`: durum, kod, açıklama; e-Arşivde imzalandı mı; GİB'in kayda yazdırdığı değerler, ör. ihracatta GTB referans no), `cancel_invoice` (e-Arşiv iptali), `email_invoice` (imzalı e-Arşivin e-postası), `signed_xml` ve `document_pdf`; alımda `fetch_incoming`, `refetch_incoming` ve `answer_invoice`, aldığı her XML'i trebelge'ye (`trebelge.received`) verir. `assigns_numbers` (numarayı seri önekinden entegratör verir; vermiyorsa trebelge kuyruğa alırken GİB Portalı kuralıyla verir), `needs_receiver_alias` ve `emails_after_signing` entegratörün farklarını söyler. Gönderilen ya da sorgulanan her kayıt için `trebelge_document_update` hook'u çağrılır (ör. dosyaları klasöre yazmak için).
 
 **Gönderici Etiketlerini Doldur** (arka planda):
 
