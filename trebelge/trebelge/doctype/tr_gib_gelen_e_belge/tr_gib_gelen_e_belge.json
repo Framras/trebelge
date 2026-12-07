@@ -1,0 +1,320 @@
+{
+ "actions": [],
+ "allow_attach": 1,
+ "autoname": "format:GEF-{YYYY}-{#####}",
+ "creation": "2026-12-08 12:00:00.000000",
+ "description": "Şirkete gelen e-Belge (entegratörün aldığı XML): okunmuş hali, satırları ve ERPNext'te işlenişi.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "invoice_number",
+  "issue_date",
+  "supplier_name",
+  "supplier",
+  "purchase_invoice",
+  "customer",
+  "sales_invoice",
+  "erp_status",
+  "column_break_doc",
+  "document_type",
+  "status",
+  "company",
+  "profile_id",
+  "invoice_type_code",
+  "payable_amount",
+  "currency",
+  "section_lines",
+  "lines",
+  "section_ids",
+  "uuid",
+  "sender_vkn",
+  "column_break_ids",
+  "integrator",
+  "ubl_invoice",
+  "received_on",
+  "section_answer",
+  "answer",
+  "answer_description",
+  "column_break_answer",
+  "answered_on",
+  "answer_error",
+  "section_error",
+  "error"
+ ],
+ "fields": [
+  {
+   "fieldname": "invoice_number",
+   "fieldtype": "Data",
+   "label": "Fatura No",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "label": "Fatura Tarihi",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_name",
+   "fieldtype": "Small Text",
+   "label": "Gönderen",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "description": "Vergi numarası gönderenin VKN/TCKN'si ile aynı olan tedarikçi.",
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Tedarikçi",
+   "options": "Supplier",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Alış Faturası",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Müşteri",
+   "options": "Customer",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "İade faturalarında gönderen: vergi numarası gönderenin VKN/TCKN'si ile aynı olan müşteri."
+  },
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Satış İadesi",
+   "options": "Sales Invoice",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "default": "İşlenmedi",
+   "fieldname": "erp_status",
+   "fieldtype": "Select",
+   "label": "ERPNext İşlemi",
+   "options": "İşlenmedi\nTaslak\nİşlendi",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Belgenin ERPNext'teki karşılığı: İşlenmedi (yok ya da iptal), Taslak (oluşturuldu, onaylanmadı), İşlendi (onaylandı)."
+  },
+  {
+   "fieldname": "column_break_doc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Select",
+   "label": "Belge Türü",
+   "options": "e-Fatura",
+   "default": "e-Fatura",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "default": "Alındı",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "Alındı\nOkunamadı\nYanıt Kuyrukta\nKabul Edildi\nReddedildi",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Şirket",
+   "options": "Company",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "profile_id",
+   "fieldtype": "Data",
+   "label": "Senaryo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice_type_code",
+   "fieldtype": "Data",
+   "label": "Fatura Tipi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payable_amount",
+   "fieldtype": "Currency",
+   "label": "Ödenecek Tutar",
+   "options": "currency",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Para Birimi",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_lines",
+   "fieldtype": "Section Break",
+   "label": "Satırlar",
+   "depends_on": "eval:(doc.lines || []).length"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Satırlar",
+   "options": "TR GIB Gelen e-Belge Satiri"
+  },
+  {
+   "fieldname": "section_ids",
+   "fieldtype": "Section Break",
+   "label": "Kimlik"
+  },
+  {
+   "fieldname": "uuid",
+   "fieldtype": "Data",
+   "label": "ETTN (UUID)",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender_vkn",
+   "fieldtype": "Data",
+   "label": "Gönderen VKN/TCKN",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ids",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "integrator",
+   "fieldtype": "Data",
+   "label": "Entegratör",
+   "read_only": 1,
+   "description": "Belgenin geldiği entegratör; yanıt bu entegratörle gönderilir."
+  },
+  {
+   "fieldname": "ubl_invoice",
+   "fieldtype": "Link",
+   "label": "UBL TR Fatura",
+   "options": "UBL TR Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Datetime",
+   "label": "Ulaşma Zamanı",
+   "read_only": 1,
+   "description": "Faturanın İzibiz'e ulaştığı an; ticari faturada 8 günlük yanıt süresi buradan başlar."
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.answer || doc.answer_error",
+   "fieldname": "section_answer",
+   "fieldtype": "Section Break",
+   "label": "Kabul / Red"
+  },
+  {
+   "fieldname": "answer",
+   "fieldtype": "Select",
+   "label": "Yanıt",
+   "options": "\nKABUL\nRED",
+   "read_only": 1
+  },
+  {
+   "fieldname": "answer_description",
+   "fieldtype": "Small Text",
+   "label": "Yanıt Açıklaması",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_answer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "answered_on",
+   "fieldtype": "Datetime",
+   "label": "Yanıt Zamanı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "answer_error",
+   "fieldtype": "Small Text",
+   "label": "Yanıt Hatası",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "error",
+   "fieldname": "section_error",
+   "fieldtype": "Section Break",
+   "label": "Hata"
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Okuma Hatası",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "TR GIB Gelen e-Belge",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "invoice_number",
+ "track_changes": 1
+}
