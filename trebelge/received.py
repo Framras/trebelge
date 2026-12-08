@@ -687,12 +687,15 @@ def _sales_invoice(company: str, number: str) -> str | None:
 
 
 def _link(doc: Document, doctype: str, name: str) -> None:
-    """Link the record to the draft made from it and give the draft its PDF."""
+    """Link the record to the draft made from it and give the draft its PDF: the record's own file,
+    attached again, not a copy."""
     frappe.db.set_value(DOCTYPE, doc.name, {LINKS[doctype]: name, "erp_status": DRAFT})
     try:
-        pdf = record_pdf(doc)
-        if pdf:
-            _attach_once(doctype, name, _pdf_name(doc), pdf)
+        url = record_pdf_url(doc)
+        if url:
+            from trebelge.files import attach_existing
+
+            attach_existing(url, doctype, name, _pdf_name(doc))
     except Exception:
         # The draft is made; a missing copy must not undo it.
         frappe.log_error(title=_("e-Belge PDF eklenemedi: {0}").format(name))
@@ -734,39 +737,50 @@ def received_xml(name: str) -> bytes:
     return content.encode("utf-8") if isinstance(content, str) else content
 
 
-def record_pdf(doc: Document, xml: bytes | None = None) -> bytes | None:
-    """The PDF on the record; when it has none, the integrator's (else one drawn from the XML with
-    the sender's template, else GİB's) is attached to it first."""
+def record_pdf_url(doc: Document, xml: bytes | None = None) -> str | None:
+    """The file URL of the record's PDF. When it has none yet: the integrator's PDF, and only when the
+    integrator gives none, one drawn from the XML with the sender's template (else GİB's); it is
+    attached to the record, and every other document gets this same file."""
     file_name = _pdf_name(doc)
     url = frappe.db.get_value(
         "File", {"attached_to_doctype": DOCTYPE, "attached_to_name": doc.name, "file_name": file_name}, "file_url"
     )
     if url:
-        content = frappe.get_doc("File", {"file_url": url}).get_content()
-        return content.encode() if isinstance(content, str) else content
+        return url
     pdf = _integrator_pdf(doc)
     if not pdf and doc.document_type != RECEIPT:  # no drawing of an İrsaliye Yanıtı: the integrator's only
         from trebelge.visual import pdf as render_pdf
         from trebelge.visual import render_received
 
         pdf = render_pdf(render_received(xml or received_xml(doc.name)))
-    if pdf:
-        _attach_once(DOCTYPE, doc.name, file_name, pdf)
-    return pdf
+    if not pdf:
+        return None
+    from trebelge.files import attach
+
+    return attach(DOCTYPE, doc.name, file_name, pdf).file_url
+
+
+def record_pdf(doc: Document, xml: bytes | None = None) -> bytes | None:
+    """The record's PDF (see record_pdf_url)."""
+    url = record_pdf_url(doc, xml)
+    if not url:
+        return None
+    content = frappe.get_doc("File", {"file_url": url}).get_content()
+    return content.encode() if isinstance(content, str) else content
 
 
 def keep_pdf(doc: Document, xml: bytes) -> None:
-    """On storing: the PDF beside the XML, and the same PDF on the e-Belge (the UBL record, read
-    without a drawing of its own). A failure is only logged (tried again when a draft is made)."""
+    """On storing: the record's PDF (the integrator's, else drawn), and the same file beside the XML
+    on the UBL record. A failure is only logged (tried again when a draft is made)."""
     try:
-        pdf = record_pdf(doc, xml)
+        url = record_pdf_url(doc, xml)
     except Exception:
-        pdf = None
+        url = None
         frappe.log_error(title=_("e-Belge PDF eklenemedi: {0}").format(doc.name))
     try:
         from trebelge.ubl_files import keep
 
-        keep(xml, pdf, doc.invoice_number or doc.uuid)
+        keep(xml, file_name=doc.invoice_number or doc.uuid, pdf_url=url, draw=False)
     except Exception:
         frappe.log_error(title=_("e-Belge PDF eklenemedi: {0}").format(doc.uuid))
 
@@ -795,13 +809,6 @@ def _integrator_pdf(doc: Document) -> bytes | None:
 
 def _pdf_name(doc: Document) -> str:
     return f"{doc.invoice_number or doc.uuid}.pdf"
-
-
-def _attach_once(doctype: str, name: str, file_name: str, content: bytes) -> None:
-    from trebelge.files import attach
-
-    if not frappe.db.exists("File", {"attached_to_doctype": doctype, "attached_to_name": name, "file_name": file_name}):
-        attach(doctype, name, file_name, content)
 
 
 # Suppliers -----------------------------------------------------------------------------------------
