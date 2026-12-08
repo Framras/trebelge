@@ -11,4 +11,3 @@ trebelge.patches.v16.bind_currencies_and_countries
 trebelge.patches.v16.remove_old_code_fields
 trebelge.patches.v16.received_named_by_ettn
 trebelge.patches.v16.sent_named_by_ettn
-trebelge.patches.v16.fetch_pdfs_of_moved_records
