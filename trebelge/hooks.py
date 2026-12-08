@@ -258,7 +258,8 @@ doc_events = {
         # "ERPNext İşlemi" of the received e-Fatura follows its Purchase Invoice.
         "on_submit": "trebelge.received.on_submit",
         "on_cancel": "trebelge.received.on_cancel",
-        "on_update": "trebelge.supplier_item_names.remember",
+        # A Purchase Invoice entered by hand is linked to the received e-Fatura by its bill_no.
+        "on_update": ["trebelge.supplier_item_names.remember", "trebelge.received.link_by_number"],
         "before_validate": "trebelge.incoming_taxes.ignore_item_template_taxes",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
@@ -278,7 +279,9 @@ doc_events = {
         ],
     },
     "Purchase Receipt": {
-        # "ERPNext İşlemi" of the received e-İrsaliye follows its Purchase Receipt.
+        # "ERPNext İşlemi" of the received e-İrsaliye follows its Purchase Receipt; one entered by
+        # hand is linked to it by its supplier delivery note number.
+        "on_update": "trebelge.received.link_by_number",
         "on_submit": "trebelge.received.on_submit",
         "on_cancel": "trebelge.received.on_cancel",
         "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
