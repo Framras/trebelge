@@ -1,0 +1,21 @@
+{
+ "custom_fields": [
+  {
+   "description": "Bu satırın GİB vergi kodu (KDV 0015, ÖTV 0071, tevkifatta tevkifat kodu, örn. 624). Gelen e-faturanın satırına, satırdaki bütün vergi kodu ve oran çiftlerini karşılayan şablon önerilir; tevkifat satırının oranı KDV oranı x tevkifat oranıdır (KDV %20, 624 %20 için -4).",
+   "dt": "Item Tax Template Detail",
+   "fieldname": "gib_tax_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "insert_after": "tax_rate",
+   "label": "GİB Vergi Kodu",
+   "module": "Trebelge",
+   "name": "Item Tax Template Detail-gib_tax_code",
+   "options": "UBL TR TaxTypeCode"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Item Tax Template Detail",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}
