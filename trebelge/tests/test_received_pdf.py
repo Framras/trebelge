@@ -65,6 +65,14 @@ class TestMovedRecordsPdf(DespatchCase):
 
     def setUp(self):
         super().setUp()
+        cache = {}  # the marks of failed records must not leak between tests
+        for target, fake in (
+            ("get_value", lambda key, *a, **k: cache.get(key)),
+            ("set_value", lambda key, value, *a, **k: cache.__setitem__(key, value)),
+        ):
+            patcher = patch.object(frappe.cache, target, side_effect=fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         for target in ("commit", "rollback"):  # the job commits per record; the test rolls back
             patcher = patch.object(frappe.db, target)
             patcher.start()
@@ -109,11 +117,20 @@ class TestMovedRecordsPdf(DespatchCase):
         draw.assert_called_once()
         self.assertEqual([f.file_name for f in _pdf_files(received.DOCTYPE, doc.name)], [f"{DESPATCH_ID}.pdf"])
 
-    def test_the_patch_only_enqueues_the_job(self):
-        from trebelge.patches.v16 import fetch_pdfs_of_moved_records
+    def test_a_failed_record_waits_a_day_and_a_run_takes_a_batch(self):
+        first, second = self._moved(), self._moved()
+        self.integrator.document_pdf.side_effect = RuntimeError("integrator down")
+        self.assertEqual(received.fetch_missing_pdfs([first.name, second.name], limit=1), 0)
+        self.assertEqual(self.integrator.document_pdf.call_count, 1)  # one record a run of one
 
-        with patch("frappe.enqueue") as enqueue:
-            fetch_pdfs_of_moved_records.execute()
-        enqueue.assert_called_once()
-        self.assertEqual(enqueue.call_args.args, ("trebelge.received.fetch_missing_pdfs",))
-        self.assertEqual(enqueue.call_args.kwargs["queue"], "long")
+        self.integrator.document_pdf.side_effect = None
+        self.integrator.document_pdf.return_value = _pdf()
+        self.assertEqual(received.fetch_missing_pdfs([first.name, second.name]), 1)  # the failed one waits
+        self.assertEqual(len([d for d in (first, second) if _pdf_files(received.DOCTYPE, d.name)]), 1)
+
+    def test_it_is_an_hourly_job_on_the_long_queue_not_a_migration_step(self):
+        from trebelge import hooks
+
+        self.assertIn("trebelge.received.fetch_missing_pdfs", hooks.scheduler_events["hourly_long"])
+        with open(frappe.get_app_path("trebelge", "patches.txt")) as handle:
+            self.assertNotIn("fetch_pdfs", handle.read())
