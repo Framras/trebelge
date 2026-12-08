@@ -121,7 +121,7 @@ class TestCompanySeries(SalesInvoiceCase):
         si = self._invoice()
         before = frappe.db.count("UBL TR Invoice")
         html = series.render_html(si)
-        self.assertIn("ÖNİZLEME", html)
+        self.assertIn('text-align:center">ÖNİZLEME</div>', html)  # the banner says only this, centred
         self.assertIn(f"FAR{str(si.posting_date)[:4]}000000001", html)
         self.assertEqual(frappe.db.count("UBL TR Invoice"), before)  # nothing kept
         series.preview_pdf("Sales Invoice", si.name)

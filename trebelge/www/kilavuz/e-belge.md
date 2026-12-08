@@ -72,7 +72,7 @@ Her kodun iki işareti vardır:
 
 Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşsa belgenin türünün (müşteri e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv; irsaliyede e-İrsaliye) varsayılan serisi kullanılır; yalnız o türlerin serileri seçilebilir, belge gönderilene kadar değiştirilebilir.
 
-**e-Belge → PDF Önizle** (irsaliyede **e-İrsaliye → PDF Önizle**): belge, gönderilecek XML'iyle ve serisinin şablonuyla PDF olarak açılır. Hiçbir şey kaydedilmez ya da gönderilmez; numara serinin öneki, yıl ve başlangıç sayacıdır ve "ÖNİZLEME" olarak işaretlidir.
+**e-Belge → PDF Önizle** (irsaliyede **e-İrsaliye → PDF Önizle**): belge, gönderilecek XML'iyle ve serisinin şablonuyla PDF olarak açılır. Hiçbir şey kaydedilmez ya da gönderilmez; numara serinin öneki, yıl ve başlangıç sayacıdır; sayfanın üstünde ortalı "ÖNİZLEME" yazar.
 
 ## Satıcı bilgileri
 

@@ -282,11 +282,7 @@ def render_html(doc) -> str:
         frappe.db.rollback(save_point=savepoint)
     # A template that fails falls back to GİB's standard one (with a note), as on every visual.
     html = render(xslt, etree.fromstring(xml))
-    banner = PREVIEW_BANNER.format(
-        frappe.utils.escape_html(
-            _("ÖNİZLEME – gönderilmedi. Numara {0} geçicidir; gerçek numarayı entegratör verir.").format(number)
-        )
-    )
+    banner = PREVIEW_BANNER.format(frappe.utils.escape_html(_("ÖNİZLEME")))
     return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + banner, html, count=1, flags=re.I) if "<body" in html.lower() else banner + html
 
 
