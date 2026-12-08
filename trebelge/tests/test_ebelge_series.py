@@ -2,7 +2,7 @@
 # See license.txt
 
 import frappe
-from frappe.tests import UnitTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from trebelge import series
 from trebelge.outgoing.invoice_xml import gib_default_xslt
@@ -121,7 +121,12 @@ class TestCompanySeries(SalesInvoiceCase):
         si = self._invoice()
         before = frappe.db.count("UBL TR Invoice")
         html = series.render_html(si)
-        self.assertIn("ÖNİZLEME", html)
+        self.assertIn('text-align:center">ÖNİZLEME</div>', html)  # the company's message (default), centred
+        frappe.db.set_value(series.SETTINGS, {"company": si.company}, "preview_banner", "TASLAK – GÖNDERİLMEDİ")
+        self.assertIn('text-align:center">TASLAK – GÖNDERİLMEDİ</div>', series.render_html(si))
+        frappe.db.set_value(series.SETTINGS, {"company": si.company}, "preview_banner", None)
+        self.assertNotIn("text-align:center", series.render_html(si))  # empty: no banner
+        frappe.db.set_value(series.SETTINGS, {"company": si.company}, "preview_banner", "ÖNİZLEME")  # the class rolls back only at its end
         self.assertIn(f"FAR{str(si.posting_date)[:4]}000000001", html)
         self.assertEqual(frappe.db.count("UBL TR Invoice"), before)  # nothing kept
         series.preview_pdf("Sales Invoice", si.name)
@@ -145,3 +150,19 @@ class TestCompanySeries(SalesInvoiceCase):
         html = series.render_html(self._invoice())
         self.assertIn("standart", html)
         self.assertIn("ÖNİZLEME", html)
+
+
+class TestPreviewBannerPatch(IntegrationTestCase):
+    def test_settings_without_a_message_get_the_fields_default_and_others_keep_theirs(self):
+        from trebelge.patches.v16 import preview_banner_default
+
+        names = frappe.get_all(series.SETTINGS, pluck="name")
+        if not names:
+            self.skipTest("no company e-Belge settings on the site")
+        frappe.db.set_value(series.SETTINGS, names[0], "preview_banner", None)
+        if len(names) > 1:
+            frappe.db.set_value(series.SETTINGS, names[1], "preview_banner", "BİZİM")
+        preview_banner_default.execute()
+        self.assertEqual(frappe.db.get_value(series.SETTINGS, names[0], "preview_banner"), "ÖNİZLEME")
+        if len(names) > 1:
+            self.assertEqual(frappe.db.get_value(series.SETTINGS, names[1], "preview_banner"), "BİZİM")
