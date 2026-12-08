@@ -3,7 +3,22 @@
 
 frappe.ui.form.on("TR GIB Gelen e-Belge", {
 	setup(frm) {
-		frm.set_query("item_tax_template", "lines", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
+		// The templates whose GİB tax codes and rates are the line's; all the company's when none is.
+		frm.set_query("item_tax_template", "lines", (doc, cdt, cdn) => ({
+			query: "trebelge.incoming_taxes.template_query",
+			filters: { company: doc.company, ubl_line: locals[cdt][cdn].ubl_line },
+		}));
+		// The earlier documents a line can be billed or received against: the supplier's open ones.
+		for (const table of ["lines", "despatch_lines"]) {
+			frm.set_query("against_name", table, (doc, cdt, cdn) => ({
+				filters: {
+					supplier: doc.supplier,
+					company: doc.company,
+					docstatus: 1,
+					status: ["not in", ["Closed", "On Hold", "Completed", "Return Issued"]],
+				},
+			}));
+		}
 	},
 	refresh(frm) {
 		for (const table of ["lines", "despatch_lines", "receipt_lines"]) {
@@ -27,6 +42,24 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 			frm.add_custom_button(__("Tedarikçi Oluştur"), () =>
 				frappe.xcall("trebelge.received.new_supplier_values", { name: frm.doc.name }).then(open_new_supplier)
 			).addClass("btn-primary");
+		}
+		const open_to_match = frm.doc.document_type === "e-İrsaliye" ? !frm.doc.purchase_receipt : !frm.doc.purchase_invoice && !is_return;
+		if (frm.doc.supplier && open_to_match && frm.perm[0]?.write) {
+			frm.add_custom_button(__("Önceki Belgelerle Eşleştir"), () => {
+				if (frm.is_dirty()) {
+					frappe.msgprint(__("Önce satırlardaki değişiklikleri kaydedin."));
+					return;
+				}
+				frappe.xcall("trebelge.received.match_earlier_documents", { name: frm.doc.name }).then((linked) => {
+					frappe.show_alert({
+						message: linked
+							? __("{0} satır önceki belgelerle eşleşti.", [linked])
+							: __("Eşleşen açık sipariş ya da alış irsaliyesi satırı bulunamadı."),
+						indicator: linked ? "green" : "orange",
+					});
+					frm.reload_doc();
+				});
+			});
 		}
 		if (frm.doc.document_type === "e-İrsaliye") {
 			despatch_buttons(frm);

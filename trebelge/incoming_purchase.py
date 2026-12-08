@@ -39,12 +39,15 @@ def purchase_invoice_from_ubl(
     supplier: str,
     items: dict[str, str | None] | None = None,
     templates: dict[str, str | None] | None = None,
+    earlier: dict[str, frappe._dict] | None = None,
 ) -> Document:
     """Insert a draft Purchase Invoice for a received e-Fatura and return it.
 
     ``items``: UBL TR InvoiceLine -> Item as the user matched them; without it they are matched by code.
     ``templates``: UBL TR InvoiceLine -> Item Tax Template as the user chose them; a line without one
     gets the template of its KDV rate when the invoice has several rates.
+    ``earlier``: UBL TR InvoiceLine -> the Purchase Receipt or Purchase Order row it bills
+    (trebelge.earlier_documents); the invoice row is made against it, as ERPNext makes one.
     """
     from trebelge.incoming_sales_return import RETURN_TYPES
 
@@ -82,7 +85,9 @@ def purchase_invoice_from_ubl(
         if rate:
             pi.conversion_rate = rate
     for line in lines:
-        pi.append("items", _invoice_item(line, items.get(line.name), templates.get(line.name), company))
+        row = _invoice_item(line, items.get(line.name), templates.get(line.name), company)
+        row.update(against_earlier((earlier or {}).get(line.name), "Purchase Invoice"))
+        pi.append("items", row)
     for row in taxes:
         pi.append("taxes", row)
     pi.flags.ebelge_draft = True  # compared with the e-Fatura once it is complete
@@ -108,7 +113,8 @@ def purchase_receipt_from_ubl(
     """Insert a draft Purchase Receipt for a received e-İrsaliye.
 
     ``lines``: ``{"item_code", "received_qty", "rejected_qty", "unit"}`` per despatch line, and
-    optionally the sender's ``ebelge_item`` and ``delivered_qty`` (shown read-only on the row).
+    optionally the sender's ``ebelge_item`` and ``delivered_qty`` (shown read-only on the row) and
+    ``earlier``, the Purchase Order row it delivers (trebelge.earlier_documents).
     """
     despatch = frappe.get_doc("UBL TR Despatch Advice", ubl_despatch)
     missing = [str(i) for i, line in enumerate(lines, start=1) if not line.get("item_code")]
@@ -143,6 +149,7 @@ def purchase_receipt_from_ubl(
         }
         if uom:
             row["uom"] = uom
+        row.update(against_earlier(line.get("earlier"), "Purchase Receipt"))
         if rejected:
             row["rejected_warehouse"] = rejected_warehouse
         pr.append("items", row)
@@ -155,6 +162,23 @@ def purchase_receipt_from_ubl(
 
 
 # Lines ----------------------------------------------------------------------------------------
+
+
+def against_earlier(earlier: frappe._dict | None, doctype: str) -> dict:
+    """The fields that make a Purchase Invoice or Purchase Receipt row one made against an earlier
+    document's row, as ERPNext's own mapping sets them: the row's document, the row itself, and
+    for an invoice row billing a receipt row made from an order, the order row too. The item and
+    unit are the earlier row's, which ERPNext requires."""
+    if not earlier:
+        return {}
+    fields = {"item_code": earlier.item_code, "uom": earlier.uom}
+    if earlier.parenttype == "Purchase Order":
+        detail = "po_detail" if doctype == "Purchase Invoice" else "purchase_order_item"
+        return {**fields, "purchase_order": earlier.parent, detail: earlier.name}
+    fields.update({"purchase_receipt": earlier.parent, "pr_detail": earlier.name})
+    if earlier.get("purchase_order_item"):
+        fields.update({"purchase_order": earlier.purchase_order, "po_detail": earlier.purchase_order_item})
+    return fields
 
 
 def _invoice_item(line: Document, item_code: str | None, template: str | None, company: str) -> dict:
