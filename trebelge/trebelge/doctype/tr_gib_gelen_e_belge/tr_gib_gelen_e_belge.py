@@ -12,7 +12,7 @@ ANSWER_FIELDS = ("received_qty", "short_qty", "rejected_qty", "oversupply_qty", 
 
 class TRGIBGeleneBelge(Document):
 	"""A received e-Belge, named by its ETTN (unique for every UBL TR document, as its UBL TR
-	record); what is done with it is in trebelge.received."""
+	record); what is done with it is in trebelge.received. It is kept: nobody deletes it."""
 
 	def validate(self) -> None:
 		for line in self.despatch_lines:
@@ -24,6 +24,11 @@ class TRGIBGeleneBelge(Document):
 		from trebelge.earlier_documents import keep_links
 
 		keep_links(self)
+
+	def on_trash(self) -> None:
+		# trebelge keeps every received e-Belge with its files and state; deleting the ERPNext
+		# document made from it unlinks it instead (trebelge.received.on_trash).
+		frappe.throw(_("{0} e-belge kaydı saklanır; silinemez.").format(self.name), title=_("e-Belge"))
 
 	def onload(self) -> None:
 		# Records received before the Ürün Vergisi column have none: show the suggested ones.
