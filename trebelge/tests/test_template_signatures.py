@@ -15,12 +15,12 @@ KDV20 = ("0015", 20.0)
 
 class TestOffered(UnitTestCase):
     TEMPLATES = {
-        "KDV 20": (1, [frozenset({KDV20})]),
-        "KDV 20 B": (0, [frozenset({KDV20})]),
-        "KDV 10": (0, [frozenset({("0015", 10.0)})]),
-        "KDV 20 + ÖTV": (0, [frozenset({KDV20, ("0071", 10.58)})]),
-        "KDV 20 624": (0, [frozenset({KDV20, ("624", 20.0)})]),
-        "KDV 20 624 B": (0, [frozenset({KDV20, ("624", 20.0)})]),
+        "KDV 20": (1, frozenset({KDV20})),
+        "KDV 20 B": (0, frozenset({KDV20})),
+        "KDV 10": (0, frozenset({("0015", 10.0)})),
+        "KDV 20 + ÖTV": (0, frozenset({KDV20, ("0071", 10.58)})),
+        "KDV 20 624": (0, frozenset({KDV20, ("624", -20.0)})),
+        "KDV 20 624 B": (0, frozenset({KDV20, ("624", -20.0)})),
     }
 
     def _offered(self, **lines):
@@ -38,7 +38,7 @@ class TestOffered(UnitTestCase):
         )
 
     def test_of_several_the_marked_one_else_the_user_selects(self):
-        self.assertEqual(self._offered(a=[KDV20], b=[KDV20, ("624", 20.0)]), {"a": "KDV 20"})
+        self.assertEqual(self._offered(a=[KDV20], b=[KDV20, ("624", -20.0)]), {"a": "KDV 20"})
 
 
 class TestTemplateSignatures(UnitTestCase):
@@ -58,20 +58,12 @@ class TestTemplateSignatures(UnitTestCase):
         with patch.object(frappe, "get_all", side_effect=get_all):
             return incoming_taxes.template_signatures("C")
 
-    def test_withholding_row_is_matched_by_its_absolute_rate_either_way(self):
-        line = frozenset({KDV20, ("624", 20.0)})
-        on_net = [{"tax_rate": 20, "gib_tax_code": "0015"}, {"tax_rate": -4, "gib_tax_code": "624"}]  # KDV 20 x %20
-        on_kdv_row = [{"tax_rate": 20, "gib_tax_code": "0015"}, {"tax_rate": -20, "gib_tax_code": "624"}]  # %20 of the KDV row
-        self.assertIn(line, self._signatures(on_net)["T"][1])
-        self.assertIn(line, self._signatures(on_kdv_row)["T"][1])
-        other = frozenset({KDV20, ("624", 50.0)})
-        self.assertNotIn(other, self._signatures(on_net)["T"][1])
+    def test_rows_are_their_code_and_rate_withholding_negative(self):
+        rows = [{"tax_rate": 20, "gib_tax_code": "0015"}, {"tax_rate": -20, "gib_tax_code": "624"}]
+        self.assertEqual(self._signatures(rows), {"T": (0, frozenset({KDV20, ("624", -20.0)}))})
 
     def test_template_with_a_row_without_code_is_not_offered(self):
         self.assertEqual(self._signatures([{"tax_rate": 20, "gib_tax_code": "0015"}, {"tax_rate": 10.58, "gib_tax_code": None}]), {})
-
-    def test_withholding_without_kdv_is_not_offered(self):
-        self.assertEqual(self._signatures([{"tax_rate": -4, "gib_tax_code": "624"}]), {})
 
 
 class TestLineSignatures(UnitTestCase):
@@ -95,5 +87,5 @@ class TestLineSignatures(UnitTestCase):
 
         with patch.object(frappe, "get_all", side_effect=get_all):
             self.assertEqual(
-                incoming_taxes.line_signatures(["L"]), {"L": frozenset({KDV20, ("0071", 10.58), ("624", 20.0)})}
+                incoming_taxes.line_signatures(["L"]), {"L": frozenset({KDV20, ("0071", 10.58), ("624", -20.0)})}  # withheld: negative
             )
