@@ -33,6 +33,40 @@ def _stock_accounts(company: str) -> None:
     frappe.clear_document_cache("Company", company)
 
 
+def _order(case, company: str, supplier: str, rows: list[tuple[str, float, float]]):
+    """A submitted Purchase Order of stock items: (item, qty, rate) per row. The items are stock
+    items for the test only."""
+    from frappe.utils import nowdate
+
+    from trebelge.bindings import record_for
+
+    warehouse = frappe.db.get_value("Warehouse", {"company": company, "is_group": 0})
+    # The unit the received lines are read in: the UOM the site binds C62 to.
+    uom = record_for("UBL TR Unitcodes", "C62")
+    for code, _qty, _rate in rows:
+        frappe.db.set_value("Item", code, "is_stock_item", 1)
+        case.addCleanup(frappe.db.set_value, "Item", code, "is_stock_item", 0)
+        item = frappe.get_doc("Item", code)
+        if not any(row.uom == uom for row in item.uoms):
+            item.append("uoms", {"uom": uom, "conversion_factor": 1})
+            item.save()
+    po = frappe.get_doc(
+        {
+            "doctype": "Purchase Order",
+            "company": company,
+            "supplier": supplier,
+            "transaction_date": nowdate(),
+            "schedule_date": nowdate(),
+            "items": [
+                {"item_code": code, "qty": qty, "uom": uom, "rate": rate, "schedule_date": nowdate(), "warehouse": warehouse}
+                for code, qty, rate in rows
+            ],
+        }
+    ).insert()
+    po.submit()
+    return po
+
+
 def _as_received(name: str, xml: bytes) -> bytes:
     """Our own XML with a new UUID, as if a supplier had sent it."""
     return xml.replace(name.encode(), str(uuidlib.uuid4()).upper().encode())
@@ -102,6 +136,8 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         frappe.db.set_value("Company", self.company, "default_expense_account", self.expense)
         frappe.clear_document_cache("Company", self.company)
         _stock_accounts(self.company)
+        # The tests of this class make several drafts of the same received invoice.
+        frappe.db.set_single_value("Accounts Settings", "check_supplier_invoice_uniqueness", 0)
 
     def _purchase_template(self, title: str, *rates, withholding: str | None = None) -> str:
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
@@ -114,7 +150,11 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
                     "title": title,
                     "company": self.company,
                     "gib_purchase_template": 1,
-                    "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
+                    # GİB tax codes: KDV, and on the negative row the withholding code
+                    "taxes": [
+                        {"tax_type": account, "tax_rate": rate, "gib_tax_code": "0015" if rate >= 0 else withholding.split("-")[0]}
+                        for account, rate in rates
+                    ],
                 }
             )
             .insert()
@@ -127,6 +167,28 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
     def _received(self, si, profile: str = "TICARIFATURA") -> str:
         name = make_ubl_invoice(si.name, INVOICE_ID, profile)
         return read_invoice(_as_received(name, invoice_xml(name)))
+
+    def test_invoice_line_is_billed_against_the_receipt_made_from_the_order(self):
+        from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
+
+        from trebelge.earlier_documents import linked_rows
+
+        self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
+        ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
+        po = _order(self, self.company, self.supplier, [("_Test eBelge Kalem 1", 3, 90)])
+        pr = make_purchase_receipt(po.name)
+        pr.insert()
+        pr.submit()
+        line = frappe.get_doc("UBL TR Invoice", ubl).invoicelinesummary[0].invoiceline
+        rows = linked_rows(frappe._dict(lines=[frappe._dict(against_doctype="Purchase Receipt", against_row=pr.items[0].name)]))
+
+        pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier, earlier={line: rows[pr.items[0].name]})
+
+        row = pi.items[0]
+        self.assertEqual(
+            (row.item_code, row.purchase_receipt, row.pr_detail, row.purchase_order, row.po_detail),
+            ("_Test eBelge Kalem 1", pr.name, pr.items[0].name, po.name, po.items[0].name),
+        )
 
     def test_standard_invoice(self):
         self._purchase_template("_Test eBelge Alış %20", (self.input_vat, 20))
@@ -213,6 +275,13 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
         pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
         row = pi.items[1]
+        # What is learned here is forgotten after the test: the other tests expect the line unmatched.
+        self.addCleanup(
+            lambda: [
+                frappe.db.set_value(TABLE, name, NAME, None)
+                for name in frappe.get_all(TABLE, filters={"supplier": self.supplier, NAME: ["is", "set"]}, pluck="name")
+            ]
+        )
         self.assertFalse(row.item_code)
         row.item_code = "_Test eBelge Kalem 1"  # a wrong choice, corrected below
         pi.save()
@@ -321,6 +390,7 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         )
         ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
         lines = [row.invoiceline for row in frappe.get_doc("UBL TR Invoice", ubl).invoicelinesummary]
+        # Only the template with GİB codes satisfies the lines' (0015, 20); the other one has none.
         self.assertEqual(templates_for_invoice(self.company, lines), dict.fromkeys(lines, suggested))
 
         pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier, templates=dict.fromkeys(lines, chosen))
@@ -339,7 +409,13 @@ class TestPurchaseReceiptFromEIrsaliye(DeliveryNoteCase):
         dn = self._delivery_note(transporter=self.transporter.name)
         name = make_ubl_despatch(dn.name, DESPATCH_ID)
         ubl = read_despatch(_as_received(name, despatch_xml(name)))
-        warehouse = frappe.db.get_value("Warehouse", {"company": self.company, "is_group": 0})
+        # A rejected warehouse other than the one the items' accepted goods go to by default.
+        defaults = frappe.get_all(
+            "Item Default", filters={"parent": ["in", ["_Test eBelge Kalem 1", "_Test eBelge Kalem 2"]]}, pluck="default_warehouse"
+        )
+        warehouse = frappe.db.get_value(
+            "Warehouse", {"company": self.company, "is_group": 0, "name": ["not in", [w for w in defaults if w] or [""]]}
+        )
         for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
             frappe.db.set_value("Item", code, "is_stock_item", 1)
         self.addCleanup(lambda: [frappe.db.set_value("Item", c, "is_stock_item", 0) for c in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2")])
@@ -369,3 +445,41 @@ class TestPurchaseReceiptFromEIrsaliye(DeliveryNoteCase):
         ubl = read_despatch(_as_received(name, despatch_xml(name)))
         with self.assertRaisesRegex(frappe.ValidationError, "kalemi seçilmemiş"):
             purchase_receipt_from_ubl(ubl, self.company, self.transporter.name, [{"received_qty": 1}])
+
+    def test_despatch_lines_are_received_against_the_open_order(self):
+        from trebelge import received
+        from trebelge.earlier_documents import linked_rows, match_documents
+
+        dn = self._delivery_note(transporter=self.transporter.name)
+        ubl = read_despatch(_as_received(make_ubl_despatch(dn.name, DESPATCH_ID), despatch_xml(make_ubl_despatch(dn.name, DESPATCH_ID))))
+        supplier = self.transporter.name
+        po = _order(self, self.company, supplier, [("_Test eBelge Kalem 1", 5, 90), ("_Test eBelge Kalem 2", 5, 50)])
+        doc = frappe.get_doc(
+            {
+                "doctype": received.DOCTYPE,
+                "document_type": "e-İrsaliye",
+                "company": self.company,
+                "supplier": supplier,
+                "ubl_despatch": ubl,
+                "despatch_lines": received._despatch_lines(ubl),
+            }
+        )
+        for line, code in zip(doc.despatch_lines, ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2")):
+            line.item_code = code
+
+        self.assertEqual(match_documents(doc), 2)
+        self.assertEqual([(line.against_doctype, line.against_row) for line in doc.despatch_lines], [("Purchase Order", row.name) for row in po.items])
+
+        rows = linked_rows(doc)
+        pr = purchase_receipt_from_ubl(
+            ubl,
+            self.company,
+            supplier,
+            [
+                {"item_code": line.item_code, "received_qty": line.received_qty, "rejected_qty": 0, "unit": line.unit, "earlier": rows[line.against_row]}
+                for line in doc.despatch_lines
+            ],
+        )
+        self.assertEqual([(row.purchase_order, row.purchase_order_item) for row in pr.items], [(po.name, row.name) for row in po.items])
+        pr.submit()  # ERPNext accepts the rows as made from the order and counts them received on it
+        self.assertEqual(flt(frappe.db.get_value("Purchase Order Item", po.items[0].name, "received_qty")), 3)
