@@ -1,0 +1,60 @@
+"""The PDF of a received e-Belge: the integrator's, drawn locally only when the integrator gives none,
+kept on receipt, and the same file on disk for the UBL record and the ERPNext documents made from it."""
+
+from __future__ import annotations
+
+from unittest.mock import patch
+
+import frappe
+
+from trebelge import received
+from trebelge.tests.test_received import _pdf
+from trebelge.tests.test_received_despatch import DESPATCH_ID, DespatchCase
+
+
+def _pdf_files(doctype: str, name: str) -> list:
+    return frappe.get_all(
+        "File",
+        filters={"attached_to_doctype": doctype, "attached_to_name": name, "file_name": ["like", "%.pdf"]},
+        fields=["file_name", "file_url"],
+    )
+
+
+class TestReceivedPdf(DespatchCase):
+    def test_integrator_pdf_is_kept_on_receipt_and_never_drawn(self):
+        with patch("trebelge.visual.pdf", side_effect=AssertionError("drawn")):
+            doc = self._store()
+
+        [kept] = _pdf_files(received.DOCTYPE, doc.name)
+        self.assertEqual(kept.file_name, "GIB2009000000011.pdf")
+        [on_ubl] = _pdf_files("UBL TR Invoice", doc.uuid)
+        self.assertEqual(on_ubl.file_url, kept.file_url)  # the same file on disk
+
+    def test_despatch_pdf_is_drawn_only_when_the_integrator_gives_none(self):
+        self.integrator.document_pdf.return_value = _pdf()
+        with patch("trebelge.visual.pdf", side_effect=AssertionError("drawn")):
+            given = self._despatch()
+        self.integrator.document_pdf.assert_called_with("e-İrsaliye", given.uuid, "IN")
+        self.assertTrue(_pdf_files(received.DOCTYPE, given.name))
+
+        self.integrator.document_pdf.return_value = None
+        with patch("trebelge.visual.pdf", return_value=_pdf()) as draw:
+            drawn = self._despatch()
+        draw.assert_called_once()
+        [kept] = _pdf_files(received.DOCTYPE, drawn.name)
+        self.assertEqual(kept.file_name, f"{DESPATCH_ID}.pdf")
+        self.assertEqual([f.file_url for f in _pdf_files("UBL TR Despatch Advice", drawn.uuid)], [kept.file_url])
+
+    def test_the_draft_gets_the_records_file_not_a_copy(self):
+        invoice = frappe.get_all("Purchase Invoice", pluck="name", limit=1)
+        if not invoice:
+            self.skipTest("no Purchase Invoice on the site")
+        doc = self._store()
+        [kept] = _pdf_files(received.DOCTYPE, doc.name)
+
+        with patch("trebelge.received._integrator_pdf", side_effect=AssertionError("asked again")):
+            received._link(doc, "Purchase Invoice", invoice[0])
+            received._link(doc, "Purchase Invoice", invoice[0])  # once only
+
+        attached = [f for f in _pdf_files("Purchase Invoice", invoice[0]) if f.file_name == "GIB2009000000011.pdf"]
+        self.assertEqual([f.file_url for f in attached], [kept.file_url])

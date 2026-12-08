@@ -34,11 +34,14 @@ DOCTYPES = {
 }
 
 
-def keep(xml: bytes, pdf: bytes | None = None, file_name: str | None = None, draw: bool = True) -> str | None:
+def keep(
+    xml: bytes, pdf: bytes | None = None, file_name: str | None = None, draw: bool = True, pdf_url: str | None = None
+) -> str | None:
     """Attach ``xml`` and its PDF to the UBL record of its UUID; returns the record's name, or None
     when there is no such record. ``file_name``: without extension; the document number by
-    default (its UUID when it has none). Without ``pdf`` one is drawn from the XML, unless
-    ``draw`` is False (the integrator will give its own)."""
+    default (its UUID when it has none). ``pdf_url``: a PDF already kept (a received record's),
+    attached as the same file. Without either, one is drawn from the XML, unless ``draw`` is False
+    (the integrator will give its own)."""
     root = ET.fromstring(xml)
     doctype = DOCTYPES.get(root.tag)
     uuid = (root.findtext(CBC + "UUID") or "").strip()
@@ -46,6 +49,12 @@ def keep(xml: bytes, pdf: bytes | None = None, file_name: str | None = None, dra
         return None
     base = file_name or (root.findtext(CBC + "ID") or "").strip() or uuid
     _attach(doctype, uuid, f"{base}.xml", xml)
+    if pdf_url:
+        if not _has(doctype, uuid, f"{base}.pdf"):
+            from trebelge.files import attach_existing
+
+            attach_existing(pdf_url, doctype, uuid, f"{base}.pdf")
+        return uuid
     if (pdf is not None or draw) and not _has(doctype, uuid, f"{base}.pdf"):
         try:
             if pdf is None:
