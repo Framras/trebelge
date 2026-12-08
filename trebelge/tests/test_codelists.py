@@ -103,6 +103,8 @@ class TestTaxTypeNames(IntegrationTestCase):
         )
         self.assertTrue(frappe.db.get_value("UBL TR TaxTypeCode", "624", "taxtypename"))  # from the withholding list
         self.assertEqual(frappe.get_meta("UBL TR TaxTypeCode").search_fields, "taxtypeshortname,taxtypename")
+        name_field = frappe.get_meta("Item Tax Template Detail").get_field("gib_tax_name")
+        self.assertEqual((name_field.fetch_from, name_field.read_only), ("gib_tax_code.taxtypename", 1))
 
 
 class TestPaymentMeans(IntegrationTestCase):
