@@ -107,15 +107,16 @@ def matching_templates(company: str, lines: list[str]) -> dict[str, list[tuple[s
     templates = template_signatures(company)
     found = {}
     for line, pairs in signatures.items():
-        names = [(name, marked) for name, (marked, readings) in templates.items() if pairs in readings]
+        names = [(name, marked) for name, (marked, template_pairs) in templates.items() if template_pairs == pairs]
         if names:
             found[line] = names
     return found
 
 
 def line_signatures(lines: list[str]) -> dict[str, frozenset]:
-    """Invoice line -> the (GİB tax code, rate) pairs it states: each of its taxes with its percent,
-    and each withholding with its code (e.g. 624) and the percent of the KDV withheld (e.g. 20)."""
+    """Invoice line -> the (GİB tax code, rate) pairs it states: each of its taxes (TaxTotal) with its
+    percent, and each withholding (WithholdingTaxTotal) with its withholding code and the percent of
+    the KDV withheld as a negative rate, as ERPNext writes a withholding (624 %20 -> ("624", -20))."""
     if not lines:
         return {}
     links = frappe.get_all(
@@ -129,7 +130,7 @@ def line_signatures(lines: list[str]) -> dict[str, frozenset]:
     line_of_total = {total.taxtotal: total.parent for total in totals}
     if line_of_total:
         links += [
-            frappe._dict(parent=line_of_total[row.parent], taxsubtotal=row.taxsubtotal)
+            frappe._dict(parent=line_of_total[row.parent], taxsubtotal=row.taxsubtotal, withheld=True)
             for row in frappe.get_all(
                 "UBL TR TaxSubtotals",
                 filters={"parent": ["in", list(line_of_total)], "parenttype": "UBL TR TaxTotal"},
@@ -148,18 +149,15 @@ def line_signatures(lines: list[str]) -> dict[str, frozenset]:
     for link in links:
         subtotal = subtotals.get(link.taxsubtotal)
         if subtotal:
-            pairs[link.parent].add((subtotal.taxtypecode or KDV, _rate(subtotal.percent)))
+            percent = -flt(subtotal.percent) if link.get("withheld") else subtotal.percent
+            pairs[link.parent].add((subtotal.taxtypecode or KDV, _rate(percent)))
     return {line: frozenset(found) for line, found in pairs.items()}
 
 
-def template_signatures(company: str) -> dict[str, tuple[int, list[frozenset]]]:
-    """Item Tax Template -> (marked GİB Alış Şablonu, the (GİB tax code, rate) pairs it may be read
-    as), for the company's templates whose every row has a GİB tax code.
-
-    A withholding row's rate is negative by ERPNext's convention and is compared by its absolute
-    value with the percent of the KDV withheld that a received line states (e.g. 624 %20). ERPNext
-    allows it written two ways, so both readings count: the percent itself, for a row calculated on
-    the KDV row (-20), or the share of the price, KDV rate x percent, for a row on the net total (-4)."""
+def template_signatures(company: str) -> dict[str, tuple[int, frozenset]]:
+    """Item Tax Template -> (marked GİB Alış Şablonu, its (GİB tax code, rate) pairs), for the
+    company's templates whose every row has a GİB tax code. A withholding row carries its
+    withholding code and the negative percent of the KDV withheld (624 %20: -20)."""
     templates = {
         t.name: t.gib_purchase_template
         for t in frappe.get_all("Item Tax Template", filters={"company": company, "disabled": 0}, fields=["name", "gib_purchase_template"])
@@ -173,23 +171,11 @@ def template_signatures(company: str) -> dict[str, tuple[int, list[frozenset]]]:
         fields=["parent", "tax_rate", "gib_tax_code"],
     ):
         rows[row.parent].append(row)
-    withholding = set(frappe.get_all("UBL TR Withholdingtaxcode", pluck="code"))
-    found = {}
-    for name, template_rows in rows.items():
-        if any(not row.gib_tax_code for row in template_rows):
-            continue
-        kdv = next((flt(row.tax_rate) for row in template_rows if row.gib_tax_code == KDV), 0)
-        fixed = frozenset((row.gib_tax_code, _rate(row.tax_rate)) for row in template_rows if row.gib_tax_code not in withholding)
-        withheld = [row for row in template_rows if row.gib_tax_code in withholding]
-        if withheld and not kdv:
-            continue  # a withholding without KDV is not a template a line can state
-        readings = [fixed]
-        for row in withheld:
-            share = abs(flt(row.tax_rate))
-            options = {_rate(share), _rate(share * 100 / kdv)} if kdv else {_rate(share)}
-            readings = [reading | {(row.gib_tax_code, percent)} for reading in readings for percent in options]
-        found[name] = (templates[name], readings)
-    return found
+    return {
+        name: (templates[name], frozenset((row.gib_tax_code, _rate(row.tax_rate)) for row in template_rows))
+        for name, template_rows in rows.items()
+        if all(row.gib_tax_code for row in template_rows)
+    }
 
 
 def _rate(value) -> float:
