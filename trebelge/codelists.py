@@ -222,6 +222,30 @@ def sync_tax_exemption_reasons() -> None:
             frappe.db.set_value("UBL TR TaxExemptionReasonCode", code, "taxexemptionreasoncodename", name)
 
 
+def tax_types() -> dict[str, dict]:
+    """Code -> {"code", "name", "short_name"} from GİB's code list guide (VERGİ KODLARI LİSTESİ)."""
+    path = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri", "tax_types.json")
+    with open(path, encoding="utf-8") as handle:
+        return {row["code"]: row for row in json.load(handle)["codes"]}
+
+
+def sync_tax_type_names() -> None:
+    """Fill the empty names of UBL TR TaxTypeCode entries from GİB's code list guide (after_migrate):
+    a tax code its name and short name, a withholding code (GİB writes it in the same element) its
+    name from the withholding list. A name the user wrote is never changed."""
+    official = tax_types()
+    withholding = withholding_codes()
+    for row in frappe.get_all("UBL TR TaxTypeCode", fields=["name", "taxtypename", "taxtypeshortname"]):
+        found = official.get(row.name) or withholding.get(row.name) or {}
+        values = {}
+        if found.get("name") and not row.taxtypename:
+            values["taxtypename"] = found["name"]
+        if found.get("short_name") and not row.taxtypeshortname:
+            values["taxtypeshortname"] = found["short_name"]
+        if values:
+            frappe.db.set_value("UBL TR TaxTypeCode", row.name, values)
+
+
 def withholding_codes() -> dict[str, dict]:
     """Code -> {"code", "name", "ratio"} from GİB's code list guide."""
     path = os.path.join(os.path.dirname(__file__), "gib", "kod_listeleri", "withholding_codes.json")

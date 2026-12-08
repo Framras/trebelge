@@ -157,6 +157,7 @@ _CODE_LIST_SYNC = [
     "trebelge.codelists.sync_gib_code_lists",
     "trebelge.codelists.sync_tax_exemption_reasons",
     "trebelge.codelists.sync_withholding_codes",
+    "trebelge.codelists.sync_tax_type_names",
     "trebelge.codelists.sync_transport_modes",
     "trebelge.codelists.sync_payment_means",
     "trebelge.codelists.sync_standard_disabled",

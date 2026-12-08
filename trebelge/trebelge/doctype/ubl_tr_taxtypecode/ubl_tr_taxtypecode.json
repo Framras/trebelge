@@ -25,7 +25,7 @@
     },
     {
       "fieldname": "taxtypename",
-      "fieldtype": "Data",
+      "fieldtype": "Small Text",
       "in_list_view": 1,
       "label": "VERGİ ADI"
     },
@@ -54,7 +54,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-05 13:00:00.000000",
+  "modified": "2026-12-08 12:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR TaxTypeCode",
@@ -73,7 +73,9 @@
       "write": 1
     }
   ],
+  "search_fields": "taxtypeshortname,taxtypename",
   "sort_field": "modified",
   "sort_order": "DESC",
+  "title_field": "taxtypename",
   "track_changes": 1
 }
