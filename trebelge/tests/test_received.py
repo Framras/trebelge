@@ -13,6 +13,7 @@ from frappe.utils import add_days, now_datetime
 from trebelge import received
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.gib_validation import GIB_DIR
+from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
 
 SAMPLE = (GIB_DIR / "samples" / "TicariFaturaOrnegi.xml").read_bytes()
 SAMPLE_UUID = b"F47AC10B-58CC-4372-A567-0E02B2C3D479"
@@ -54,6 +55,7 @@ class ReceivedCase(IntegrationTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        ignore_other_apps_mandatory_fields(cls)
         sync_gib_code_lists()  # the sample uses unit codes from GİB's full list
         cls.company = frappe.get_all("Company", pluck="name", limit=1)[0]
 
