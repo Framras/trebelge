@@ -91,6 +91,7 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
         if not is_return:
             doc.set("lines", received_invoice_lines(doc.ubl_invoice))
             match_items(doc)
+            match_documents(doc)
             suggest_templates(doc)
     except Exception as e:
         # The XML is kept on the record; reading can be repeated once the cause is fixed.
@@ -135,6 +136,7 @@ def store_despatch(company: str, integrator: str, xml: bytes | str, listed: dict
         doc.supplier_name = _despatch_sender_name(doc.ubl_despatch)
         doc.set("despatch_lines", _despatch_lines(doc.ubl_despatch))
         match_items(doc)
+        match_documents(doc)
     except Exception as e:
         frappe.db.rollback(save_point=savepoint)
         frappe.log_error(title=_("Gelen e-İrsaliye okunamadı: {0}").format(doc.name))
@@ -337,6 +339,27 @@ def match_items(doc: Document) -> None:
     items = items_by_part_no_for_invoice(doc.supplier, [line.ubl_line for line in doc.lines])
     for line in doc.lines:
         line.item_code = line.item_code or items.get(line.ubl_line)
+
+
+def match_documents(doc: Document) -> int:
+    """Link the lines to the rows of the supplier's open Purchase Receipts and Purchase Orders
+    (trebelge.earlier_documents); returns how many were linked."""
+    from trebelge.earlier_documents import match_documents as match
+
+    return match(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def match_earlier_documents(name: str) -> int:
+    """"Önceki Belgelerle Eşleştir": link the lines still without one to the open Purchase Receipt
+    and Purchase Order rows of the supplier; returns how many were linked."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("write")
+    if not doc.supplier:
+        frappe.throw(_("Gönderen ({0}) bir tedarikçiyle eşleşmedi; VKN/TCKN'si bu olan tedarikçiyi oluşturun.").format(doc.sender_vkn))
+    linked = match_documents(doc)
+    doc.save()
+    return linked
 
 
 def suggest_templates(doc: Document) -> None:
@@ -545,6 +568,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
 @frappe.whitelist(methods=["POST"])
 def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> str:
     """Create a draft Purchase Receipt from a received e-İrsaliye and link it; returns its name."""
+    from trebelge.earlier_documents import linked_rows
     from trebelge.incoming_purchase import purchase_receipt_from_ubl
 
     doc = frappe.get_doc(DOCTYPE, name)
@@ -560,6 +584,7 @@ def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> s
         frappe.throw(_("Gönderen ({0}) bir tedarikçiyle eşleşmedi; VKN/TCKN'si bu olan tedarikçiyi oluşturun.").format(doc.sender_vkn))
     if any(flt(line.rejected_qty) for line in doc.despatch_lines) and not rejected_warehouse:
         frappe.throw(_("Reddedilen miktar var; red deposunu seçin."))
+    rows = linked_rows(doc)
     pr = purchase_receipt_from_ubl(
         doc.ubl_despatch,
         doc.company,
@@ -573,6 +598,8 @@ def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> s
                 # The sender's item and quantity, shown read-only on the receipt row.
                 "ebelge_item": line.item_name,
                 "delivered_qty": line.delivered_qty,
+                # The Purchase Order row the line delivers.
+                "earlier": rows.get(line.against_row),
             }
             for line in doc.despatch_lines
         ],
@@ -588,6 +615,7 @@ def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> s
 @frappe.whitelist(methods=["POST"])
 def make_purchase_invoice(name: str) -> str:
     """Create a draft Purchase Invoice from a received e-Fatura and link it; returns its name."""
+    from trebelge.earlier_documents import linked_rows
     from trebelge.incoming_purchase import purchase_invoice_from_ubl
 
     doc = frappe.get_doc(DOCTYPE, name)
@@ -605,7 +633,9 @@ def make_purchase_invoice(name: str) -> str:
     suggest_templates(doc)
     items = {line.ubl_line: line.item_code for line in doc.lines} or None
     templates = {line.ubl_line: line.item_tax_template for line in doc.lines} or None
-    pi = purchase_invoice_from_ubl(doc.ubl_invoice, doc.company, doc.supplier, items=items, templates=templates)
+    rows = linked_rows(doc)
+    earlier = {line.ubl_line: rows[line.against_row] for line in doc.lines if line.against_row in rows}
+    pi = purchase_invoice_from_ubl(doc.ubl_invoice, doc.company, doc.supplier, items=items, templates=templates, earlier=earlier)
     _link(doc, "Purchase Invoice", pi.name)
     return pi.name
 
@@ -812,4 +842,5 @@ def connect_supplier(doc, method=None) -> None:
         received = frappe.get_doc(DOCTYPE, name)
         received.supplier = doc.name
         match_items(received)
+        match_documents(received)
         received.save(ignore_permissions=True)

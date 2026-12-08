@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, nowdate
 from lxml import etree
 
+from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
 from trebelge.bindings import bind
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
@@ -65,6 +66,11 @@ def _address(title: str, link_doctype: str, link_name: str) -> str:
 
 class SalesInvoiceCase(IntegrationTestCase):
     """Company, customer, items and accounts for e-document tests; no tests of its own."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        ignore_other_apps_mandatory_fields(cls)
 
     def setUp(self):
         sync_gib_code_lists()
