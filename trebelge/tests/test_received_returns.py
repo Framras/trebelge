@@ -25,6 +25,8 @@ class TestReceivedReturnInvoice(ItemTaxTemplateCase):
             self.skipTest("Fatura No comes from trtaxoffices")
         template = self._template("_Test eBelge SATIS %20", (self.vat, 20))
         self.si = self._fia_invoice(template, self._kdv())
+        # The class rolls back only at its end: free the number an earlier test gave its invoice.
+        frappe.db.set_value("Sales Invoice", {NUMBER_FIELD: INVOICE_ID}, NUMBER_FIELD, None)
         frappe.db.set_value("Sales Invoice", self.si.name, NUMBER_FIELD, INVOICE_ID)
         patcher = patch("trebelge.integrators.integrator_by_id", return_value=MagicMock(document_pdf=MagicMock(return_value=None)))
         patcher.start()
@@ -74,6 +76,24 @@ class TestReceivedReturnInvoice(ItemTaxTemplateCase):
         frappe.delete_doc("Sales Invoice", received.make_sales_return(doc.name))
         doc.reload()
         self.assertEqual((doc.sales_invoice, doc.erp_status), (None, "İşlenmedi"))
+
+    def test_received_record_is_kept_when_the_draft_is_deleted_with_its_linked_documents(self):
+        from frappe.desk.form.linked_with import collect_deletion_blockers, delete_all_linked_docs
+
+        doc = self._received()
+        draft = received.make_sales_return(doc.name)
+        blockers, _ = collect_deletion_blockers("Sales Invoice", draft)
+        self.assertNotIn({"doctype": received.DOCTYPE, "name": doc.name}, blockers)
+        delete_all_linked_docs(docs=blockers, root_doctype="Sales Invoice", root_name=draft)
+        self.assertFalse(frappe.db.exists("Sales Invoice", draft))
+        doc.reload()
+        self.assertEqual((doc.sales_invoice, doc.erp_status), (None, "İşlenmedi"))
+
+    def test_received_record_cannot_be_deleted(self):
+        doc = self._received()
+        with self.assertRaisesRegex(frappe.ValidationError, "silinemez"):
+            frappe.delete_doc(received.DOCTYPE, doc.name)
+        self.assertTrue(frappe.db.exists(received.DOCTYPE, doc.name))
 
     def test_unknown_original_is_left_unprocessed(self):
         doc = self._received(original_id=f"XYZ{YEAR}000000001")
