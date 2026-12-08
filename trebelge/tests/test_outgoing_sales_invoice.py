@@ -9,7 +9,7 @@ from frappe.utils import add_days, flt, nowdate
 from lxml import etree
 
 from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
-from trebelge.bindings import bind
+from trebelge.bindings import bind, record_for
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC
 from trebelge.outgoing.sales_invoice import _address_record, amount_in_words, make_ubl_invoice, sent_despatches
@@ -102,6 +102,13 @@ class SalesInvoiceCase(IntegrationTestCase):
                         "is_stock_item": 0,
                     }
                 ).insert()
+        # Received lines in C62 are read in the UOM the site binds it to: the items take it too.
+        site_uom = record_for("UBL TR Unitcodes", "C62")
+        for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
+            item = frappe.get_doc("Item", code)
+            if site_uom and site_uom != item.stock_uom and not any(row.uom == site_uom for row in item.uoms):
+                item.append("uoms", {"uom": site_uom, "conversion_factor": 1})
+                item.save()
         self.customer = frappe.get_doc(
             {
                 "doctype": "Customer",

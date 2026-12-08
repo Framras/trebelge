@@ -136,6 +136,8 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         frappe.db.set_value("Company", self.company, "default_expense_account", self.expense)
         frappe.clear_document_cache("Company", self.company)
         _stock_accounts(self.company)
+        # The tests of this class make several drafts of the same received invoice.
+        frappe.db.set_single_value("Accounts Settings", "check_supplier_invoice_uniqueness", 0)
 
     def _purchase_template(self, title: str, *rates, withholding: str | None = None) -> str:
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
@@ -148,7 +150,11 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
                     "title": title,
                     "company": self.company,
                     "gib_purchase_template": 1,
-                    "taxes": [{"tax_type": account, "tax_rate": rate} for account, rate in rates],
+                    # GİB tax codes: KDV, and on the negative row the withholding code
+                    "taxes": [
+                        {"tax_type": account, "tax_rate": rate, "gib_tax_code": "0015" if rate >= 0 else withholding.split("-")[0]}
+                        for account, rate in rates
+                    ],
                 }
             )
             .insert()
@@ -269,6 +275,13 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
         pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier)
         row = pi.items[1]
+        # What is learned here is forgotten after the test: the other tests expect the line unmatched.
+        self.addCleanup(
+            lambda: [
+                frappe.db.set_value(TABLE, name, NAME, None)
+                for name in frappe.get_all(TABLE, filters={"supplier": self.supplier, NAME: ["is", "set"]}, pluck="name")
+            ]
+        )
         self.assertFalse(row.item_code)
         row.item_code = "_Test eBelge Kalem 1"  # a wrong choice, corrected below
         pi.save()
@@ -377,6 +390,7 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         )
         ubl = self._received(self._fia_invoice(self._template("_Test eBelge SATIS %20", (self.vat, 20)), self._kdv()))
         lines = [row.invoiceline for row in frappe.get_doc("UBL TR Invoice", ubl).invoicelinesummary]
+        # Only the template with GİB codes satisfies the lines' (0015, 20); the other one has none.
         self.assertEqual(templates_for_invoice(self.company, lines), dict.fromkeys(lines, suggested))
 
         pi = purchase_invoice_from_ubl(ubl, self.company, self.supplier, templates=dict.fromkeys(lines, chosen))
@@ -395,7 +409,13 @@ class TestPurchaseReceiptFromEIrsaliye(DeliveryNoteCase):
         dn = self._delivery_note(transporter=self.transporter.name)
         name = make_ubl_despatch(dn.name, DESPATCH_ID)
         ubl = read_despatch(_as_received(name, despatch_xml(name)))
-        warehouse = frappe.db.get_value("Warehouse", {"company": self.company, "is_group": 0})
+        # A rejected warehouse other than the one the items' accepted goods go to by default.
+        defaults = frappe.get_all(
+            "Item Default", filters={"parent": ["in", ["_Test eBelge Kalem 1", "_Test eBelge Kalem 2"]]}, pluck="default_warehouse"
+        )
+        warehouse = frappe.db.get_value(
+            "Warehouse", {"company": self.company, "is_group": 0, "name": ["not in", [w for w in defaults if w] or [""]]}
+        )
         for code in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2"):
             frappe.db.set_value("Item", code, "is_stock_item", 1)
         self.addCleanup(lambda: [frappe.db.set_value("Item", c, "is_stock_item", 0) for c in ("_Test eBelge Kalem 1", "_Test eBelge Kalem 2")])

@@ -21,7 +21,9 @@ class TestTaxesFromEFatura(UnitTestCase):
         frappe._dict(name="Alış 10", gib_purchase_template=0, rates={"A10": 10.0}),
     ]
 
-    def _taxes(self, taxes: list, lines: dict | None = None, withheld: list = (), accounts: dict | None = None):
+    def _taxes(
+        self, taxes: list, lines: dict | None = None, withheld: list = (), accounts: dict | None = None, suggested: dict | None = None
+    ):
         inv = frappe._dict(
             documentcurrencycode="TRY",
             taxtotal=[frappe._dict(taxtotal="T")],
@@ -34,6 +36,7 @@ class TestTaxesFromEFatura(UnitTestCase):
             patch.object(incoming_taxes, "_last_account", side_effect=lambda key, _company: accounts.get(key)),
             patch.object(incoming_taxes, "_usual_account", return_value=None),
             patch.object(incoming_taxes, "_line_rates", return_value=lines or {}),
+            patch.object(incoming_taxes, "suggested_templates", return_value=suggested or {}),
         ):
             rows, templates = incoming_taxes.taxes_from_ubl(inv, [], "C")
         return [(row["account_head"], row["charge_type"], row.get("rate"), row["tax_amount"]) for row in rows], templates
@@ -42,7 +45,10 @@ class TestTaxesFromEFatura(UnitTestCase):
         self.assertEqual(self._taxes([_subtotal("0015", 20, 100, 20)]), ([("A20", "On Net Total", 20, 0)], {}))
 
     def test_each_line_keeps_its_rate(self):
-        rows, templates = self._taxes([_subtotal("0015", 20, 100, 20), _subtotal("0015", 10, 50, 5)], {"1": 20, "2": 10, "3": 0})
+        # The lines' templates are the ones whose GİB tax codes and rates they satisfy (test_template_signatures).
+        rows, templates = self._taxes(
+            [_subtotal("0015", 20, 100, 20), _subtotal("0015", 10, 50, 5)], {"1": 20, "2": 10, "3": 0}, suggested={"1": "Alış 20", "2": "Alış 10"}
+        )
         self.assertEqual(rows, [("A20", "On Net Total", 0, 0), ("A10", "On Net Total", 0, 0)])
         self.assertEqual(templates, {"1": "Alış 20", "2": "Alış 10"})
 
