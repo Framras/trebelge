@@ -58,3 +58,62 @@ class TestReceivedPdf(DespatchCase):
 
         attached = [f for f in _pdf_files("Purchase Invoice", invoice[0]) if f.file_name == "GIB2009000000011.pdf"]
         self.assertEqual([f.file_url for f in attached], [kept.file_url])
+
+
+class TestMovedRecordsPdf(DespatchCase):
+    """Records moved before trebelge kept received documents: XML only, PDF fetched afterwards."""
+
+    def setUp(self):
+        super().setUp()
+        for target in ("commit", "rollback"):  # the job commits per record; the test rolls back
+            patcher = patch.object(frappe.db, target)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _moved(self, despatch: bool = False):
+        """A record stored while neither the integrator nor a drawing gave a PDF: its XML only."""
+        self.integrator.document_pdf.return_value = None
+        with patch("trebelge.visual.pdf", side_effect=RuntimeError("no drawing")):
+            doc = self._despatch() if despatch else self._store()
+        self.assertFalse(_pdf_files(received.DOCTYPE, doc.name))
+        self.integrator.document_pdf.reset_mock()
+        return doc
+
+    def test_the_integrators_pdf_is_fetched_and_shared_with_the_ubl_record(self):
+        doc = self._moved()
+        self.integrator.document_pdf.return_value = _pdf()
+
+        with patch("trebelge.visual.pdf", side_effect=AssertionError("drawn")):
+            self.assertEqual(received.fetch_missing_pdfs([doc.name]), 1)
+
+        self.integrator.document_pdf.assert_called_once_with("e-Fatura", doc.uuid, "IN")
+        [kept] = _pdf_files(received.DOCTYPE, doc.name)
+        self.assertEqual([f.file_url for f in _pdf_files("UBL TR Invoice", doc.uuid)], [kept.file_url])
+
+        self.assertEqual(received.fetch_missing_pdfs([doc.name]), 0)  # kept: not asked again
+        self.integrator.document_pdf.assert_called_once()
+
+    def test_a_failed_fetch_draws_nothing_and_waits_for_the_next_run(self):
+        doc = self._moved(despatch=True)
+        self.integrator.document_pdf.side_effect = RuntimeError("integrator down")
+
+        with patch("trebelge.visual.pdf", side_effect=AssertionError("drawn")):
+            self.assertEqual(received.fetch_missing_pdfs([doc.name]), 0)
+        self.assertFalse(_pdf_files(received.DOCTYPE, doc.name))
+
+    def test_drawn_only_when_the_integrator_gives_none(self):
+        doc = self._moved(despatch=True)
+
+        with patch("trebelge.visual.pdf", return_value=_pdf()) as draw:
+            self.assertEqual(received.fetch_missing_pdfs([doc.name]), 1)
+        draw.assert_called_once()
+        self.assertEqual([f.file_name for f in _pdf_files(received.DOCTYPE, doc.name)], [f"{DESPATCH_ID}.pdf"])
+
+    def test_the_patch_only_enqueues_the_job(self):
+        from trebelge.patches.v16 import fetch_pdfs_of_moved_records
+
+        with patch("frappe.enqueue") as enqueue:
+            fetch_pdfs_of_moved_records.execute()
+        enqueue.assert_called_once()
+        self.assertEqual(enqueue.call_args.args, ("trebelge.received.fetch_missing_pdfs",))
+        self.assertEqual(enqueue.call_args.kwargs["queue"], "long")
