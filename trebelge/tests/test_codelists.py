@@ -82,6 +82,29 @@ class TestTaxExemptionReasons(IntegrationTestCase):
         self.assertEqual(frappe.db.count("UBL TR TaxExemptionReasonCode"), count)
 
 
+class TestTaxTypeNames(IntegrationTestCase):
+    def test_official_names_fill_the_empty_ones_and_keep_what_users_wrote(self):
+        from trebelge.codelists import sync_gib_code_lists, sync_tax_type_names
+
+        sync_gib_code_lists()
+        frappe.db.set_value("UBL TR TaxTypeCode", "0071", {"taxtypename": None, "taxtypeshortname": None})
+        frappe.db.set_value("UBL TR TaxTypeCode", "4080", {"taxtypename": "Bizim adımız", "taxtypeshortname": None})
+        frappe.db.set_value("UBL TR TaxTypeCode", "624", "taxtypename", None)
+
+        sync_tax_type_names()
+
+        self.assertEqual(
+            frappe.db.get_value("UBL TR TaxTypeCode", "0071", ["taxtypename", "taxtypeshortname"]),
+            ("Petrol Ve Doğalgaz Ürünlerine İlişkin Özel Tüketim Vergisi", "ÖTV 1.LİSTE"),
+        )
+        self.assertEqual(
+            frappe.db.get_value("UBL TR TaxTypeCode", "4080", ["taxtypename", "taxtypeshortname"]),
+            ("Bizim adımız", "Ö.İLETİŞİM V"),  # the user's name stays; the empty short name is filled
+        )
+        self.assertTrue(frappe.db.get_value("UBL TR TaxTypeCode", "624", "taxtypename"))  # from the withholding list
+        self.assertEqual(frappe.get_meta("UBL TR TaxTypeCode").search_fields, "taxtypeshortname,taxtypename")
+
+
 class TestPaymentMeans(IntegrationTestCase):
     def test_initial_set_is_complete_and_keeps_what_users_wrote(self):
         from trebelge.codelists import gib_code_lists, sync_payment_means
