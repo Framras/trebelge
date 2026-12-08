@@ -3,7 +3,11 @@
 
 frappe.ui.form.on("TR GIB Gelen e-Belge", {
 	setup(frm) {
-		frm.set_query("item_tax_template", "lines", () => ({ filters: { company: frm.doc.company, disabled: 0 } }));
+		// The templates whose GİB tax codes and rates are the line's; all the company's when none is.
+		frm.set_query("item_tax_template", "lines", (doc, cdt, cdn) => ({
+			query: "trebelge.incoming_taxes.template_query",
+			filters: { company: doc.company, ubl_line: locals[cdt][cdn].ubl_line },
+		}));
 		// The earlier documents a line can be billed or received against: the supplier's open ones.
 		for (const table of ["lines", "despatch_lines"]) {
 			frm.set_query("against_name", table, (doc, cdt, cdn) => ({
