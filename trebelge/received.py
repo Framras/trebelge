@@ -795,7 +795,9 @@ def view(name: str) -> None:
     frappe.local.response.type = "pdf"
 
 
-def _integrator_pdf(doc: Document) -> bytes | None:
+def _integrator_pdf(doc: Document, raise_error: bool = False) -> bytes | None:
+    """The integrator's PDF of a received document; None when it gives none. A failed fetch is
+    logged and taken as none, or raised with ``raise_error``."""
     from trebelge.integrators import integrator_by_id
 
     if not doc.integrator:
@@ -803,8 +805,73 @@ def _integrator_pdf(doc: Document) -> bytes | None:
     try:
         return integrator_by_id(doc.company, doc.integrator).document_pdf(doc.document_type, doc.uuid, "IN")
     except Exception:
+        if raise_error:
+            raise
         frappe.log_error(title=_("Entegratör PDF'i alınamadı: {0}").format(doc.uuid))
         return None
+
+
+def fetch_missing_pdfs(names: list[str] | None = None) -> int:
+    """The PDF of every received record that has its XML but no PDF (those moved from the
+    integrator apps before trebelge kept received documents), as on receipt: the integrator's,
+    drawn locally only when the integrator gives none, kept on the record and, as the same file,
+    on its UBL record. A failed fetch draws nothing; the record waits for the next run. Returns the
+    number of records given a PDF. Background job (long queue), enqueued once by a patch;
+    ``names`` limits it to those records."""
+    has_pdf = set(
+        frappe.get_all(
+            "File",
+            filters={"attached_to_doctype": DOCTYPE, "file_name": ["like", "%.pdf"]},
+            pluck="attached_to_name",
+        )
+    )
+    has_xml = set(
+        frappe.get_all(
+            "File",
+            filters={"attached_to_doctype": DOCTYPE, "file_name": ["like", "%.xml"]},
+            pluck="attached_to_name",
+        )
+    )
+    records = frappe.get_all(
+        DOCTYPE,
+        filters={"name": ["in", names]} if names is not None else None,
+        fields=["name", "uuid", "company", "integrator", "document_type", "invoice_number"],
+        order_by="creation desc",
+    )
+    done = failed = 0
+    for row in records:
+        if row.name in has_pdf or row.name not in has_xml:
+            continue
+        try:
+            pdf = _integrator_pdf(row, raise_error=True)
+        except Exception:
+            failed += 1
+            continue
+        try:
+            xml = received_xml(row.name)
+            if not pdf and row.document_type != RECEIPT:
+                from trebelge.visual import pdf as render_pdf
+                from trebelge.visual import render_received
+
+                pdf = render_pdf(render_received(xml))
+            if not pdf:
+                continue
+            from trebelge.files import attach
+            from trebelge.ubl_files import keep
+
+            url = attach(DOCTYPE, row.name, _pdf_name(row), pdf).file_url
+            keep(xml, file_name=row.invoice_number or row.uuid, pdf_url=url, draw=False)
+            frappe.db.commit()
+            done += 1
+        except Exception:
+            frappe.db.rollback()
+            failed += 1
+    if failed:
+        frappe.log_error(
+            title=_("e-Belge PDF'leri alınamadı"),
+            message=_("{0} kaydın PDF'i alınamadı; bir sonraki çalıştırmada yeniden denenir.").format(failed),
+        )
+    return done
 
 
 def _pdf_name(doc: Document) -> str:
