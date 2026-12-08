@@ -1,0 +1,150 @@
+{
+ "source": "GİB UBL-TR Kod Listeleri V1.43 (Temmuz 2026), 1.9 TaxTypeCode, VERGİ KODLARI LİSTESİ. 0059 and 9015 are in GİB's schematron but not in this list.",
+ "codes": [
+  {
+   "code": "0003",
+   "name": "Gelir Vergisi Stopajı",
+   "short_name": "GV STOPAJI"
+  },
+  {
+   "code": "0011",
+   "name": "Kurumlar Vergisi Stopajı",
+   "short_name": "KV STOPAJI"
+  },
+  {
+   "code": "0015",
+   "name": "Gerçek Usulde Katma Değer Vergisi",
+   "short_name": "KDV GERCEK"
+  },
+  {
+   "code": "0021",
+   "name": "Banka Muameleleri Vergisi",
+   "short_name": "BMV"
+  },
+  {
+   "code": "0022",
+   "name": "Sigorta Muameleleri Vergisi",
+   "short_name": "SMV"
+  },
+  {
+   "code": "0061",
+   "name": "Kaynak Kullanımı Destekleme Fonu Kesintisi",
+   "short_name": "KKDF KESİNTİ"
+  },
+  {
+   "code": "0071",
+   "name": "Petrol Ve Doğalgaz Ürünlerine İlişkin Özel Tüketim Vergisi",
+   "short_name": "ÖTV 1.LİSTE"
+  },
+  {
+   "code": "0073",
+   "name": "Kolalı Gazoz, Alkollü İçeçekler Ve Tütün Mamüllerine İlişkin Özel Tüketim Vergisi",
+   "short_name": "ÖTV 3.LİSTE"
+  },
+  {
+   "code": "0074",
+   "name": "Dayanıklı Tüketim Ve Diğer Mallara İlişkin Özel Tüketim Vergisi",
+   "short_name": "ÖTV 4.LİSTE"
+  },
+  {
+   "code": "0075",
+   "name": "Alkollü İçeçeklere İlişkin Özel Tüketim Vergisi",
+   "short_name": "ÖTV 3A LİSTE"
+  },
+  {
+   "code": "0076",
+   "name": "Tütün Mamüllerine İlişkin Özel Tüketim Vergisi",
+   "short_name": "ÖTV 3B LİSTE"
+  },
+  {
+   "code": "0077",
+   "name": "Kolalı Gazozlara İlişkin Özel Tüketim Vergisi",
+   "short_name": "ÖTV 3C LİSTE"
+  },
+  {
+   "code": "1047",
+   "name": "Damga Vergisi",
+   "short_name": "DAMGA V"
+  },
+  {
+   "code": "1048",
+   "name": "5035 Sayılı Kanuna Göre Damga Vergisi",
+   "short_name": "5035SKDAMGAV"
+  },
+  {
+   "code": "4071",
+   "name": "Elektrik Ve Havagazi Tüketim Vergisi",
+   "short_name": "ELK.HAVAGAZ.TÜK.VER."
+  },
+  {
+   "code": "4080",
+   "name": "Özel İletişim Vergisi",
+   "short_name": "Ö.İLETİŞİM V"
+  },
+  {
+   "code": "4081",
+   "name": "5035 Sayılı Kanuna Göre Özel İletişim Vergisi",
+   "short_name": "5035ÖZİLETV."
+  },
+  {
+   "code": "4171",
+   "name": "Petrol Ve Doğalgaz Ürünlerine İlişkin Ötv Tevkifatı",
+   "short_name": "PTR-DGZ ÖTV TEVKİFAT"
+  },
+  {
+   "code": "8001",
+   "name": "Borsa Tescil Ücreti",
+   "short_name": "BORSA TES.ÜC."
+  },
+  {
+   "code": "8002",
+   "name": "Enerji Fonu",
+   "short_name": "ENERJİ FONU"
+  },
+  {
+   "code": "8004",
+   "name": "Trt Payı",
+   "short_name": "TRT PAYI"
+  },
+  {
+   "code": "8005",
+   "name": "Elektrik Tüketim Vergisi",
+   "short_name": "ELK.TÜK.VER."
+  },
+  {
+   "code": "8006",
+   "name": "Telsiz Kullanım Ücreti",
+   "short_name": "TK KULLANIM"
+  },
+  {
+   "code": "8007",
+   "name": "Telsiz Ruhsat Ücreti",
+   "short_name": "TK RUHSAT"
+  },
+  {
+   "code": "8008",
+   "name": "Çevre Temizlik Vergisi",
+   "short_name": "ÇEV. TEM .VER."
+  },
+  {
+   "code": "9021",
+   "name": "4961 Banka Sigorta Muameleleri Vergisi",
+   "short_name": "4961BANKASMV"
+  },
+  {
+   "code": "9040",
+   "name": "Mera Fonu",
+   "short_name": "MERA FONU"
+  },
+  {
+   "code": "9077",
+   "name": "Motorlu Taşıt Araçlarına İlişkin Özel Tüketim Vergisi (Tescile Tabi Olanlar)",
+   "short_name": "ÖTV 2.LİSTE"
+  },
+  {
+   "code": "9944",
+   "name": "Belediyelere Ödenen Hal Rüsumu",
+   "short_name": "BEL.ÖD.HAL RÜSUM"
+  }
+ ]
+}
