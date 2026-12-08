@@ -35,3 +35,26 @@ def attach(doctype: str, name: str, file_name: str, content: bytes, field: str |
 		# Frappe lets a file's owner change it, whatever the record allows.
 		file.db_set("owner", owner, update_modified=False)
 	return file
+
+
+def attach_existing(file_url: str, doctype: str, name: str, file_name: str):
+	"""Attach the file already at ``file_url`` to ``doctype``/``name`` under ``file_name``: a new File
+	record pointing at the same file on disk; nothing is read or written again."""
+	found = frappe.db.get_value(
+		"File", {"attached_to_doctype": doctype, "attached_to_name": name, "file_url": file_url}, "name"
+	)
+	if found:
+		return frappe.get_doc("File", found)
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_url": file_url,
+			"file_name": file_name,
+			"attached_to_doctype": doctype,
+			"attached_to_name": name,
+			"is_private": 1 if file_url.startswith("/private/") else 0,
+		}
+	).insert(ignore_permissions=True)
+	if file.file_name != file_name:
+		file.db_set("file_name", file_name, update_modified=False)
+	return file
