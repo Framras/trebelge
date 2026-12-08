@@ -266,7 +266,8 @@ def preview_pdf(doctype: str, name: str) -> None:
 
 
 def render_html(doc) -> str:
-    """The e-document's visual (HTML) from its UBL-TR XML and its series' template."""
+    """The e-document's visual (HTML) from its UBL-TR XML and its series' template, under the
+    company's draft banner (TR GIB eBelge Company Settings → Taslak Afiş Mesajı; none when empty)."""
     from lxml import etree
 
     from trebelge.visual import render
@@ -282,11 +283,10 @@ def render_html(doc) -> str:
         frappe.db.rollback(save_point=savepoint)
     # A template that fails falls back to GİB's standard one (with a note), as on every visual.
     html = render(xslt, etree.fromstring(xml))
-    banner = PREVIEW_BANNER.format(
-        frappe.utils.escape_html(
-            _("ÖNİZLEME – gönderilmedi. Numara {0} geçicidir; gerçek numarayı entegratör verir.").format(number)
-        )
-    )
+    message = frappe.db.get_value(SETTINGS, {"company": doc.company}, "preview_banner")
+    if not message:  # the company chose no banner
+        return html
+    banner = PREVIEW_BANNER.format(frappe.utils.escape_html(message))
     return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + banner, html, count=1, flags=re.I) if "<body" in html.lower() else banner + html
 
 
