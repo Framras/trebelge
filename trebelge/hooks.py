@@ -116,6 +116,10 @@ trebelge_integrators = {"gib_portal": "trebelge.portal.GibPortal"}
 # ---------------
 
 scheduler_events = {
+    # Received records moved with their XML only: their PDFs, a batch an hour (trebelge.received)
+    "hourly_long": [
+        "trebelge.received.fetch_missing_pdfs",
+    ],
     # 	"all": [
     # 		"trebelge.tasks.all"
     # 	],

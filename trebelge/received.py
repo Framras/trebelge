@@ -811,13 +811,17 @@ def _integrator_pdf(doc: Document, raise_error: bool = False) -> bytes | None:
         return None
 
 
-def fetch_missing_pdfs(names: list[str] | None = None) -> int:
-    """The PDF of every received record that has its XML but no PDF (those moved from the
-    integrator apps before trebelge kept received documents), as on receipt: the integrator's,
-    drawn locally only when the integrator gives none, kept on the record and, as the same file,
-    on its UBL record. A failed fetch draws nothing; the record waits for the next run. Returns the
-    number of records given a PDF. Background job (long queue), enqueued once by a patch;
-    ``names`` limits it to those records."""
+PDF_BATCH = 300  # records a run asks the integrator about: an hourly run takes minutes, not hours
+PDF_RETRY_AFTER = 24 * 3600  # a record whose PDF could not be fetched is asked again after a day
+
+
+def fetch_missing_pdfs(names: list[str] | None = None, limit: int = PDF_BATCH) -> int:
+    """Scheduler (hourly, long queue): the PDF of received records that have their XML but no PDF
+    (those moved from the integrator apps before trebelge kept received documents), as on receipt:
+    the integrator's, drawn locally only when the integrator gives none, kept on the record and, as
+    the same file, on its UBL record. At most ``limit`` records a run, so a run never holds up a
+    restart for long. A failed fetch draws nothing; that record is asked again a day later. Returns
+    the number of records given a PDF. ``names`` limits it to those records."""
     has_pdf = set(
         frappe.get_all(
             "File",
@@ -838,16 +842,15 @@ def fetch_missing_pdfs(names: list[str] | None = None) -> int:
         fields=["name", "uuid", "company", "integrator", "document_type", "invoice_number"],
         order_by="creation desc",
     )
+    waiting = [
+        row
+        for row in records
+        if row.name not in has_pdf and row.name in has_xml and not frappe.cache.get_value(_pdf_failed_key(row.name))
+    ]
     done = failed = 0
-    for row in records:
-        if row.name in has_pdf or row.name not in has_xml:
-            continue
+    for row in waiting[:limit]:
         try:
             pdf = _integrator_pdf(row, raise_error=True)
-        except Exception:
-            failed += 1
-            continue
-        try:
             xml = received_xml(row.name)
             if not pdf and row.document_type != RECEIPT:
                 from trebelge.visual import pdf as render_pdf
@@ -865,13 +868,18 @@ def fetch_missing_pdfs(names: list[str] | None = None) -> int:
             done += 1
         except Exception:
             frappe.db.rollback()
+            frappe.cache.set_value(_pdf_failed_key(row.name), 1, expires_in_sec=PDF_RETRY_AFTER)
             failed += 1
     if failed:
         frappe.log_error(
             title=_("e-Belge PDF'leri alınamadı"),
-            message=_("{0} kaydın PDF'i alınamadı; bir sonraki çalıştırmada yeniden denenir.").format(failed),
+            message=_("{0} kaydın PDF'i alınamadı; bir gün sonra yeniden denenir.").format(failed),
         )
     return done
+
+
+def _pdf_failed_key(name: str) -> str:
+    return f"trebelge:received-pdf-failed:{name}"
 
 
 def _pdf_name(doc: Document) -> str:
