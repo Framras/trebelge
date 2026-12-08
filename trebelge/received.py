@@ -720,6 +720,85 @@ def _set_erp_status(doc, status: str) -> None:
         frappe.db.set_value(DOCTYPE, name, "erp_status", status)
 
 
+# Purchase documents entered by hand ----------------------------------------------------------------
+
+# Where a purchase document carries the number of the received e-Belge it books, and which kind that
+# is: the supplier's invoice number is the e-Fatura's ID, the supplier's delivery note number the
+# e-İrsaliye's (trebelge.incoming_purchase fills them so too).
+BY_NUMBER = {
+    "Purchase Invoice": ("bill_no", "e-Fatura"),
+    "Purchase Receipt": ("supplier_delivery_note", "e-İrsaliye"),
+}
+
+
+def link_by_number(doc, method=None) -> None:
+    """on_update (save and submit): a purchase document entered by hand, not made from the record,
+    is linked to the received e-Belge of its company and supplier with the number it carries, when
+    that record is linked to nothing yet; "ERPNext İşlemi" then follows it as usual."""
+    field, document_type = BY_NUMBER[doc.doctype]
+    link = LINKS[doc.doctype]
+    number = (doc.get(field) or "").strip()
+    if doc.docstatus == 2 or doc.get("is_return") or not number or not doc.get("supplier"):
+        return
+    if frappe.db.exists(DOCTYPE, {link: doc.name}):
+        return
+    records = _unlinked_records(document_type, {"company": doc.company, "supplier": doc.supplier, "invoice_number": number})
+    if len(records) == 1:
+        frappe.db.set_value(DOCTYPE, records[0], {link: doc.name, "erp_status": _status_of(doc.docstatus)})
+
+
+def link_all_by_number() -> int:
+    """Link every received e-Fatura and e-İrsaliye linked to nothing to the purchase document of its
+    company and supplier that carries its number (see link_by_number): the submitted one, else the
+    draft, when exactly one such document is not linked yet. Changes no ERPNext document. Returns the
+    number of records linked."""
+    linked = 0
+    for doctype, (field, document_type) in BY_NUMBER.items():
+        link = LINKS[doctype]
+        taken = set(frappe.get_all(DOCTYPE, filters={link: ["is", "set"]}, pluck=link))
+        documents: dict[tuple, list] = {}
+        for row in frappe.get_all(
+            doctype,
+            filters={"docstatus": ["<", 2], "is_return": 0, field: ["is", "set"]},
+            fields=["name", "company", "supplier", field, "docstatus"],
+        ):
+            if row.name not in taken:
+                documents.setdefault((row.company, row.supplier, row[field].strip()), []).append(row)
+        records = frappe.get_all(
+            DOCTYPE,
+            filters=_unlinked_filters(document_type),
+            fields=["name", "company", "supplier", "invoice_number"],
+        )
+        claimed = {}
+        for record in records:
+            candidates = documents.get((record.company, record.supplier, (record.invoice_number or "").strip()), [])
+            best = [row for row in candidates if row.docstatus == max((c.docstatus for c in candidates), default=0)]
+            if len(best) == 1:
+                claimed.setdefault(best[0].name, []).append((record.name, best[0].docstatus))
+        for name, claims in claimed.items():
+            if len(claims) == 1:  # two records with one number: left to the user
+                record, docstatus = claims[0]
+                frappe.db.set_value(DOCTYPE, record, {link: name, "erp_status": _status_of(docstatus)}, update_modified=False)
+                linked += 1
+    return linked
+
+
+def _unlinked_filters(document_type: str) -> dict:
+    filters = {"document_type": document_type, "supplier": ["is", "set"], "invoice_number": ["is", "set"]}
+    filters.update({field: ["is", "not set"] for field in LINKS.values()})  # linked to no ERPNext document
+    if document_type == "e-Fatura":
+        filters["invoice_type_code"] = ["not in", RETURN_TYPES]  # a return is a Sales Invoice return
+    return filters
+
+
+def _unlinked_records(document_type: str, filters: dict) -> list[str]:
+    return frappe.get_all(DOCTYPE, filters={**_unlinked_filters(document_type), **filters}, pluck="name")
+
+
+def _status_of(docstatus: int) -> str:
+    return PROCESSED if docstatus == 1 else DRAFT
+
+
 # Files ---------------------------------------------------------------------------------------------
 
 
