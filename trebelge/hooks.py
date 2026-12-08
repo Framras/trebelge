@@ -202,6 +202,11 @@ doctype_list_js = {
     "Stock Entry": "public/js/ebelge_closed_list.js",
 }
 
+# A received e-Belge never blocks deleting the ERPNext document made from it, so Frappe's "delete
+# all linked documents" does not offer it: the document's on_trash (trebelge.received.on_trash)
+# unlinks it and sets it back to İşlenmedi, and the record itself refuses deletion.
+ignore_links_on_delete = ["TR GIB Gelen e-Belge"]
+
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
 doc_events = {
     # Code lists: ERPNext records bound once per list (trebelge.bindings).
