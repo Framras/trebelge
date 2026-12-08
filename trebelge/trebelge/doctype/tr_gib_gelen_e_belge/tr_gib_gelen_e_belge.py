@@ -21,6 +21,9 @@ class TRGIBGeleneBelge(Document):
 		before = self.get_doc_before_save()
 		if before and before.status != "Alındı" and _answers(before) != _answers(self):
 			frappe.throw(_("{0} durumundaki irsaliyenin satırları değiştirilemez.").format(before.status))
+		from trebelge.earlier_documents import keep_links
+
+		keep_links(self)
 
 	def onload(self) -> None:
 		# Records received before the Ürün Vergisi column have none: show the suggested ones.
