@@ -1,11 +1,9 @@
-"""A received e-Fatura whose Purchase Invoice was cancelled and amended stayed linked to the cancelled
-one and İşlenmedi; return invoices (IADE) booked as Purchase Invoices and records with no supplier
-were never linked. Link them again by number and the supplier's tax number (see
-trebelge.received.link_all_by_number). Only links to nothing or to cancelled documents are replaced;
-no ERPNext document changes. Runs again safely."""
+"""Purchase documents are linked again to received records by number, amended and return ones included.
+
+Only recorded as pending: it runs on a worker after the update (trebelge.background), never here."""
 
 
 def execute():
-    from trebelge.received import link_all_by_number
+    from trebelge.background import add
 
-    link_all_by_number()
+    add("relink")
