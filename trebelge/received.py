@@ -228,9 +228,15 @@ def read_again(name: str) -> bool:
     return doc.status != "Okunamadı"
 
 
-def read_all_again() -> int:
-    """read_again for every record that could not be read; returns how many are read now."""
-    return sum(read_again(name) for name in frappe.get_all(DOCTYPE, filters={"status": "Okunamadı"}, pluck="name"))
+def read_all_again(commit: bool = False) -> int:
+    """read_again for every record that could not be read; returns how many are read now.
+    ``commit``: one commit per record (as a background job: the read lock is held one record at a time)."""
+    read = 0
+    for name in frappe.get_all(DOCTYPE, filters={"status": "Okunamadı"}, pluck="name"):
+        read += read_again(name)
+        if commit:
+            frappe.db.commit()
+    return read
 
 
 def _unread(doc: Document, error: Exception) -> None:

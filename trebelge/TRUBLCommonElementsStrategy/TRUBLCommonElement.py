@@ -62,6 +62,8 @@ class TRUBLCommonElement(ABC):
                 ", ".join(str(link[2]) for link in unknown),
             )
             document.flags.ignore_links = True
+        # Kept as received: a value the sender left out must not stop reading the document.
+        document.flags.ignore_mandatory = True
         return document.insert()
 
     @staticmethod
