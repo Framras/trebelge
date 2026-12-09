@@ -74,8 +74,6 @@ class TRUBLTransportHandlingUnit(TRUBLCommonElement):
             tmp = TRUBLDimension().process_element(palletspace_, cbcnamespace, cacnamespace)
             if tmp is not None:
                 frappedoc['palletspacemeasurementdimension'] = tmp.name
-        if frappedoc == {}:
-            return None
         # ['ActualPackage'] = ('cac', 'Package', 'Seçimli (0...n)', 'actualpackage')
         actualpackages = list()
         actualpackages_: list = element.findall('./' + cacnamespace + 'ActualPackage')
@@ -133,52 +131,27 @@ class TRUBLTransportHandlingUnit(TRUBLCommonElement):
                 if tmp is not None:
                     customsdeclarations.append(tmp.name)
 
-        if len(damageremarks) + \
-                len(actualpackages) + len(transportequipments) + len(transportmeans) + len(hazardousgoodstransit) + \
-                len(measurementdimensions) + len(shipmentdocumentreferences) + len(customsdeclarations) == 0:
-            document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
-        else:
-            document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-            if len(damageremarks) != 0:
-                for damageremark in damageremarks:
-                    document.append("damageremarks", dict(note=damageremark))
-                    document.save()
-            if len(actualpackages) != 0:
-                doc_append = document.append("actualpackage", {})
-                for actualpackage in actualpackages:
-                    doc_append.package = actualpackage
-                    document.save()
-            if len(transportequipments) != 0:
-                doc_append = document.append("transportequipment", {})
-                for transportequipment in transportequipments:
-                    doc_append.transportequipment = transportequipment
-                    document.save()
-            if len(transportmeans) != 0:
-                doc_append = document.append("transportmeans", {})
-                for transportmeans_ in transportmeans:
-                    doc_append.transportmeans = transportmeans_
-                    document.save()
-            if len(hazardousgoodstransit) != 0:
-                doc_append = document.append("hazardousgoodstransit", {})
-                for hazardousgoodstransit_ in hazardousgoodstransit:
-                    doc_append.hazardousgoodstransit = hazardousgoodstransit_
-                    document.save()
-            if len(measurementdimensions) != 0:
-                doc_append = document.append("measurementdimension", {})
-                for measurementdimension in measurementdimensions:
-                    doc_append.dimension = measurementdimension
-                    document.save()
-            if len(shipmentdocumentreferences) != 0:
-                doc_append = document.append("shipmentdocumentreference", {})
-                for shipmentdocumentreference in shipmentdocumentreferences:
-                    doc_append.documentreference = shipmentdocumentreference
-                    document.save()
-            if len(customsdeclarations) != 0:
-                doc_append = document.append("customsdeclaration", {})
-                for customsdeclaration in customsdeclarations:
-                    doc_append.customsdeclaration = customsdeclaration
-                    document.save()
-
+        links = {
+            "actualpackage": actualpackages,
+            "transportequipment": transportequipments,
+            "transportmeans": transportmeans,
+            "hazardousgoodstransit": hazardousgoodstransit,
+            "measurementdimension": measurementdimensions,
+            "shipmentdocumentreference": shipmentdocumentreferences,
+            "customsdeclaration": customsdeclarations,
+        }
+        # A unit may hold only aggregates (e.g. the trailer plates as TransportEquipment): it is kept.
+        if frappedoc == {} and not damageremarks and not any(links.values()):
+            return None
+        if not damageremarks and not any(links.values()):
+            return self._get_frappedoc(self._frappeDoctype, frappedoc)
+        document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
+        for damageremark in damageremarks:
+            document.append("damageremarks", dict(note=damageremark))
+        for fieldname, records in links.items():
+            if records:  # one row per record (a single row used to be overwritten by each)
+                self._set_links(document, fieldname, records)
+        document.save()
         return document
 
     def process_elementasdict(self, element: Element, cbcnamespace: str, cacnamespace: str) -> dict:

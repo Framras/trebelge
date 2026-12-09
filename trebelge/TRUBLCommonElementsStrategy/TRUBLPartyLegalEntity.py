@@ -14,15 +14,17 @@ class TRUBLPartyLegalEntity(TRUBLCommonElement):
         # ['RegistrationName'] = ('cbc', 'registrationname', 'Seçimli (0...1)')
         # ['CompanyID'] = ('cbc', 'companyid', 'Seçimli (0...1)')
         # ['RegistrationDate'] = ('cbc', 'registrationdate', 'Seçimli (0...1)')
-        # ['SolePrioprietorshipIndicator'] = ('cbc', 'soleprioprietorshipindicator', 'Seçimli (0...1)')
+        # ['SoleProprietorshipIndicator'] = ('cbc', 'soleprioprietorshipindicator', 'Seçimli (0...1)')
         # ['FullyPaidSharesIndicator'] = ('cbc', 'fullypaidsharesindicator', 'Seçimli (0...1)')
-        cbcsecimli01: list = ['RegistrationName', 'CompanyID', 'RegistrationDate', 'SolePrioprietorshipIndicator',
+        FIELDS = {'SoleProprietorshipIndicator': 'soleprioprietorshipindicator'}
+        cbcsecimli01: list = ['RegistrationName', 'CompanyID', 'RegistrationDate', 'SoleProprietorshipIndicator',
                               'FullyPaidSharesIndicator']
         for elementtag_ in cbcsecimli01:
             field_: Element = element.find('./' + cbcnamespace + elementtag_)
             if field_ is not None:
                 if field_.text is not None:
-                    frappedoc[elementtag_.lower()] = field_.text.strip()
+                    # The field keeps its older name: SoleProprietorshipIndicator -> soleprioprietorshipindicator.
+                    frappedoc[FIELDS.get(elementtag_, elementtag_.lower())] = field_.text.strip()
         # ['CorporateStockAmount'] = ('cbc', 'corporatestockamount', 'Seçimli (0...1)')
         corporatestockamount_: Element = element.find('./' + cbcnamespace + 'CorporateStockAmount')
         if corporatestockamount_ is not None:

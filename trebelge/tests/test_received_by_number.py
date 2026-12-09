@@ -11,7 +11,6 @@ from trebelge import received
 from trebelge.tests.test_received import ReceivedCase
 
 
-
 class TestLinkByNumber(ReceivedCase):
     def setUp(self):
         super().setUp()
@@ -54,7 +53,7 @@ class TestLinkByNumber(ReceivedCase):
         received.link_by_number(self._purchase(supplier=self.other))
         received.link_by_number(self._purchase(is_return=1))
         self.assertEqual(self._link(), (None, None, "İşlenmedi"))
-        first = self._purchase()
+        first = self._purchase(save=True)
         received.link_by_number(first)
         received.link_by_number(self._purchase(docstatus=1))
         self.assertEqual(self._link()[0], first.name)
@@ -93,3 +92,36 @@ class TestLinkByNumber(ReceivedCase):
         received.link_all_by_number()
         self.assertEqual(self._link(despatch), (None, receipt.name, "İşlendi"))
         self.assertEqual(self._link(), (None, None, "İşlenmedi"))  # the e-Fatura is not a receipt's
+
+    def test_an_amended_document_takes_over_the_record_of_the_cancelled_one(self):
+        cancelled = self._purchase(docstatus=2, save=True)
+        frappe.db.set_value(received.DOCTYPE, self.record, {"purchase_invoice": cancelled.name, "erp_status": "İşlenmedi"})
+        amended = self._purchase(docstatus=1, amended_from=cancelled.name)
+        received.link_by_number(amended)
+        self.assertEqual(self._link(), (amended.name, None, "İşlendi"))
+
+    def test_backfill_replaces_a_cancelled_link_but_keeps_a_live_one(self):
+        cancelled = self._purchase(docstatus=2, save=True)
+        frappe.db.set_value(received.DOCTYPE, self.record, {"purchase_invoice": cancelled.name, "erp_status": "İşlenmedi"})
+        amended = self._purchase(docstatus=1, save=True)
+        received.link_all_by_number()
+        self.assertEqual(self._link(), (amended.name, None, "İşlendi"))
+        self._purchase(docstatus=1, save=True)  # a second one with the number: the live link stays
+        received.link_all_by_number()
+        self.assertEqual(self._link()[0], amended.name)
+
+    def test_a_return_invoice_booked_as_a_purchase_invoice_is_linked(self):
+        frappe.db.set_value(received.DOCTYPE, self.record, "invoice_type_code", "IADE")
+        pi = self._purchase(docstatus=1)
+        received.link_by_number(pi)
+        self.assertEqual(self._link(), (pi.name, None, "İşlendi"))
+
+    def test_a_record_without_supplier_is_linked_by_the_supplier_tax_number(self):
+        tax_id = f"9{uuidlib.uuid4().int % 10**9:09d}"
+        frappe.db.set_value("Supplier", self.supplier, "tax_id", tax_id)
+        frappe.db.set_value(received.DOCTYPE, self.record, {"supplier": None, "sender_vkn": tax_id})
+        received.link_by_number(self._purchase(supplier=self.other))
+        self.assertEqual(self._link(), (None, None, "İşlenmedi"))
+        submitted = self._purchase(docstatus=1, save=True)
+        received.link_all_by_number()
+        self.assertEqual(self._link(), (submitted.name, None, "İşlendi"))

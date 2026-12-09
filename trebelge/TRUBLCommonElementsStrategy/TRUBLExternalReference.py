@@ -10,7 +10,7 @@ class TRUBLExternalReference(TRUBLCommonElement):
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['URI'] = ('cbc', '', 'Zorunlu(1)')
         uri_: Element = element.find('./' + cbcnamespace + 'URI')
-        if uri_ is None or uri_.text.strip() == '':
+        if uri_ is None or (uri_.text or '').strip() == '':
             return None
         return self._get_frappedoc(self._frappeDoctype, dict(uri=uri_.text))
 

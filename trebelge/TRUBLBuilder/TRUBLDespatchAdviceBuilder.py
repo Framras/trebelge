@@ -31,7 +31,7 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         self._product = None
 
     def reset(self) -> None:
-        if not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
+        if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             despatchadvice_ = frappe.new_doc(self._frappeDoctype)
             despatchadvice_.uuid = self._uuid
             despatchadvice_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
@@ -44,6 +44,9 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
             # Optional in the XSD; GİB's own despatch samples leave it out.
             despatchadvice_.linecountnumeric = self.root.findtext('./' + self._cbc_ns + 'LineCountNumeric') or len(
                 self.root.findall('./' + self._cac_ns + 'DespatchLine'))
+            if self.rebuild:
+                self._product = despatchadvice_
+                return
             despatchadvice_.insert()
         self._product = frappe.get_doc(self._frappeDoctype, self._uuid)
 
@@ -268,4 +271,6 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         pass
 
     def get_document(self) -> None:
-        self._product.save()
+        self.read_party_contacts()
+        if not self.rebuild:
+            self._product.save()

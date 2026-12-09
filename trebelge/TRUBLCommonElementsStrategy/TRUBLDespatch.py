@@ -2,7 +2,7 @@ from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAddress import TRUBLAddress
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time
 from trebelge.TRUBLCommonElementsStrategy.TRUBLContact import TRUBLContact
 from trebelge.TRUBLCommonElementsStrategy.TRUBLParty import TRUBLParty
 from trebelge.TRUBLCommonElementsStrategy.TRUBLPeriod import TRUBLPeriod
@@ -17,12 +17,18 @@ class TRUBLDespatch(TRUBLCommonElement):
         # ['ActualDespatchDate'] = ('cbc', '', 'Seçimli (0...1)')
         # ['ActualDespatchTime'] = ('cbc', '', 'Seçimli (0...1)')
         # ['Instructions'] = ('cbc', '', 'Seçimli(0..1)')
-        cbcsecimli01: list = ['ID', 'ActualDespatchDate', 'ActualDespatchTime', 'Instructions']
+        cbcsecimli01: list = ['ID', 'ActualDespatchDate', 'Instructions']
         for elementtag_ in cbcsecimli01:
             field_: Element = element.find('./' + cbcnamespace + elementtag_)
             if field_ is not None:
                 if field_.text is not None:
                     frappedoc[elementtag_.lower()] = field_.text.strip()
+        actualdespatchtime_: Element = element.find('./' + cbcnamespace + 'ActualDespatchTime')
+        if actualdespatchtime_ is not None:
+            try:
+                frappedoc['actualdespatchtime'] = clock_time(actualdespatchtime_.text)
+            except ValueError:
+                pass
         # ['DespatchAddress'] = ('cac', 'Address', 'Seçimli (0...1)')
         despatchaddress_: Element = element.find('./' + cacnamespace + 'DespatchAddress')
         if despatchaddress_ is not None:
