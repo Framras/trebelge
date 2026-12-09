@@ -17,6 +17,27 @@ DESPATCH_TAG = "{urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2}D
 RECEIPT_TAG = "{urn:oasis:names:specification:ubl:schema:xsd:ReceiptAdvice-2}ReceiptAdvice"
 CAC = "{urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2}"
 CBC = "{urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2}"
+# Documents share parties, items and codes: two workers reading at once inserted the same shared
+# record twice or saved it over each other. Reading is serialized until the reader's transaction ends.
+READ_LOCK = "trebelge_ubl_read"
+READ_LOCK_WAIT = 600  # seconds
+
+
+def _hold_read_lock() -> None:
+    """Hold the database's named lock for reading UBL documents until this transaction commits or
+    rolls back, so a shared record another worker inserted is committed before this one looks."""
+    if frappe.db.db_type != "mariadb" or frappe.local.flags.get("trebelge_read_lock"):
+        return
+    if not frappe.db.sql("SELECT GET_LOCK(%s, %s)", (READ_LOCK, READ_LOCK_WAIT))[0][0]:
+        frappe.throw(_("Başka bir işlem gelen belgeleri okuyor; biraz sonra yeniden deneyin."))
+    frappe.local.flags.trebelge_read_lock = True
+    frappe.db.after_commit.add(_release_read_lock)
+    frappe.db.after_rollback.add(_release_read_lock)
+
+
+def _release_read_lock() -> None:
+    if frappe.local.flags.pop("trebelge_read_lock", None):
+        frappe.db.sql("SELECT RELEASE_LOCK(%s)", (READ_LOCK,))
 
 
 def read_invoice(xml: bytes, draw_pdf: bool = True) -> str:
@@ -30,6 +51,7 @@ def read_invoice(xml: bytes, draw_pdf: bool = True) -> str:
     uuid = (root.findtext(CBC + "UUID") or "").strip()
     if not uuid:
         frappe.throw(_("Faturada UUID (ETTN) yok."))
+    _hold_read_lock()
     if not frappe.db.exists("UBL TR Invoice", uuid):
         builder = TRUBLInvoiceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_invoice()
@@ -49,6 +71,7 @@ def read_despatch(xml: bytes, draw_pdf: bool = True) -> str:
     uuid = (root.findtext(CBC + "UUID") or "").strip()
     if not uuid:
         frappe.throw(_("İrsaliyede UUID (ETTN) yok."))
+    _hold_read_lock()
     if not frappe.db.exists("UBL TR Despatch Advice", uuid):
         builder = TRUBLDespatchAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_despatchadvice()
@@ -68,6 +91,7 @@ def read_receipt(xml: bytes, draw_pdf: bool = True) -> str:
     uuid = (root.findtext(CBC + "UUID") or "").strip()
     if not uuid:
         frappe.throw(_("İrsaliye yanıtında UUID (ETTN) yok."))
+    _hold_read_lock()
     if not frappe.db.exists("UBL TR Receipt Advice", uuid):
         builder = TRUBLReceiptAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_receiptadvice()

@@ -73,6 +73,18 @@ class ReceivedCase(IntegrationTestCase):
 
 
 class TestStore(ReceivedCase):
+    def test_a_record_that_could_not_be_read_is_read_again_from_its_xml(self):
+        with patch("trebelge.incoming.read_invoice", side_effect=ValueError("okunamadı")):
+            doc = self._store()
+        self.assertEqual((doc.status, doc.ubl_invoice, doc.error), ("Okunamadı", None, "okunamadı"))
+
+        self.assertTrue(received.read_again(doc.name))
+
+        doc.reload()
+        self.assertEqual((doc.status, doc.ubl_invoice, doc.error), ("Alındı", doc.uuid, None))
+        self.assertTrue(doc.lines)
+        self.assertFalse(received.read_again(doc.name))  # a record that was read is left alone
+
     def test_invoice_is_kept_read_and_its_lines_listed(self):
         doc = self._store()
 
@@ -89,9 +101,8 @@ class TestStore(ReceivedCase):
     def test_read_without_a_drawing_the_pdf_is_kept_once(self):
         import inspect
 
-        source = inspect.getsource(received.store_invoice)
-        self.assertIn("read_invoice(xml, draw_pdf=False)", source)
-        self.assertIn("keep_pdf(doc,", source)
+        self.assertIn("read_invoice(xml, draw_pdf=False)", inspect.getsource(received._read_invoice))
+        self.assertIn("keep_pdf(doc,", inspect.getsource(received.store_invoice))
 
     def test_unreadable_invoice_is_kept_with_its_xml(self):
         doc = self._store(SAMPLE.replace(b"<cbc:ProfileID>", b"<cbc:Broken>", 1))

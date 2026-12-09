@@ -56,8 +56,6 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
     ``payable_amount``, ``currency``, ``received_on``.
     """
     from trebelge.files import attach
-    from trebelge.incoming import read_invoice
-    from trebelge.incoming_purchase import received_invoice_lines
 
     is_return = listed.get("invoice_type_code") in RETURN_TYPES
     doc = frappe.get_doc(
@@ -84,20 +82,7 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
     ).insert(ignore_permissions=True)
     attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
 
-    savepoint = "trebelge_received_read"
-    frappe.db.savepoint(savepoint)
-    try:
-        doc.ubl_invoice = read_invoice(xml, draw_pdf=False)
-        if not is_return:
-            doc.set("lines", received_invoice_lines(doc.ubl_invoice))
-            match_items(doc)
-            match_documents(doc)
-            suggest_templates(doc)
-    except Exception as e:
-        # The XML is kept on the record; reading can be repeated once the cause is fixed.
-        frappe.db.rollback(save_point=savepoint)
-        frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
-        _unread(doc, e)
+    _read_invoice(doc, xml)
     doc.save(ignore_permissions=True)
     keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
     return doc
@@ -108,7 +93,6 @@ def store_despatch(company: str, integrator: str, xml: bytes | str, listed: dict
     matched to Items. ``listed``: ``uuid`` (required), ``number``, ``issue_date``, ``despatch_date``,
     ``sender``, ``profile_id``, ``received_on``."""
     from trebelge.files import attach
-    from trebelge.incoming import read_despatch
 
     doc = frappe.get_doc(
         {
@@ -129,18 +113,7 @@ def store_despatch(company: str, integrator: str, xml: bytes | str, listed: dict
         }
     ).insert(ignore_permissions=True)
     attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
-    savepoint = "trebelge_received_read"
-    frappe.db.savepoint(savepoint)
-    try:
-        doc.ubl_despatch = read_despatch(xml, draw_pdf=False)
-        doc.supplier_name = _despatch_sender_name(doc.ubl_despatch)
-        doc.set("despatch_lines", _despatch_lines(doc.ubl_despatch))
-        match_items(doc)
-        match_documents(doc)
-    except Exception as e:
-        frappe.db.rollback(save_point=savepoint)
-        frappe.log_error(title=_("Gelen e-İrsaliye okunamadı: {0}").format(doc.name))
-        _unread(doc, e)
+    _read_despatch(doc, xml)
     doc.save(ignore_permissions=True)
     keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
     return doc
@@ -151,7 +124,6 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
     sending record. ``listed``: ``uuid`` (required), ``number``, ``issue_date``, ``sender``,
     ``despatch_uuid``, ``despatch_number``, ``received_on``."""
     from trebelge.files import attach
-    from trebelge.incoming import read_receipt
 
     doc = frappe.get_doc(
         {
@@ -171,8 +143,57 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
         }
     ).insert(ignore_permissions=True)
     attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
-    savepoint = "trebelge_received_read"
-    frappe.db.savepoint(savepoint)
+    _read_receipt(doc, xml)
+    doc.save(ignore_permissions=True)
+    keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
+    return doc
+
+
+# Reading ------------------------------------------------------------------------------------------
+# The XML is kept on the record; a document that could not be read is read again once the cause is
+# fixed (read_again), with the same steps as when it was received.
+
+READ_SAVEPOINT = "trebelge_received_read"
+
+
+def _read_invoice(doc: Document, xml: bytes | str) -> None:
+    from trebelge.incoming import read_invoice
+    from trebelge.incoming_purchase import received_invoice_lines
+
+    frappe.db.savepoint(READ_SAVEPOINT)
+    try:
+        doc.ubl_invoice = read_invoice(xml, draw_pdf=False)
+        if doc.invoice_type_code not in RETURN_TYPES:
+            doc.set("lines", received_invoice_lines(doc.ubl_invoice))
+            match_items(doc)
+            match_documents(doc)
+            suggest_templates(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=READ_SAVEPOINT)
+        frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
+        _unread(doc, e)
+
+
+def _read_despatch(doc: Document, xml: bytes | str) -> None:
+    from trebelge.incoming import read_despatch
+
+    frappe.db.savepoint(READ_SAVEPOINT)
+    try:
+        doc.ubl_despatch = read_despatch(xml, draw_pdf=False)
+        doc.supplier_name = _despatch_sender_name(doc.ubl_despatch)
+        doc.set("despatch_lines", _despatch_lines(doc.ubl_despatch))
+        match_items(doc)
+        match_documents(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=READ_SAVEPOINT)
+        frappe.log_error(title=_("Gelen e-İrsaliye okunamadı: {0}").format(doc.name))
+        _unread(doc, e)
+
+
+def _read_receipt(doc: Document, xml: bytes | str) -> None:
+    from trebelge.incoming import read_receipt
+
+    frappe.db.savepoint(READ_SAVEPOINT)
     try:
         doc.ubl_receipt = read_receipt(xml, draw_pdf=False)
         receipt = frappe.get_doc("UBL TR Receipt Advice", doc.ubl_receipt)
@@ -184,13 +205,32 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
         doc.result = receipt_result(doc.receipt_lines)
         _link_sent_despatch(doc)
     except Exception as e:
-        frappe.db.rollback(save_point=savepoint)
+        frappe.db.rollback(save_point=READ_SAVEPOINT)
         frappe.log_error(title=_("Gelen irsaliye yanıtı okunamadı: {0}").format(doc.name))
         _unread(doc, e)
         doc.result = RESULT_UNREAD
+
+
+READERS = {EFATURA: _read_invoice, EIRSALIYE: _read_despatch, RECEIPT: _read_receipt}
+
+
+def read_again(name: str) -> bool:
+    """Read a record that could not be read again from its own XML, as when it was received.
+    Returns whether it is read now. Changes nothing of a record that was read."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    if doc.status != "Okunamadı":
+        return False
+    if not doc.supplier and doc.document_type != RECEIPT:
+        doc.supplier = _party("Supplier", doc.sender_vkn)
+    doc.update({"status": "Alındı", "error": None})
+    READERS[doc.document_type](doc, received_xml(name))
     doc.save(ignore_permissions=True)
-    keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
-    return doc
+    return doc.status != "Okunamadı"
+
+
+def read_all_again() -> int:
+    """read_again for every record that could not be read; returns how many are read now."""
+    return sum(read_again(name) for name in frappe.get_all(DOCTYPE, filters={"status": "Okunamadı"}, pluck="name"))
 
 
 def _unread(doc: Document, error: Exception) -> None:
