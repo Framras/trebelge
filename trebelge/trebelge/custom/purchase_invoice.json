@@ -1,6 +1,16 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "insert_after": "remarks",
+   "label": "e-Belge",
+   "module": "Trebelge",
+   "name": "Purchase Invoice-ebelge_tab"
+  },
+  {
    "_assign": null,
    "_comments": null,
    "_liked_by": null,
@@ -32,7 +42,7 @@
    "in_list_view": 0,
    "in_preview": 0,
    "in_standard_filter": 0,
-   "insert_after": "posting_time",
+   "insert_after": "ebelge_tab",
    "is_system_generated": 0,
    "is_virtual": 0,
    "label": "eFatura kullanıcısı",
