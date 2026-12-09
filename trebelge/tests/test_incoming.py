@@ -48,7 +48,9 @@ class TestReadInvoice(IntegrationTestCase):
         for party in parties:
             ids = frappe.get_all("UBL TR PartyIdentification", filters={"parent": party}, pluck="id")
             self.assertIn("1288331521", ids)
-        self.assertEqual(parties[0], parties[1])  # the same supplier is one party
+        # Each invoice has its own party record (records are not shared), with the same content.
+        self.assertNotEqual(parties[0], parties[1])
+        self.assertEqual(*[frappe.db.get_value("UBL TR Party", party, "partyname") for party in parties])
 
     def test_other_documents_are_refused(self):
         despatch = b'<DespatchAdvice xmlns="urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2"/>'
