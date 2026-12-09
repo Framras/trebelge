@@ -1,0 +1,36 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-09 14:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "priceamount",
+  "priceamountcurrencyid"
+ ],
+ "fields": [
+  {
+   "fieldname": "priceamount",
+   "fieldtype": "Currency",
+   "label": "Fiyat"
+  },
+  {
+   "fieldname": "priceamountcurrencyid",
+   "fieldtype": "Link",
+   "label": "Fiyat para birimi",
+   "options": "UBL TR CurrencyCode"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "UBL TR ConditionPrice",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

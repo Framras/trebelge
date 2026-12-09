@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-09 14:00:00.000000",
+ "description": "cac:ItemLocationQuantity",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "leadtimemeasure",
+  "leadtimemeasureunitcode",
+  "minimumquantity",
+  "minimumquantityunitcode",
+  "maximumquantity",
+  "maximumquantityunitcode",
+  "hazardousriskindicator",
+  "tradingrestrictions",
+  "applicableterritoryaddress",
+  "priceamount",
+  "priceamountcurrencyid",
+  "deliveryunit",
+  "applicabletaxcategory",
+  "package",
+  "allowancecharge",
+  "dependent_section",
+  "dependentpercent",
+  "dependentlocationaddress",
+  "dependentlinereference"
+ ],
+ "fields": [
+  {
+   "fieldname": "leadtimemeasure",
+   "fieldtype": "Float",
+   "label": "Tedarik süresi"
+  },
+  {
+   "fieldname": "leadtimemeasureunitcode",
+   "fieldtype": "Link",
+   "label": "Tedarik süresi birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "minimumquantity",
+   "fieldtype": "Float",
+   "label": "En az miktar"
+  },
+  {
+   "fieldname": "minimumquantityunitcode",
+   "fieldtype": "Link",
+   "label": "En az miktar birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "maximumquantity",
+   "fieldtype": "Float",
+   "label": "En çok miktar"
+  },
+  {
+   "fieldname": "maximumquantityunitcode",
+   "fieldtype": "Link",
+   "label": "En çok miktar birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "hazardousriskindicator",
+   "fieldtype": "Check",
+   "label": "Tehlikeli madde"
+  },
+  {
+   "fieldname": "tradingrestrictions",
+   "fieldtype": "Table",
+   "label": "Ticari kısıtlamalar",
+   "options": "UBL TR Notes"
+  },
+  {
+   "fieldname": "applicableterritoryaddress",
+   "fieldtype": "Table MultiSelect",
+   "label": "Geçerli bölgeler",
+   "options": "UBL TR Addresses"
+  },
+  {
+   "fieldname": "priceamount",
+   "fieldtype": "Currency",
+   "label": "Fiyat"
+  },
+  {
+   "fieldname": "priceamountcurrencyid",
+   "fieldtype": "Link",
+   "label": "Fiyat para birimi",
+   "options": "UBL TR CurrencyCode"
+  },
+  {
+   "fieldname": "deliveryunit",
+   "fieldtype": "Table",
+   "label": "Teslim birimleri",
+   "options": "UBL TR DeliveryUnit"
+  },
+  {
+   "fieldname": "applicabletaxcategory",
+   "fieldtype": "Table",
+   "label": "Geçerli vergi kategorileri",
+   "options": "UBL TR ApplicableTaxCategory"
+  },
+  {
+   "fieldname": "package",
+   "fieldtype": "Link",
+   "label": "Paket",
+   "options": "UBL TR Package"
+  },
+  {
+   "fieldname": "allowancecharge",
+   "fieldtype": "Table MultiSelect",
+   "label": "İskonto / artırım",
+   "options": "UBL TR AllowanceCharges"
+  },
+  {
+   "fieldname": "dependent_section",
+   "fieldtype": "Section Break",
+   "label": "Bağlı fiyat referansı (DependentPriceReference)"
+  },
+  {
+   "fieldname": "dependentpercent",
+   "fieldtype": "Float",
+   "label": "Yüzde"
+  },
+  {
+   "fieldname": "dependentlocationaddress",
+   "fieldtype": "Link",
+   "label": "Konum adresi",
+   "options": "UBL TR Address"
+  },
+  {
+   "fieldname": "dependentlinereference",
+   "fieldtype": "Link",
+   "label": "Bağlı satır referansı",
+   "options": "UBL TR LineReference"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-09 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "UBL TR ItemLocationQuantity",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}
