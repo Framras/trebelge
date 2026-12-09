@@ -41,3 +41,35 @@ class TestMenu(IntegrationTestCase):
         for doctype, name in targets:
             with self.subTest(target=name):
                 self.assertTrue(_exists(doctype, name), name)
+
+    def test_every_received_and_sent_type_has_its_own_entry(self):
+        """e-Belge is the one menu: each document type opens its list already filtered."""
+        entries = [json.loads(item["filters"]) for item in json.loads(SIDEBAR.read_text())["items"] if item.get("filters")]
+
+        def opens(entry: list, doctype: str, option: str) -> bool:
+            return all(
+                f[0] == doctype
+                and f[1] == "document_type"
+                and {"=": option == f[3], "!=": option != f[3], "in": option in f[3]}[f[2]]
+                for f in entry
+            )
+
+        for doctype in ("TR GIB Gelen e-Belge", "TR GIB Giden e-Belge"):
+            options = frappe.get_meta(doctype).get_field("document_type").options.split("\n")
+            with self.subTest(doctype=doctype):
+                for option in filter(None, options):
+                    self.assertTrue(any(opens(entry, doctype, option) for entry in entries), f"{doctype}: {option}")
+
+    def test_shortcut_counts_filter_on_existing_fields(self):
+        for row in json.loads(WORKSPACE.read_text())["shortcuts"]:
+            if not row.get("stats_filter"):
+                continue
+            meta = frappe.get_meta(row["link_to"])
+            for field in json.loads(row["stats_filter"]):
+                with self.subTest(shortcut=row["label"], field=field):
+                    self.assertTrue(field in ("docstatus", "name") or meta.has_field(field), field)
+
+    def test_the_home_page_shows_every_shortcut(self):
+        workspace = json.loads(WORKSPACE.read_text())
+        shown = {b["data"]["shortcut_name"] for b in json.loads(workspace["content"]) if b["type"] == "shortcut"}
+        self.assertEqual(shown, {row["label"] for row in workspace["shortcuts"]})
