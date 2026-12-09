@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003ee-Belge\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\\u0131\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\\u0131z Sat\\u0131\\u015f Faturalar\\u0131\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sat\\u0131\\u015f Faturas\\u0131\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130rsaliye\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Al\\u0131\\u015f Faturas\\u0131\", \"col\": 3}}, {\"id\": \"sp1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\\u0130B Kod Listeleri\", \"col\": 4}}]",
+ "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen \\u0130rsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatal\\u0131 G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\\u0131z Sat\\u0131\\u015f Faturalar\\u0131\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\\u0131\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\\u0130B Kod Listeleri\", \"col\": 4}}]",
  "creation": "2026-12-02 16:45:39.634651",
  "custom_blocks": [],
  "docstatus": 0,
@@ -162,7 +162,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-04 17:00:00.000000",
+ "modified": "2026-12-09 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",
@@ -174,10 +174,48 @@
  "sequence_id": 0.0,
  "shortcuts": [
   {
-   "color": "Grey",
+   "color": "Orange",
    "doc_view": "List",
-   "label": "e-Belge Ayarlar\u0131",
-   "link_to": "TR GIB eBelge Company Settings",
+   "format": "{} i\u015flenmemi\u015f",
+   "label": "\u0130\u015flenmemi\u015f Gelen Faturalar",
+   "link_to": "TR GIB Gelen e-Belge",
+   "stats_filter": "{\"document_type\": \"e-Fatura\", \"erp_status\": \"\u0130\u015flenmedi\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "format": "{} i\u015flenmemi\u015f",
+   "label": "\u0130\u015flenmemi\u015f Gelen \u0130rsaliyeler",
+   "link_to": "TR GIB Gelen e-Belge",
+   "stats_filter": "{\"document_type\": \"e-\u0130rsaliye\", \"erp_status\": \"\u0130\u015flenmedi\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "format": "{} okunamad\u0131",
+   "label": "Okunamayan Gelen e-Belgeler",
+   "link_to": "TR GIB Gelen e-Belge",
+   "stats_filter": "{\"status\": \"Okunamad\u0131\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Yellow",
+   "doc_view": "List",
+   "format": "{} kuyrukta",
+   "label": "Kuyrukta Bekleyen G\u00f6nderimler",
+   "link_to": "TR GIB Giden e-Belge",
+   "stats_filter": "{\"status\": \"Kuyrukta\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "format": "{} hatal\u0131",
+   "label": "Hatal\u0131 G\u00f6nderimler",
+   "link_to": "TR GIB Giden e-Belge",
+   "stats_filter": "{\"status\": [\"in\", [\"Hata\", \"Reddedildi\"]]}",
    "type": "DocType"
   },
   {
@@ -191,23 +229,15 @@
   },
   {
    "color": "Blue",
-   "doc_view": "List",
-   "label": "Sat\u0131\u015f Faturas\u0131",
-   "link_to": "Sales Invoice",
-   "type": "DocType"
+   "label": "Gelen e-Belge Durumu",
+   "link_to": "Gelen e-Belge Durumu",
+   "type": "Report"
   },
   {
-   "color": "Blue",
+   "color": "Grey",
    "doc_view": "List",
-   "label": "\u0130rsaliye",
-   "link_to": "Delivery Note",
-   "type": "DocType"
-  },
-  {
-   "color": "Blue",
-   "doc_view": "List",
-   "label": "Al\u0131\u015f Faturas\u0131",
-   "link_to": "Purchase Invoice",
+   "label": "e-Belge Ayarlar\u0131",
+   "link_to": "TR GIB eBelge Company Settings",
    "type": "DocType"
   }
  ],
