@@ -482,4 +482,5 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         pass
 
     def get_document(self) -> None:
+        self.read_party_contacts()
         self._product.save()

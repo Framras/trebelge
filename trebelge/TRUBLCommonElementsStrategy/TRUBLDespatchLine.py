@@ -61,7 +61,7 @@ class TRUBLDespatchLine(TRUBLCommonElement):
         # ['OutstandingReason'] = ('cbc', '', 'Seçimli(0..n)')
         # İleriki tarihte gönderilecek malın sebebi
         # girilir.
-        outstandingreasons_: list = element.findall('./' + cbcnamespace + 'Description')
+        outstandingreasons_: list = element.findall('./' + cbcnamespace + 'OutstandingReason')
         outstandingreasons = list()
         if len(outstandingreasons_) != 0:
             for outstandingreason_ in outstandingreasons_:

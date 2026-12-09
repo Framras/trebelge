@@ -183,3 +183,26 @@ class TRUBLBuilder(ABC):
     @abstractmethod
     def get_document(self) -> Any:
         pass
+
+    # A supplier party carries its contact as DespatchContact, a customer party as DeliveryContact
+    # (UBL-TR SupplierPartyType / CustomerPartyType), whatever its role in the document.
+    PARTY_CONTACTS = {"SupplierParty": "DespatchContact", "CustomerParty": "DeliveryContact"}
+
+    def read_party_contacts(self) -> None:
+        """Each party role's contact into the document's <role>contact field (e.g.
+        AccountingSupplierParty/DespatchContact -> accountingsuppliercontact), where the model has it."""
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLContact import TRUBLContact
+
+        meta = self._product.meta
+        for role in self.root:
+            tag = role.tag.split("}")[-1]
+            suffix = next((s for s in self.PARTY_CONTACTS if tag.endswith(s)), None)
+            if suffix is None:
+                continue
+            field = tag[: -len("Party")].lower() + "contact"
+            contact = role.find("./" + self._cac_ns + self.PARTY_CONTACTS[suffix])
+            if contact is None or not meta.has_field(field):
+                continue
+            document = TRUBLContact().process_element(contact, self._cbc_ns, self._cac_ns)
+            if document is not None:
+                self._product.set(field, document.name)

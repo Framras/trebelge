@@ -1,0 +1,193 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-09 12:00:00.000000",
+ "description": "Ek ürün özelliği (cac:AdditionalItemProperty).",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "id",
+  "propertyname",
+  "namecode",
+  "testmethod",
+  "value",
+  "valuequantity",
+  "valuequantityunitcode",
+  "valuequalifier",
+  "importancecode",
+  "listvalue",
+  "usabilityperiod_section",
+  "startdate",
+  "starttime",
+  "enddate",
+  "endtime",
+  "durationmeasure",
+  "durationmeasure_unitcode",
+  "description",
+  "group_section",
+  "itempropertygroup",
+  "rangedimension",
+  "minimumvalue",
+  "maximumvalue"
+ ],
+ "fields": [
+  {
+   "fieldname": "id",
+   "fieldtype": "Data",
+   "label": "ID"
+  },
+  {
+   "description": "cbc:Name",
+   "fieldname": "propertyname",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Özellik adı",
+   "length": 500
+  },
+  {
+   "fieldname": "namecode",
+   "fieldtype": "Data",
+   "label": "Özellik adı kodu"
+  },
+  {
+   "fieldname": "testmethod",
+   "fieldtype": "Data",
+   "label": "Test yöntemi",
+   "length": 500
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Değer",
+   "length": 500
+  },
+  {
+   "fieldname": "valuequantity",
+   "fieldtype": "Float",
+   "label": "Değer miktarı"
+  },
+  {
+   "fieldname": "valuequantityunitcode",
+   "fieldtype": "Link",
+   "label": "Değer miktarı birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "valuequalifier",
+   "fieldtype": "Table",
+   "label": "Değer niteleyicileri",
+   "options": "UBL TR Notes"
+  },
+  {
+   "fieldname": "importancecode",
+   "fieldtype": "Data",
+   "label": "Önem kodu"
+  },
+  {
+   "fieldname": "listvalue",
+   "fieldtype": "Table",
+   "label": "Liste değerleri",
+   "options": "UBL TR Notes"
+  },
+  {
+   "fieldname": "usabilityperiod_section",
+   "fieldtype": "Section Break",
+   "label": "Kullanılabilirlik dönemi"
+  },
+  {
+   "description": "Dönemin başladığı tarih",
+   "fieldname": "startdate",
+   "fieldtype": "Date",
+   "label": "Dönemin başladığı tarih"
+  },
+  {
+   "description": "Dönemin başladığı zaman",
+   "fieldname": "starttime",
+   "fieldtype": "Time",
+   "label": "Dönemin başladığı zaman"
+  },
+  {
+   "description": "Dönemin bittiği tarih",
+   "fieldname": "enddate",
+   "fieldtype": "Date",
+   "label": "Dönemin bittiği tarih"
+  },
+  {
+   "description": "Dönemin bittiği zaman",
+   "fieldname": "endtime",
+   "fieldtype": "Time",
+   "label": "Dönemin bittiği zaman"
+  },
+  {
+   "fieldname": "durationmeasure",
+   "fieldtype": "Int",
+   "label": "Dönem süresi"
+  },
+  {
+   "fieldname": "durationmeasure_unitcode",
+   "fieldtype": "Link",
+   "label": "Dönem aralığı tipi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Dönemin açıklaması"
+  },
+  {
+   "fieldname": "group_section",
+   "fieldtype": "Section Break",
+   "label": "Gruplar ve aralık"
+  },
+  {
+   "fieldname": "itempropertygroup",
+   "fieldtype": "Table",
+   "label": "Özellik grupları",
+   "options": "UBL TR ItemPropertyGroup"
+  },
+  {
+   "fieldname": "rangedimension",
+   "fieldtype": "Link",
+   "label": "Aralık boyutu",
+   "options": "UBL TR Dimension"
+  },
+  {
+   "description": "cac:ItemPropertyRange/cbc:MinimumValue",
+   "fieldname": "minimumvalue",
+   "fieldtype": "Data",
+   "label": "En düşük değer"
+  },
+  {
+   "description": "cac:ItemPropertyRange/cbc:MaximumValue",
+   "fieldname": "maximumvalue",
+   "fieldtype": "Data",
+   "label": "En yüksek değer"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "UBL TR ItemProperty",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

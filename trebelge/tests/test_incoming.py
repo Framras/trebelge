@@ -166,3 +166,102 @@ class TestReadLock(IntegrationTestCase):
         self.assertEqual(holder[0], holder[1])
         frappe.db.rollback()
         self.assertIsNone(frappe.db.sql("SELECT IS_USED_LOCK(%s)", (READ_LOCK,))[0][0])
+
+
+class TestReadSchemaGaps(IntegrationTestCase):
+    """Elements UBL-TR 1.2.1 defines that the reader missed: party contacts, misspelt element names,
+    AdditionalItemProperty, a despatch line's OutstandingReason, the shipment's carriage value."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        sync_gib_code_lists()
+
+    def test_invoice(self):
+        mark = uuidlib.uuid4().hex[:10]
+        instance = (
+            f"<cac:ItemInstance><cbc:ProductTraceID>{mark}</cbc:ProductTraceID>"
+            "<cbc:ManufactureDate>2026-01-02</cbc:ManufactureDate><cbc:ManufactureTime>10:11:12</cbc:ManufactureTime>"
+            "<cac:AdditionalItemProperty><cbc:Name>Renk</cbc:Name><cbc:Value>Kırmızı</cbc:Value>"
+            "<cbc:ListValue>A</cbc:ListValue><cbc:ListValue>B</cbc:ListValue>"
+            "<cac:ItemPropertyGroup><cbc:ID>G1</cbc:ID><cbc:Name>Görünüm</cbc:Name></cac:ItemPropertyGroup>"
+            "<cac:ItemPropertyRange><cbc:MinimumValue>1</cbc:MinimumValue><cbc:MaximumValue>9</cbc:MaximumValue></cac:ItemPropertyRange>"
+            "</cac:AdditionalItemProperty>"
+            "<cac:LotIdentification><cbc:LotNumberID>L1</cbc:LotNumberID>"
+            "<cac:AdditionalItemProperty><cbc:Name>Nem</cbc:Name><cbc:Value>%5</cbc:Value></cac:AdditionalItemProperty>"
+            "</cac:LotIdentification></cac:ItemInstance>"
+        )
+        xml = (
+            SAMPLE.read_text()
+            .replace("F47AC10B-58CC-4372-A567-0E02B2C3D479", str(uuidlib.uuid4()).upper())
+            .replace(
+                "</cac:AccountingSupplierParty>",
+                f"<cac:DespatchContact><cbc:Name>{mark}</cbc:Name></cac:DespatchContact></cac:AccountingSupplierParty>",
+            )
+            .replace(
+                "<cbc:WebsiteURI>http://www.aaa.com.tr/</cbc:WebsiteURI>",
+                "<cbc:WebsiteURI>http://www.aaa.com.tr/</cbc:WebsiteURI><cac:PartyLegalEntity>"
+                f"<cbc:RegistrationName>{mark}</cbc:RegistrationName>"
+                "<cbc:SoleProprietorshipIndicator>true</cbc:SoleProprietorshipIndicator></cac:PartyLegalEntity>",
+            )
+            .replace("<cbc:Name>Masa Üstü Bilgisayar</cbc:Name>", "<cbc:Name>Masa Üstü Bilgisayar</cbc:Name>" + instance, 1)
+        )
+
+        invoice = frappe.get_doc("UBL TR Invoice", read_invoice(xml.encode(), draw_pdf=False))
+
+        self.assertEqual(frappe.db.get_value("UBL TR Contact", invoice.accountingsuppliercontact, "contactname"), mark)
+        legal = frappe.db.get_value("UBL TR PartyLegalEntity", {"registrationname": mark}, "soleprioprietorshipindicator")
+        self.assertIn(str(legal).lower(), ("true", "1"))
+        found = frappe.get_doc("UBL TR ItemInstance", {"producttraceid": mark})
+        self.assertEqual((str(found.manufactureddate), str(found.manufacturedtime)), ("2026-01-02", "10:11:12"))
+        own = frappe.get_doc("UBL TR ItemProperty", found.additionalitemproperties[0].itemproperty)
+        self.assertEqual((own.propertyname, own.value, own.minimumvalue, own.maximumvalue), ("Renk", "Kırmızı", "1", "9"))
+        self.assertEqual([row.note for row in own.listvalue], ["A", "B"])
+        self.assertEqual([(row.id, row.groupname) for row in own.itempropertygroup], [("G1", "Görünüm")])
+        lot = frappe.get_doc("UBL TR ItemProperty", found.lotadditionalitemproperties[0].itemproperty)
+        self.assertEqual((lot.propertyname, lot.value), ("Nem", "%5"))
+
+    def test_despatch(self):
+        mark = uuidlib.uuid4().hex[:10]
+        path = GIB_DIR / "samples" / "ubltr" / "Irsaliye-Ornek2.xml"
+        text = path.read_text()
+        uuid = text.split("<cbc:UUID>")[1].split("<")[0]
+        xml = (
+            text.replace(uuid, str(uuidlib.uuid4()).upper())
+            .replace("Ürünlerin 10 tanesi daha sonra", f"{mark} daha sonra")
+            .replace(
+                "</cac:DeliveryCustomerParty>",
+                f"<cac:DeliveryContact><cbc:Name>{mark}</cbc:Name></cac:DeliveryContact></cac:DeliveryCustomerParty>",
+            )
+            .replace(
+                "<cac:Shipment>",
+                '<cac:Shipment><cbc:DeclaredForCarriageValueAmount currencyID="TRY">123.45</cbc:DeclaredForCarriageValueAmount>',
+                1,
+            )
+            .replace(
+                "<cac:TransportHandlingUnit>",
+                f"<cac:TransportHandlingUnit><cac:ActualPackage><cbc:ID>{mark}</cbc:ID>"
+                "<cbc:PackingMaterial>Karton</cbc:PackingMaterial></cac:ActualPackage>"
+                f"<cac:HazardousGoodsTransit><cbc:PackingCriteriaCode>{mark}</cbc:PackingCriteriaCode></cac:HazardousGoodsTransit>",
+                1,
+            )
+        )
+
+        despatch = frappe.get_doc("UBL TR Despatch Advice", read_despatch(xml.encode(), draw_pdf=False))
+
+        self.assertEqual(frappe.db.get_value("UBL TR Contact", despatch.deliverycustomercontact, "contactname"), mark)
+        self.assertTrue(frappe.db.exists("UBL TR Notes", {"parenttype": "UBL TR DespatchLine", "note": ["like", f"{mark} daha sonra%"]}))
+        shipment = frappe.db.get_value(
+            "UBL TR Shipment", despatch.shipment, ["declaredforcarriagevalueamount", "declaredcustomsvalueamount"]
+        )
+        self.assertEqual((float(shipment[0]), shipment[1] or None), (123.45, None))
+        package = frappe.get_doc("UBL TR Package", {"id": mark})
+        self.assertEqual([row.packagingmaterial for row in package.packagingmaterial], ["Karton"])
+        self.assertTrue(frappe.db.exists("UBL TR HazardousGoodsTransit", {"packagingcriteriacode": mark}))
+        # The handling unit holding the trailer plates is kept, with both plates.
+        units = [row.transporthandlingunit for row in frappe.get_doc("UBL TR Shipment", despatch.shipment).transporthandlingunit]
+        equipment = [
+            row.transportequipment for unit in units for row in frappe.get_doc("UBL TR TransportHandlingUnit", unit).transportequipment
+        ]
+        plates = sorted(frappe.db.get_value("UBL TR TransportEquipment", name, "id") for name in equipment)
+        self.assertEqual(plates, ["06DR4088", "06DR4099"])
