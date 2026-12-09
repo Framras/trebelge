@@ -27,16 +27,14 @@ class TRUBLPackage(TRUBLCommonElement):
             if quantity_.text is not None:
                 frappedoc['quantity'] = quantity_.text
                 frappedoc['quantityunitcode'] = quantity_.attrib.get('unitCode')
-        # ['PackagingMaterial'] = ('cbc', '', 'Seçimli (0...n)')
-        packagingmaterials_: list = element.findall('./' + cbcnamespace + 'PackagingMaterial')
-        if packagingmaterials_:
-            packagingmaterial = list()
-            for packagingmaterial_ in packagingmaterials_:
-                if packagingmaterial_.text is not None:
-                    packagingmaterial.append(packagingmaterial_.text)
-            if len(packagingmaterial) != 0:
-                frappedoc['packagingmaterial'] = packagingmaterial
-        if frappedoc == {}:
+        # ['PackingMaterial'] = ('cbc', '', 'Seçimli (0...n)')
+        # Rows of the packagingmaterial table, set on the package below (not a lookup value).
+        packagingmaterial = [
+            material_.text.strip()
+            for material_ in element.findall('./' + cbcnamespace + 'PackingMaterial')
+            if (material_.text or '').strip()
+        ]
+        if frappedoc == {} and not packagingmaterial:
             return None
         # ['ContainedPackage'] = ('cac', 'Package', 'Seçimli (0...n)')
         containedpackage = list()
@@ -63,10 +61,12 @@ class TRUBLPackage(TRUBLCommonElement):
                 if tmp is not None:
                     measurementdimension.append(tmp)
 
-        if len(containedpackage) + len(goodsitem) + len(measurementdimension) == 0:
+        if len(containedpackage) + len(goodsitem) + len(measurementdimension) + len(packagingmaterial) == 0:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc)
         else:
             document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
+            if len(packagingmaterial) != 0:
+                document.set("packagingmaterial", [{"packagingmaterial": material} for material in packagingmaterial])
             if len(containedpackage) != 0:
                 self._set_links(document, "containedpackage", containedpackage)
             if len(goodsitem) != 0:

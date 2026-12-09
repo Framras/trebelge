@@ -25,12 +25,13 @@ import xml.etree.ElementTree as ET
 import frappe
 from frappe import _
 
-from trebelge.incoming import CBC, DESPATCH_TAG, INVOICE_TAG, RECEIPT_TAG
+from trebelge.incoming import CBC, CREDITNOTE_TAG, DESPATCH_TAG, INVOICE_TAG, RECEIPT_TAG
 
 DOCTYPES = {
     INVOICE_TAG: "UBL TR Invoice",
     DESPATCH_TAG: "UBL TR Despatch Advice",
     RECEIPT_TAG: "UBL TR Receipt Advice",
+    CREDITNOTE_TAG: "UBL TR Credit Note",
 }
 
 

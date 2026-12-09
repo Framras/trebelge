@@ -92,23 +92,8 @@ class TRUBLParty(TRUBLCommonElement):
         return self._matching_party(frappedoc, partyidentifications, partylegalentities)
 
     def _matching_party(self, frappedoc: dict, partyidentifications: list, partylegalentities: list) -> Document:
-        """An existing party with the same fields, identifications and legal entities, else a new one.
-
-        Child tables are compared on the loaded documents: frappe.get_all does not return them,
-        so a party matching only on its fields would otherwise be reused without its VKN/TCKN.
-        """
-        wanted_ids = sorted((p["id"], p.get("schemeid") or "") for p in partyidentifications)
-        wanted_legal = sorted(entity.name for entity in partylegalentities)
-        filters = [[self._frappeDoctype, field, "=", value] for field, value in frappedoc.items()]
-        if wanted_ids:
-            # Narrow the candidates by the first identification instead of loading every party.
-            filters.append(["UBL TR PartyIdentification", "id", "=", wanted_ids[0][0]])
-        for name in frappe.get_all(self._frappeDoctype, filters=filters, pluck="name", distinct=True):
-            doc = frappe.get_doc(self._frappeDoctype, name)
-            ids = sorted((row.id, row.schemeid or "") for row in doc.partyidentification)
-            legal = sorted(row.partylegalentity for row in doc.partylegalentity)
-            if ids == wanted_ids and legal == wanted_legal:
-                return doc
+        """A new party for this element of this document (parties are not shared: matching on the
+        fields a party has also matched parties with more fields)."""
         values = dict(frappedoc)
         values["partyidentification"] = [
             {"id": p["id"], "schemeid": p.get("schemeid")} for p in partyidentifications
