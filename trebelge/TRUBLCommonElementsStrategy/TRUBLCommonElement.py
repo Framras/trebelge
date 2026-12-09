@@ -26,19 +26,28 @@ class TRUBLCommonElement(ABC):
 
     @staticmethod
     def _get_frappedoc(frappedoctype: str, frappedoc: dict, leaf: bool = True) -> Document:
-        if leaf:
-            if len(frappe.get_all(frappedoctype, filters=frappedoc)) == 0:
-                newfrappedoc = dict(frappedoc)
-                newfrappedoc['doctype'] = frappedoctype
-                return TRUBLCommonElement._insert(frappe.get_doc(newfrappedoc))
-            else:
-                return frappe.get_doc(
-                    frappedoctype,
-                    frappe.get_all(frappedoctype, filters=frappedoc)[0]["name"])
-        else:
-            newfrappedoc = dict(frappedoc)
-            newfrappedoc['doctype'] = frappedoctype
-            return TRUBLCommonElement._insert(frappe.get_doc(newfrappedoc))
+        """A new record for this element of this document.
+
+        Records are no longer shared between documents (``leaf`` is kept for the callers): a lookup
+        by the plain values matched records whose child rows differ, and callers that append child
+        rows after the lookup changed a record other documents link to.
+        """
+        meta = frappe.get_meta(frappedoctype)
+        autoname = meta.autoname or ''
+        if autoname.startswith('field:'):
+            # Named by its own value (an identification, a country): one record per value.
+            name = frappedoc.get(autoname[len('field:'):])
+            if name and frappe.db.exists(frappedoctype, name):
+                return frappe.get_doc(frappedoctype, name)
+        for df in meta.fields:
+            # A value that must be unique (an external reference's URI): one record per value.
+            if df.unique and frappedoc.get(df.fieldname):
+                name = frappe.db.get_value(frappedoctype, {df.fieldname: frappedoc[df.fieldname]})
+                if name:
+                    return frappe.get_doc(frappedoctype, name)
+        newfrappedoc = dict(frappedoc)
+        newfrappedoc['doctype'] = frappedoctype
+        return TRUBLCommonElement._insert(frappe.get_doc(newfrappedoc))
 
     @staticmethod
     def _insert(document: Document) -> Document:
