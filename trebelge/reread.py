@@ -242,5 +242,7 @@ def reread_all_received(commit_every: int = 100) -> dict:
             frappe.log_error(title=frappe._("Gelen e-Belge yeniden okunamadı: {0}").format(name))
             counts["failed"] += 1
         if index % commit_every == 0:
-            frappe.db.commit()
+            frappe.db.commit()  # also lets go of the read lock, so new documents are read meanwhile
+    frappe.db.commit()
+    frappe.logger("trebelge").info("Gelen e-Belgeler yeniden okundu: %s", counts)
     return counts
