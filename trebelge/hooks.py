@@ -136,6 +136,8 @@ scheduler_events = {
     # 		"trebelge.tasks.monthly"
     # 	]
     "cron": {
+        # Data work after an update, never inside migrate (trebelge.background)
+        "* * * * *": ["trebelge.background.enqueue_pending"],
         "38 02 * * *":
             [
                 "trebelge.tasks.every_day_at_02_38"
