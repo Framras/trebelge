@@ -101,3 +101,68 @@ class TestGibSamples(IntegrationTestCase):
             xml = xml.replace(uuid.encode(), str(uuidlib.uuid4()).upper().encode())
             with self.subTest(path.name):
                 readers[etree.QName(root).localname](xml)
+
+
+class TestReadWhatLiveSendersWrite(IntegrationTestCase):
+    """What failed reading on live: a picture embedded in a note, a street name longer than 140
+    characters, the party's EndpointID, empty names and URIs, a despatch time with a fraction and
+    time zone. Everything is kept as written."""
+
+    def test_invoice_fields_are_kept_whole(self):
+        sync_gib_code_lists()
+        picture = "Variable_Picture:" + "A" * 70000
+        street = "Ş" * 150
+        xml = (
+            SAMPLE.read_text()
+            .replace("F47AC10B-58CC-4372-A567-0E02B2C3D479", str(uuidlib.uuid4()).upper())
+            .replace("<cbc:IssueDate>", f"<cbc:Note>{picture}</cbc:Note><cbc:IssueDate>", 1)
+            .replace("Papatya Caddesi Yasemin Sokak", street)
+            .replace(
+                "<cbc:WebsiteURI>http://www.aaa.com.tr/</cbc:WebsiteURI>",
+                "<cbc:WebsiteURI>http://www.aaa.com.tr/</cbc:WebsiteURI><cbc:EndpointID>FT40143525</cbc:EndpointID>",
+            )
+            .replace("<cbc:URI>#Signature</cbc:URI>", "<cbc:URI/>")
+            .replace(
+                "</cbc:PaymentNote>",
+                "</cbc:PaymentNote><cac:FinancialInstitutionBranch><cbc:Name>Beşiktaş</cbc:Name>"
+                "<cac:FinancialInstitution><cbc:Name/></cac:FinancialInstitution></cac:FinancialInstitutionBranch>",
+            )
+        )
+
+        invoice = frappe.get_doc("UBL TR Invoice", read_invoice(xml.encode(), draw_pdf=False))
+
+        self.assertIn(picture, [row.note for row in invoice.note])
+        party = frappe.get_doc("UBL TR Party", invoice.accountingsupplierparty)
+        self.assertEqual(party.endpointid, "FT40143525")
+        self.assertEqual(frappe.db.get_value("UBL TR Address", party.postaladdress, "streetname"), street)
+
+
+class TestReadDespatchTime(DeliveryNoteCase):
+    def test_actual_despatch_time_with_fraction_and_time_zone(self):
+        path = GIB_DIR / "samples" / "ubltr" / "Irsaliye-Ornek2.xml"
+        xml = path.read_bytes()
+        uuid = frappe.utils.cstr(xml).split("<cbc:UUID>")[1].split("<")[0]
+        xml = xml.replace(uuid.encode(), str(uuidlib.uuid4()).upper().encode()).replace(
+            b"<cbc:ActualDespatchTime>09:00:00</cbc:ActualDespatchTime>",
+            b"<cbc:ActualDespatchTime>11:15:40.8400000+03:00</cbc:ActualDespatchTime>",
+        )
+        sync_gib_code_lists()
+
+        despatch = frappe.get_doc("UBL TR Despatch Advice", read_despatch(xml, draw_pdf=False))
+
+        shipment = frappe.get_doc("UBL TR Shipment", despatch.shipment)
+        delivery = frappe.get_doc("UBL TR Delivery", shipment.delivery)
+        time = frappe.db.get_value("UBL TR Despatch", delivery.despatch, "actualdespatchtime")
+        self.assertEqual(str(time), "11:15:40")
+
+
+class TestReadLock(IntegrationTestCase):
+    def test_reading_holds_the_lock_until_the_transaction_ends(self):
+        from trebelge.incoming import READ_LOCK
+
+        sync_gib_code_lists()
+        read_invoice(SAMPLE.read_bytes().replace(b"F47AC10B-58CC-4372-A567-0E02B2C3D479", str(uuidlib.uuid4()).upper().encode()))
+        holder = frappe.db.sql("SELECT IS_USED_LOCK(%s), CONNECTION_ID()", (READ_LOCK,))[0]
+        self.assertEqual(holder[0], holder[1])
+        frappe.db.rollback()
+        self.assertIsNone(frappe.db.sql("SELECT IS_USED_LOCK(%s)", (READ_LOCK,))[0][0])

@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time
 
 
 class TRUBLItemInstance(TRUBLCommonElement):
@@ -15,13 +15,18 @@ class TRUBLItemInstance(TRUBLCommonElement):
         # ['BestBeforeDate'] = ('cbc', '', 'Seçimli (0...1)')
         # ['RegistrationID'] = ('cbc', '', 'Seçimli (0...1)')
         # ['SerialID'] = ('cbc', '', 'Seçimli (0...1)')
-        cbcsecimli01: list = ['ProductTraceID', 'ManufacturedDate', 'ManufacturedTime', 'BestBeforeDate',
-                              'RegistrationID', 'SerialID']
+        cbcsecimli01: list = ['ProductTraceID', 'ManufacturedDate', 'BestBeforeDate', 'RegistrationID', 'SerialID']
         for elementtag_ in cbcsecimli01:
             field_: Element = element.find('./' + cbcnamespace + elementtag_)
             if field_ is not None:
                 if field_.text is not None:
                     frappedoc[elementtag_.lower()] = field_.text
+        manufacturedtime_: Element = element.find('./' + cbcnamespace + 'ManufacturedTime')
+        if manufacturedtime_ is not None:
+            try:
+                frappedoc['manufacturedtime'] = clock_time(manufacturedtime_.text)
+            except ValueError:
+                pass
         # ['AdditionalItemProperty'] = ('cac', 'AdditionalItemProperty', 'Seçimli (0...1)')
         # ['LotIdentification'] = ('cac', 'LotIdentification', 'Seçimli (0...1)'): the sender's lot
         # (LotNumberID) and its expiry date (ExpiryDate), as trebelge writes them on outgoing lines.

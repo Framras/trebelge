@@ -15,13 +15,10 @@ class TRUBLShipment(TRUBLCommonElement):
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         from trebelge.TRUBLCommonElementsStrategy.TRUBLDelivery import TRUBLDelivery
         # ['ID'] = ('cbc', 'id', 'Zorunlu(1)')
+        # Senders often leave it empty (<cbc:ID/>); the shipment (carrier, plates, despatch time) is
+        # kept all the same, with the ID as written.
         id_: Element = element.find('./' + cbcnamespace + 'ID')
-        if id_ is None or id_.text is None:
-            return None
-        if id_.text == ' ':
-            frappedoc: dict = {'id': 'girilmemiştir'}
-        else:
-            frappedoc: dict = {'id': id_.text}
+        frappedoc: dict = {'id': (id_.text or '').strip() if id_ is not None else ''}
         # ['HandlingCode'] = ('cbc', '', 'Seçimli (0...1)')
         # ['HandlingInstructions'] = ('cbc', '', 'Seçimli (0...1)')
         cbcsecimli01: list = ['HandlingCode', 'HandlingInstructions']

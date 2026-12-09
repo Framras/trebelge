@@ -26,69 +26,80 @@
       "description": "Mahalle, meydan, bulvar, cadde, sokak ve k\u00fcme evlere kar\u015f\u0131l\u0131k gelecek \u015fekilde, standart say\u0131sal e\u015fde\u011fer olarak T\u00dc\u0130K taraf\u0131ndan verilmi\u015f olan \u201csabit tan\u0131mlama numaras\u0131\u201d girilebilecektir.",
       "fieldname": "id",
       "fieldtype": "Data",
-      "label": "Sabit tan\u0131mlama numaras\u0131"
+      "label": "Sabit tan\u0131mlama numaras\u0131",
+      "length": 500
     },
     {
       "description": "Posta Kutusu girilecektir.",
       "fieldname": "postbox",
       "fieldtype": "Data",
-      "label": "Posta Kutusu"
+      "label": "Posta Kutusu",
+      "length": 500
     },
     {
       "description": "\u0130\u00e7 kap\u0131 numaras\u0131 girilecektir.",
       "fieldname": "room",
       "fieldtype": "Data",
-      "label": "\u0130\u00e7 kap\u0131 numaras\u0131"
+      "label": "\u0130\u00e7 kap\u0131 numaras\u0131",
+      "length": 500
     },
     {
       "description": "Meydan/bulvar/cadde/sokak/k\u00fcme evler/site ad\u0131 bilgileri girilecektir.",
       "fieldname": "streetname",
       "fieldtype": "Data",
-      "label": "Meydan/bulvar/cadde/sokak/k\u00fcme evler/site ad\u0131"
+      "label": "Meydan/bulvar/cadde/sokak/k\u00fcme evler/site ad\u0131",
+      "length": 500
     },
     {
       "description": "Blok ad\u0131 girilebilecektir.",
       "fieldname": "blockname",
       "fieldtype": "Data",
-      "label": "Blok ad\u0131"
+      "label": "Blok ad\u0131",
+      "length": 500
     },
     {
       "description": "Bina girilebilecektir.",
       "fieldname": "buildingname",
       "fieldtype": "Data",
-      "label": "Bina"
+      "label": "Bina",
+      "length": 500
     },
     {
       "description": "\u0130l\u00e7e/semt ad\u0131 bilgileri girilecektir.",
       "fieldname": "citysubdivisionname",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "\u0130l\u00e7e/semt"
+      "label": "\u0130l\u00e7e/semt",
+      "length": 500
     },
     {
       "description": "\u0130l ad\u0131 girilecektir.",
       "fieldname": "cityname",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "\u0130l"
+      "label": "\u0130l",
+      "length": 500
     },
     {
       "description": "Posta kod numaras\u0131 girilecektir.",
       "fieldname": "postalzone",
       "fieldtype": "Data",
-      "label": "Posta kodu"
+      "label": "Posta kodu",
+      "length": 500
     },
     {
       "description": "Kasaba/k\u00f6y/mezra/mevkii bilgileri girilecektir.",
       "fieldname": "region",
       "fieldtype": "Data",
-      "label": "Kasaba/k\u00f6y/mezra/mevkii"
+      "label": "Kasaba/k\u00f6y/mezra/mevkii",
+      "length": 500
     },
     {
       "description": "Mahalle ad\u0131 girilecektir.",
       "fieldname": "district",
       "fieldtype": "Data",
-      "label": "Mahalle"
+      "label": "Mahalle",
+      "length": 500
     },
     {
       "fieldname": "country",
@@ -107,7 +118,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2022-01-12 12:30:19.597893",
+  "modified": "2026-12-09 12:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Address",

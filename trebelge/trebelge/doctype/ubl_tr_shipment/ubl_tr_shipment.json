@@ -47,8 +47,7 @@
    "fieldname": "id",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Kargo numaras\u0131",
-   "reqd": 1
+   "label": "Kargo numaras\u0131"
   },
   {
    "description": "Kargonun nas\u0131l paketlenip ta\u015f\u0131naca\u011f\u0131 kodlu olarak tan\u0131mlar (\u00f6rne\u011fin k\u0131r\u0131lacak mal).",
@@ -281,7 +280,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2022-04-21 23:13:20.431078",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR Shipment",

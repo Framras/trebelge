@@ -10,7 +10,7 @@ class TRUBLFinancialInstitution(TRUBLCommonElement):
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['Name'] = ('cbc', 'name', 'Seçimli(0..1)', 'financialinstitution')
         name_: Element = element.find('./' + cbcnamespace + 'Name')
-        if name_ is None or name_.text.strip() == '':
+        if name_ is None or (name_.text or '').strip() == '':
             return None
         return self._get_frappedoc(self._frappeDoctype, dict(financialinstitution=name_.text))
 
