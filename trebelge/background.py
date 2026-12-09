@@ -1,0 +1,118 @@
+"""Data work after an update runs on a worker, never in a migration.
+
+A patch only records the work as pending (instant). The scheduler, every minute and only with the new
+code running (it is paused while migrate runs), queues one job on the long queue. The job works for
+at most BUDGET_SECONDS, one record per commit, and remembers where it stopped; the next minute's job
+goes on from there. So migrate never waits, a worker restart waits at most BUDGET_SECONDS, and new
+documents are read in between (the read lock is held one record at a time). A record that fails is
+logged and skipped. All work here can run again safely.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+import frappe
+
+KEY = "trebelge_background_work"
+JOB_ID = "trebelge_background_work"
+BUDGET_SECONDS = 30
+SAVEPOINT = "trebelge_background_record"
+
+
+def add(work: str) -> None:
+    """Record work as pending; it starts on a worker within a minute of the update ending."""
+    if work not in WORKS:
+        frappe.throw(f"Unknown trebelge background work: {work}")
+    pending = pending_work()
+    pending.setdefault(work, "")
+    _save(pending)
+
+
+def pending_work() -> dict:
+    return json.loads(frappe.db.get_global(KEY) or "{}")
+
+
+def _save(pending: dict) -> None:
+    frappe.db.set_global(KEY, json.dumps(pending))
+
+
+def enqueue_pending() -> None:
+    """Scheduler, every minute: queue the job when work is pending (once: deduplicated)."""
+    if pending_work():
+        frappe.enqueue("trebelge.background.run", queue="long", job_id=JOB_ID, deduplicate=True, timeout=10 * 60)
+
+
+def _clock() -> float:
+    return time.monotonic()
+
+
+def run() -> None:
+    """Work through the pending work in order for at most BUDGET_SECONDS."""
+    deadline = _clock() + BUDGET_SECONDS
+    for work, step in WORKS.items():
+        while work in (pending := pending_work()):
+            if _clock() >= deadline:
+                return
+            cursor = step(pending[work])
+            pending = pending_work()
+            if cursor is None:
+                pending.pop(work, None)
+                frappe.logger("trebelge").info("trebelge background work done: %s", work)
+            else:
+                pending[work] = cursor
+            _save(pending)
+            frappe.db.commit()  # one record per commit: lets go of the read lock
+
+
+def _next_received(cursor: str, filters: dict | None = None, or_filters: dict | None = None) -> str | None:
+    from trebelge.received import DOCTYPE
+
+    names = frappe.get_all(
+        DOCTYPE,
+        filters={**(filters or {}), "name": [">", cursor]},
+        or_filters=or_filters,
+        order_by="name asc",
+        limit=1,
+        pluck="name",
+    )
+    return names[0] if names else None
+
+
+def _guarded(name: str, title: str, action) -> str:
+    frappe.db.savepoint(SAVEPOINT)
+    try:
+        action(name)
+    except Exception:
+        frappe.db.rollback(save_point=SAVEPOINT)
+        frappe.log_error(title=title.format(name))
+    return name
+
+
+def _read_unread(cursor: str) -> str | None:
+    """Read again, from its own XML, the next record that could not be read."""
+    from trebelge.received import read_again
+
+    name = _next_received(cursor, {"status": "Okunamadı"})
+    return name and _guarded(name, "Gelen e-Belge yeniden okunamadı: {0}", read_again)
+
+
+def _reread(cursor: str) -> str | None:
+    """Rebuild the next read record's UBL record from its XML, in place (trebelge.reread)."""
+    from trebelge.reread import LINKS, reread_received
+
+    name = _next_received(cursor, or_filters={field: ["is", "set"] for field in LINKS})
+    return name and _guarded(name, "Gelen e-Belge yeniden okunamadı: {0}", reread_received)
+
+
+def _relink(cursor: str) -> None:
+    """Link purchase documents to received records by number (quick: in one go)."""
+    from trebelge.received import link_all_by_number
+
+    link_all_by_number()
+    return None
+
+
+# In this order.
+WORKS = {"read_unread": _read_unread, "reread": _reread, "relink": _relink}
