@@ -56,7 +56,7 @@ def execute(filters: dict | None = None):
 		data = [row for row in data if SEVERITY[row["severity"]] >= SEVERITY[filters.severity]]
 	if filters.ebelge_status:
 		data = [row for row in data if (row["ebelge_status"] or _("Gönderilmedi")) == filters.ebelge_status]
-	data.sort(key=lambda r: (-SEVERITY[r["severity"]], str(r["posting_date"] or ""), r["name"] or ""))
+	data.sort(key=lambda r: (-SEVERITY[r["severity"]], str(r["posting_date"] or ""), r["erp_name"] or ""))
 	return _columns(), data, None, None, _summary(data)
 
 
@@ -64,7 +64,7 @@ def _documents(filters) -> dict:
 	"""The ERPNext documents that go out as e-Belge, by (doctype, name)."""
 	found = {}
 	for doctype, (_link, party, amount) in SOURCES.items():
-		if filters.doctype and filters.doctype != doctype:
+		if filters.erp_doctype and filters.erp_doctype != doctype:
 			continue
 		meta = frappe.get_meta(doctype)
 		conditions = {"docstatus": ["in", [1, 2]]}
@@ -127,7 +127,7 @@ def _newest_records(documents: dict, filters) -> dict:
 	result, attempts = {}, defaultdict(int)
 	for record in frappe.get_all(RECORD, filters=conditions, fields=fields, order_by="creation desc", limit_page_length=0):
 		for doctype, (link, *_rest) in SOURCES.items():
-			if filters.doctype and filters.doctype != doctype:
+			if filters.erp_doctype and filters.erp_doctype != doctype:
 				continue
 			source = record.get(link)
 			if not source:
@@ -199,8 +199,8 @@ def _row(doctype: str, doc, record, missing_name: str | None = None) -> dict:
 	return {
 		"severity": severity,
 		"findings": "\n".join(f"{s}: {t}" for s, t in sorted(findings, key=lambda f: -SEVERITY[f[0]])),
-		"doctype": doctype,
-		"name": doc.name if doc else missing_name,
+		"erp_doctype": doctype,
+		"erp_name": doc.name if doc else missing_name,
 		"posting_date": doc.posting_date if doc else None,
 		"doc_state": DOCSTATUS.get(doc.docstatus) if doc else _("Yok"),
 		"party": doc.get(party_field) if doc and party_field else None,
@@ -226,8 +226,8 @@ def _columns() -> list[dict]:
 	return [
 		{"fieldname": "severity", "label": _("Önem"), "fieldtype": "Data", "width": 80},
 		{"fieldname": "findings", "label": _("Yapılacaklar"), "fieldtype": "Small Text", "width": 360},
-		{"fieldname": "doctype", "label": _("ERPNext Türü"), "fieldtype": "Link", "options": "DocType", "width": 120},
-		{"fieldname": "name", "label": _("ERPNext Belgesi"), "fieldtype": "Dynamic Link", "options": "doctype", "width": 150},
+		{"fieldname": "erp_doctype", "label": _("ERPNext Türü"), "fieldtype": "Link", "options": "DocType", "width": 120},
+		{"fieldname": "erp_name", "label": _("ERPNext Belgesi"), "fieldtype": "Dynamic Link", "options": "erp_doctype", "width": 150},
 		{"fieldname": "posting_date", "label": _("Tarih"), "fieldtype": "Date", "width": 95},
 		{"fieldname": "doc_state", "label": _("Belge Durumu"), "fieldtype": "Data", "width": 90},
 		{"fieldname": "party_name", "label": _("Taraf"), "fieldtype": "Data", "width": 180},
