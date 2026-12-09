@@ -39,7 +39,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         self._product = None
 
     def reset(self) -> None:
-        if not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
+        if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             creditnote_ = frappe.new_doc(self._frappeDoctype)
             creditnote_.uuid = self._uuid
             creditnote_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
@@ -81,6 +81,9 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
             buyerreference_: Element = self.root.find('./' + self._cbc_ns + 'BuyerReference')
             if buyerreference_ is not None:
                 creditnote_.buyerreference = buyerreference_.text
+            if self.rebuild:
+                self._product = creditnote_
+                return
             creditnote_.insert()
         self._product = frappe.get_doc(self._frappeDoctype, self._uuid)
 
@@ -495,4 +498,5 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
 
     def get_document(self) -> None:
         self.read_party_contacts()
-        self._product.save()
+        if not self.rebuild:
+            self._product.save()
