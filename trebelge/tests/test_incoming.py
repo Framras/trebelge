@@ -265,3 +265,43 @@ class TestReadSchemaGaps(IntegrationTestCase):
         ]
         plates = sorted(frappe.db.get_value("UBL TR TransportEquipment", name, "id") for name in equipment)
         self.assertEqual(plates, ["06DR4088", "06DR4099"])
+
+
+class TestReadCreditNote(IntegrationTestCase):
+    """A UBL-TR CreditNote is kept whole: lines with every part of CreditNoteLineType, repeated
+    periods, discrepancy responses, delivery and payment terms. No ERPNext document is made."""
+
+    def test_credit_note_is_read_whole(self):
+        from pathlib import Path
+
+        from trebelge.incoming import read_creditnote
+
+        sync_gib_code_lists()
+        uuid = str(uuidlib.uuid4()).upper()
+        xml = (Path(__file__).parent / "samples" / "creditnote_full.xml").read_bytes().replace(b"UUID-PLACEHOLDER", uuid.encode())
+
+        note = frappe.get_doc("UBL TR Credit Note", read_creditnote(xml))
+
+        self.assertEqual((note.id, note.profileexecutioniid), ("MM12026000000001", "PX-1"))
+        self.assertEqual([str(row.startdate) for row in note.invoiceperiods], ["2026-11-01", "2026-11-16"])
+        self.assertEqual(len(note.discrepancyresponses), 1)
+        self.assertEqual(len(note.deliverytermlines), 1)
+        self.assertEqual(len(note.paymenttermlines), 2)
+        self.assertEqual(len(note.creditnotelines), 1)
+        line = frappe.get_doc("UBL TR CreditNoteLine", note.creditnotelines[0].creditnoteline)
+        self.assertEqual((line.id, line.uuid, float(line.creditedquantity), line.creditedquantityunitcode), ("1", "LINE-UUID-1", 500.0, "KGM"))
+        self.assertEqual([row.note for row in line.note], ["Satır notu 1", "Satır notu 2"])
+        self.assertEqual((float(line.priceamount), float(line.itempriceextensionamount), line.accountingcost), (2.0, 980.0, "Ham madde"))
+        self.assertEqual(frappe.db.get_value("UBL TR Item", line.item, "itemname"), "Kuru üzüm")
+        self.assertEqual([len(line.discrepancyresponse), len(line.documentreference), len(line.deliveryterms)], [1, 1, 1])
+        self.assertEqual([str(row.enddate) for row in line.invoiceperiod], ["2026-11-30"])
+        sub = frappe.get_doc("UBL TR CreditNoteLine", line.subcreditnoteline[0].creditnoteline)
+        self.assertEqual((sub.id, float(sub.creditedquantity)), ("1.1", 200.0))
+        pricing = frappe.get_doc("UBL TR PricingReference", line.pricingreference)
+        self.assertEqual([float(row.priceamount) for row in pricing.alternativeconditionprice], [2.25])
+        quantity = frappe.get_doc("UBL TR ItemLocationQuantity", pricing.originalitemlocationquantity)
+        self.assertEqual((float(quantity.minimumquantity), float(quantity.maximumquantity), float(quantity.priceamount)), (100.0, 900.0, 2.5))
+        self.assertEqual([row.note for row in quantity.tradingrestrictions], ["İhracat yok"])
+        self.assertEqual([(float(row.batchquantity), float(row.consumerunitquantity)) for row in quantity.deliveryunit], [(50.0, 5.0)])
+        self.assertEqual([row.taxcategoryname for row in quantity.applicabletaxcategory], ["Stopaj"])
+        self.assertEqual(float(quantity.dependentpercent), 10.0)

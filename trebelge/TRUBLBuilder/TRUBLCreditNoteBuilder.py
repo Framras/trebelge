@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 import frappe
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAllowanceCharge import TRUBLAllowanceCharge
 from trebelge.TRUBLCommonElementsStrategy.TRUBLBillingReference import TRUBLBillingReference
@@ -47,7 +47,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
             creditnote_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
             profileexecutionid_: Element = self.root.find('./' + self._cbc_ns + 'ProfileExecutionID')
             if profileexecutionid_ is not None:
-                creditnote_.profileexecutionid = profileexecutionid_.text
+                creditnote_.profileexecutioniid = profileexecutionid_.text  # the field keeps its misspelt name
             creditnote_.id = self.root.find('./' + self._cbc_ns + 'ID').text
             creditnote_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
             creditnote_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
@@ -106,6 +106,14 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
 
     def build_invoiceperiod(self) -> None:
         # ['InvoicePeriod'] = ('cac', Period(), 'Seçimli (0...1)', 'invoiceperiod')
+        # InvoicePeriod is 0..n on a CreditNote: all of them as rows; the first also fills the
+        # period fields, as before.
+        rows = []
+        for period_ in self.root.findall('./' + self._cac_ns + 'InvoicePeriod'):
+            values = TRUBLPeriod().process_elementasdict(period_, self._cbc_ns, self._cac_ns) or {}
+            rows.append({key: value for key, value in values.items() if value is not None})
+        if rows:
+            self._product.set("invoiceperiods", rows)
         invoiceperiod_: Element = self.root.find('./' + self._cac_ns + 'InvoicePeriod')
         if invoiceperiod_ is not None:
             tmp: dict = TRUBLPeriod().process_elementasdict(invoiceperiod_, self._cbc_ns, self._cac_ns)
@@ -131,9 +139,13 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
                     pass
 
     def build_discrepancyresponse(self) -> None:
-        # TODO : Implement this
-        # <xsd:element ref="cac:DiscrepancyResponse" minOccurs="0" maxOccurs="unbounded"/>
-        pass
+        # ['DiscrepancyResponse'] = ('cac', Response(), 'Seçimli (0...n)', 'discrepancyresponses')
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLResponse import TRUBLResponse
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLValues import records
+
+        found = records(TRUBLResponse, self.root, self._cbc_ns, self._cac_ns, 'DiscrepancyResponse')
+        if found:
+            TRUBLCommonElement._set_links(self._product, "discrepancyresponses", found)
 
     def build_orderreference(self) -> None:
         # ['OrderReference'] = ('cac', OrderReference(), 'Seçimli (0...1)', 'orderreference')
@@ -279,13 +291,12 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
 
     def build_deliveryterms(self) -> None:
         # ['DeliveryTerms'] = ('cac', DeliveryTerms(), 'Seçimli (0...n)', 'deliveryterms')
-        deliveryterms_: list = self.root.findall('./' + self._cac_ns + 'DeliveryTerms')
-        if len(deliveryterms_) != 0:
-            doc_append = self._product.append("deliveryterms", {})
-            for deliveryterm_ in deliveryterms_:
-                tmp = TRUBLDeliveryTerms().process_element(deliveryterm_, self._cbc_ns, self._cac_ns)
-                if tmp is not None:
-                    doc_append.deliveryterms = tmp.name
+        # One row per DeliveryTerms (appending to the old Data field failed).
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLValues import records
+
+        found = records(TRUBLDeliveryTerms, self.root, self._cbc_ns, self._cac_ns, 'DeliveryTerms')
+        if found:
+            TRUBLCommonElement._set_links(self._product, "deliverytermlines", found)
 
     def build_paymentmeans(self) -> None:
         # ['PaymentMeans'] = ('cac', PaymentMeans(), 'Seçimli (0...n)', 'paymentmeans')
@@ -299,13 +310,12 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
 
     def build_paymentterms(self) -> None:
         # ['PaymentMeans'] = ('cac', PaymentMeans(), 'Seçimli (0...n)', 'paymentmeans')
-        paymentterms_: list = self.root.findall('./' + self._cac_ns + 'PaymentTerms')
-        if len(paymentterms_) != 0:
-            doc_append = self._product.append("paymentterms", {})
-            for payment_terms_ in paymentterms_:
-                tmp = TRUBLPaymentTerms().process_element(payment_terms_, self._cbc_ns, self._cac_ns)
-                if tmp is not None:
-                    doc_append.paymentterms = tmp.name
+        # PaymentTerms is 0..n on a CreditNote: one row each (appending to the Link field failed).
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLValues import records
+
+        found = records(TRUBLPaymentTerms, self.root, self._cbc_ns, self._cac_ns, 'PaymentTerms')
+        if found:
+            TRUBLCommonElement._set_links(self._product, "paymenttermlines", found)
 
     def build_allowancecharge(self) -> None:
         # ['AllowanceCharge'] = ('cac', AllowanceCharge(), 'Seçimli (0...n)', 'allowancecharge')
@@ -454,9 +464,13 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         pass
 
     def build_creditnoteline(self) -> None:
-        # TODO : Implement this
-        # <xsd:element ref="cac:CreditNoteLine" minOccurs="1" maxOccurs="unbounded"/>
-        pass
+        # ['CreditNoteLine'] = ('cac', CreditNoteLine(), 'Zorunlu (1...n)', 'creditnotelines')
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLCreditNoteLine import TRUBLCreditNoteLine
+        from trebelge.TRUBLCommonElementsStrategy.TRUBLValues import records
+
+        found = records(TRUBLCreditNoteLine, self.root, self._cbc_ns, self._cac_ns, 'CreditNoteLine')
+        if found:
+            TRUBLCommonElement._set_links(self._product, "creditnotelines", found)
 
     def build_senderparty(self) -> None:
         pass

@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 import frappe
 from frappe import _
 
+from trebelge.TRUBLBuilder.TRUBLCreditNoteBuilder import TRUBLCreditNoteBuilder
 from trebelge.TRUBLBuilder.TRUBLDespatchAdviceBuilder import TRUBLDespatchAdviceBuilder
 from trebelge.TRUBLBuilder.TRUBLDirector import TRUBLDirector
 from trebelge.TRUBLBuilder.TRUBLInvoiceBuilder import TRUBLInvoiceBuilder
@@ -14,6 +15,7 @@ from trebelge.TRUBLBuilder.TRUBLReceiptAdviceBuilder import TRUBLReceiptAdviceBu
 
 INVOICE_TAG = "{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice"
 DESPATCH_TAG = "{urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2}DespatchAdvice"
+CREDITNOTE_TAG = "{urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2}CreditNote"
 RECEIPT_TAG = "{urn:oasis:names:specification:ubl:schema:xsd:ReceiptAdvice-2}ReceiptAdvice"
 CAC = "{urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2}"
 CBC = "{urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2}"
@@ -75,6 +77,27 @@ def read_despatch(xml: bytes, draw_pdf: bool = True) -> str:
     if not frappe.db.exists("UBL TR Despatch Advice", uuid):
         builder = TRUBLDespatchAdviceBuilder(root, CAC, CBC, uuid)
         TRUBLDirector(builder).make_tr_ubl_despatchadvice()
+        builder.get_document()
+    _keep_files(xml, draw_pdf)
+    return uuid
+
+
+def read_creditnote(xml: bytes, draw_pdf: bool = False) -> str:
+    """Store a UBL-TR CreditNote (e.g. e-Müstahsil Makbuzu) as a UBL TR Credit Note; return its UUID.
+
+    Only the UBL record is kept: no ERPNext document is made or required, so reading never waits on
+    a mapping. A credit note whose UUID is already stored is not read again. Does not commit.
+    """
+    root = ET.fromstring(xml)
+    if root.tag != CREDITNOTE_TAG:
+        frappe.throw(_("Belge bir UBL-TR CreditNote değil: {0}").format(root.tag))
+    uuid = (root.findtext(CBC + "UUID") or "").strip()
+    if not uuid:
+        frappe.throw(_("Belgede UUID (ETTN) yok."))
+    _hold_read_lock()
+    if not frappe.db.exists("UBL TR Credit Note", {"uuid": uuid}):
+        builder = TRUBLCreditNoteBuilder(root, CAC, CBC, uuid)
+        TRUBLDirector(builder).make_tr_ubl_creditnote()
         builder.get_document()
     _keep_files(xml, draw_pdf)
     return uuid

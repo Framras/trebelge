@@ -1,0 +1,73 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-09 14:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "startdate",
+  "starttime",
+  "enddate",
+  "endtime",
+  "durationmeasure",
+  "durationmeasure_unitcode",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "startdate",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Dönemin başladığı tarih"
+  },
+  {
+   "fieldname": "starttime",
+   "fieldtype": "Time",
+   "in_list_view": 0,
+   "label": "Dönemin başladığı zaman"
+  },
+  {
+   "fieldname": "enddate",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Dönemin bittiği tarih"
+  },
+  {
+   "fieldname": "endtime",
+   "fieldtype": "Time",
+   "in_list_view": 0,
+   "label": "Dönemin bittiği zaman"
+  },
+  {
+   "fieldname": "durationmeasure",
+   "fieldtype": "Int",
+   "in_list_view": 0,
+   "label": "Dönem süresi"
+  },
+  {
+   "fieldname": "durationmeasure_unitcode",
+   "fieldtype": "Link",
+   "in_list_view": 0,
+   "label": "Dönem aralığı tipi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Dönemin açıklaması"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "UBL TR Periods",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

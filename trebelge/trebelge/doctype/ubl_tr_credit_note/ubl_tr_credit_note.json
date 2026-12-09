@@ -50,6 +50,7 @@
   "linecountnumeric",
   "buyerreference",
   "period_section",
+  "invoiceperiods",
   "startdate",
   "enddate",
   "durationmeasure",
@@ -60,6 +61,7 @@
   "durationmeasure_unitcode",
   "section_break_41",
   "discrepancyresponse",
+  "discrepancyresponses",
   "orderreference",
   "billingreference",
   "despatchdocumentreference",
@@ -81,8 +83,10 @@
   "taxrepresentativeparty",
   "delivery",
   "deliveryterms",
+  "deliverytermlines",
   "paymentmeans",
   "paymentterms",
+  "paymenttermlines",
   "section_vergidovizkuru",
   "taxsourcecurrencycode",
   "taxcalculationrate",
@@ -110,7 +114,8 @@
   "section_break_99",
   "allowancecharge",
   "taxtotal",
-  "creditnoteline"
+  "creditnoteline",
+  "creditnotelines"
  ],
  "fields": [
   {
@@ -386,10 +391,17 @@
    "label": "BuyerReference"
   },
   {
-   "description": "&lt;xsd:element ref=\"cac:DiscrepancyResponse\" minOccurs=\"0\" maxOccurs=\"unbounded\"/&gt;",
+   "description": "Eski alan; yeni kay\u0131tlar: Fark yan\u0131tlar\u0131.",
    "fieldname": "discrepancyresponse",
    "fieldtype": "Data",
-   "label": "DiscrepancyResponse"
+   "label": "DiscrepancyResponse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "discrepancyresponses",
+   "fieldtype": "Table MultiSelect",
+   "label": "Fark yan\u0131tlar\u0131",
+   "options": "UBL TR Responses"
   },
   {
    "description": "Sipari\u015f bilgilerinin g\u00f6sterilmesinde ve sipari\u015f belgesinin faturaya eklenmesinde bu eleman kullan\u0131labilecektir.",
@@ -513,9 +525,17 @@
    "options": "UBL TR Deliveries"
   },
   {
+   "description": "Eski alan; yeni kay\u0131tlar: Teslim ko\u015fullar\u0131.",
    "fieldname": "deliveryterms",
    "fieldtype": "Data",
-   "label": "DeliveryTerms"
+   "label": "DeliveryTerms",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deliverytermlines",
+   "fieldtype": "Table MultiSelect",
+   "label": "Teslim ko\u015fullar\u0131",
+   "options": "UBL TR DeliveryTerm Lines"
   },
   {
    "description": "Bu elemana \u00f6deme \u015fekli ile ilgili bilgiler yaz\u0131labilecektir.",
@@ -525,11 +545,18 @@
    "options": "UBL TR Payment Means"
   },
   {
-   "description": "Bu elemana \u00f6deme ko\u015fullar\u0131 ve \u00f6demenin yap\u0131lmamas\u0131 halinde uygulanacak m\u00fceyyideler yaz\u0131labilecektir.",
+   "description": "Eski alan; yeni kay\u0131tlar: \u00d6deme ko\u015fullar\u0131.",
    "fieldname": "paymentterms",
    "fieldtype": "Link",
    "label": "\u00d6deme Ko\u015fullar\u0131",
-   "options": "UBL TR PaymentTerms"
+   "options": "UBL TR PaymentTerms",
+   "read_only": 1
+  },
+  {
+   "fieldname": "paymenttermlines",
+   "fieldtype": "Table MultiSelect",
+   "label": "\u00d6deme ko\u015fullar\u0131",
+   "options": "UBL TR PaymentTerms Lines"
   },
   {
    "description": "Bu eleman fatura b\u00fct\u00fcn\u00fc \u00fczerinden iskonto veya art\u0131r\u0131m yap\u0131lmas\u0131 halinde kullan\u0131lacakt\u0131r.",
@@ -546,11 +573,23 @@
    "options": "UBL TR TaxTotals"
   },
   {
-   "description": "Bu elemanda faturada yer alan mal ve/veya hizmetlere ait bilgiler yer alacakt\u0131r.",
+   "description": "Eski alan; yeni kay\u0131tlar: Sat\u0131rlar.",
    "fieldname": "creditnoteline",
    "fieldtype": "Data",
    "label": "CreditNoteLine",
-   "reqd": 1
+   "read_only": 1
+  },
+  {
+   "fieldname": "creditnotelines",
+   "fieldtype": "Table MultiSelect",
+   "label": "Sat\u0131rlar",
+   "options": "UBL TR CreditNoteLines"
+  },
+  {
+   "fieldname": "invoiceperiods",
+   "fieldtype": "Table",
+   "label": "T\u00fcm fatura d\u00f6nemleri",
+   "options": "UBL TR Periods"
   },
   {
    "description": "D\u00f6nemin ba\u015flad\u0131\u011f\u0131 tarih",
@@ -749,7 +788,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2022-04-23 19:30:03.421615",
+ "modified": "2026-12-09 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR Credit Note",
