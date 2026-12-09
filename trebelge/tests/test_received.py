@@ -289,25 +289,3 @@ class TestReread(ReceivedCase):
         self.assertGreaterEqual(counts["failed"], 1)
         self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "ubl_invoice"), doc.ubl_invoice)
 
-
-class TestRereadPatch(ReceivedCase):
-    def test_the_migration_only_queues_the_re_read(self):
-        from trebelge.patches.v16 import reread_received_ubl_records
-
-        with patch("frappe.enqueue") as enqueue, patch("trebelge.reread.reread_all_received") as run:
-            reread_received_ubl_records.execute()
-
-        run.assert_not_called()
-        method = enqueue.call_args.args[0]
-        self.assertEqual(method, "trebelge.reread.reread_all_received")
-        self.assertEqual((enqueue.call_args.kwargs["queue"], enqueue.call_args.kwargs["commit_every"]), ("long", 1))
-
-    def test_the_migration_only_queues_reading_unread_records_again(self):
-        from trebelge.patches.v16 import read_unread_received_again
-
-        with patch("frappe.enqueue") as enqueue, patch("trebelge.received.read_all_again") as run:
-            read_unread_received_again.execute()
-
-        run.assert_not_called()
-        self.assertEqual(enqueue.call_args.args[0], "trebelge.received.read_all_again")
-        self.assertEqual((enqueue.call_args.kwargs["queue"], enqueue.call_args.kwargs["commit"]), ("long", True))

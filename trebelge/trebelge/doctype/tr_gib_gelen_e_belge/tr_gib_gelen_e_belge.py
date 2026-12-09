@@ -19,7 +19,8 @@ class TRGIBGeleneBelge(Document):
 			if flt(line.rejected_qty) and not (line.reject_reason or "").strip():
 				frappe.throw(_("Satır {0}: reddedilen miktar için gerekçe yazın.").format(line.line_id))
 		before = self.get_doc_before_save()
-		if before and before.status != "Alındı" and _answers(before) != _answers(self):
+		# Answered lines are fixed; a record that could not be read has none: reading it again fills them.
+		if before and before.status not in ("Alındı", "Okunamadı") and _answers(before) != _answers(self):
 			frappe.throw(_("{0} durumundaki irsaliyenin satırları değiştirilemez.").format(before.status))
 		from trebelge.earlier_documents import keep_links
 
