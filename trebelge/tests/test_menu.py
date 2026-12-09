@@ -19,19 +19,6 @@ def _exists(doctype: str, name: str) -> bool:
     return bool(folder) and any(APP.glob(f"*/{folder}/{scrub(name)}/{scrub(name)}.json"))
 
 
-def _fake_integrator():
-    from trebelge.integrators import Integrator
-
-    class Fake(Integrator):
-        label = "Sahte"
-        settings_doctype = "Company"  # any DocType whose records are named by the company
-
-    return Fake
-
-
-Fake = _fake_integrator()
-
-
 class TestMenu(IntegrationTestCase):
     def test_every_menu_entry_opens_something_that_exists(self):
         """A renamed or removed DocType/page must not leave a dead menu entry."""
@@ -86,21 +73,3 @@ class TestMenu(IntegrationTestCase):
         workspace = json.loads(WORKSPACE.read_text())
         shown = {b["data"]["shortcut_name"] for b in json.loads(workspace["content"]) if b["type"] == "shortcut"}
         self.assertEqual(shown, {row["label"] for row in workspace["shortcuts"]})
-
-    def test_integrator_settings_name_each_companys_integrator_settings(self):
-        """"Entegratör Ayarları" finds the settings DocType through the integrator, not by name."""
-        from unittest.mock import patch
-
-        from trebelge import integrators
-
-        company = frappe.get_all("Company", pluck="name", limit=1)[0]
-        settings = frappe.db.get_value(integrators.SETTINGS_DOCTYPE, {"company": company}, "name")
-        if not settings:
-            settings = frappe.get_doc({"doctype": integrators.SETTINGS_DOCTYPE, "company": company}).insert(
-                ignore_permissions=True, ignore_mandatory=True
-            ).name
-        frappe.db.set_value(integrators.SETTINGS_DOCTYPE, settings, "integrator", "sahte")
-        with patch.object(integrators, "integrators", return_value={"sahte": f"{__name__}.Fake"}):
-            rows = integrators.integrator_settings()
-        row = next(r for r in rows if r["company"] == company)
-        self.assertEqual((row["integrator"], row["doctype"], row["exists"]), ("Sahte", "Company", True))

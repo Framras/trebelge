@@ -93,9 +93,6 @@ class Integrator:
     builds and keeps, in both directions (sending, status, receiving); trebelge never transfers one itself."""
 
     label = ""  # the name shown in the Entegratör list; the id when empty
-    # The DocType holding the integrator's connection (address, credentials), one record per
-    # company named by the company; "Entegratör Ayarları" opens it. Empty: it has none.
-    settings_doctype = ""
     # True: the integrator gives the number from the series prefix (``send_invoice`` returns
     # it). False: trebelge numbers the invoice when it is queued, as the GİB Portal would.
     assigns_numbers = True
@@ -209,37 +206,6 @@ def integrator_options() -> list[dict]:
         ({"value": key, "label": label(key, path)} for key, path in integrators().items()),
         key=lambda option: option["label"],
     )
-
-
-@frappe.whitelist()
-def integrator_settings() -> list[dict]:
-    """For "Entegratör Ayarları": each company the user may see with its integrator chosen, as
-    {company, integrator (shown name), doctype (its settings), exists (the company's record)}."""
-    rows = frappe.get_list(
-        SETTINGS_DOCTYPE,
-        filters={"integrator": ["is", "set"]},
-        fields=["company", "integrator"],
-        order_by="company asc",
-    )
-    paths = integrators()
-    classes = {key: frappe.get_attr(paths[key]) for key in {row.integrator for row in rows} if key in paths}
-    companies = [row.company for row in rows]
-    existing: dict[str, set[str]] = {}
-    for doctype in {getattr(cls, "settings_doctype", "") for cls in classes.values()} - {""}:
-        existing[doctype] = set(frappe.get_all(doctype, filters={"name": ["in", companies]}, pluck="name"))
-    found = []
-    for row in rows:
-        cls = classes.get(row.integrator)
-        doctype = getattr(cls, "settings_doctype", "") if cls else ""
-        found.append(
-            {
-                "company": row.company,
-                "integrator": (getattr(cls, "label", "") if cls else "") or row.integrator,
-                "doctype": doctype,
-                "exists": row.company in existing.get(doctype, ()),
-            }
-        )
-    return found
 
 
 def validate_integrator(settings) -> None:
