@@ -70,7 +70,7 @@ class TRUBLShipment(TRUBLCommonElement):
             frappedoc['declaredcustomsvalueamount'] = declaredcustomsvalueamount_.text
             frappedoc['declaredcustomsvalueamountcurrencyid'] = declaredcustomsvalueamount_.attrib.get('currencyID')
         # ['DeclaredForCarriageValueAmount'] = ('cbc', '', 'Seçimli (0...1)')
-        declaredforcarriagevalueamount_: Element = element.find('./' + cbcnamespace + 'DeclaredCustomsValueAmount')
+        declaredforcarriagevalueamount_: Element = element.find('./' + cbcnamespace + 'DeclaredForCarriageValueAmount')
         if declaredforcarriagevalueamount_ is not None and declaredforcarriagevalueamount_.text is not None:
             frappedoc['declaredforcarriagevalueamount'] = declaredforcarriagevalueamount_.text
             frappedoc['declaredforcarriagevalueamountcurrencyid'] = declaredforcarriagevalueamount_.attrib.get(

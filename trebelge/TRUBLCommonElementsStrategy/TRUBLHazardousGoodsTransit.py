@@ -11,17 +11,19 @@ class TRUBLHazardousGoodsTransit(TRUBLCommonElement):
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         frappedoc: dict = {}
         # ['TransportEmergencyCardCode'] = ('cbc', '', 'Seçimli(0..1)')
-        # ['PackagingCriteriaCode'] = ('cbc', '', 'Seçimli(0..1)')
+        # ['PackingCriteriaCode'] = ('cbc', '', 'Seçimli(0..1)')
         # ['HazardousRegulationCode'] = ('cbc', '', 'Seçimli(0..1)')
         # ['InhalationToxicityZoneCode'] = ('cbc', '', 'Seçimli(0..1)')
         # ['TransportAuthorizationCode'] = ('cbc', '', 'Seçimli(0..1)')
-        cbcsecimli01: list = ['TransportEmergencyCardCode', 'PackagingCriteriaCode', 'HazardousRegulationCode',
+        FIELDS = {'PackingCriteriaCode': 'packagingcriteriacode'}
+        cbcsecimli01: list = ['TransportEmergencyCardCode', 'PackingCriteriaCode', 'HazardousRegulationCode',
                               'InhalationToxicityZoneCode', 'TransportAuthorizationCode']
         for elementtag_ in cbcsecimli01:
             field_: Element = element.find('./' + cbcnamespace + elementtag_)
             if field_ is not None:
                 if field_.text is not None:
-                    frappedoc[elementtag_.lower()] = field_.text.strip()
+                    # The field keeps its older name: PackingCriteriaCode -> packagingcriteriacode.
+                    frappedoc[FIELDS.get(elementtag_, elementtag_.lower())] = field_.text.strip()
         # ['MaximumTemperature'] = ('cac', 'Temperature', 'Seçimli(0..1)')
         tagelement_: Element = element.find('./' + cacnamespace + 'MaximumTemperature')
         if tagelement_ is not None:
