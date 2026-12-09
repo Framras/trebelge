@@ -1,0 +1,55 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-09 14:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "batchquantity",
+  "batchquantityunitcode",
+  "consumerunitquantity",
+  "consumerunitquantityunitcode",
+  "hazardousriskindicator"
+ ],
+ "fields": [
+  {
+   "fieldname": "batchquantity",
+   "fieldtype": "Float",
+   "label": "Parti miktarı"
+  },
+  {
+   "fieldname": "batchquantityunitcode",
+   "fieldtype": "Link",
+   "label": "Parti miktarı birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "consumerunitquantity",
+   "fieldtype": "Float",
+   "label": "Tüketici birimi miktarı"
+  },
+  {
+   "fieldname": "consumerunitquantityunitcode",
+   "fieldtype": "Link",
+   "label": "Tüketici birimi miktarı birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "hazardousriskindicator",
+   "fieldtype": "Check",
+   "label": "Tehlikeli madde"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "UBL TR DeliveryUnit",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

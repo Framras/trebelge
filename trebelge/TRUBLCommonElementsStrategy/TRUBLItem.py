@@ -15,7 +15,7 @@ class TRUBLItem(TRUBLCommonElement):
         # ['Name'] = ('cbc', 'itemname', 'Zorunlu (1)')
         # Mal/hizmet adı serbest metin olarak girilir.
         itemname_ = element.find('./' + cbcnamespace + 'Name')
-        frappedoc: dict = dict(itemname=itemname_.text.strip())
+        frappedoc: dict = dict(itemname=(itemname_.text or '').strip() if itemname_ is not None else '')
         # ['Description'] = ('cbc', '', 'Seçimli (0...1)')
         # ['Keyword'] = ('cbc', '', 'Seçimli (0...1)')
         # ['BrandName'] = ('cbc', '', 'Seçimli (0...1)')

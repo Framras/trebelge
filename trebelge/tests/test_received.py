@@ -73,6 +73,18 @@ class ReceivedCase(IntegrationTestCase):
 
 
 class TestStore(ReceivedCase):
+    def test_a_record_that_could_not_be_read_is_read_again_from_its_xml(self):
+        with patch("trebelge.incoming.read_invoice", side_effect=ValueError("okunamadı")):
+            doc = self._store()
+        self.assertEqual((doc.status, doc.ubl_invoice, doc.error), ("Okunamadı", None, "okunamadı"))
+
+        self.assertTrue(received.read_again(doc.name))
+
+        doc.reload()
+        self.assertEqual((doc.status, doc.ubl_invoice, doc.error), ("Alındı", doc.uuid, None))
+        self.assertTrue(doc.lines)
+        self.assertFalse(received.read_again(doc.name))  # a record that was read is left alone
+
     def test_invoice_is_kept_read_and_its_lines_listed(self):
         doc = self._store()
 
@@ -89,9 +101,8 @@ class TestStore(ReceivedCase):
     def test_read_without_a_drawing_the_pdf_is_kept_once(self):
         import inspect
 
-        source = inspect.getsource(received.store_invoice)
-        self.assertIn("read_invoice(xml, draw_pdf=False)", source)
-        self.assertIn("keep_pdf(doc,", source)
+        self.assertIn("read_invoice(xml, draw_pdf=False)", inspect.getsource(received._read_invoice))
+        self.assertIn("keep_pdf(doc,", inspect.getsource(received.store_invoice))
 
     def test_unreadable_invoice_is_kept_with_its_xml(self):
         doc = self._store(SAMPLE.replace(b"<cbc:ProfileID>", b"<cbc:Broken>", 1))
@@ -228,3 +239,75 @@ class TestFetch(ReceivedCase):
         self.addCleanup(frappe.set_user, "Administrator")
         with self.assertRaises(frappe.PermissionError):
             received.fetch_now(self.company)
+
+
+class TestReread(ReceivedCase):
+    """A UBL record stored by an older reader is read again from its received record's XML, in place."""
+
+    def test_what_an_older_reader_missed_is_filled_and_nothing_is_lost(self):
+        from trebelge.reread import reread_received
+
+        doc = self._store()
+        invoice = frappe.get_doc("UBL TR Invoice", doc.ubl_invoice)
+        line_names = [row.invoiceline for row in invoice.invoicelinesummary]
+        first_line = line_names[0]
+        # What an older reader left out, and a legacy value the current reader never writes.
+        self.assertTrue(invoice.despatchdocumentreference)
+        frappe.db.delete(
+            invoice.meta.get_field("despatchdocumentreference").options,
+            {"parenttype": "UBL TR Invoice", "parent": invoice.name, "parentfield": "despatchdocumentreference"},
+        )
+        frappe.db.set_value("UBL TR Invoice", invoice.name, {"lineextensionamount": 0, "accountingcost": "eski değer"})
+        frappe.db.set_value("UBL TR InvoiceLine", first_line, "invoicedquantity", 0)
+        lines_before = frappe.db.count("UBL TR InvoiceLine")
+
+        changed = reread_received(doc.name)
+
+        invoice.reload()
+        self.assertIn("despatchdocumentreference", changed["UBL TR Invoice"])
+        self.assertIn("lineextensionamount", changed["UBL TR Invoice"])
+        self.assertTrue(any(field.endswith(".invoicedquantity") for field in changed["UBL TR Invoice"]))
+        self.assertEqual(len(invoice.despatchdocumentreference), 1)
+        self.assertEqual(sorted(changed["UBL TR Invoice"]), sorted(["despatchdocumentreference", "lineextensionamount", "invoicelinesummary[1].invoicedquantity"]))
+        self.assertTrue(invoice.lineextensionamount)
+        self.assertEqual(invoice.accountingcost, "eski değer")  # kept: the reader does not write it
+        self.assertEqual([row.invoiceline for row in invoice.invoicelinesummary], line_names)  # same line records
+        self.assertTrue(frappe.db.get_value("UBL TR InvoiceLine", first_line, "invoicedquantity"))
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "ubl_invoice"), invoice.name)
+
+        lines_now = frappe.db.count("UBL TR InvoiceLine")
+        self.assertEqual(reread_received(doc.name), {"UBL TR Invoice": []})  # read again: nothing new
+        self.assertEqual(frappe.db.count("UBL TR InvoiceLine"), lines_now)  # and nothing left behind
+        self.assertGreaterEqual(lines_now, lines_before)
+
+    def test_a_record_that_cannot_be_read_again_is_logged_and_left(self):
+        from trebelge.reread import reread_all_received
+
+        doc = self._store()
+        with patch("trebelge.reread.build_in_memory", side_effect=ValueError("bozuk")):
+            counts = reread_all_received()
+        self.assertGreaterEqual(counts["failed"], 1)
+        self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "ubl_invoice"), doc.ubl_invoice)
+
+
+class TestRereadPatch(ReceivedCase):
+    def test_the_migration_only_queues_the_re_read(self):
+        from trebelge.patches.v16 import reread_received_ubl_records
+
+        with patch("frappe.enqueue") as enqueue, patch("trebelge.reread.reread_all_received") as run:
+            reread_received_ubl_records.execute()
+
+        run.assert_not_called()
+        method = enqueue.call_args.args[0]
+        self.assertEqual(method, "trebelge.reread.reread_all_received")
+        self.assertEqual((enqueue.call_args.kwargs["queue"], enqueue.call_args.kwargs["commit_every"]), ("long", 1))
+
+    def test_the_migration_only_queues_reading_unread_records_again(self):
+        from trebelge.patches.v16 import read_unread_received_again
+
+        with patch("frappe.enqueue") as enqueue, patch("trebelge.received.read_all_again") as run:
+            read_unread_received_again.execute()
+
+        run.assert_not_called()
+        self.assertEqual(enqueue.call_args.args[0], "trebelge.received.read_all_again")
+        self.assertEqual((enqueue.call_args.kwargs["queue"], enqueue.call_args.kwargs["commit"]), ("long", True))

@@ -60,6 +60,8 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
         # ['Price'] = ('cac', 'Price', 'Zorunlu (1)')
         # Mal/hizmet birim fiyatı hakkında bilgiler buraya girilir.
         price_: Element = element.find('./' + cacnamespace + 'Price')
+        if price_ is None:
+            price_ = Element('Price')  # no price given: nothing to read below
         # ['PriceAmount'] = ('cbc', '', 'Zorunlu(1)')
         priceamount: Element = price_.find('./' + cbcnamespace + 'PriceAmount')
         if priceamount is not None:
@@ -177,9 +179,9 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
         from trebelge.codelists import is_known
 
         document = frappe.get_doc({"doctype": self._frappeDoctype, **frappedoc})
-        if not frappedoc.get("invoicedquantityunitcode"):
-            # Incoming documents are stored as received; GİB's own ISTISNA sample has no unit.
-            document.flags.ignore_mandatory = True
+        # Incoming documents are stored as received: GİB's own ISTISNA sample has no unit, and a
+        # line of a despatch's GoodsItem may have no ID or price.
+        document.flags.ignore_mandatory = True
         for unit in (frappedoc.get("invoicedquantityunitcode"), frappedoc.get("basequantityunitcode")):
             if unit and not is_known("UnitCode", unit):
                 document.flags.ignore_links = True

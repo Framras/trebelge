@@ -196,5 +196,7 @@ class TestReadingGaps(IntegrationTestCase):
         self.assertEqual((party.taxschemename, party.taxtypecode), ("Konak VD", "KONAK VD"))
         contact = frappe.get_doc("UBL TR Contact", party.contact)
         self.assertEqual(len(contact.othercommunication), 1)
-        # The same sender's next invoice uses the same records.
-        self.assertEqual(second.accountingsupplierparty, first.accountingsupplierparty)
+        # The same sender's next invoice has its own records, with the same content.
+        other = frappe.get_doc("UBL TR Party", second.accountingsupplierparty)
+        self.assertNotEqual(other.name, party.name)
+        self.assertEqual([row.id for row in other.partyidentification], ["1111111111"])

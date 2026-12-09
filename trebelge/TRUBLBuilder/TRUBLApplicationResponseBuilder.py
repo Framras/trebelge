@@ -28,7 +28,7 @@ class TRUBLApplicationResponseBuilder(TRUBLBuilder):
         self._product = None
 
     def reset(self) -> None:
-        if not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
+        if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             applicationresponse_ = frappe.new_doc(self._frappeDoctype)
             applicationresponse_.uuid = self._uuid
             applicationresponse_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
@@ -36,6 +36,9 @@ class TRUBLApplicationResponseBuilder(TRUBLBuilder):
             applicationresponse_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
             applicationresponse_.id = self.root.find('./' + self._cbc_ns + 'ID').text
             applicationresponse_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
+            if self.rebuild:
+                self._product = applicationresponse_
+                return
             applicationresponse_.insert()
         self._product = frappe.get_doc(self._frappeDoctype, self._uuid)
 
@@ -194,4 +197,6 @@ class TRUBLApplicationResponseBuilder(TRUBLBuilder):
         pass
 
     def get_document(self) -> None:
-        self._product.save()
+        self.read_party_contacts()
+        if not self.rebuild:
+            self._product.save()

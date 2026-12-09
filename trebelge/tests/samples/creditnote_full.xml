@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- trebelge test document (not from GİB): a UBL-TR CreditNote using every part of CreditNoteLine. -->
+<CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
+            xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+            xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
+  <cbc:CustomizationID>TR1.2</cbc:CustomizationID>
+  <cbc:ProfileID>EARSIVBELGE</cbc:ProfileID>
+  <cbc:ProfileExecutionID>PX-1</cbc:ProfileExecutionID>
+  <cbc:ID>MM12026000000001</cbc:ID>
+  <cbc:CopyIndicator>false</cbc:CopyIndicator>
+  <cbc:UUID>UUID-PLACEHOLDER</cbc:UUID>
+  <cbc:IssueDate>2026-12-09</cbc:IssueDate>
+  <cbc:IssueTime>10:15:00</cbc:IssueTime>
+  <cbc:CreditNoteTypeCode>MUSTAHSILMAKBUZ</cbc:CreditNoteTypeCode>
+  <cbc:Note>Başlık notu</cbc:Note>
+  <cbc:DocumentCurrencyCode>TRY</cbc:DocumentCurrencyCode>
+  <cbc:LineCountNumeric>1</cbc:LineCountNumeric>
+  <cac:InvoicePeriod><cbc:StartDate>2026-11-01</cbc:StartDate><cbc:EndDate>2026-11-15</cbc:EndDate></cac:InvoicePeriod>
+  <cac:InvoicePeriod><cbc:StartDate>2026-11-16</cbc:StartDate><cbc:EndDate>2026-11-30</cbc:EndDate></cac:InvoicePeriod>
+  <cac:DiscrepancyResponse><cbc:ReferenceID>R-1</cbc:ReferenceID><cbc:Description>Fark açıklaması</cbc:Description></cac:DiscrepancyResponse>
+  <cac:AccountingSupplierParty><cac:Party>
+    <cac:PartyIdentification><cbc:ID schemeID="VKN">1234567801</cbc:ID></cac:PartyIdentification>
+    <cac:PartyName><cbc:Name>Alıcı Firma A.Ş.</cbc:Name></cac:PartyName>
+    <cac:PostalAddress><cbc:CitySubdivisionName>Bornova</cbc:CitySubdivisionName><cbc:CityName>İzmir</cbc:CityName><cac:Country><cbc:Name>Türkiye</cbc:Name></cac:Country></cac:PostalAddress>
+    <cac:PartyTaxScheme><cac:TaxScheme><cbc:Name>Bornova</cbc:Name></cac:TaxScheme></cac:PartyTaxScheme>
+  </cac:Party></cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty><cac:Party>
+    <cac:PartyIdentification><cbc:ID schemeID="TCKN">11111111111</cbc:ID></cac:PartyIdentification>
+    <cac:PostalAddress><cbc:CitySubdivisionName>Ödemiş</cbc:CitySubdivisionName><cbc:CityName>İzmir</cbc:CityName><cac:Country><cbc:Name>Türkiye</cbc:Name></cac:Country></cac:PostalAddress>
+    <cac:Person><cbc:FirstName>Ayşe</cbc:FirstName><cbc:FamilyName>Çiftçi</cbc:FamilyName></cac:Person>
+  </cac:Party></cac:AccountingCustomerParty>
+  <cac:DeliveryTerms><cbc:ID>DT-1</cbc:ID><cbc:SpecialTerms>Teslim koşulu</cbc:SpecialTerms></cac:DeliveryTerms>
+  <cac:PaymentTerms><cbc:Note>Peşin</cbc:Note></cac:PaymentTerms>
+  <cac:PaymentTerms><cbc:Note>30 gün</cbc:Note></cac:PaymentTerms>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount currencyID="TRY">1000</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount currencyID="TRY">1000</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="TRY">1000</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="TRY">980</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>
+  <cac:CreditNoteLine>
+    <cbc:ID>1</cbc:ID>
+    <cbc:UUID>LINE-UUID-1</cbc:UUID>
+    <cbc:Note>Satır notu 1</cbc:Note>
+    <cbc:Note>Satır notu 2</cbc:Note>
+    <cbc:CreditedQuantity unitCode="KGM">500</cbc:CreditedQuantity>
+    <cbc:LineExtensionAmount currencyID="TRY">1000</cbc:LineExtensionAmount>
+    <cbc:TaxPointDate>2026-12-09</cbc:TaxPointDate>
+    <cbc:AccountingCostCode>AC-7</cbc:AccountingCostCode>
+    <cbc:AccountingCost>Ham madde</cbc:AccountingCost>
+    <cbc:PaymentPurposeCode>PP-1</cbc:PaymentPurposeCode>
+    <cbc:FreeOfChargeIndicator>false</cbc:FreeOfChargeIndicator>
+    <cac:InvoicePeriod><cbc:StartDate>2026-11-01</cbc:StartDate><cbc:EndDate>2026-11-30</cbc:EndDate></cac:InvoicePeriod>
+    <cac:DiscrepancyResponse><cbc:ReferenceID>LR-1</cbc:ReferenceID><cbc:Description>Satır farkı</cbc:Description></cac:DiscrepancyResponse>
+    <cac:DocumentReference><cbc:ID>DR-1</cbc:ID><cbc:IssueDate>2026-12-01</cbc:IssueDate></cac:DocumentReference>
+    <cac:PricingReference>
+      <cac:OriginalItemLocationQuantity>
+        <cbc:MinimumQuantity unitCode="KGM">100</cbc:MinimumQuantity>
+        <cbc:MaximumQuantity unitCode="KGM">900</cbc:MaximumQuantity>
+        <cbc:HazardousRiskIndicator>false</cbc:HazardousRiskIndicator>
+        <cbc:TradingRestrictions>İhracat yok</cbc:TradingRestrictions>
+        <cac:Price><cbc:PriceAmount currencyID="TRY">2.5</cbc:PriceAmount></cac:Price>
+        <cac:DeliveryUnit><cbc:BatchQuantity unitCode="KGM">50</cbc:BatchQuantity><cbc:ConsumerUnitQuantity unitCode="KGM">5</cbc:ConsumerUnitQuantity></cac:DeliveryUnit>
+        <cac:ApplicableTaxCategory><cbc:Name>Stopaj</cbc:Name><cac:TaxScheme><cbc:Name>GV STOPAJI</cbc:Name><cbc:TaxTypeCode>0003</cbc:TaxTypeCode></cac:TaxScheme></cac:ApplicableTaxCategory>
+        <cac:DependentPriceReference><cbc:Percent>10</cbc:Percent></cac:DependentPriceReference>
+      </cac:OriginalItemLocationQuantity>
+      <cac:AlternativeConditionPrice><cbc:PriceAmount currencyID="TRY">2.25</cbc:PriceAmount></cac:AlternativeConditionPrice>
+    </cac:PricingReference>
+    <cac:DeliveryTerms><cbc:ID>LDT-1</cbc:ID><cbc:SpecialTerms>Satır teslim koşulu</cbc:SpecialTerms></cac:DeliveryTerms>
+    <cac:Item><cbc:Name>Kuru üzüm</cbc:Name></cac:Item>
+    <cac:Price><cbc:PriceAmount currencyID="TRY">2</cbc:PriceAmount></cac:Price>
+    <cac:SubCreditNoteLine>
+      <cbc:ID>1.1</cbc:ID>
+      <cbc:CreditedQuantity unitCode="KGM">200</cbc:CreditedQuantity>
+      <cac:Item><cbc:Name>Kuru üzüm (birinci sınıf)</cbc:Name></cac:Item>
+    </cac:SubCreditNoteLine>
+    <cac:ItemPriceExtension><cbc:Amount currencyID="TRY">980</cbc:Amount></cac:ItemPriceExtension>
+  </cac:CreditNoteLine>
+</CreditNote>

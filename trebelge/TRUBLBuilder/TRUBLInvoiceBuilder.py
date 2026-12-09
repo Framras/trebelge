@@ -39,7 +39,7 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         self._product = None
 
     def reset(self) -> None:
-        if not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
+        if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             invoice_ = frappe.new_doc(self._frappeDoctype)
             invoice_.uuid = self._uuid
             invoice_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
@@ -70,6 +70,9 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
             if accountingcost_ is not None:
                 invoice_.accountingcost = accountingcost_.text
             invoice_.linecountnumeric = self.root.find('./' + self._cbc_ns + 'LineCountNumeric').text
+            if self.rebuild:
+                self._product = invoice_
+                return
             invoice_.insert()
         self._product = frappe.get_doc(self._frappeDoctype, self._uuid)
 
@@ -482,4 +485,6 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         pass
 
     def get_document(self) -> None:
-        self._product.save()
+        self.read_party_contacts()
+        if not self.rebuild:
+            self._product.save()
