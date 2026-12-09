@@ -8,6 +8,10 @@ class TRUBLBuilder(ABC):
     the Product objects.
     """
 
+    # rebuild: build the document in memory only (not inserted or saved), to read a stored
+    # document again from its XML; see trebelge.reread.
+    rebuild: bool = False
+
     @abstractmethod
     def reset(self) -> None:
         pass
