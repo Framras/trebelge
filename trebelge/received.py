@@ -733,8 +733,10 @@ BY_NUMBER = {
 
 def link_by_number(doc, method=None) -> None:
     """on_update (save and submit): a purchase document entered by hand, not made from the record,
-    is linked to the received e-Belge of its company and supplier with the number it carries, when
-    that record is linked to nothing yet; "ERPNext İşlemi" then follows it as usual."""
+    is linked to the received e-Belge of its company with the number it carries and its supplier's
+    tax number, when that record is linked to nothing or only to cancelled documents (an amended
+    document takes the record over); "ERPNext İşlemi" then follows it as usual. A return invoice
+    (IADE) counts too: during the transition it may be booked as a Purchase Invoice."""
     field, document_type = BY_NUMBER[doc.doctype]
     link = LINKS[doc.doctype]
     number = (doc.get(field) or "").strip()
@@ -742,16 +744,25 @@ def link_by_number(doc, method=None) -> None:
         return
     if frappe.db.exists(DOCTYPE, {link: doc.name}):
         return
-    records = _unlinked_records(document_type, {"company": doc.company, "supplier": doc.supplier, "invoice_number": number})
+    tax_id = frappe.db.get_value("Supplier", doc.supplier, "tax_id")
+    records = [
+        record.name
+        for record in _free_records(document_type, {"company": doc.company, "invoice_number": number})
+        if record.supplier == doc.supplier or (tax_id and record.sender_vkn == tax_id)
+    ]
     if len(records) == 1:
         frappe.db.set_value(DOCTYPE, records[0], {link: doc.name, "erp_status": _status_of(doc.docstatus)})
 
 
 def link_all_by_number() -> int:
-    """Link every received e-Fatura and e-İrsaliye linked to nothing to the purchase document of its
-    company and supplier that carries its number (see link_by_number): the submitted one, else the
+    """Link every received e-Fatura and e-İrsaliye linked to nothing, or only to cancelled
+    documents, to the purchase document of its company that carries its number and whose supplier
+    is the record's or has its sender's tax number (see link_by_number): the submitted one, else the
     draft, when exactly one such document is not linked yet. Changes no ERPNext document. Returns the
     number of records linked."""
+    by_tax_id: dict[str, set] = {}
+    for supplier in frappe.get_all("Supplier", filters={"tax_id": ["is", "set"]}, fields=["name", "tax_id"]):
+        by_tax_id.setdefault(supplier.tax_id, set()).add(supplier.name)
     linked = 0
     for doctype, (field, document_type) in BY_NUMBER.items():
         link = LINKS[doctype]
@@ -763,15 +774,15 @@ def link_all_by_number() -> int:
             fields=["name", "company", "supplier", field, "docstatus"],
         ):
             if row.name not in taken:
-                documents.setdefault((row.company, row.supplier, row[field].strip()), []).append(row)
-        records = frappe.get_all(
-            DOCTYPE,
-            filters=_unlinked_filters(document_type),
-            fields=["name", "company", "supplier", "invoice_number"],
-        )
+                documents.setdefault((row.company, row[field].strip()), []).append(row)
         claimed = {}
-        for record in records:
-            candidates = documents.get((record.company, record.supplier, (record.invoice_number or "").strip()), [])
+        for record in _free_records(document_type):
+            suppliers = by_tax_id.get(record.sender_vkn, set()) | {record.supplier}
+            candidates = [
+                row
+                for row in documents.get((record.company, (record.invoice_number or "").strip()), [])
+                if row.supplier in suppliers
+            ]
             best = [row for row in candidates if row.docstatus == max((c.docstatus for c in candidates), default=0)]
             if len(best) == 1:
                 claimed.setdefault(best[0].name, []).append((record.name, best[0].docstatus))
@@ -783,16 +794,23 @@ def link_all_by_number() -> int:
     return linked
 
 
-def _unlinked_filters(document_type: str) -> dict:
-    filters = {"document_type": document_type, "supplier": ["is", "set"], "invoice_number": ["is", "set"]}
-    filters.update({field: ["is", "not set"] for field in LINKS.values()})  # linked to no ERPNext document
-    if document_type == "e-Fatura":
-        filters["invoice_type_code"] = ["not in", RETURN_TYPES]  # a return is a Sales Invoice return
-    return filters
-
-
-def _unlinked_records(document_type: str, filters: dict) -> list[str]:
-    return frappe.get_all(DOCTYPE, filters={**_unlinked_filters(document_type), **filters}, pluck="name")
+def _free_records(document_type: str, filters: dict | None = None) -> list:
+    """Received records of this type with a number whose every ERPNext link is empty or points to a
+    cancelled (or deleted) document."""
+    records = frappe.get_all(
+        DOCTYPE,
+        filters={"document_type": document_type, "invoice_number": ["is", "set"], **(filters or {})},
+        fields=["name", "company", "supplier", "sender_vkn", "invoice_number", *LINKS.values()],
+    )
+    live = set()
+    for doctype, field in LINKS.items():
+        names = {record[field] for record in records if record[field]}
+        if names:
+            live.update(
+                (doctype, name)
+                for name in frappe.get_all(doctype, filters={"name": ["in", list(names)], "docstatus": ["<", 2]}, pluck="name")
+            )
+    return [record for record in records if not any((doctype, record[field]) in live for doctype, field in LINKS.items())]
 
 
 def _status_of(docstatus: int) -> str:
