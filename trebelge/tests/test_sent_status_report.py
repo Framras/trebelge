@@ -35,9 +35,9 @@ class TestSentStatusReport(IntegrationTestCase):
 		return doc
 
 	def _row(self, name, **filters):
-		_columns, data, _m, _c, summary = execute({"company": self.company, "doctype": "Sales Invoice", "only_open": 0, **filters})
+		_columns, data, _m, _c, summary = execute({"company": self.company, "erp_doctype": "Sales Invoice", "only_open": 0, **filters})
 		self.assertTrue(summary)
-		rows = [row for row in data if row["name"] == name]
+		rows = [row for row in data if row["erp_name"] == name]
 		return rows[0] if rows else None
 
 	def test_an_unsent_invoice_is_a_warning_then_an_error_after_seven_days(self):

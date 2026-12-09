@@ -16,7 +16,7 @@ frappe.query_reports["Giden e-Belge Durumu"] = {
 		},
 		{ fieldname: "from_date", label: __("Başlangıç Tarihi"), fieldtype: "Date", default: frappe.datetime.add_months(frappe.datetime.get_today(), -1) },
 		{ fieldname: "to_date", label: __("Bitiş Tarihi"), fieldtype: "Date", default: frappe.datetime.get_today() },
-		{ fieldname: "doctype", label: __("ERPNext Türü"), fieldtype: "Select", options: "\nSales Invoice\nPurchase Invoice\nDelivery Note\nStock Entry" },
+		{ fieldname: "erp_doctype", label: __("ERPNext Türü"), fieldtype: "Select", options: "\nSales Invoice\nPurchase Invoice\nDelivery Note\nStock Entry" },
 		{ fieldname: "ebelge_status", label: __("e-Belge Durumu"), fieldtype: "Select", options: "\nGönderilmedi\nKuyrukta\nGönderildi\nTamamlandı\nKabul Edildi\nBaşka Yoldan Gönderildi\nReddedildi\nHata\nİptal Edildi" },
 		{ fieldname: "severity", label: __("En Az Önem"), fieldtype: "Select", options: "\nBilgi\nUyarı\nHata" },
 		{ fieldname: "only_open", label: __("Yalnız Yapılacağı Olanlar"), fieldtype: "Check", default: 1 },
