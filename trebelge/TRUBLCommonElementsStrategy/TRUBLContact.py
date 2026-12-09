@@ -42,14 +42,8 @@ class TRUBLContact(TRUBLCommonElement):
         return self._matching_contact(frappedoc, [communication.name for communication in communications])
 
     def _matching_contact(self, frappedoc: dict, communications: list[str]) -> Document:
-        """An existing contact with the same fields and communications, else a new one."""
-        filters = [[self._frappeDoctype, field, "=", value] for field, value in frappedoc.items()]
-        if communications:
-            filters.append(["UBL TR Communications", "othercommunication", "=", communications[0]])
-        for name in frappe.get_all(self._frappeDoctype, filters=filters, pluck="name", distinct=True):
-            doc = frappe.get_doc(self._frappeDoctype, name)
-            if sorted(row.othercommunication for row in doc.othercommunication) == sorted(communications):
-                return doc
+        """A new contact for this party of this document (contacts are not shared: matching on the
+        fields a contact has also matched contacts with more fields)."""
         document = frappe.get_doc({"doctype": self._frappeDoctype, **frappedoc})
         self._set_links(document, "othercommunication", communications)
         return self._insert(document)

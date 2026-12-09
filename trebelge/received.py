@@ -56,8 +56,6 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
     ``payable_amount``, ``currency``, ``received_on``.
     """
     from trebelge.files import attach
-    from trebelge.incoming import read_invoice
-    from trebelge.incoming_purchase import received_invoice_lines
 
     is_return = listed.get("invoice_type_code") in RETURN_TYPES
     doc = frappe.get_doc(
@@ -84,20 +82,7 @@ def store_invoice(company: str, integrator: str, xml: bytes | str, listed: dict[
     ).insert(ignore_permissions=True)
     attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
 
-    savepoint = "trebelge_received_read"
-    frappe.db.savepoint(savepoint)
-    try:
-        doc.ubl_invoice = read_invoice(xml, draw_pdf=False)
-        if not is_return:
-            doc.set("lines", received_invoice_lines(doc.ubl_invoice))
-            match_items(doc)
-            match_documents(doc)
-            suggest_templates(doc)
-    except Exception as e:
-        # The XML is kept on the record; reading can be repeated once the cause is fixed.
-        frappe.db.rollback(save_point=savepoint)
-        frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
-        _unread(doc, e)
+    _read_invoice(doc, xml)
     doc.save(ignore_permissions=True)
     keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
     return doc
@@ -108,7 +93,6 @@ def store_despatch(company: str, integrator: str, xml: bytes | str, listed: dict
     matched to Items. ``listed``: ``uuid`` (required), ``number``, ``issue_date``, ``despatch_date``,
     ``sender``, ``profile_id``, ``received_on``."""
     from trebelge.files import attach
-    from trebelge.incoming import read_despatch
 
     doc = frappe.get_doc(
         {
@@ -129,18 +113,7 @@ def store_despatch(company: str, integrator: str, xml: bytes | str, listed: dict
         }
     ).insert(ignore_permissions=True)
     attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
-    savepoint = "trebelge_received_read"
-    frappe.db.savepoint(savepoint)
-    try:
-        doc.ubl_despatch = read_despatch(xml, draw_pdf=False)
-        doc.supplier_name = _despatch_sender_name(doc.ubl_despatch)
-        doc.set("despatch_lines", _despatch_lines(doc.ubl_despatch))
-        match_items(doc)
-        match_documents(doc)
-    except Exception as e:
-        frappe.db.rollback(save_point=savepoint)
-        frappe.log_error(title=_("Gelen e-İrsaliye okunamadı: {0}").format(doc.name))
-        _unread(doc, e)
+    _read_despatch(doc, xml)
     doc.save(ignore_permissions=True)
     keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
     return doc
@@ -151,7 +124,6 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
     sending record. ``listed``: ``uuid`` (required), ``number``, ``issue_date``, ``sender``,
     ``despatch_uuid``, ``despatch_number``, ``received_on``."""
     from trebelge.files import attach
-    from trebelge.incoming import read_receipt
 
     doc = frappe.get_doc(
         {
@@ -171,8 +143,57 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
         }
     ).insert(ignore_permissions=True)
     attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
-    savepoint = "trebelge_received_read"
-    frappe.db.savepoint(savepoint)
+    _read_receipt(doc, xml)
+    doc.save(ignore_permissions=True)
+    keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
+    return doc
+
+
+# Reading ------------------------------------------------------------------------------------------
+# The XML is kept on the record; a document that could not be read is read again once the cause is
+# fixed (read_again), with the same steps as when it was received.
+
+READ_SAVEPOINT = "trebelge_received_read"
+
+
+def _read_invoice(doc: Document, xml: bytes | str) -> None:
+    from trebelge.incoming import read_invoice
+    from trebelge.incoming_purchase import received_invoice_lines
+
+    frappe.db.savepoint(READ_SAVEPOINT)
+    try:
+        doc.ubl_invoice = read_invoice(xml, draw_pdf=False)
+        if doc.invoice_type_code not in RETURN_TYPES:
+            doc.set("lines", received_invoice_lines(doc.ubl_invoice))
+            match_items(doc)
+            match_documents(doc)
+            suggest_templates(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=READ_SAVEPOINT)
+        frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
+        _unread(doc, e)
+
+
+def _read_despatch(doc: Document, xml: bytes | str) -> None:
+    from trebelge.incoming import read_despatch
+
+    frappe.db.savepoint(READ_SAVEPOINT)
+    try:
+        doc.ubl_despatch = read_despatch(xml, draw_pdf=False)
+        doc.supplier_name = _despatch_sender_name(doc.ubl_despatch)
+        doc.set("despatch_lines", _despatch_lines(doc.ubl_despatch))
+        match_items(doc)
+        match_documents(doc)
+    except Exception as e:
+        frappe.db.rollback(save_point=READ_SAVEPOINT)
+        frappe.log_error(title=_("Gelen e-İrsaliye okunamadı: {0}").format(doc.name))
+        _unread(doc, e)
+
+
+def _read_receipt(doc: Document, xml: bytes | str) -> None:
+    from trebelge.incoming import read_receipt
+
+    frappe.db.savepoint(READ_SAVEPOINT)
     try:
         doc.ubl_receipt = read_receipt(xml, draw_pdf=False)
         receipt = frappe.get_doc("UBL TR Receipt Advice", doc.ubl_receipt)
@@ -184,13 +205,38 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
         doc.result = receipt_result(doc.receipt_lines)
         _link_sent_despatch(doc)
     except Exception as e:
-        frappe.db.rollback(save_point=savepoint)
+        frappe.db.rollback(save_point=READ_SAVEPOINT)
         frappe.log_error(title=_("Gelen irsaliye yanıtı okunamadı: {0}").format(doc.name))
         _unread(doc, e)
         doc.result = RESULT_UNREAD
+
+
+READERS = {EFATURA: _read_invoice, EIRSALIYE: _read_despatch, RECEIPT: _read_receipt}
+
+
+def read_again(name: str) -> bool:
+    """Read a record that could not be read again from its own XML, as when it was received.
+    Returns whether it is read now. Changes nothing of a record that was read."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    if doc.status != "Okunamadı":
+        return False
+    if not doc.supplier and doc.document_type != RECEIPT:
+        doc.supplier = _party("Supplier", doc.sender_vkn)
+    doc.update({"status": "Alındı", "error": None})
+    READERS[doc.document_type](doc, received_xml(name))
     doc.save(ignore_permissions=True)
-    keep_pdf(doc, xml if isinstance(xml, bytes) else xml.encode())
-    return doc
+    return doc.status != "Okunamadı"
+
+
+def read_all_again(commit: bool = False) -> int:
+    """read_again for every record that could not be read; returns how many are read now.
+    ``commit``: one commit per record (as a background job: the read lock is held one record at a time)."""
+    read = 0
+    for name in frappe.get_all(DOCTYPE, filters={"status": "Okunamadı"}, pluck="name"):
+        read += read_again(name)
+        if commit:
+            frappe.db.commit()
+    return read
 
 
 def _unread(doc: Document, error: Exception) -> None:
@@ -733,8 +779,10 @@ BY_NUMBER = {
 
 def link_by_number(doc, method=None) -> None:
     """on_update (save and submit): a purchase document entered by hand, not made from the record,
-    is linked to the received e-Belge of its company and supplier with the number it carries, when
-    that record is linked to nothing yet; "ERPNext İşlemi" then follows it as usual."""
+    is linked to the received e-Belge of its company with the number it carries and its supplier's
+    tax number, when that record is linked to nothing or only to cancelled documents (an amended
+    document takes the record over); "ERPNext İşlemi" then follows it as usual. A return invoice
+    (IADE) counts too: during the transition it may be booked as a Purchase Invoice."""
     field, document_type = BY_NUMBER[doc.doctype]
     link = LINKS[doc.doctype]
     number = (doc.get(field) or "").strip()
@@ -742,16 +790,25 @@ def link_by_number(doc, method=None) -> None:
         return
     if frappe.db.exists(DOCTYPE, {link: doc.name}):
         return
-    records = _unlinked_records(document_type, {"company": doc.company, "supplier": doc.supplier, "invoice_number": number})
+    tax_id = frappe.db.get_value("Supplier", doc.supplier, "tax_id")
+    records = [
+        record.name
+        for record in _free_records(document_type, {"company": doc.company, "invoice_number": number})
+        if record.supplier == doc.supplier or (tax_id and record.sender_vkn == tax_id)
+    ]
     if len(records) == 1:
         frappe.db.set_value(DOCTYPE, records[0], {link: doc.name, "erp_status": _status_of(doc.docstatus)})
 
 
 def link_all_by_number() -> int:
-    """Link every received e-Fatura and e-İrsaliye linked to nothing to the purchase document of its
-    company and supplier that carries its number (see link_by_number): the submitted one, else the
+    """Link every received e-Fatura and e-İrsaliye linked to nothing, or only to cancelled
+    documents, to the purchase document of its company that carries its number and whose supplier
+    is the record's or has its sender's tax number (see link_by_number): the submitted one, else the
     draft, when exactly one such document is not linked yet. Changes no ERPNext document. Returns the
     number of records linked."""
+    by_tax_id: dict[str, set] = {}
+    for supplier in frappe.get_all("Supplier", filters={"tax_id": ["is", "set"]}, fields=["name", "tax_id"]):
+        by_tax_id.setdefault(supplier.tax_id, set()).add(supplier.name)
     linked = 0
     for doctype, (field, document_type) in BY_NUMBER.items():
         link = LINKS[doctype]
@@ -763,15 +820,15 @@ def link_all_by_number() -> int:
             fields=["name", "company", "supplier", field, "docstatus"],
         ):
             if row.name not in taken:
-                documents.setdefault((row.company, row.supplier, row[field].strip()), []).append(row)
-        records = frappe.get_all(
-            DOCTYPE,
-            filters=_unlinked_filters(document_type),
-            fields=["name", "company", "supplier", "invoice_number"],
-        )
+                documents.setdefault((row.company, row[field].strip()), []).append(row)
         claimed = {}
-        for record in records:
-            candidates = documents.get((record.company, record.supplier, (record.invoice_number or "").strip()), [])
+        for record in _free_records(document_type):
+            suppliers = by_tax_id.get(record.sender_vkn, set()) | {record.supplier}
+            candidates = [
+                row
+                for row in documents.get((record.company, (record.invoice_number or "").strip()), [])
+                if row.supplier in suppliers
+            ]
             best = [row for row in candidates if row.docstatus == max((c.docstatus for c in candidates), default=0)]
             if len(best) == 1:
                 claimed.setdefault(best[0].name, []).append((record.name, best[0].docstatus))
@@ -783,16 +840,23 @@ def link_all_by_number() -> int:
     return linked
 
 
-def _unlinked_filters(document_type: str) -> dict:
-    filters = {"document_type": document_type, "supplier": ["is", "set"], "invoice_number": ["is", "set"]}
-    filters.update({field: ["is", "not set"] for field in LINKS.values()})  # linked to no ERPNext document
-    if document_type == "e-Fatura":
-        filters["invoice_type_code"] = ["not in", RETURN_TYPES]  # a return is a Sales Invoice return
-    return filters
-
-
-def _unlinked_records(document_type: str, filters: dict) -> list[str]:
-    return frappe.get_all(DOCTYPE, filters={**_unlinked_filters(document_type), **filters}, pluck="name")
+def _free_records(document_type: str, filters: dict | None = None) -> list:
+    """Received records of this type with a number whose every ERPNext link is empty or points to a
+    cancelled (or deleted) document."""
+    records = frappe.get_all(
+        DOCTYPE,
+        filters={"document_type": document_type, "invoice_number": ["is", "set"], **(filters or {})},
+        fields=["name", "company", "supplier", "sender_vkn", "invoice_number", *LINKS.values()],
+    )
+    live = set()
+    for doctype, field in LINKS.items():
+        names = {record[field] for record in records if record[field]}
+        if names:
+            live.update(
+                (doctype, name)
+                for name in frappe.get_all(doctype, filters={"name": ["in", list(names)], "docstatus": ["<", 2]}, pluck="name")
+            )
+    return [record for record in records if not any((doctype, record[field]) in live for doctype, field in LINKS.items())]
 
 
 def _status_of(docstatus: int) -> str:

@@ -1,0 +1,277 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-09 14:00:00.000000",
+ "description": "cac:CreditNoteLine",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "id",
+  "uuid",
+  "note",
+  "creditedquantity",
+  "creditedquantityunitcode",
+  "lineextensionamount",
+  "lineextensionamountcurrencyid",
+  "taxpointdate",
+  "accountingcostcode",
+  "accountingcost",
+  "paymentpurposecode",
+  "freeofchargeindicator",
+  "item",
+  "priceamount",
+  "priceamountcurrencyid",
+  "periods_section",
+  "invoiceperiod",
+  "orderlinereference",
+  "discrepancyresponse",
+  "despatchlinereference",
+  "receiptlinereference",
+  "billingreference",
+  "documentreference",
+  "pricingreference",
+  "originatorparty",
+  "terms_section",
+  "delivery",
+  "paymentterms",
+  "taxtotal",
+  "allowancecharge",
+  "deliveryterms",
+  "subcreditnoteline",
+  "extension_section",
+  "itempriceextensionamount",
+  "itempriceextensionamountcurrencyid",
+  "itempriceextensiontaxtotal"
+ ],
+ "fields": [
+  {
+   "fieldname": "id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Sıra no"
+  },
+  {
+   "fieldname": "uuid",
+   "fieldtype": "Data",
+   "label": "UUID"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Table",
+   "label": "Notlar",
+   "options": "UBL TR Notes"
+  },
+  {
+   "fieldname": "creditedquantity",
+   "fieldtype": "Float",
+   "label": "Miktar"
+  },
+  {
+   "fieldname": "creditedquantityunitcode",
+   "fieldtype": "Link",
+   "label": "Miktar birimi",
+   "options": "UBL TR Unitcodes"
+  },
+  {
+   "fieldname": "lineextensionamount",
+   "fieldtype": "Currency",
+   "label": "Satır tutarı"
+  },
+  {
+   "fieldname": "lineextensionamountcurrencyid",
+   "fieldtype": "Link",
+   "label": "Satır tutarı para birimi",
+   "options": "UBL TR CurrencyCode"
+  },
+  {
+   "fieldname": "taxpointdate",
+   "fieldtype": "Date",
+   "label": "Vergi tarihi"
+  },
+  {
+   "fieldname": "accountingcostcode",
+   "fieldtype": "Data",
+   "label": "Muhasebe maliyet kodu"
+  },
+  {
+   "fieldname": "accountingcost",
+   "fieldtype": "Data",
+   "label": "Muhasebe maliyeti"
+  },
+  {
+   "fieldname": "paymentpurposecode",
+   "fieldtype": "Data",
+   "label": "Ödeme amacı kodu"
+  },
+  {
+   "fieldname": "freeofchargeindicator",
+   "fieldtype": "Check",
+   "label": "Bedelsiz"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Mal / hizmet",
+   "options": "UBL TR Item"
+  },
+  {
+   "fieldname": "priceamount",
+   "fieldtype": "Currency",
+   "label": "Birim fiyat"
+  },
+  {
+   "fieldname": "priceamountcurrencyid",
+   "fieldtype": "Link",
+   "label": "Birim fiyat para birimi",
+   "options": "UBL TR CurrencyCode"
+  },
+  {
+   "fieldname": "periods_section",
+   "fieldtype": "Section Break",
+   "label": "Dönemler ve referanslar"
+  },
+  {
+   "fieldname": "invoiceperiod",
+   "fieldtype": "Table",
+   "label": "Dönemler",
+   "options": "UBL TR Periods"
+  },
+  {
+   "fieldname": "orderlinereference",
+   "fieldtype": "Table MultiSelect",
+   "label": "Sipariş satırı referansları",
+   "options": "UBL TR OrderLineReferences"
+  },
+  {
+   "fieldname": "discrepancyresponse",
+   "fieldtype": "Table MultiSelect",
+   "label": "Fark yanıtları",
+   "options": "UBL TR Responses"
+  },
+  {
+   "fieldname": "despatchlinereference",
+   "fieldtype": "Table MultiSelect",
+   "label": "İrsaliye satırı referansları",
+   "options": "UBL TR LineReferences"
+  },
+  {
+   "fieldname": "receiptlinereference",
+   "fieldtype": "Table MultiSelect",
+   "label": "Alındı satırı referansları",
+   "options": "UBL TR LineReferences"
+  },
+  {
+   "fieldname": "billingreference",
+   "fieldtype": "Table MultiSelect",
+   "label": "Fatura referansları",
+   "options": "UBL TR BillingReferences"
+  },
+  {
+   "fieldname": "documentreference",
+   "fieldtype": "Table MultiSelect",
+   "label": "Belge referansları",
+   "options": "UBL TR DocumentReferences"
+  },
+  {
+   "fieldname": "pricingreference",
+   "fieldtype": "Link",
+   "label": "Fiyat referansı",
+   "options": "UBL TR PricingReference"
+  },
+  {
+   "fieldname": "originatorparty",
+   "fieldtype": "Link",
+   "label": "Talep eden taraf",
+   "options": "UBL TR Party"
+  },
+  {
+   "fieldname": "terms_section",
+   "fieldtype": "Section Break",
+   "label": "Teslim, ödeme, vergi"
+  },
+  {
+   "fieldname": "delivery",
+   "fieldtype": "Table MultiSelect",
+   "label": "Teslimatlar",
+   "options": "UBL TR Deliveries"
+  },
+  {
+   "fieldname": "paymentterms",
+   "fieldtype": "Table MultiSelect",
+   "label": "Ödeme koşulları",
+   "options": "UBL TR PaymentTerms Lines"
+  },
+  {
+   "fieldname": "taxtotal",
+   "fieldtype": "Table MultiSelect",
+   "label": "Vergiler",
+   "options": "UBL TR TaxTotals"
+  },
+  {
+   "fieldname": "allowancecharge",
+   "fieldtype": "Table MultiSelect",
+   "label": "İskonto / artırım",
+   "options": "UBL TR AllowanceCharges"
+  },
+  {
+   "fieldname": "deliveryterms",
+   "fieldtype": "Table MultiSelect",
+   "label": "Teslim koşulları",
+   "options": "UBL TR DeliveryTerm Lines"
+  },
+  {
+   "fieldname": "subcreditnoteline",
+   "fieldtype": "Table MultiSelect",
+   "label": "Alt satırlar",
+   "options": "UBL TR CreditNoteLines"
+  },
+  {
+   "fieldname": "extension_section",
+   "fieldtype": "Section Break",
+   "label": "Fiyat uzantısı (ItemPriceExtension)"
+  },
+  {
+   "fieldname": "itempriceextensionamount",
+   "fieldtype": "Currency",
+   "label": "Tutar"
+  },
+  {
+   "fieldname": "itempriceextensionamountcurrencyid",
+   "fieldtype": "Link",
+   "label": "Tutar para birimi",
+   "options": "UBL TR CurrencyCode"
+  },
+  {
+   "fieldname": "itempriceextensiontaxtotal",
+   "fieldtype": "Table MultiSelect",
+   "label": "Vergiler",
+   "options": "UBL TR TaxTotals"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-09 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "UBL TR CreditNoteLine",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

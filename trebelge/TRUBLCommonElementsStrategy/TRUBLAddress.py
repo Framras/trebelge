@@ -54,30 +54,12 @@ class TRUBLAddress(TRUBLCommonElement):
                         buildingnumbers.append(buildingnumber.text.strip())
         if len(buildingnumbers) == 0:
             return self._get_frappedoc(self._frappeDoctype, frappedoc)
-        if len(frappe.get_all(self._frappeDoctype, filters=frappedoc)) != 0:
-            legacy_: Document = frappe.get_doc(self._frappeDoctype,
-                                               frappe.get_all(self._frappeDoctype,
-                                                              filters=frappedoc)[0]["name"])
-            if legacy_ is not None:
-                if len(legacy_.get_value('buildingnumber')) != 0 and len(legacy_.get_value('buildingnumber')) == len(
-                        buildingnumbers):
-                    for bnumber in legacy_.get_value('buildingnumber'):
-                        if buildingnumbers.count(bnumber.buildingnumber) == 0:
-                            document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-                            doc_append = document.append("buildingnumber", {})
-                            for buildingnumber in buildingnumbers:
-                                doc_append.buildingnumber = buildingnumber
-                                document.save()
-                            return document
-                return legacy_
         if frappedoc == {}:
             return None
-        document: Document = self._get_frappedoc(self._frappeDoctype, frappedoc, False)
-        doc_append = document.append("buildingnumber", {})
-        for buildingnumber_ in buildingnumbers:
-            doc_append.buildingnumber = buildingnumber_
-            document.save()
-        return document
+        # Every building number, one row each (one row used to keep only the last).
+        values = dict(frappedoc, doctype=self._frappeDoctype)
+        values["buildingnumber"] = [{"buildingnumber": number} for number in buildingnumbers]
+        return self._insert(frappe.get_doc(values))
 
     def process_elementasdict(self, element: Element, cbcnamespace: str, cacnamespace: str) -> dict:
         pass
