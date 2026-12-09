@@ -45,6 +45,7 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 			);
 			if (frm.doc.integrator) {
 				frm.add_custom_button(__("Gelen e-Belgeleri Yeniden Al"), () => refetch_dialog(frm));
+				frm.add_custom_button(__("Entegratör Ayarları"), () => frappe.set_route("entegrator-ayarlari"));
 			}
 		}
 	},
