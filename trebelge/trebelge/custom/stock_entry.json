@@ -1,12 +1,22 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Stock Entry",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "insert_after": "is_return",
+   "label": "e-Belge",
+   "module": "Trebelge",
+   "name": "Stock Entry-ebelge_tab"
+  },
+  {
    "collapsible": 1,
    "depends_on": "eval:doc.purpose=='Material Transfer'",
    "dt": "Stock Entry",
    "fieldname": "transport_section",
    "fieldtype": "Section Break",
-   "insert_after": "target_address_display",
+   "insert_after": "ebelge_tab",
    "label": "Taşıma (e-İrsaliye)",
    "module": "Trebelge",
    "name": "Stock Entry-transport_section"
