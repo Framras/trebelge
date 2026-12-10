@@ -341,6 +341,13 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 - **e-Belge → GİB Listesinde Ara**: tek bir cariyi listede arar (birkaç saniye, arka planda) ve işaretleri ile posta kutularını günceller; bulunamazsa listenin tarihini söyler. Yeni cari kaydedildiğinde ya da vergi numarası değiştiğinde kendiliğinden çalışır.
 - Satış faturası ve alış iadesinde **e-Fatura Posta Kutusu**, irsaliyede **e-İrsaliye Posta Kutusu** alanı fatura adresinin posta kutusuyla, yoksa carinin varsayılanıyla dolar; yalnız carinin aktif posta kutuları seçilebilir. Belge gönderilene kadar değiştirilebilir. Birden çok posta kutusu olup hiçbiri seçili değilse belge yine onaylanır; yalnız gönderim, seçim yapılana kadar durur. Büyük dosyalar (1–2 GB) parça parça okunur; sunucu belleğini doldurmaz.
 
+- **Posta kutusu uyarısı**: alıcının posta kutusuna giden belge (e-Fatura, e-İrsaliye kullanıcısına e-İrsaliye; e-Arşiv, ihracat ve e-Belge gönderimine kapalı belgeler hariç) kaydedilirken, onaylanırken ve entegratöre gönderilirken kırmızı uyarı çıkar:
+  - carinin birden çok posta kutusu var, varsayılan seçilmemiş ve belgenin adresine posta kutusu atanmamış: hedef seçilemez. Belge kaydedilir ve onaylanır, ama **Entegratöre Gönder** posta kutusu seçilene kadar durur;
+  - carinin birden çok posta kutusu var ve belgenin adresine posta kutusu atanmamış: belge varsayılan posta kutusuna gider (uyarıda yazar). Doğru değilse belgede başka posta kutusu seçin ya da carinin tablosunda adrese posta kutusu atayın;
+  - cari GİB'de e-Belge kullanıcısı ama kayıtlı posta kutusu yok: **GİB Listesinde Ara** ile alın.
+
+  Belgede kullanıcının elle seçtiği (doldurulandan farklı) posta kutusu için uyarı çıkmaz.
+
 ## Sık görülen mesajlar
 
 | Mesaj (özet) | Neden | Çözüm |
