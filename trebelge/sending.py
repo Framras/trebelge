@@ -266,6 +266,10 @@ def _send(doc) -> None:
         frappe.log_error(title=_("e-Belge kaydı: {0}").format(doc.name))
     _write_number(source, number)
     _warn_below_start(source, row, number)
+    try:
+        series.record_number(doc.company, doc.document_type, number)  # the series' counter (master data)
+    except Exception:
+        frappe.log_error(title=_("Seri son numarası yazılamadı: {0}").format(number))
     run_update_hooks(doc)
 
 

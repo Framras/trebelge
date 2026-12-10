@@ -89,9 +89,15 @@ def _counters(company: str, prefix: str, doctype: str, field: str | None = None)
 
 
 def next_number(company: str, row, year: int, doctype: str = "Sales Invoice", field: str | None = None) -> str:
-    """The next number of the series in ``year``: after the highest already used that year, and
-    not below the starting counter in the series' first year; a later year starts at 1."""
+    """The next number of the series in ``year``: after the highest already used that year (on the
+    documents, or the series' Son e-Belge No), and not below the starting counter in the series'
+    first year; a later year starts at 1."""
+    from trebelge.series import number_key
+
     counters = _counters(company, row.prefix, doctype, field)
+    last = number_key(row.get("last_number"))  # the series' last number (Son e-Belge No)
+    if last and last[1] > counters.get(last[0], 0):
+        counters[last[0]] = last[1]
     first_year = not any(used < year for used in counters)
     floor = max(cint(row.start_counter), 1) if first_year else 1
     counter = max(counters.get(year, 0) + 1, floor)
@@ -113,8 +119,10 @@ def assign_number(source, title: str) -> str:
         )
     # One number at a time per company: lock its settings until this request ends.
     frappe.db.get_value(SETTINGS_DOCTYPE, {"company": source.company}, "name", for_update=True)
-    number = next_number(source.company, series.document_series(source), cint(str(source.posting_date)[:4]), source.doctype)
+    row = series.document_series(source)
+    number = next_number(source.company, row, cint(str(source.posting_date)[:4]), source.doctype)
     source.db_set(number_field, number)
+    series.record_number(source.company, row.document_type, number)
     return number
 
 

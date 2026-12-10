@@ -549,7 +549,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
     from trebelge.outgoing.receipt_xml import receipt_xml
     from trebelge.sender_aliases import FIELDS
     from trebelge.series import RECEIPT as RECEIPT_SERIES
-    from trebelge.series import get_series
+    from trebelge.series import get_series, record_number
     from trebelge.series import placeholder as series_placeholder
 
     settings = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": doc.company}, ["integrator", FIELDS[EIRSALIYE]], as_dict=True)
@@ -595,6 +595,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
     )
     # Sent: from here on a failure must not undo the answer (it would be sent twice).
     try:
+        record_number(doc.company, RECEIPT_SERIES, number)  # the series' counter (master data)
         frappe.db.set_value("UBL TR Receipt Advice", ubl_name, "id", number)
         attach(DOCTYPE, doc.name, f"{number}.xml", xml)
     except Exception:
