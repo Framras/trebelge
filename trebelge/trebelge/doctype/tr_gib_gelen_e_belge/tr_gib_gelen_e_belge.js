@@ -78,6 +78,7 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 			despatch_buttons(frm);
 			return;
 		}
+		show_supplier_iban(frm);
 		if (is_return && frm.doc.sales_invoice) {
 			frm.add_custom_button(__("Satış İadesi: {0}", [frm.doc.sales_invoice]), () =>
 				frappe.set_route("Form", "Sales Invoice", frm.doc.sales_invoice)
@@ -224,6 +225,36 @@ function make_purchase_receipt(frm) {
 		__("Reddedilen miktarlar"),
 		__("Oluştur")
 	);
+}
+
+// The IBAN the e-Fatura asks to be paid into; one the supplier has no Bank Account for is offered as
+// a new Bank Account, filled in, for the user to complete (bank) and save.
+function show_supplier_iban(frm) {
+	if (!frm.doc.ubl_invoice) return;
+	frappe.xcall("trebelge.received.supplier_iban", { name: frm.doc.name }).then(({ ibans }) => {
+		for (const { iban, bank_account } of ibans) {
+			const shown = frappe.utils.escape_html(iban);
+			if (bank_account) {
+				frm.dashboard.add_comment(
+					__("e-Faturadaki IBAN {0}: tedarikçinin {1} banka hesabında kayıtlı.", [shown, frappe.utils.escape_html(bank_account)]),
+					"blue",
+					true
+				);
+				continue;
+			}
+			frm.dashboard.add_comment(__("e-Faturadaki IBAN {0} tedarikçinin banka hesaplarında yok.", [shown]), "yellow", true);
+			if (frm.doc.supplier && frappe.model.can_create("Bank Account")) {
+				frm.add_custom_button(__("IBAN'ı Tedarikçiye Ekle: {0}", [shown]), () =>
+					frappe.new_doc("Bank Account", {
+						account_name: `${frm.doc.supplier} ${iban.slice(-4)}`,
+						party_type: "Supplier",
+						party: frm.doc.supplier,
+						iban,
+					})
+				);
+			}
+		}
+	});
 }
 
 function open_new_supplier({ written_tax_office, ...values }) {
