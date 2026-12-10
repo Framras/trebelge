@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
-from trebelge.outgoing import energy, export, hks, kamu, sgk, special_base, tax_types, taxfree, technology, ytb
+from trebelge.outgoing import energy, export, hks, idis, kamu, medicine, sgk, special_base, tax_types, taxfree, technology, ytb
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -185,7 +185,7 @@ def make_ubl_invoice(
             "invoicetypecode": sent_type,
             "documentcurrencycode": currency,
             "linecountnumeric": len(si.items),
-            "accountingsupplierparty": _supplier_party(si),
+            "accountingsupplierparty": _supplier_party(si, idis.supplier_identifications(si, profile_id)),
             # IHRACAT and YOLCUBERABERFATURA go to the Ministry of Trade; the buyer is named apart.
             "accountingcustomerparty": export.gtb_party()
             if is_export or is_taxfree
@@ -416,6 +416,8 @@ def _check(
     energy.check(si, sent_type)
     technology.check(si, sent_type)
     hks.check(si, profile_id, sent_type)
+    idis.check(si, profile_id)
+    medicine.check(si, profile_id)
     ytb.check(si, profile_id, sent_type, exemptions, item_rate_sets)
     return sent_type
 
@@ -784,6 +786,8 @@ def _invoice_line(
                 additional_ids=[
                     *technology.item_ids(item, si.flags.get("ebelge_sent_type")),
                     *hks.item_ids(item, si.flags.get("ebelge_profile"), si.flags.get("ebelge_sent_type")),
+                    *medicine.item_ids(item, si.flags.get("ebelge_profile")),
+                    *idis.item_ids(item, si.flags.get("ebelge_profile")),
                 ],
                 instances=energy.line_instances(si, si.flags.get("ebelge_sent_type")),
             ),
@@ -989,7 +993,9 @@ def _unit_code(item: Document) -> str:
 # Parties -----------------------------------------------------------------------------------
 
 
-def _supplier_party(si: Document) -> str:
+def _supplier_party(si: Document, identifications: list[dict] | tuple = ()) -> str:
+    """Seller of a document: the company; ``identifications``: more of its PartyIdentification (an
+    IDIS shipment number)."""
     from erpnext.setup.doctype.company.company import get_default_company_address
 
     company = frappe.get_cached_doc("Company", si.company)
@@ -1004,16 +1010,19 @@ def _supplier_party(si: Document) -> str:
         telephone=company.phone_no,
         email=company.email,
         label=_("Şirket {0}").format(si.company),
-        **_seller_details(company),
+        **_seller_details(company, identifications),
     )
 
 
-def _seller_details(company: Document) -> dict:
+def _seller_details(company: Document, identifications: list[dict] | tuple = ()) -> dict:
     """MERSİS no, trade registry no and website of the company; what is empty is not written."""
     numbers = {"MERSISNO": company.get("mersis_no"), "TICARETSICILNO": company.get("ticaret_sicil_no")}
     website = (company.website or "").strip()
     return {
-        "identifications": [{"id": number, "schemeid": scheme} for scheme, number in numbers.items() if number],
+        "identifications": [
+            *({"id": number, "schemeid": scheme} for scheme, number in numbers.items() if number),
+            *identifications,
+        ],
         "website": website if "." in website else None,  # else not an address
     }
 
