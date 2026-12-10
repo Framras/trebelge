@@ -330,7 +330,7 @@ def outgoing_despatch(source, doc, integrator: Integrator, row=None) -> Outgoing
     """The UBL-TR despatch of a Delivery Note, or of a hot-sale Stock Entry, as the integrator
     gets it, checked against GİB's rules."""
     from trebelge import aliases, series
-    from trebelge.outgoing.delivery_note import DESPATCH_PROFILE, make_ubl_despatch
+    from trebelge.outgoing.delivery_note import make_ubl_despatch
     from trebelge.outgoing.despatch_xml import despatch_xml
 
     row = row or series.document_series(source)
@@ -348,10 +348,11 @@ def outgoing_despatch(source, doc, integrator: Integrator, row=None) -> Outgoing
         receiver = despatch_receiver(source.customer)
     alias = VIRTUAL_RECEIVER_ALIAS if receiver == VIRTUAL_RECEIVER else aliases.receiver_alias(source)
     xml = despatch_xml(ubl, xslt=series.series_template(row))
-    _check(xml, DESPATCH_PROFILE)
+    profile = frappe.db.get_value("UBL TR Despatch Advice", ubl, "profileid")
+    _check(xml, profile)
     return Outgoing(
         document_type=series.EIRSALIYE,
-        profile=DESPATCH_PROFILE,
+        profile=profile,
         xml=xml,
         ettn=doc.ettn,
         number=number,

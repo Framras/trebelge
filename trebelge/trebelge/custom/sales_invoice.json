@@ -115,16 +115,16 @@
   {
    "allow_on_submit": 1,
    "depends_on": "eval:doc.is_efatura_user && !doc.is_return",
-   "description": "Boşsa sırayla müşterinin, müşteri grubunun, serinin senaryosu; belge gönderilene kadar değiştirilebilir. İhracat faturası her zaman IHRACAT senaryosuyla gider.",
+   "description": "GİB senaryosu. Boşsa sırayla müşterinin, müşteri grubunun, serinin senaryosu; belge gönderilene kadar değiştirilebilir. e-Fatura kullanıcısı olmayan müşteriye e-Arşiv gider. Ne gerektirdiği GİB Kod Listeleri → ProfileID'de.",
    "doctype": "Custom Field",
    "dt": "Sales Invoice",
    "fieldname": "efatura_scenario",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "insert_after": "is_efatura_user",
    "label": "e-Fatura Senaryosu",
    "module": "Trebelge",
    "name": "Sales Invoice-efatura_scenario",
-   "options": "\nTicari\nTemel",
+   "options": "UBL TR ProfileID",
    "print_hide": 1
   },
   {
