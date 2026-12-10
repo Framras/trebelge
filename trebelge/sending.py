@@ -123,12 +123,14 @@ def send_stock_entry(stock_entry: str) -> str:
 
 
 def _queue(source) -> str:
-    from trebelge import portal, series
+    from trebelge import aliases, portal, series
 
     source.check_permission("submit")
     if source.docstatus != 1:
         frappe.throw(_("Yalnız onaylanmış belgeler gönderilebilir."), title=_("e-Belge"))
     refuse_closed(source)
+    if source.doctype in aliases.DOCUMENTS:
+        aliases.check_mailbox_before_sending(source)
     document_type = series.document_type(source)
     key, integrator = _integrator(source.company, document_type, source.doctype)
 
