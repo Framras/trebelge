@@ -2,12 +2,13 @@
  "custom_fields": [
   {
    "default": "0",
-   "description": "Gelen e-faturadan alış faturası oluşturulurken KDV ve tevkifat hesabı, oranı ya da kodu tutan işaretli şablondan alınır.",
+   "description": "İşaretli şablon alış içindir: gelen e-faturadan alış faturası oluşturulurken KDV ve tevkifat hesabı, oranı ya da kodu işaretli şablondan alınır. İşaretsiz şablonlar satış içindir; satış belgesinde işaretli şablon kullanılırsa kaydederken uyarılır.",
    "dt": "Item Tax Template",
    "fieldname": "gib_purchase_template",
    "fieldtype": "Check",
    "insert_after": "company",
    "label": "GİB Alış Şablonu",
+   "modified": "2026-12-12 10:00:00.000000",
    "module": "Trebelge",
    "name": "Item Tax Template-gib_purchase_template"
   },
@@ -23,6 +24,19 @@
    "modified": "2026-12-11 18:00:00.000000",
    "module": "Trebelge",
    "name": "Item Tax Template-ytb_forgone_rate"
+  },
+  {
+   "creation": "2026-12-12 10:00:00.000000",
+   "description": "Özel matrah kodlu (801-812) şablonda: KDV fiyata dahildir, şablonun KDV oranı %0 kalır; e-Belgeye kalemin Özel Matrah'ı üzerinden bu oranla hesaplanan KDV yazılır, fatura tutarına eklenmez (GİB örneği OZELMATRAH.xml).",
+   "doctype": "Custom Field",
+   "dt": "Item Tax Template",
+   "fieldname": "special_base_rate",
+   "fieldtype": "Percent",
+   "insert_after": "ytb_forgone_rate",
+   "label": "Özel Matrah KDV Oranı",
+   "modified": "2026-12-12 10:00:00.000000",
+   "module": "Trebelge",
+   "name": "Item Tax Template-special_base_rate"
   }
  ],
  "custom_perms": [],

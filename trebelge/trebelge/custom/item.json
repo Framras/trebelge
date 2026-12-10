@@ -13,6 +13,20 @@
    "module": "Trebelge",
    "name": "Item-ytb_expense_type",
    "options": "\n01\n02\n03\n04"
+  },
+  {
+   "creation": "2026-12-12 10:00:00.000000",
+   "description": "Teknoloji Destek faturasında kalemin cihaz türü (GİB: TELEFON, TABLET_PC).",
+   "doctype": "Custom Field",
+   "dt": "Item",
+   "fieldname": "gib_device_kind",
+   "fieldtype": "Select",
+   "insert_after": "ytb_expense_type",
+   "label": "Teknoloji Destek Cihazı",
+   "modified": "2026-12-12 10:00:00.000000",
+   "module": "Trebelge",
+   "name": "Item-gib_device_kind",
+   "options": "\nTELEFON\nTABLET_PC"
   }
  ],
  "custom_perms": [],

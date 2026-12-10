@@ -39,7 +39,11 @@ KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesin
 
 - **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer. **GİB Kod Listeleri → İstisna** her kodun ilgili olduğu vergiyi (KDV, ÖTV, Konaklama Vergisi), GİB grubunu, kullanılabileceği fatura tiplerini, gerektirdiği senaryoyu ve trebelge'nin onu üretip üretemediğini gösterir.
 - **Tevkifat kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
-- **GİB Alış Şablonu**: isteğe bağlı; gelen e-faturadan alış faturası taslaklaştırılırken vergi hesabının alınacağı şablonları işaretler.
+- **GİB Vergi Kodu** (şablonun Vergiler tablosunda her satır): o hesabın GİB vergi kodu. Gönderilen faturada vergi satırı, hesabının kalemlerin şablonlarındaki koduyla yazılır: ÖTV (0071, 0073-0077, 9077) ve Konaklama Vergisi (0059) için kod girilmelidir; kodsuz hesap KDV (0015) sayılır. Tevkifat kodu (ör. 624) burada vergi tipi sayılmaz. Bir hesaba iki şablonda farklı kod verilmişse fatura gönderilmez.
+- **GİB Alış Şablonu**: isteğe bağlı; işaretli şablon alış içindir: gelen e-faturadan alış faturası taslaklaştırılırken vergi hesabı bu şablonlardan alınır. GİB kodları satışta ve alışta aynıdır; satış belgesinde işaretli şablon kullanılırsa kaydederken uyarılır.
+- **ÖTV**: ÖTV kendi vergi satırıdır (net toplam üzerinden ya da tutar). KDV'nin matrahına ÖTV dahilse KDV satırı ERPNext'te **önceki satır toplamı üzerinden** (On Previous Row Total, ÖTV satırını gösteren) girilir; e-Belgede KDV matrahı net tutar + ÖTV olur. ÖTV istisna kodları (101-108; istisna değilse 151) şablonda %0 ÖTV satırıyla birlikte bağlanır; fatura ISTISNA olur. 703 / 704 (ÖTV'li ihraç kayıtlı) ihraç kayıtlı şablon gibi KDV ve ÖTV'yi eksi oranla geri alır.
+- **Konaklama Vergisi** (0059): faturada bu kodlu bir vergi satırı tutar taşıyorsa fatura tipi KONAKLAMAVERGISI olur. Diplomatik istisnada (001) şablonda %0 Konaklama Vergisi satırı olur; fatura ISTISNA olur.
+- **Özel matrah** (801-812): şablon koda bağlanır, KDV oranı %0'dır (KDV fiyata dahildir) ve şablonda **Özel Matrah KDV Oranı** girilir. Satırda **Özel Matrah** tutarı girilir; e-Belgeye KDV bu matrah üzerinden yazılır, ödenecek tutara eklenmez. Fatura tipi OZELMATRAH olur.
 - İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
 - Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
 
@@ -106,20 +110,22 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçi
 | Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA; IHRACAT ve YOLCUBERABERFATURA hariç (bunlar Ticaret Bakanlığı'na gider, alıcının e-Fatura kullanıcısı olması gerekmez) |
 | Kalemde mal ihracatı kodu (301) | Senaryo boşsa IHRACAT önerilir; değiştirilebilir. 301 başka senaryoda ISTISNA tipi faturadır; kaydederken uyarılır |
 | Faturada Yatırım Teşvik Belge No var | Senaryo boşsa YATIRIMTESVIK; müşteri e-Fatura kullanıcısı değilse EARSIVFATURA ve YTB fatura tipleri (YTBSATIS, YTBISTISNA, …) |
+| **e-Belge Fatura Tipi** SARJ / SARJANLIK | Senaryo boşsa ENERJI; müşteri e-Fatura kullanıcısı değilse EARSIVFATURA aynı tiple |
+| **e-Belge Fatura Tipi** TEKNOLOJIDESTEK | EARSIVFATURA (GİB bu tipi yalnız e-Arşiv'de kabul eder) |
 | Müşteri SGK (VKN 7750409379) | Senaryo faturada, müşteride ya da grupta seçilmemişse TEMELFATURA (SGK'nın kılavuzu); fatura tipi SGK (tevkifatlıysa TEVKIFAT) |
 | Kalemde yolcu beraberi eşya kodu (501) | Senaryo boşsa YOLCUBERABERFATURA önerilir; değiştirilebilir. Başka senaryoda kaydederken uyarılır |
 | İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
 Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
 
-1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA, faturada Yatırım Teşvik Belge No varsa YATIRIMTESVIK
+1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA, faturada Yatırım Teşvik Belge No varsa YATIRIMTESVIK, e-Belge Fatura Tipi SARJ / SARJANLIK ise ENERJI, TEKNOLOJIDESTEK ise EARSIVFATURA
 2. Müşteri → e-Belge → **e-Fatura Senaryosu**
 3. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
 4. Alıcının kılavuzunun istediği senaryo (SGK: TEMELFATURA; GİB Kod Listeleri → Fatura Tipi → Alıcının Senaryosu)
 5. TR GIB eBelge Company Settings → Seriler → **Senaryo**
 6. Hiçbiri seçili değilse TICARIFATURA
 
-Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. HKS, ENERJI, ILAC_TIBBICIHAZ) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
+Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. HKS, ILAC_TIBBICIHAZ, IDIS) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
 
 **Matbudan e-İrsaliye:** önce kâğıda basılmış (matbu) bir irsaliye için e-İrsaliye düzenlenecekse irsaliyede **e-İrsaliye Tipi**ni MATBUDAN seçin, **Matbu İrsaliye No** ve **Matbu İrsaliye Tarihi**ni girin. Bunlar e-İrsaliyeye matbu belge bilgisi olarak yazılır.
 
@@ -128,9 +134,12 @@ Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. t
 Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonradan durduracak durumlar turuncu bir **e-Belge Uyarısı** ile hemen söylenir; kayıt engellenmez:
 
 - senaryo bu belge türüne ait değil, iadeye izin vermiyor ya da trebelge henüz üretemiyor;
-- kalemlerin muafiyet kodları farklı fatura tipleri istiyor, ya da kodu trebelge henüz üretemiyor (ör. ÖTV, özel matrah, 555);
+- kalemlerin muafiyet kodları farklı fatura tipleri istiyor, ya da kodu trebelge henüz üretemiyor (ör. 555);
 - bir muafiyet kodu bu fatura tipinde ya da senaryoda kullanılamıyor (ör. 701 yalnız IHRACKAYITLI);
 - kalemde mal ihracatı kodu (301) var ama senaryo IHRACAT değil;
+- özel matrahlı kalemde Özel Matrah tutarı ya da şablonun Özel Matrah KDV Oranı eksik;
+- şarj faturasında (SARJ, SARJANLIK) araç plakası, şarj başlangıcı / bitişi, ESU raporu ya da şarj ünitesi seri no eksik; Teknoloji Destek faturasında alıcı TCKN'li kişi değil ya da kalemin cihaz türü / IMEI'si eksik;
+- satış belgesinde alış için işaretli (GİB Alış Şablonu) vergi şablonu kullanılmış;
 - yatırım teşvik faturasında belge no / tarihi, kalemin harcama tipi, makine bilgileri ya da şablonun vazgeçilen KDV oranı eksik;
 - KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
 - kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
@@ -151,6 +160,8 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
   - her kalemin **YTB Harcama Tipi** olur (Kalem → Yatırım Teşvik Harcama Tipi'nden gelir, faturada değiştirilebilir): 01 makine ve teçhizat, yazılım, gayrimaddi hak; 02 inşaat işleri; 03 arsa / arazi; 04 diğer;
   - 01'de **YTB Makine ID** ve **Makine Teçhizat Sıra No** girilir (Makine Adı boşsa kalemin adı);
   - iade dışında her kalemde KDV olur. KDV alınmayacaksa (istisna): 01 kalemleri **308**, 02 kalemleri **339** koduna bağlı, KDV oranı %0 olan bir kalem vergi şablonuyla yazılır; fatura ISTISNA (e-Arşiv'de YTBISTISNA) olur. Şablonda **Vazgeçilen KDV Oranı** (ör. 20) girilir: e-Belgeye vazgeçilen KDV bu oranla, fatura tutarına eklenmeden yazılır. 03 ve 04 istisna olamaz.
+- **Elektrikli araç şarjı (SARJ, SARJANLIK)**: faturanın **e-Belge Fatura Tipi** seçilir; e-Fatura'da senaryo ENERJI olur, e-Arşiv'de tip aynı kalır. **Elektrikli Araç Şarjı** bölümünde **Araç Plakası** (alıcının PLAKA kimliği olarak yazılır), **Şarj Başlangıcı / Bitişi** (tarih ve saatle fatura dönemi) girilir; SARJ'da **ESU Rapor ID** (GUID) ve **ESU Rapor Tarihi**, SARJANLIK'ta her kaleme yazılan **Şarj Ünitesi Seri No**. GİB şematron kuralları 177, 289, 382, 386, 509 ve SARJ.xml / SARJANLIK.xml örnekleri.
+- **Teknoloji Destek (TEKNOLOJIDESTEK)**: faturanın **e-Belge Fatura Tipi** seçilir; yalnız e-Arşiv'de gönderilir. Alıcı TCKN'li bir kişidir. Her kalemin **Teknoloji Destek Cihazı** (Kalem'den gelir: TELEFON ya da TABLET_PC) ve **Cihaz IMEI / Seri No**'su olur (boşsa satırın tek seri numarası); e-Belgeye ek kalem kimliği olarak yazılır.
 - **KAMU** (kamu idareleri): müşterinin ya da faturanın senaryosu KAMU seçilir. GİB'in kuralına göre faturada geçerli bir Türkiye IBAN'ı olmalıdır: ödeme planında banka ödeme şekli varsa onun IBAN'ı, yoksa ödeme şekli 42 (banka hesabına ödeme) ile faturanın **Ödeme Banka Hesabı**, müşterinin Company Bank Account'u ya da şirketin varsayılan banka hesabı yazılır. Kamu e-Fatura Kılavuzu'nun "ikinci VKN"si, yani hizmetten faydalanan ve ödemeyi yapan birim, alıcı (BuyerCustomerParty) olarak yazılır: faturanın **Kamu ve SGK Bilgileri** bölümündeki **Hizmetten Faydalanan Birim VKN / Adı**, boşsa müşterinin kendisi. Sözleşmeyi imzalayan birimle aynıysa boş bırakın. KAMU'da iade faturası gönderilebilir.
 - **SGK** (Sosyal Güvenlik Kurumu, VKN 7750409379): müşterinin vergi numarası bu ise fatura tipi kendiliğinden SGK olur (tevkifatlıysa TEVKIFAT; GİB başka tip kabul etmez, SGK'ya iade faturası gönderilemez). Faturanın **Kamu ve SGK Bilgileri** bölümünde SGK'nın istediği alanlar girilir:
   - **SGK İlave Fatura Tipi**: SAGLIK_HAS (hastane), SAGLIK_ECZ (eczane), SAGLIK_OPT (optik), SAGLIK_MED (medikal), ABONELIK, MAL_HIZMET, DIGER;

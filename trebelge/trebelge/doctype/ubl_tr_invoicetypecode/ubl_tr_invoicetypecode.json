@@ -15,6 +15,7 @@
     "receiver_tax_id",
     "receiver_profile",
     "trebelge_supported",
+    "chosen_on_invoice",
     "disabled",
     "standard_disabled"
   ],
@@ -48,19 +49,19 @@
       "read_only": 1
     },
     {
+      "description": "Bu VKN'ye giden fatura bu tipte olur (SGK: 7750409379, kural 525). GİB'in kurallarından gelir.",
       "fieldname": "receiver_tax_id",
       "fieldtype": "Data",
       "label": "Alıcı VKN",
-      "read_only": 1,
-      "description": "Bu VKN'ye giden fatura bu tipte olur (SGK: 7750409379, kural 525). GİB'in kurallarından gelir."
+      "read_only": 1
     },
     {
+      "description": "Alıcının kılavuzunun istediği senaryo; faturada senaryo seçilmemişse önerilir (SGK: TEMELFATURA).",
       "fieldname": "receiver_profile",
       "fieldtype": "Link",
-      "options": "UBL TR ProfileID",
       "label": "Alıcının Senaryosu",
-      "read_only": 1,
-      "description": "Alıcının kılavuzunun istediği senaryo; faturada senaryo seçilmemişse önerilir (SGK: TEMELFATURA)."
+      "options": "UBL TR ProfileID",
+      "read_only": 1
     },
     {
       "default": "0",
@@ -69,6 +70,14 @@
       "fieldtype": "Check",
       "label": "trebelge Üretebilir",
       "no_copy": 1,
+      "read_only": 1
+    },
+    {
+      "default": "0",
+      "description": "trebelge'nin: bu tip faturadaki bilgilerden çıkmaz, Satış Faturası → e-Belge Fatura Tipi'nde seçilir.",
+      "fieldname": "chosen_on_invoice",
+      "fieldtype": "Check",
+      "label": "Faturada Seçilir",
       "read_only": 1
     },
     {
@@ -90,7 +99,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-11 16:00:00.000000",
+  "modified": "2026-12-12 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR InvoiceTypeCode",
