@@ -25,8 +25,7 @@ from trebelge.outgoing.invoice_xml import (
     _order_line_reference,
     _order_reference,
     _embedded_xslt,
-    _additional_item_ids,
-    _item_instances,
+    item_element,
     _number,
     _party,
     _signature,
@@ -141,14 +140,7 @@ def _despatch_line(parent: etree._Element, name: str) -> None:
     _cbc(element, "ID", line.id)
     _cbc(element, "DeliveredQuantity", _number(line.deliveredquantity, 6), unitCode=line.deliveredquantityunitcode)
     _order_line_reference(element, line.orderlinereference)
-    item = frappe.get_doc("UBL TR Item", line.item)
-    element_item = _cac(element, "Item")
-    _cbc(element_item, "Description", item.description)
-    _cbc(element_item, "Name", item.itemname)
-    if item.sellersitemid:
-        _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
-    _additional_item_ids(element_item, item)
-    _item_instances(element_item, item)
+    item_element(element, line.item)
     for row in line.get("shipment") or []:
         _line_shipment(element, row.shipment)
 
