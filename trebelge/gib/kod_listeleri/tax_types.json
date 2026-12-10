@@ -1,6 +1,11 @@
 {
- "source": "GİB UBL-TR Kod Listeleri V1.43 (Temmuz 2026), 1.9 TaxTypeCode, VERGİ KODLARI LİSTESİ. 0059 and 9015 are in GİB's schematron but not in this list.",
+ "source": "GİB UBL-TR Kod Listeleri V1.43 (Temmuz 2026), 1.9 TaxTypeCode, VERGİ KODLARI LİSTESİ. 0059 and 9015 are in GİB's schematron but not in this list; 0059 is named as in the list's Konaklama Vergisi İstisna Kodları Listesi.",
  "codes": [
+  {
+   "code": "0059",
+   "name": "Konaklama Vergisi",
+   "short_name": "KONAKLAMA VERGİSİ"
+  },
   {
    "code": "0003",
    "name": "Gelir Vergisi Stopajı",
