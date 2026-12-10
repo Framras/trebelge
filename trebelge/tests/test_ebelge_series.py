@@ -21,6 +21,52 @@ class TestSeriesHelpers(UnitTestCase):
         self.assertFalse(series.counter_below_start(self.ROW, None))
 
 
+class TestLastNumber(UnitTestCase):
+    """The integrator's last number is the series' counter (Son e-Belge No)."""
+
+    def test_number_key(self):
+        self.assertEqual(series.number_key("FIA2027000000250"), (2027, 250))
+        self.assertIsNone(series.number_key("-"))
+        self.assertIsNone(series.number_key(None))
+
+    def test_only_a_later_number_is_kept(self):
+        from unittest.mock import patch
+
+        rows = [frappe._dict(name="r1", last_number="FIA2027000000250")]
+        with patch.object(series.frappe, "get_all", return_value=rows), patch.object(series.frappe.db, "set_value") as set_value:
+            series.record_number("Co", "e-Fatura", "FIA2027000000249")
+            set_value.assert_not_called()
+            series.record_number("Co", "e-Fatura", "FIA2027000000251")
+            self.assertEqual(set_value.call_args.args[2]["last_number"], "FIA2027000000251")
+            series.record_number("Co", "e-Fatura", "FIA2028000000001")  # a new year is later
+            self.assertEqual(set_value.call_args.args[2]["last_number"], "FIA2028000000001")
+
+    def test_next_number_continues_from_the_last_number(self):
+        from unittest.mock import patch
+
+        from trebelge import portal
+
+        row = frappe._dict(prefix="FIA", start_counter=1, last_number="FIA2027000000250")
+        with patch.object(portal, "_counters", return_value={2027: 12}):
+            self.assertEqual(portal.next_number("Co", row, 2027), "FIA2027000000251")
+            self.assertEqual(portal.next_number("Co", row, 2028), "FIA2028000000001")
+        with patch.object(portal, "_counters", return_value={2027: 300}):
+            self.assertEqual(portal.next_number("Co", row, 2027), "FIA2027000000301")
+
+
+class TestPreviewHasNoNumber(UnitTestCase):
+    def test_placeholders_show_as_a_dash(self):
+        from trebelge.outgoing.preview import NO_NUMBER, without_number
+
+        xml = (
+            b'<Invoice xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">'
+            b"<cbc:ID>TSK2027000000001</cbc:ID><cbc:UUID>U</cbc:UUID><cbc:ID>ABC2026000000007</cbc:ID></Invoice>"
+        )
+        shown = without_number(xml, "TSK2027000000001", None)
+        self.assertIn(f"<cbc:ID>{NO_NUMBER}</cbc:ID>".encode(), shown)
+        self.assertIn(b"<cbc:ID>ABC2026000000007</cbc:ID>", shown)  # a real number stays
+
+
 class TestCompanySeries(SalesInvoiceCase):
     def _settings(self, *rows):
         settings = frappe.get_doc(series.SETTINGS, self.company) if frappe.db.exists(series.SETTINGS, self.company) else frappe.new_doc(series.SETTINGS)

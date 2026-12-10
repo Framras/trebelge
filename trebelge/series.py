@@ -18,7 +18,7 @@ import re
 import frappe
 from frappe import _
 from frappe.model.naming import append_number_if_name_exists
-from frappe.utils import cint
+from frappe.utils import cint, now_datetime
 
 SETTINGS = "TR GIB eBelge Company Settings"
 CHILD = "TR GIB eBelge Series"
@@ -79,7 +79,7 @@ def company_series(company: str) -> list:
     return frappe.get_all(
         CHILD,
         filters={"parenttype": SETTINGS, "parent": company, "parentfield": "series"},
-        fields=["document_type", "prefix", "start_counter", "template", "is_default", "efatura_scenario", "description"],
+        fields=["document_type", "prefix", "start_counter", "last_number", "template", "is_default", "efatura_scenario", "description"],
         order_by="is_default desc, idx asc",
     )
 
@@ -139,6 +139,30 @@ def series_template(row) -> bytes:
 def placeholder(row, posting_date) -> str:
     """The number written before the integrator assigns the real one: prefix, year, start counter."""
     return f"{row.prefix}{str(posting_date)[:4]}{max(cint(row.start_counter), 1):09d}"
+
+
+def number_key(number: str | None) -> tuple[int, int] | None:
+    """(year, counter) of a GİB number (3 characters, year, 9-digit counter), else None."""
+    number = (number or "").strip()
+    if len(number) != 16 or not number[3:].isdigit():
+        return None
+    return int(number[3:7]), int(number[7:])
+
+
+def record_number(company: str, document_type: str, number: str | None) -> None:
+    """A number the integrator returned (or trebelge gave) becomes the series' last number, when it is
+    later than the one kept: the counter of its series' master data (Son e-Belge No)."""
+    key = number_key(number)
+    if not key:
+        return
+    rows = frappe.get_all(
+        CHILD,
+        filters={"parenttype": SETTINGS, "parent": company, "parentfield": "series", "document_type": document_type, "prefix": number[:3]},
+        fields=["name", "last_number"],
+    )
+    for row in rows:
+        if (number_key(row.last_number) or (0, 0)) < key:
+            frappe.db.set_value(CHILD, row.name, {"last_number": number, "last_number_on": now_datetime()}, update_modified=False)
 
 
 def counter_below_start(row, number: str | None) -> bool:
@@ -236,7 +260,7 @@ PREVIEW_BANNER = (
 def preview_pdf(doctype: str, name: str) -> None:
     """The e-document as it would be sent, rendered with its series' template, as a PDF.
 
-    Nothing is saved or sent; the number is the series' prefix, the year and its starting counter.
+    Nothing is saved or sent; the document has no number yet ("-": the integrator gives it).
     It opens in a new tab, so the reason it cannot be made is shown there as a page.
     """
     if doctype not in ALLOWED:
@@ -272,6 +296,8 @@ def render_html(doc) -> str:
 
     from trebelge.visual import render
 
+    from trebelge.outgoing.preview import PREVIEW_PREFIX, without_number
+
     row = document_series(doc)
     number = placeholder(row, doc.posting_date)
     xslt = series_template(row)
@@ -281,6 +307,8 @@ def render_html(doc) -> str:
         xml = _xml(doc, number, xslt)
     finally:
         frappe.db.rollback(save_point=savepoint)
+    # No number before the integrator gives one: the placeholders show as "-".
+    xml = without_number(xml, number, f"{PREVIEW_PREFIX}{str(doc.posting_date)[:4]}000000000")
     # A template that fails falls back to GİB's standard one (with a note), as on every visual.
     html = render(xslt, etree.fromstring(xml))
     message = frappe.db.get_value(SETTINGS, {"company": doc.company}, "preview_banner")
@@ -302,8 +330,8 @@ def _xml(doc, number: str, xslt: bytes) -> bytes:
         from trebelge.outgoing.purchase_return import make_ubl_purchase_return, return_profile
 
         return invoice_xml(make_ubl_purchase_return(doc.name, number, return_profile(doc)), xslt=xslt)
-    from trebelge.outgoing.preview import PREVIEW_PREFIX, invoice_profile
+    from trebelge.outgoing.preview import PREVIEW_PREFIX, invoice_profile, original_number
     from trebelge.outgoing.sales_invoice import make_ubl_invoice
 
-    original = f"{PREVIEW_PREFIX}{str(doc.posting_date)[:4]}000000000" if doc.is_return else None
+    original = (original_number(doc) or f"{PREVIEW_PREFIX}{str(doc.posting_date)[:4]}000000000") if doc.is_return else None
     return invoice_xml(make_ubl_invoice(doc.name, number, invoice_profile(doc), original), xslt=xslt)
