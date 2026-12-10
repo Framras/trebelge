@@ -44,7 +44,8 @@ PRINTED_DOCUMENT_TYPE = "MATBU"
 # What trebelge can produce today; the others come with the scenario packages.
 TAXFREE_PROFILE = "YOLCUBERABERFATURA"
 TAXFREE_CODE = "501"
-SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "ENERJI", "HKS", "EARSIVFATURA", "TEMELIRSALIYE", "HKSIRSALIYE"})
+SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "ENERJI", "HKS", "ILAC_TIBBICIHAZ", "IDIS", "EARSIVFATURA",
+                                "TEMELIRSALIYE", "HKSIRSALIYE", "IDISIRSALIYE"})
 SUPPORTED_INVOICE_TYPES = frozenset({
     "SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT", "SGK", "OZELMATRAH", "KONAKLAMAVERGISI",
     "SARJ", "SARJANLIK", "TEKNOLOJIDESTEK", "YTBSATIS", "YTBIADE", "YTBISTISNA", "YTBTEVKIFAT", "HKSSATIS",
@@ -353,7 +354,7 @@ def _checks(doc):
         invoice_type = final_type(doc, profile, _invoice_type(doc, exemptions, withholdings))
         check_profile(profile, kind, bool(doc.is_return), invoice_type)
         check_exemptions(exemptions, invoice_type, profile)
-        from trebelge.outgoing import energy, hks, special_base, technology, ytb
+        from trebelge.outgoing import energy, hks, idis, medicine, special_base, technology, ytb
 
         found = [
             *ytb.problems(doc, profile, invoice_type, exemptions),
@@ -361,6 +362,8 @@ def _checks(doc):
             *energy.problems(doc, invoice_type),
             *technology.problems(doc, invoice_type),
             *hks.problems(doc, profile, invoice_type),
+            *idis.problems(doc, profile),
+            *medicine.problems(doc, profile),
         ]
         return " ".join(found) or None
 
@@ -373,9 +376,10 @@ def _checks(doc):
 
 
 def hks_problem(doc, profile: str) -> str | None:
-    from trebelge.outgoing import hks
+    """HKSIRSALIYE (künye) and IDISIRSALIYE (shipment and label numbers) of a delivery note."""
+    from trebelge.outgoing import hks, idis
 
-    return " ".join(hks.problems(doc, profile)) or None
+    return " ".join([*hks.problems(doc, profile), *idis.problems(doc, profile)]) or None
 
 
 def tax_direction_hint(doc) -> str | None:
