@@ -356,3 +356,67 @@ def search(
         limit_page_length=page_len,
         as_list=not as_dict,
     )
+
+
+def scenario_rules() -> dict:
+    """GİB's rules on scenarios, invoice types and exemption codes (``gib/kod_listeleri/scenarios.json``)."""
+    with open(os.path.join(_KOD_LISTELERI, "scenarios.json"), encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _joined(values) -> str:
+    return ",".join(values or [])
+
+
+def sync_scenario_rules() -> None:
+    """Write GİB's rules and what trebelge can produce onto the profile, invoice type and exemption code
+    lists (after_migrate). These fields are ours and read-only; the user's flags are not touched."""
+    from trebelge import scenarios
+
+    rules = scenario_rules()
+    for code, rule in rules["profiles"].items():
+        if frappe.db.exists("UBL TR ProfileID", code):
+            frappe.db.set_value(
+                "UBL TR ProfileID",
+                code,
+                {
+                    "document_kind": rule["kind"],
+                    "allows_return": int(bool(rule.get("allows_return"))),
+                    "invoice_types": _joined(rule.get("invoice_types")),
+                    "receiver_tax_id": rule.get("receiver_tax_id"),
+                    "receiver_alias": rule.get("receiver_alias"),
+                    "trebelge_supported": int(code in scenarios.SUPPORTED_PROFILES),
+                },
+                update_modified=False,
+            )
+    for code, rule in rules["invoice_types"].items():
+        if frappe.db.exists("UBL TR InvoiceTypeCode", code):
+            frappe.db.set_value(
+                "UBL TR InvoiceTypeCode",
+                code,
+                {
+                    "is_return": int(bool(rule.get("is_return"))),
+                    "profiles": _joined(rule.get("profiles")),
+                    "trebelge_supported": int(code in scenarios.SUPPORTED_INVOICE_TYPES),
+                },
+                update_modified=False,
+            )
+    lists = gib_code_lists()
+    allowed: dict[str, list[str]] = {}
+    for list_name, types in rules["exemption_invoice_types"].items():
+        for code in lists.get(list_name, []):
+            allowed.setdefault(code, [])
+            allowed[code] += [t for t in types if t not in allowed[code]]
+    profile = {code: p for list_name, p in rules["exemption_profiles"].items() for code in lists.get(list_name, [])}
+    official = tax_exemption_reasons()
+    tax_types = rules["exemption_tax_types"]
+    for code in frappe.get_all("UBL TR TaxExemptionReasonCode", pluck="name"):
+        group = official.get(code, {}).get("group")
+        values = {
+            "tax_type": tax_types["codes"].get(code) or tax_types.get(group) or tax_types["default"],
+            "gib_group": group,
+            "allowed_invoice_types": _joined(allowed.get(code)),
+            "required_profile": profile.get(code) if profile.get(code) and frappe.db.exists("UBL TR ProfileID", profile[code]) else None,
+            "trebelge_supported": int(scenarios.exemption_supported(code, group)),
+        }
+        frappe.db.set_value("UBL TR TaxExemptionReasonCode", code, values, update_modified=False)

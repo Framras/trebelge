@@ -11,6 +11,11 @@
   "taxexemptionreasoncodename",
   "invoicetypecode",
   "list",
+  "tax_type",
+  "gib_group",
+  "allowed_invoice_types",
+  "required_profile",
+  "trebelge_supported",
   "erpnext_records",
   "disabled",
   "standard_disabled"
@@ -43,6 +48,45 @@
    "unique": 1
   },
   {
+   "description": "İstisnanın ilgili olduğu vergi (KDV, ÖTV, Konaklama Vergisi).",
+   "fieldname": "tax_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Vergi",
+   "read_only": 1
+  },
+  {
+   "description": "GİB kod listesindeki grup (tam istisna, kısmi istisna, ihraç kayıtlı, özel matrah, ÖTV, konaklama, diğer).",
+   "fieldname": "gib_group",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "GİB Grubu",
+   "read_only": 1
+  },
+  {
+   "description": "GİB şematronundan: bu kodun kullanılabileceği fatura tipleri.",
+   "fieldname": "allowed_invoice_types",
+   "fieldtype": "Small Text",
+   "label": "İzin Verilen Fatura Tipleri",
+   "read_only": 1
+  },
+  {
+   "fieldname": "required_profile",
+   "fieldtype": "Link",
+   "label": "Gerektirdiği Senaryo",
+   "options": "UBL TR ProfileID",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "trebelge bu değerle belge üretebiliyor mu. Her güncellemede trebelge belirler; kullanıcı değiştirmez.",
+   "fieldname": "trebelge_supported",
+   "fieldtype": "Check",
+   "label": "trebelge Üretebilir",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "description": "Bu koda bağlı ERPNext kayıtları. Bir kayıt bu listede yalnız bir koda bağlanabilir.",
    "fieldname": "erpnext_records",
    "fieldtype": "Table",
@@ -68,7 +112,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-05 14:00:00.000000",
+ "modified": "2026-12-11 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR TaxExemptionReasonCode",

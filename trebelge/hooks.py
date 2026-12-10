@@ -176,6 +176,8 @@ _CODE_LIST_SYNC = [
     "trebelge.codelists.sync_transport_modes",
     "trebelge.codelists.sync_payment_means",
     "trebelge.codelists.sync_standard_disabled",
+    # GİB's scenario / invoice type / exemption rules and what trebelge can produce.
+    "trebelge.codelists.sync_scenario_rules",
     # Currency and country codes: unbound ones get the ERPNext record of the same code.
     "trebelge.bindings.sync_one_to_one",
 ]
@@ -190,13 +192,14 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 )}
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
-    "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
     "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_answer_decision.js", "public/js/ebelge_answer_check.js"],
     "Stock Entry": ["public/js/signed_print.js", "public/js/ebelge_send.js"],
     "Purchase Receipt": ["public/js/ebelge_item.js", "public/js/ebelge_answer_check.js"],
-    "Customer": "public/js/party.js",
-    "Customer Group": "public/js/customer_group.js",
+    "Customer": ["public/js/party.js", "public/js/scenario_query.js"],
+    "Customer Group": ["public/js/customer_group.js", "public/js/scenario_query.js"],
+    "TR GIB eBelge Company Settings": "public/js/scenario_query.js",
     "Supplier": "public/js/party.js",
     # Code lists: the ERPNext doctypes each list binds (trebelge.bindings).
     "UBL TR Unitcodes": "public/js/code_list_bindings.js",
@@ -242,6 +245,8 @@ doc_events = {
         "on_update": ["trebelge.aliases.lookup_on_tax_id", "trebelge.received.connect_supplier"],
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
+    # The order's lines become the invoice's: exemption codes trebelge cannot send are said early.
+    "Sales Order": {"validate": "trebelge.scenarios.warn"},
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
         "before_cancel": "trebelge.sending.block_cancel",
@@ -257,6 +262,8 @@ doc_events = {
             "trebelge.outgoing.preview.fill_scenario",
             "trebelge.closed.validate",
             "trebelge.notes.refresh",
+            # What would stop the e-Belge later (scenario, invoice type, exemption codes), said now.
+            "trebelge.scenarios.warn",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": [
@@ -314,6 +321,7 @@ doc_events = {
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.aliases.alert_mailbox",
             "trebelge.series.fill_series",
+            "trebelge.scenarios.warn",
             "trebelge.closed.validate",
             "trebelge.notes.refresh",
         ],

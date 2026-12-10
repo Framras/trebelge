@@ -18,7 +18,16 @@ LINKS = {
     "Delivery Note": "delivery_note",
     "Stock Entry": "stock_entry",
 }
-FIELDS = ("efatura_alias", "eirsaliye_alias", "ebelge_series", "efatura_scenario")
+FIELDS = (
+    "efatura_alias",
+    "eirsaliye_alias",
+    "ebelge_series",
+    "efatura_scenario",
+    "eirsaliye_scenario",
+    "eirsaliye_type",
+    "printed_despatch_no",
+    "printed_despatch_date",
+)
 NOT_SENT = ("Hata", "İptal Edildi")
 
 
