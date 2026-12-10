@@ -2,16 +2,16 @@
  "custom_fields": [
   {
    "depends_on": "eval:doc.parenttype === \"Customer Group\"",
-   "description": "Kendi senaryosu boş olan müşteriler için.",
+   "description": "Kendi senaryosu boş olan müşteriler için (GİB senaryosu).",
    "doctype": "Custom Field",
    "dt": "Party Account",
    "fieldname": "efatura_scenario",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "insert_after": "advance_account",
    "label": "e-Fatura Senaryosu",
    "module": "Trebelge",
    "name": "Party Account-efatura_scenario",
-   "options": "\nTicari\nTemel"
+   "options": "UBL TR ProfileID"
   }
  ],
  "custom_perms": [],

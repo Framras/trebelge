@@ -81,6 +81,26 @@ class TestDespatchAdvice(DeliveryNoteCase):
         self.assertEqual([line.findtext("cbc:DeliveredQuantity", namespaces=NS) for line in lines], ["3", "2.5"])
         self.assertEqual(lines[0].find("cbc:DeliveredQuantity", NS).get("unitCode"), "C62")
 
+    def test_printed_delivery_note_matbudan(self):
+        dn = self._delivery_note(
+            transporter=self.transporter.name,
+            eirsaliye_type="MATBUDAN",
+            printed_despatch_no="A-963403",
+            printed_despatch_date="2026-12-01",
+        )
+        _xml, root = self._xml(dn)  # GİB XSD + schematron: MATBUDAN needs the printed note's reference
+        self.assertEqual(root.findtext("cbc:DespatchAdviceTypeCode", namespaces=NS), "MATBUDAN")
+        printed = root.find("cac:AdditionalDocumentReference", NS)
+        self.assertEqual(
+            [printed.findtext(f"cbc:{tag}", namespaces=NS) for tag in ("ID", "IssueDate", "DocumentType")],
+            ["A-963403", "2026-12-01", "MATBU"],
+        )
+
+    def test_scenario_not_produced_yet_is_refused(self):
+        dn = self._delivery_note(transporter=self.transporter.name, eirsaliye_scenario="HKSIRSALIYE")
+        with self.assertRaisesRegex(frappe.ValidationError, "henüz"):
+            make_ubl_despatch(dn.name, DESPATCH_ID)
+
     def test_order_line_is_the_sales_orders_row_and_its_customers_order(self):
         from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
 
