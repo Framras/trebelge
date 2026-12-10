@@ -120,6 +120,13 @@ scheduler_events = {
     "hourly_long": [
         "trebelge.received.fetch_missing_pdfs",
     ],
+    # Answer deadlines of received e-Belge: passed ones marked, reminders two days before (trebelge.answers)
+    "hourly": [
+        "trebelge.answers.expire",
+    ],
+    "daily": [
+        "trebelge.answers.remind",
+    ],
     # 	"all": [
     # 		"trebelge.tasks.all"
     # 	],
@@ -183,7 +190,7 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
     "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
-    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_answer_decision.js"],
     "Stock Entry": ["public/js/signed_print.js", "public/js/ebelge_send.js"],
     "Purchase Receipt": "public/js/ebelge_item.js",
     "Customer": "public/js/party.js",
@@ -268,6 +275,8 @@ doc_events = {
         # A Purchase Invoice entered by hand is linked to the received e-Fatura by its bill_no.
         "on_update": ["trebelge.supplier_item_names.remember", "trebelge.received.link_by_number"],
         "before_validate": "trebelge.incoming_taxes.ignore_item_template_taxes",
+        # A commercial invoice not accepted is booked only on the user's decision (trebelge.answers).
+        "before_submit": "trebelge.answers.before_submit",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.series.fill_series",
