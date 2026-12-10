@@ -53,6 +53,7 @@
   "column_break_answer",
   "answered_on",
   "answer_record",
+  "answer_checked_on",
   "answer_error",
   "receipt_number",
   "receipt_uuid",
@@ -398,6 +399,13 @@
    "read_only": 1
   },
   {
+   "description": "Yanıtın entegratörden en son sorulduğu an (Yanıtı Entegratörden Sorgula; ayrıca her gün).",
+   "fieldname": "answer_checked_on",
+   "fieldtype": "Datetime",
+   "label": "Yanıt Sorgulama Zamanı",
+   "read_only": 1
+  },
+  {
    "fieldname": "answer_error",
    "fieldtype": "Small Text",
    "label": "Yanıt Hatası",
@@ -481,7 +489,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-10 21:00:00.000000",
+ "modified": "2026-12-10 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Gelen e-Belge",

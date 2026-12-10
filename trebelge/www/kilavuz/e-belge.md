@@ -265,7 +265,17 @@ Ticari faturaya (TICARIFATURA) **Kabul Et** ya da **Reddet** ile, gelen e-irsali
 - **Yanıt Durumu** alanı: **Yanıt Bekliyor**, **Yanıtlandı**, **Süre Doldu**. **Son Yanıt** sütunu listede görünür. Kenar çubuğundaki **Yanıt Bekleyenler** ve e-Belge ana sayfasındaki **Yanıt Bekleyen Gelen e-Belgeler** kutusu yanıt bekleyenleri gösterir. Süresi geçenler saatlik işle **Süre Doldu** olur.
 - Son yanıt tarihine 2 gün ya da daha az kalan belgeler için, Gelen e-Belge'de yazma yetkisi olan kullanıcılara her gün bildirim gider.
 
-Kabul edilmemiş bir ticari faturanın (yanıt verilmemiş, reddedilmiş ya da süresi dolmuş) alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+Süresi içinde yanıtlanmamış ya da reddedilmiş bir ticari faturanın alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. Süresi dolmuş ve yanıtlanmamış fatura kabul edilmiş sayıldığından soru sorulmaz; durumu (TTK 21/2) yalnızca bilgi olarak yazar. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+
+### Yanıtı entegratörden sorgulama
+
+Yanıt ERPNext dışında (örneğin entegratörün portalında) verilmiş olabilir; o zaman gelen belge **Alındı** durumunda kalır. **Yanıt → Yanıtı Entegratörden Sorgula** (gelen belgede; ondan oluşan alış faturası ve alış irsaliyesinde **e-Belge → Yanıtı Entegratörden Sorgula**) belgenin geldiği entegratöre sorar:
+
+- **Yanıt verilmişse** gelen belgeye yazılır (durum **Kabul Edildi** / **Reddedildi**, e-irsaliyede **Yanıtlandı**; yanıt ve zamanı), belgeye yorum düşülür. Entegratör yanıt belgesini de veriyorsa yanıt, kendi ETTN'siyle giden e-Belge olarak saklanır (imzalı XML ve PDF arşivde).
+- **Yanıt verilmemiş ve süre dolmamışsa** son yanıt tarihi ve kalan süre yazar.
+- **Süre dolmuşsa** ticari fatura TTK 21/2 gereği kabul edilmiş sayılır (yanıt verilemez); belge **Süre Doldu** olur.
+
+Yanıt bekleyen (süresi dolanlar dahil) bütün gelen belgeler her gün arka planda sorgulanır; **Yanıt Sorgulama Zamanı** en son sorgulamayı gösterir. Yanıtı sorgulayamayan entegratörde düğme bunu söyler.
 
 ### Giden yanıtlar
 
