@@ -57,6 +57,22 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "creation": "2026-12-13 12:00:00.000000",
+   "description": "Gönderenin e-belgede kaleme yazdığı ek kimlikler, türüyle: HKS künye numarası (KUNYENO), cihaz IMEI'si (TELEFON, TABLET_PC) gibi.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Receipt Item",
+   "fieldname": "ebelge_item_ids",
+   "fieldtype": "Small Text",
+   "insert_after": "ebelge_lots",
+   "label": "e-Belge Ek Kimlikleri",
+   "modified": "2026-12-13 12:00:00.000000",
+   "module": "Trebelge",
+   "name": "Purchase Receipt Item-ebelge_item_ids",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],

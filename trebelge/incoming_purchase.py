@@ -201,6 +201,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         "ebelge_qty": qty,
         "ebelge_uom": _unit_label(line.invoicedquantityunitcode, uom),
         "ebelge_lots": ebelge_lots(item),
+        "ebelge_item_ids": ebelge_item_ids(item),
     }
     row["ebelge_rate"] = row["rate"]
     row.update(_line_discount(line))
@@ -263,6 +264,19 @@ def ebelge_lots(item: Document) -> str | None:
     return ", ".join(lots) or None
 
 
+def ebelge_item_ids(item: Document) -> str | None:
+    """The sender's additional ids of an e-document item, read-only on the row, with their kind:
+    "KUNYENO 1231231231231231123, TELEFON 356938035643809"."""
+    names = [row.itemidentification for row in item.get("additionalitemid") or [] if row.itemidentification]
+    if not names:
+        return None
+    found = {
+        row.name: " ".join(part for part in (row.idschemeid, row.id) if part)
+        for row in frappe.get_all("UBL TR ItemIdentification", filters={"name": ["in", names]}, fields=["name", "id", "idschemeid"])
+    }
+    return ", ".join(found[name] for name in names if found.get(name)) or None
+
+
 def _add_despatch_lots(pr: Document, despatch: Document, lines: list[dict], made_from: list[int]) -> None:
     """The sender's lots on each receipt row, from the despatch line it was made from. The lines
     given are the despatch's lines in order; when their number differs, no lots are written."""
@@ -272,7 +286,9 @@ def _add_despatch_lots(pr: Document, despatch: Document, lines: list[dict], made
     for row, index in zip(pr.items, made_from):
         item = frappe.db.get_value("UBL TR DespatchLine", summary[index].despatchline, "item")
         if item:
-            row.ebelge_lots = ebelge_lots(frappe.get_doc("UBL TR Item", item))
+            ubl_item = frappe.get_doc("UBL TR Item", item)
+            row.ebelge_lots = ebelge_lots(ubl_item)
+            row.ebelge_item_ids = ebelge_item_ids(ubl_item)
 
 
 def ebelge_item_label(item: Document) -> str:
