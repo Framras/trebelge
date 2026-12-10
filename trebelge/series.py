@@ -24,6 +24,7 @@ SETTINGS = "TR GIB eBelge Company Settings"
 CHILD = "TR GIB eBelge Series"
 TEMPLATE = "TR GIB eBelge XSLT"
 EFATURA, EARSIV, EIRSALIYE, RECEIPT = "e-Fatura", "e-Arşiv", "e-İrsaliye", "İrsaliye Yanıtı"
+RESPONSE = "Uygulama Yanıtı"  # KABUL / RED to a received commercial invoice
 FIELD = "ebelge_series"
 PREFIX = re.compile(r"^[A-Z0-9]{3}$")
 # Document -> the series types it may use
@@ -66,7 +67,7 @@ def validate_series(settings) -> None:
             frappe.throw(
                 _("{0} serisi: {1}, onaylanmış bir {2} şablonu değil.").format(row.prefix, row.template, row.document_type)
             )
-    for kind in (EFATURA, EARSIV, EIRSALIYE, RECEIPT):
+    for kind in (EFATURA, EARSIV, EIRSALIYE, RECEIPT, RESPONSE):
         rows = [row for row in settings.get("series") or [] if row.document_type == kind]
         defaults = [row for row in rows if cint(row.is_default)]
         if len(defaults) > 1:

@@ -61,7 +61,7 @@ Her kodun iki işareti vardır:
 
 ## e-Belge serileri
 
-**TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı) için bir ya da daha çok seri tanımlanır:
+**TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı, Uygulama Yanıtı) için bir ya da daha çok seri tanımlanır. **Uygulama Yanıtı** serisi, ticari faturaya verilen KABUL / RED yanıtlarının numarasıdır; entegratörü trebelge'nin oluşturduğu yanıtı gönderebilen şirketlerde gerekir (aşağıda, Gelen belgeler → Giden yanıtlar):
 
 | Alan | Ne girilir |
 | --- | --- |
@@ -266,6 +266,13 @@ Ticari faturaya (TICARIFATURA) **Kabul Et** ya da **Reddet** ile, gelen e-irsali
 - Son yanıt tarihine 2 gün ya da daha az kalan belgeler için, Gelen e-Belge'de yazma yetkisi olan kullanıcılara her gün bildirim gider.
 
 Kabul edilmemiş bir ticari faturanın (yanıt verilmemiş, reddedilmiş ya da süresi dolmuş) alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+
+### Giden yanıtlar
+
+Verdiğimiz yanıtlar kendi ETTN'si ve numarasıyla giden e-Belge olarak saklanır (**TR GIB Giden e-Belge**, belge türü **Uygulama Yanıtı** ya da **İrsaliye Yanıtı**): kenar çubuğunda **Giden → Giden Uygulama Yanıtları** ve **Giden İrsaliye Yanıtları**. Kayıt, yanıtlanan gelen belgeye bağlıdır (**Yanıtlanan Gelen e-Belge**; gelen belgede **Giden Yanıt**); durumu diğer giden belgeler gibi entegratörden sorulur (**Durumu Sorgula**, ayrıca her 25 dakikada); XML'i ve PDF'i e-Belge arşivinde ve UBL kaydındadır.
+
+- **İrsaliye Yanıtı**: trebelge oluşturur, entegratör imzalayıp gönderir; her entegratörde giden kaydı oluşur. Bu sürümden önce gönderilenlerin kayıtları güncellemeden sonra arka planda oluşturulur.
+- **Uygulama Yanıtı (KABUL / RED)**: trebelge oluşturur (kendi ETTN'si, Uygulama Yanıtı serisinden numara, red gerekçesi yanıtın açıklamasında), GİB kurallarına (XSD, şematron) göre denetler; entegratör imzalayıp gönderir. Entegratör uygulaması bunu henüz desteklemiyorsa yanıtı entegratör kendisi oluşturur; o yanıtın ETTN'si bilinmediği için giden kaydı oluşmaz, yanıt yalnız gelen belgede görünür (bu sürümden önce verilen KABUL / RED yanıtları da böyledir).
 
 Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır. Her görünümde (önizleme, gelen belge) şablon hata verirse GİB'in standart şablonu kullanılır ve belgede not düşülür.
 
