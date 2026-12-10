@@ -30,8 +30,10 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_to_date, get_datetime, now_datetime
 
+from trebelge import sent_answers
 from trebelge.closed import refuse_closed
 from trebelge.integrators import Integrator, Outgoing
+from trebelge.sent_answers import ANSWER_TYPES
 
 RECORD = "TR GIB Giden e-Belge"
 QUEUED, SENT, COMPLETED, FAILED, CANCELLED = "Kuyrukta", "Gönderildi", "Tamamlandı", "Hata", "İptal Edildi"
@@ -411,7 +413,8 @@ def check_open() -> None:
         limit=STATUS_BATCH,
     )
     for row in names:
-        if row.status == COMPLETED and row.profile_id != COMMERCIAL:
+        # Only a commercial invoice is answered after GİB delivered it; an answer is not.
+        if row.status == COMPLETED and (row.profile_id != COMMERCIAL or row.document_type in ANSWER_TYPES):
             continue
         try:
             refresh(row.name)
@@ -424,7 +427,10 @@ def refresh_status(record: str) -> str:
     """Ask the integrator about one record now (from its form); runs on a worker."""
     doc = frappe.get_doc(RECORD, record)
     doc.check_permission("read")
-    source_of(doc).check_permission("submit")
+    if doc.document_type in ANSWER_TYPES:
+        sent_answers.check_permission(doc)
+    else:
+        source_of(doc).check_permission("submit")
     if doc.status not in (SENT, COMPLETED) or doc.integrator in NO_STATUS:
         frappe.throw(_("{0} durumundaki e-belge sorgulanmaz.").format(_(doc.status)), title=_("e-Belge"))
     frappe.enqueue("trebelge.sending.refresh", record=record, enqueue_after_commit=True)
@@ -436,6 +442,9 @@ def refresh(record: str) -> str:
 
     doc = frappe.get_doc(RECORD, record)
     integrator = _load(doc.integrator, doc.company)
+    if doc.document_type in ANSWER_TYPES:  # our answer to a received e-Belge (trebelge.sent_answers)
+        sent_answers.refresh(doc, integrator)
+        return doc.status
     if doc.document_type == EIRSALIYE:
         status = integrator.despatch_status(doc.ettn)
     else:

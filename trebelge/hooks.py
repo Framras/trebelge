@@ -126,6 +126,8 @@ scheduler_events = {
     ],
     "daily": [
         "trebelge.answers.remind",
+        # Answers given outside ERPNext (the integrator's portal): asked on the background runner
+        "trebelge.answer_check.queue_all",
     ],
     # 	"all": [
     # 		"trebelge.tasks.all"
@@ -192,9 +194,9 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 doctype_js = {
     "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
     "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
-    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_answer_decision.js"],
+    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_answer_decision.js", "public/js/ebelge_answer_check.js"],
     "Stock Entry": ["public/js/signed_print.js", "public/js/ebelge_send.js"],
-    "Purchase Receipt": "public/js/ebelge_item.js",
+    "Purchase Receipt": ["public/js/ebelge_item.js", "public/js/ebelge_answer_check.js"],
     "Customer": ["public/js/party.js", "public/js/scenario_query.js"],
     "Customer Group": ["public/js/customer_group.js", "public/js/scenario_query.js"],
     "TR GIB eBelge Company Settings": "public/js/scenario_query.js",
