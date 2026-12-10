@@ -385,6 +385,7 @@ def sync_scenario_rules() -> None:
                     "invoice_types": _joined(rule.get("invoice_types")),
                     "receiver_tax_id": rule.get("receiver_tax_id"),
                     "receiver_alias": rule.get("receiver_alias"),
+                    "requires_iban": int(bool(rule.get("requires_iban"))),
                     "trebelge_supported": int(code in scenarios.SUPPORTED_PROFILES),
                 },
                 update_modified=False,
@@ -397,6 +398,8 @@ def sync_scenario_rules() -> None:
                 {
                     "is_return": int(bool(rule.get("is_return"))),
                     "profiles": _joined(rule.get("profiles")),
+                    "receiver_tax_id": rule.get("receiver_tax_id"),
+                    "receiver_profile": rule.get("receiver_profile") if frappe.db.exists("UBL TR ProfileID", rule.get("receiver_profile") or "") else None,
                     "trebelge_supported": int(code in scenarios.SUPPORTED_INVOICE_TYPES),
                 },
                 update_modified=False,

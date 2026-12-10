@@ -6,7 +6,7 @@
     "YOLCUBERABERFATURA": {"kind": "e-Fatura", "receiver_tax_id": "1460415308", "receiver_alias": "urn:mail:yolcuberaberpk@gtb.gov.tr"},
     "IHRACAT": {"kind": "e-Fatura", "receiver_tax_id": "1460415308", "receiver_alias": "urn:mail:ihracatpk@gtb.gov.tr"},
     "OZELFATURA": {"kind": "e-Fatura"},
-    "KAMU": {"kind": "e-Fatura", "allows_return": true},
+    "KAMU": {"kind": "e-Fatura", "allows_return": true, "requires_iban": true},
     "HKS": {"kind": "e-Fatura"},
     "ENERJI": {"kind": "e-Fatura", "invoice_types": ["SARJ", "SARJANLIK"]},
     "ILAC_TIBBICIHAZ": {"kind": "e-Fatura", "allows_return": true, "invoice_types": ["SATIS", "ISTISNA", "TEVKIFAT", "TEVKIFATIADE", "IADE", "IHRACKAYITLI"]},
@@ -19,7 +19,7 @@
   },
   "invoice_types": {
     "SATIS": {}, "IADE": {"is_return": true}, "TEVKIFAT": {}, "TEVKIFATIADE": {"is_return": true},
-    "ISTISNA": {}, "OZELMATRAH": {}, "IHRACKAYITLI": {}, "SGK": {}, "KOMISYONCU": {},
+    "ISTISNA": {}, "OZELMATRAH": {}, "IHRACKAYITLI": {}, "SGK": {"receiver_tax_id": "7750409379", "receiver_profile": "TEMELFATURA"}, "KOMISYONCU": {},
     "HKSSATIS": {}, "HKSKOMISYONCU": {}, "KONAKLAMAVERGISI": {},
     "SARJ": {"profiles": ["ENERJI"]}, "SARJANLIK": {"profiles": ["ENERJI"]},
     "TEKNOLOJIDESTEK": {"profiles": ["EARSIVFATURA"]},
@@ -33,6 +33,19 @@
     "ihracExemptionReasonCodeType": ["IHRACKAYITLI", "IADE", "SGK"]
   },
   "exemption_profiles": {"YatirimTesvikTaxExemptionReasonCodeType": "YATIRIMTESVIK"},
+  "iban_payment_means": {"source": "UBL-TR_Common_Schematron.xml kural 536: KAMU senaryosunda PaymentMeans/PayeeFinancialAccount/ID geçerli bir TR IBAN olmalı; ödeme planında banka ödeme şekli yoksa bu kodla yazılır (42: banka hesabına ödeme)", "code": "42"},
+  "sgk": {
+    "source": "SGK e-Fatura Teknik Doküman v1.0 (29.09.2017) ve e-Fatura Uygulama Kılavuzu: ILAVE_FATURA_TIPI → AccountingCost; MUKELLEF_KODU, MUKELLEF_ADI, DOSYA_NO → AdditionalDocumentReference (DocumentTypeCode, DocumentType, DocumentDescription); DONEM → InvoicePeriod. Kural 525: SGK'ya (7750409379) giden fatura tipi SGK ya da TEVKIFAT",
+    "groups": {
+      "SAGLIK_HAS": {"label": "Hastane", "fields": {"MUKELLEF_KODU": "Sağlık Tesisi Kodu", "MUKELLEF_ADI": "Sağlık Tesisi Adı", "DOSYA_NO": "Evrak Referans No"}, "period": true},
+      "SAGLIK_ECZ": {"label": "Eczane", "fields": {"MUKELLEF_KODU": "Eczane Sicil Numarası", "MUKELLEF_ADI": "Eczane Adı", "DOSYA_NO": "Evrak No"}, "period": true},
+      "SAGLIK_OPT": {"label": "Optik", "fields": {"MUKELLEF_KODU": "Optisyenlik Müessesesi Tesis Kodu", "MUKELLEF_ADI": "Optisyenlik Müessesesi Adı", "DOSYA_NO": "Evrak No"}, "period": true},
+      "SAGLIK_MED": {"label": "Medikal", "fields": {"MUKELLEF_KODU": "Satış Merkezi Kodu", "MUKELLEF_ADI": "Satış Merkezi Adı", "DOSYA_NO": "Evrak No"}, "period": true},
+      "ABONELIK": {"label": "Abonelik", "fields": {"DOSYA_NO": "Abone No"}, "period": true},
+      "MAL_HIZMET": {"label": "Mal/Hizmet Alımı", "fields": {"DOSYA_NO": "Harcama Referans No ya da Harcama Birim No"}, "period": false},
+      "DIGER": {"label": "Diğer", "fields": {}, "period": false}
+    }
+  },
   "exemption_tax_charged": {"source": "Gümrük İşlemleri Kılavuzu 1.8, örnek YOLCUBERABER.xml: KDV hesaplanır (oran > 0)", "codes": ["501"]},
   "exemption_tax_types": {"OTV_ISTISNA": "ÖTV", "KONAKLAMA": "Konaklama Vergisi", "default": "KDV", "codes": {"703": "KDV, ÖTV", "704": "KDV, ÖTV"}}
 }

@@ -63,7 +63,13 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     for note in inv.note:
         _cbc(root, "Note", note.note)
     _cbc(root, "DocumentCurrencyCode", inv.documentcurrencycode)
+    _cbc(root, "AccountingCost", inv.get("accountingcost"))  # SGK: İlave Fatura Tipi
     _cbc(root, "LineCountNumeric", inv.linecountnumeric)
+    if inv.get("startdate") or inv.get("enddate"):
+        # The period the invoice covers (SGK: Dönem).
+        period = _cac(root, "InvoicePeriod")
+        _cbc(period, "StartDate", _date(inv.startdate))
+        _cbc(period, "EndDate", _date(inv.enddate))
 
     if inv.orderreference:
         _order_reference(root, inv.orderreference)
@@ -86,6 +92,8 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
         _cbc(element, "IssueDate", _date(reference.issuedate))
         _cbc(element, "DocumentTypeCode", reference.documenttypecode)
         _cbc(element, "DocumentType", reference.documenttype)
+        for description in reference.get("documentdescription") or []:
+            _cbc(element, "DocumentDescription", description.note)
 
     supplier = frappe.get_doc("UBL TR Party", inv.accountingsupplierparty)
     _signature(root, supplier)
