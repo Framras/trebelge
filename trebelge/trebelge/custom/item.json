@@ -27,6 +27,20 @@
    "module": "Trebelge",
    "name": "Item-gib_device_kind",
    "options": "\nTELEFON\nTABLET_PC"
+  },
+  {
+   "creation": "2026-12-13 14:00:00.000000",
+   "description": "İlaç Takip Sistemi (İTS) ya da Ürün Takip Sistemi'ne (ÜTS) bildirilen ürün. ILAC_TIBBICIHAZ senaryolu faturada satırına İTS / ÜTS kimlikleri yazılır; boş kalan kalemler GİB'in istediği gibi DIGER 1111111111 ile yazılır.",
+   "doctype": "Custom Field",
+   "dt": "Item",
+   "fieldname": "gib_tracking_kind",
+   "fieldtype": "Select",
+   "insert_after": "gib_device_kind",
+   "label": "İTS / ÜTS Ürünü",
+   "modified": "2026-12-13 14:00:00.000000",
+   "module": "Trebelge",
+   "name": "Item-gib_tracking_kind",
+   "options": "\nILAC\nTIBBICIHAZ"
   }
  ],
  "custom_perms": [],

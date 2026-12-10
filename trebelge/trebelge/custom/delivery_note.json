@@ -224,6 +224,20 @@
    "no_copy": 1,
    "options": "TR GIB eBelge Note",
    "print_hide": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "creation": "2026-12-13 14:00:00.000000",
+   "description": "İnşaat Demiri İzleme Sistemi'nin (IDIS) bildirimde verdiği sevkiyat numarası: SE-0000000 ya da ES-0000000. IDIS faturasında ve IDISIRSALIYE'de satıcının SEVKIYATNO kimliği olarak yazılır (GİB kılavuzu); irsaliyeden faturaya kendiliğinden geçer.",
+   "doctype": "Custom Field",
+   "dt": "Delivery Note",
+   "fieldname": "idis_shipment_no",
+   "fieldtype": "Data",
+   "insert_after": "printed_despatch_date",
+   "label": "IDIS Sevkiyat No",
+   "modified": "2026-12-13 14:00:00.000000",
+   "module": "Trebelge",
+   "name": "Delivery Note-idis_shipment_no"
   }
  ],
  "custom_perms": [],
