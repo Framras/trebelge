@@ -288,6 +288,98 @@ def fill_receiver_alias(doc, method=None) -> None:
     doc.set(alias_field, _own_alias(aliases, doc))
 
 
+def mailbox_problem(doc) -> tuple[str, bool] | None:
+    """(why, whether sending must stop) when the receiver mailbox of ``doc`` cannot be chosen from
+    its party's records with certainty; None when it can.
+
+    Only for a document that goes to a registered receiver's mailbox (e-Fatura, e-İrsaliye to an
+    e-İrsaliye user; not e-Arşiv, export or a document closed to e-Belge). A mailbox chosen on the
+    document, other than the one filled in, is the user's. Otherwise the mailbox is that of the
+    billing address, else the default. A party with several mailboxes and neither has no target
+    (sending stops, as ``receiver_alias`` would); one whose billing address has none gets the
+    default, which may not be the right one; one with no mailbox on record is looked up again.
+    """
+    if doc.doctype not in DOCUMENTS or (doc.doctype == "Purchase Invoice" and not doc.get("is_return")):
+        return None
+    party_type, party_field, document_type, alias_field = DOCUMENTS[doc.doctype]
+    party = doc.get(party_field)
+    if not party or not doc.meta.has_field(alias_field) or not _goes_to_mailbox(doc):
+        return None
+    aliases = party_aliases(party_type, party, document_type)
+    if doc.get(alias_field) and doc.get(alias_field) != _own_alias(aliases, doc):
+        return None  # chosen on the document
+    if not aliases:
+        message = _(
+            "{0} carisi GİB'de {1} kullanıcısı ama kayıtlı posta kutusu yok; hedef posta kutusu seçilemez. "
+            "Carinin formunda <b>GİB Listesinde Ara</b> ile posta kutularını alın."
+        ).format(party, document_type)
+        return message, False
+    address = doc.get(ADDRESS_FIELDS[doc.doctype])
+    if len(aliases) == 1 or (address and any(row.address == address for row in aliases)):
+        return None
+    default = next((row.alias for row in aliases if cint(row.is_default)), None)
+    where = (
+        _("{0} adresine atanmış {1} posta kutusu yok").format(address, document_type)
+        if address
+        else _("belgede adres seçilmemiş")
+    )
+    if not default:
+        message = _(
+            "{0} carisinin {1} {2} posta kutusu var; varsayılan seçilmemiş ve {3}: hedef posta kutusu seçilemez, "
+            "belge gönderilemez. Belgede <b>Posta Kutusu</b> alanından birini seçin ya da carinin "
+            "<b>e-Belge Posta Kutuları</b> tablosunda varsayılanı ya da adresin posta kutusunu belirleyin."
+        ).format(party, len(aliases), document_type, where)
+        return message, True
+    message = _(
+        "{0} carisinin {1} {2} posta kutusu var ve {3}: belge varsayılan posta kutusuna (<b>{4}</b>) gider. "
+        "Doğru posta kutusu bu değilse belgede <b>Posta Kutusu</b> alanından seçin ya da carinin "
+        "<b>e-Belge Posta Kutuları</b> tablosunda adrese posta kutusu atayın."
+    ).format(party, len(aliases), document_type, where, default)
+    return message, False
+
+
+def _goes_to_mailbox(doc) -> bool:
+    from trebelge.closed import is_closed
+
+    if is_closed(doc):
+        return False
+    if doc.doctype == "Delivery Note":
+        from trebelge.sending import VIRTUAL_RECEIVER, despatch_receiver
+
+        return despatch_receiver(doc.customer) != VIRTUAL_RECEIVER
+    party_type, party_field, _kind, _field = DOCUMENTS[doc.doctype]
+    if not frappe.db.get_value(party_type, doc.get(party_field), "is_efatura_user"):
+        return False
+    if doc.doctype == "Sales Invoice":  # an export invoice goes to the customs mailbox
+        from trebelge.bindings import codes_for
+        from trebelge.outgoing.export import EXPORT_CODE
+
+        templates = sorted({item.item_tax_template for item in doc.items if item.item_tax_template})
+        codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates) if templates else {}
+        return EXPORT_CODE not in set(codes.values())
+    return True
+
+
+def alert_mailbox(doc, method=None) -> None:
+    """validate (save and submit) of Sales Invoice, Purchase Invoice returns and Delivery Note: a red
+    message when the receiver mailbox cannot be chosen, or falls back to the default."""
+    problem = mailbox_problem(doc)
+    if problem:
+        frappe.msgprint(problem[0], title=_("Posta Kutusu"), indicator="red")
+
+
+def check_mailbox_before_sending(doc) -> None:
+    """Sending: no target among several mailboxes stops it (it could not be delivered); the rest is
+    shown, and sending goes on."""
+    problem = mailbox_problem(doc)
+    if not problem:
+        return
+    message, no_target = problem
+    if no_target:
+        frappe.throw(message, title=_("Posta Kutusu"))
+    frappe.msgprint(message, title=_("Posta Kutusu"), indicator="red")
+
+
 # One party from GİB's list ---------------------------------------------------------------------
 
 
