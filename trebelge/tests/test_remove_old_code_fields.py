@@ -36,4 +36,4 @@ class TestRemoveOldCodeFields(UnitTestCase):
             for field in json.load(open(os.path.join(folder, name), encoding="utf-8")).get("custom_fields", [])
         }
         self.assertFalse(shipped & {"gib_payment_means", "gib_tax_exemption_reason", "gib_withholding_code"})
-        self.assertIn("gib_purchase_template", shipped)
+        self.assertNotIn("gib_purchase_template", shipped)  # D1: the side is the Tax Category's

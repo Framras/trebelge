@@ -25,6 +25,7 @@ from frappe.utils import flt, getdate, nowdate
 
 from trebelge.bindings import record_for
 from trebelge.incoming_taxes import differs, keep_stated_taxes, suggested_templates, taxes_from_ubl
+from trebelge.tax_direction import purchase_tax_category
 from trebelge.precision import amount_precision, unit_precision
 from trebelge.supplier_item_names import as_kept, items_by_name
 
@@ -63,7 +64,10 @@ def purchase_invoice_from_ubl(
         frappe.throw(_("{0} faturasının satırları okunamamış.").format(inv.id))
     if items is None:
         items = _items_by_part_no(supplier, lines)
-    taxes, templates = taxes_from_ubl(inv, lines, company, chosen=templates)
+    # The supplier's tax category, else the company's purchase one (e-Belge Yönü Alış): ERPNext picks
+    # the items' templates by it, as on any Purchase Invoice.
+    tax_category = purchase_tax_category(company, supplier)
+    taxes, templates = taxes_from_ubl(inv, lines, company, chosen=templates, items=items, tax_category=tax_category)
 
     # The ERPNext currency the received code is bound to; the code itself when none is.
     currency = record_for("UBL TR CurrencyCode", inv.documentcurrencycode) or inv.documentcurrencycode
@@ -76,6 +80,7 @@ def purchase_invoice_from_ubl(
             "bill_date": inv.issuedate,
             "posting_date": nowdate(),
             "currency": currency,
+            "tax_category": tax_category,
             "ebelge_taxes": 1,
         }
     )
@@ -363,9 +368,12 @@ def received_invoice_lines(ubl_invoice: str) -> list[dict]:
     return rows
 
 
-def templates_for_invoice(company: str, ubl_lines: list[str]) -> dict[str, str]:
-    """UBL TR InvoiceLine -> the Item Tax Template of the KDV rate it states, for the user to check."""
-    return suggested_templates(company, ubl_lines)
+def templates_for_invoice(
+    company: str, ubl_lines: list[str], items: dict[str, str | None] | None = None, supplier: str | None = None
+) -> dict[str, str]:
+    """UBL TR InvoiceLine -> the Item Tax Template that fits the taxes it states, for the user to
+    check; of several, the one ERPNext gives the matched item for the draft's tax category."""
+    return suggested_templates(company, ubl_lines, items=items, tax_category=purchase_tax_category(company, supplier))
 
 
 def items_by_part_no_for_invoice(supplier: str, ubl_lines: list[str]) -> dict[str, str]:

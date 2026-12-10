@@ -360,13 +360,13 @@ def _checks(doc):
     yield lambda: taxfree_hint(doc, exemptions)
     yield lambda: public_hint(doc)
     yield lambda: mixed_hint(doc, exemptions)
-    yield lambda: tax_types_direction_hint(doc)
+    yield lambda: tax_direction_hint(doc)
 
 
-def tax_types_direction_hint(doc) -> str | None:
-    from trebelge.outgoing.tax_types import direction_hint
+def tax_direction_hint(doc) -> str | None:
+    from trebelge.tax_direction import sales_hint
 
-    return direction_hint(doc)
+    return sales_hint(doc)
 
 
 def export_hint(doc, exemptions) -> str | None:

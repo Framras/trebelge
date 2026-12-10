@@ -23,13 +23,14 @@ class TestOffered(UnitTestCase):
         "KDV 20 624 B": (0, frozenset({KDV20, ("624", -20.0)})),
     }
 
-    def _offered(self, **lines):
+    def _offered(self, items=None, own=None, **lines):
         signatures = {line: frozenset(pairs) for line, pairs in lines.items()}
         with (
             patch.object(incoming_taxes, "line_signatures", return_value=signatures),
             patch.object(incoming_taxes, "template_signatures", return_value=self.TEMPLATES),
+            patch("trebelge.tax_direction.item_template", side_effect=lambda item, company, category: (own or {}).get(item)),
         ):
-            return incoming_taxes.suggested_templates("C", list(lines))
+            return incoming_taxes.suggested_templates("C", list(lines), items=items, tax_category="Alış")
 
     def test_all_pairs_of_the_line_and_no_others(self):
         self.assertEqual(
@@ -37,14 +38,20 @@ class TestOffered(UnitTestCase):
             {"a": "KDV 10", "b": "KDV 20 + ÖTV"},  # c: no template has both
         )
 
-    def test_of_several_the_marked_one_else_the_user_selects(self):
+    def test_of_several_the_purchase_one_else_the_user_selects(self):
         self.assertEqual(self._offered(a=[KDV20], b=[KDV20, ("624", -20.0)]), {"a": "KDV 20"})
+
+    def test_of_several_the_items_own_for_the_category_first(self):
+        # ERPNext gives item X the other fitting template for the purchase category: it is offered.
+        self.assertEqual(self._offered(items={"a": "X"}, own={"X": "KDV 20 B"}, a=[KDV20]), {"a": "KDV 20 B"})
+        # The item's template does not fit the line: the purchase one, as before.
+        self.assertEqual(self._offered(items={"a": "X"}, own={"X": "KDV 10"}, a=[KDV20]), {"a": "KDV 20"})
 
 
 class TestTemplateSignatures(UnitTestCase):
     def _signatures(self, rows):
         tables = {
-            "Item Tax Template": [frappe._dict(name="T", gib_purchase_template=0)],
+            "Item Tax Template": ["T"],
             "Item Tax Template Detail": [frappe._dict(parent="T", **row) for row in rows],
         }
 
@@ -55,7 +62,10 @@ class TestTemplateSignatures(UnitTestCase):
                 return ["603", "624"]
             return tables[doctype] if doctype in tables else real(doctype, *args, **kwargs)
 
-        with patch.object(frappe, "get_all", side_effect=get_all):
+        with (
+            patch.object(frappe, "get_all", side_effect=get_all),
+            patch("trebelge.tax_direction.purchase_templates", return_value=set()),
+        ):
             return incoming_taxes.template_signatures("C")
 
     def test_rows_are_their_code_and_rate_withholding_negative(self):

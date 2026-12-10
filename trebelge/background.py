@@ -147,6 +147,13 @@ def _scenario_values(cursor: str) -> None:
     convert_legacy_values()
 
 
+def _purchase_marks(cursor: str) -> None:
+    """The former "GİB Alış Şablonu" marks become the side of tax categories (quick: in one go)."""
+    from trebelge.tax_direction import convert_purchase_marks
+
+    convert_purchase_marks()
+
+
 WORKS = {
     "read_unread": _read_unread,
     "reread": _reread,
@@ -155,4 +162,5 @@ WORKS = {
     "earlier_answers": _earlier_answers,
     "check_answers": _check_answers,
     "scenario_values": _scenario_values,
+    "purchase_marks": _purchase_marks,
 }

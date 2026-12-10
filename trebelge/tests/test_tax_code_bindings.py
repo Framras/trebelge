@@ -28,7 +28,7 @@ class TestOutgoing(UnitTestCase):
             patch.object(sales_invoice.frappe, "get_all", return_value=[detail]),
             patch.object(sales_invoice, "validate_for_production") as validate,
         ):
-            self.assertEqual(sales_invoice._exemptions(SI), {"r1": {"code": "301", "name": "Mal ihracatı", "family": "ISTISNA"}})
+            self.assertEqual(sales_invoice._exemptions(SI), {"r1": {"code": "301", "name": "Mal ihracatı", "family": "ISTISNA", "types": {"0015"}}})  # no tax named: KDV's (S7)
         codes_for.assert_called_once_with("UBL TR TaxExemptionReasonCode", "Item Tax Template", ["İstisna"])
         validate.assert_called_once_with("TaxExemptionReasonCode", "301")
 
@@ -61,9 +61,10 @@ class TestOutgoing(UnitTestCase):
 
 class TestIncoming(UnitTestCase):
     def test_templates_carry_their_bound_withholding_code(self):
-        templates = [frappe._dict(name="Tevkifatlı", gib_purchase_template=1), frappe._dict(name="KDV 20", gib_purchase_template=1)]
+        templates = [frappe._dict(name="Tevkifatlı"), frappe._dict(name="KDV 20")]
         with (
             patch.object(incoming_taxes.frappe, "get_all", side_effect=[templates, []]) as get_all,
+            patch("trebelge.tax_direction.purchase_templates", return_value=set()),
             patch.object(incoming_taxes, "codes_for", return_value={"Tevkifatlı": "603-70"}) as codes_for,
         ):
             result = incoming_taxes._templates("FIA")
