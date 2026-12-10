@@ -298,6 +298,10 @@ def _address(element: etree._Element, address_name: str) -> None:
     _cbc(element, "PostalZone", address.postalzone)
     _cbc(element, "Region", address.region)
     _cbc(element, "District", address.district)
+    if not address.country:
+        # Required by UBL-TR; a received address whose country could not be read has none.
+        place = ", ".join(part for part in (address.streetname, address.citysubdivisionname, address.cityname) if part)
+        frappe.throw(_("Adreste ülke yok ya da GİB ülke listesinde bulunamadı: {0}.").format(place or address.name), title=_("e-Belge"))
     country = frappe.get_doc("UBL TR Country", address.country)
     element_country = _cac(element, "Country")
     _cbc(element_country, "IdentificationCode", country.identificationcode)
