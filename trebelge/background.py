@@ -154,6 +154,13 @@ def _purchase_marks(cursor: str) -> None:
     convert_purchase_marks()
 
 
+def _export_customs(cursor: str) -> None:
+    """Customs declarations reported before the Sales Invoice showed them (quick: in one go)."""
+    from trebelge.ebelge_status import copy_reported_customs
+
+    copy_reported_customs()
+
+
 WORKS = {
     "read_unread": _read_unread,
     "reread": _reread,
@@ -163,4 +170,5 @@ WORKS = {
     "check_answers": _check_answers,
     "scenario_values": _scenario_values,
     "purchase_marks": _purchase_marks,
+    "export_customs": _export_customs,
 }
