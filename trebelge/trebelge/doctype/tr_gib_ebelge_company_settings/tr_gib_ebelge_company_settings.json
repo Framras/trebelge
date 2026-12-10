@@ -28,6 +28,8 @@
     "taxfree_intermediary",
     "column_break_taxfree",
     "taxfree_intermediary_alias",
+    "purchase_section",
+    "purchase_tax_category",
     "series_section",
     "preview_banner",
     "series"
@@ -168,6 +170,19 @@
       "description": "Aracı kurumun GİB'deki yolcu beraberi posta kutusu etiketi (urn:mail:...)."
     },
     {
+      "fieldname": "purchase_section",
+      "fieldtype": "Section Break",
+      "label": "Gelen e-Fatura"
+    },
+    {
+      "description": "Gelen e-faturadan oluşturulan alış faturasının vergi kategorisi, tedarikçinin kendi kategorisi yoksa. ERPNext kalemlerin vergi şablonunu bu kategoriye göre seçer; e-Belge Yönü Alış olan kategoriler listelenir.",
+      "fieldname": "purchase_tax_category",
+      "fieldtype": "Link",
+      "label": "Alış Vergi Kategorisi",
+      "options": "Tax Category",
+      "link_filters": "[[\"Tax Category\",\"ebelge_direction\",\"=\",\"Alış\"]]"
+    },
+    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -189,7 +204,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-11 14:00:00.000000",
+  "modified": "2026-12-13 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",

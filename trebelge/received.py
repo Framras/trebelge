@@ -409,14 +409,16 @@ def match_earlier_documents(name: str) -> int:
 
 
 def suggest_templates(doc: Document) -> None:
-    """Fill the lines' Ürün Vergisi left empty with the Item Tax Template of the KDV rate the line
-    states; what the user chose stays."""
+    """Fill the lines' Ürün Vergisi left empty with the Item Tax Template that fits the taxes the line
+    states (of several, the matched item's for the purchase tax category); what the user chose stays."""
     from trebelge.incoming_purchase import templates_for_invoice
 
     empty = [line for line in doc.lines if not line.item_tax_template]
     if not empty:
         return
-    templates = templates_for_invoice(doc.company, [line.ubl_line for line in empty])
+    templates = templates_for_invoice(
+        doc.company, [line.ubl_line for line in empty], items={line.ubl_line: line.item_code for line in empty}, supplier=doc.supplier
+    )
     for line in empty:
         line.item_tax_template = templates.get(line.ubl_line)
 

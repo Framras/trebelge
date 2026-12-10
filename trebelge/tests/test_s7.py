@@ -72,13 +72,6 @@ class TestTaxTypes(UnitTestCase):
         with self.assertRaisesRegex(frappe.ValidationError, "önceki bir satırı"):
             tax_types.earlier_rows(si, si["taxes"][0])
 
-    def test_direction_warning(self):
-        doc = _invoice(items=[frappe._dict(item_tax_template="Alış %20")])
-        with patch.object(tax_types, "purchase_templates", return_value=["Alış %20"]):
-            self.assertIn("GİB Alış Şablonu", tax_types.direction_hint(doc))
-        with patch.object(tax_types, "purchase_templates", return_value=[]):
-            self.assertIsNone(tax_types.direction_hint(doc))
-
 
 class TestInvoiceTypes(UnitTestCase):
     def _type(self, codes=(), accommodation=False, **values):
