@@ -84,9 +84,10 @@ Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'
 
 IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **Bank Account** kayıtlarından, şu sırayla ilk bulunandan gelir (devre dışı ya da IBAN'ı boş hesaplar atlanır):
 
-1. Müşteri kartındaki **Company Bank Account**
-2. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
-3. **Is Default** işaretli Bank Account
+1. Faturanın e-Belge sekmesindeki **Ödeme Banka Hesabı**
+2. Müşteri kartındaki **Company Bank Account**
+3. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
+4. **Is Default** işaretli Bank Account
 
 Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulamayla gelir, adları değiştirebilir, yeni kod ekleyebilirsiniz; güncellemeler bunları korur.
 
@@ -104,6 +105,7 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçi
 | İade faturası | Seçilen senaryo GİB'e göre iadeye izin veriyorsa o (TEMELFATURA, KAMU, …), vermiyorsa TEMELFATURA |
 | Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA; IHRACAT ve YOLCUBERABERFATURA hariç (bunlar Ticaret Bakanlığı'na gider, alıcının e-Fatura kullanıcısı olması gerekmez) |
 | Kalemde mal ihracatı kodu (301) | Senaryo boşsa IHRACAT önerilir; değiştirilebilir. 301 başka senaryoda ISTISNA tipi faturadır; kaydederken uyarılır |
+| Müşteri SGK (VKN 7750409379) | Senaryo faturada, müşteride ya da grupta seçilmemişse TEMELFATURA (SGK'nın kılavuzu); fatura tipi SGK (tevkifatlıysa TEVKIFAT) |
 | Kalemde yolcu beraberi eşya kodu (501) | Senaryo boşsa YOLCUBERABERFATURA önerilir; değiştirilebilir. Başka senaryoda kaydederken uyarılır |
 | İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
@@ -112,10 +114,11 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA
 2. Müşteri → e-Belge → **e-Fatura Senaryosu**
 3. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
-4. TR GIB eBelge Company Settings → Seriler → **Senaryo**
-5. Hiçbiri seçili değilse TICARIFATURA
+4. Alıcının kılavuzunun istediği senaryo (SGK: TEMELFATURA; GİB Kod Listeleri → Fatura Tipi → Alıcının Senaryosu)
+5. TR GIB eBelge Company Settings → Seriler → **Senaryo**
+6. Hiçbiri seçili değilse TICARIFATURA
 
-Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. KAMU, HKS, YATIRIMTESVIK) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
+Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. HKS, YATIRIMTESVIK, ENERJI) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
 
 **Matbudan e-İrsaliye:** önce kâğıda basılmış (matbu) bir irsaliye için e-İrsaliye düzenlenecekse irsaliyede **e-İrsaliye Tipi**ni MATBUDAN seçin, **Matbu İrsaliye No** ve **Matbu İrsaliye Tarihi**ni girin. Bunlar e-İrsaliyeye matbu belge bilgisi olarak yazılır.
 
@@ -127,6 +130,7 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - kalemlerin muafiyet kodları farklı fatura tipleri istiyor, ya da kodu trebelge henüz üretemiyor (ör. ÖTV, özel matrah, 555);
 - bir muafiyet kodu bu fatura tipinde ya da senaryoda kullanılamıyor (ör. 701 yalnız IHRACKAYITLI);
 - kalemde mal ihracatı kodu (301) var ama senaryo IHRACAT değil;
+- KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
 - kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
 - istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
 - matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik.
@@ -140,6 +144,13 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 - **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir.
 - **İhraç kayıtlı (701, 702)**: KDV hesaplanır ama tahsil edilmez; e-faturada KDV kodla görünür, ödenecek tutar KDV'sizdir.
 - **İhracat (301)**: Incoterm, GİB taşıma şekli, şirket vergi dairesi ve 12 haneli GTİP gerekir.
+- **KAMU** (kamu idareleri): müşterinin ya da faturanın senaryosu KAMU seçilir. GİB'in kuralına göre faturada geçerli bir Türkiye IBAN'ı olmalıdır: ödeme planında banka ödeme şekli varsa onun IBAN'ı, yoksa ödeme şekli 42 (banka hesabına ödeme) ile faturanın **Ödeme Banka Hesabı**, müşterinin Company Bank Account'u ya da şirketin varsayılan banka hesabı yazılır. Kamu e-Fatura Kılavuzu'nun "ikinci VKN"si, yani hizmetten faydalanan ve ödemeyi yapan birim, alıcı (BuyerCustomerParty) olarak yazılır: faturanın **Kamu ve SGK Bilgileri** bölümündeki **Hizmetten Faydalanan Birim VKN / Adı**, boşsa müşterinin kendisi. Sözleşmeyi imzalayan birimle aynıysa boş bırakın. KAMU'da iade faturası gönderilebilir.
+- **SGK** (Sosyal Güvenlik Kurumu, VKN 7750409379): müşterinin vergi numarası bu ise fatura tipi kendiliğinden SGK olur (tevkifatlıysa TEVKIFAT; GİB başka tip kabul etmez, SGK'ya iade faturası gönderilemez). Faturanın **Kamu ve SGK Bilgileri** bölümünde SGK'nın istediği alanlar girilir:
+  - **SGK İlave Fatura Tipi**: SAGLIK_HAS (hastane), SAGLIK_ECZ (eczane), SAGLIK_OPT (optik), SAGLIK_MED (medikal), ABONELIK, MAL_HIZMET, DIGER;
+  - sağlık gruplarında **Mükellef Kodu** ve **Mükellef Adı** (SGK'da tanımlı kod ve ad; yoksa kod 0000, ad ruhsattaki ad);
+  - DIGER dışında **Dosya No** (evrak no, abone no ya da harcama referans no / harcama birim no; MEDULA'da üretilmemişse 0000);
+  - sağlık ve abonelik gruplarında **Dönem Başı / Sonu**.
+  Hangi grubun neyi istediği SGK e-Fatura Teknik Dokümanı'ndandır; e-Belgeye AccountingCost, ek belge referansı ve fatura dönemi olarak yazılır.
 - **Yolcu beraberi eşya (Tax Free, 501)**: Türkiye'de oturmayan yolcuya KDV hesaplanarak yapılan satış. Senaryo YOLCUBERABERFATURA, fatura tipi ISTISNA; fatura Ticaret Bakanlığı'na gider (alıcı VKN 1460415308, posta kutusu yolcuberaberpk), yolcu ayrıca alıcı olarak yazılır. Gerekenler:
   - her kalemin kalem vergi şablonu GİB Kod Listeleri → İstisna'da **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
   - faturanın e-Belge sekmesindeki **Yolcu Beraberi (Tax Free)** bölümü: yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;

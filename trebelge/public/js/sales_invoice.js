@@ -5,6 +5,12 @@ frappe.ui.form.on("Sales Invoice", {
 	// The new customer's or series' scenario is filled in on save.
 	customer: clear_scenario,
 	ebelge_series: clear_scenario,
+	setup(frm) {
+		// Only the company's own bank accounts carry the IBAN the invoice is paid into.
+		frm.set_query("ebelge_bank_account", (doc) => ({
+			filters: { company: doc.company, is_company_account: 1, disabled: 0 },
+		}));
+	},
 	refresh(frm) {
 		if (frm.doc.docstatus !== 1) {
 			return;

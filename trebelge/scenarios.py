@@ -44,8 +44,10 @@ PRINTED_DOCUMENT_TYPE = "MATBU"
 # What trebelge can produce today; the others come with the scenario packages.
 TAXFREE_PROFILE = "YOLCUBERABERFATURA"
 TAXFREE_CODE = "501"
-SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "EARSIVFATURA", "TEMELIRSALIYE"})
-SUPPORTED_INVOICE_TYPES = frozenset({"SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT"})
+SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "EARSIVFATURA", "TEMELIRSALIYE"})
+SUPPORTED_INVOICE_TYPES = frozenset({"SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT", "SGK"})
+# Types a receiver's own type (SGK) takes the place of; others (IHRACKAYITLI, OZELMATRAH) to it are refused.
+RECEIVER_TYPE_REPLACES = frozenset({"SATIS", "ISTISNA"})
 # Exemption codes that need a tax or scenario not produced yet (by GİB group, and single codes).
 PENDING_GROUPS = frozenset({"OTV_ISTISNA", "KONAKLAMA", "OZELMATRAH", "DIGER"})
 PENDING_CODES = frozenset({"703", "704", "308", "339"})  # 703/704 with ÖTV; 308/339 YATIRIMTESVIK
@@ -70,7 +72,7 @@ def profile_rule(profile: str) -> frappe._dict:
         PROFILE_DOCTYPE,
         profile,
         ["name", "document_kind", "allows_return", "invoice_types", "receiver_tax_id", "receiver_alias",
-         "trebelge_supported", "disabled", "standard_disabled"],
+         "requires_iban", "trebelge_supported", "disabled", "standard_disabled"],
         as_dict=True,
     )
     return values or frappe._dict(name=None)
@@ -78,9 +80,27 @@ def profile_rule(profile: str) -> frappe._dict:
 
 def type_rule(invoice_type: str) -> frappe._dict:
     values = frappe.db.get_value(
-        TYPE_DOCTYPE, invoice_type, ["name", "is_return", "profiles", "trebelge_supported"], as_dict=True
+        TYPE_DOCTYPE,
+        invoice_type,
+        ["name", "is_return", "profiles", "receiver_tax_id", "receiver_profile", "trebelge_supported"],
+        as_dict=True,
     )
     return values or frappe._dict(name=None)
+
+
+def receiver_type(tax_id: str | None) -> frappe._dict | None:
+    """The invoice type GİB requires for invoices to ``tax_id`` (SGK, rule 525), else None."""
+    tax_id = (tax_id or "").strip()
+    if not tax_id:
+        return None
+    name = frappe.db.get_value(TYPE_DOCTYPE, {"receiver_tax_id": tax_id}, "name")
+    return type_rule(name) if name else None
+
+
+def customer_tax_id(doc) -> str | None:
+    if doc.get("tax_id"):
+        return doc.tax_id
+    return frappe.db.get_value("Customer", doc.customer, "tax_id") if doc.get("customer") else None
 
 
 def _listed(value: str | None) -> list[str]:
@@ -92,8 +112,9 @@ def _listed(value: str | None) -> list[str]:
 
 def chosen(doc, field: str = FIELD) -> str | None:
     """The scenario chosen for ``doc``: its own, else (e-Fatura) IHRACAT when a line carries the goods
-    export code 301, YOLCUBERABERFATURA when one carries the tax-free code 501, else the customer's, the customer group's for the company, else the e-Belge
-    series'."""
+    export code 301, YOLCUBERABERFATURA when one carries the tax-free code 501, else the customer's, the
+    customer group's for the company, the one the receiver's guide wants (SGK: TEMELFATURA), else the
+    e-Belge series'."""
     from trebelge.outgoing.preview import _group_scenario, _series_scenario
 
     own = profile_of(doc.get(field))
@@ -110,9 +131,16 @@ def chosen(doc, field: str = FIELD) -> str | None:
         return (
             profile_of(customer.get(field))
             or profile_of(_group_scenario(customer.get("customer_group"), doc.company))
+            or _receiver_profile(doc)
             or profile_of(_series_scenario(doc))
         )
     return profile_of(_series_scenario(doc, EIRSALIYE))
+
+
+def _receiver_profile(doc) -> str | None:
+    """The scenario the receiver's guide wants (SGK: TEMELFATURA), proposed when nothing is chosen."""
+    receiver = receiver_type(customer_tax_id(doc))
+    return receiver.receiver_profile if receiver else None
 
 
 def _templates_of(code: str) -> list[str]:
@@ -285,6 +313,7 @@ def _checks(doc):
     yield invoice_checks
     yield lambda: export_hint(doc, exemptions)
     yield lambda: taxfree_hint(doc, exemptions)
+    yield lambda: public_hint(doc)
     yield lambda: mixed_hint(doc, exemptions)
 
 
@@ -299,6 +328,18 @@ def export_hint(doc, exemptions) -> str | None:
             EXPORT_CODE, profile, EXPORT_PROFILE
         )
     return None
+
+
+def public_hint(doc) -> str | None:
+    """What a KAMU invoice (IBAN, paying unit) or an invoice to SGK (its fields) still lacks."""
+    from trebelge.outgoing import kamu, sgk
+
+    if doc.doctype != "Sales Invoice":
+        return None
+    found = sgk.problems(doc)
+    if profile_rule(invoice_profile(doc)).requires_iban:
+        found = kamu.problems(doc) + found
+    return " ".join(found) or None
 
 
 def taxfree_hint(doc, exemptions) -> str | None:
