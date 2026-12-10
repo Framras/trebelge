@@ -401,6 +401,7 @@ def sync_scenario_rules() -> None:
                     "receiver_tax_id": rule.get("receiver_tax_id"),
                     "receiver_profile": rule.get("receiver_profile") if frappe.db.exists("UBL TR ProfileID", rule.get("receiver_profile") or "") else None,
                     "trebelge_supported": int(code in scenarios.SUPPORTED_INVOICE_TYPES),
+                    "chosen_on_invoice": int(bool(rule.get("chosen"))),
                 },
                 update_modified=False,
             )
