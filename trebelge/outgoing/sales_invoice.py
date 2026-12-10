@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
-from trebelge.outgoing import energy, export, kamu, sgk, special_base, tax_types, taxfree, technology, ytb
+from trebelge.outgoing import energy, export, hks, kamu, sgk, special_base, tax_types, taxfree, technology, ytb
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -158,7 +158,8 @@ def make_ubl_invoice(
     sent_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
     invoice_type = ytb.base_type(sent_type)  # YTBSATIS is built as SATIS, …
     si.flags.ebelge_ytb = ytb.applies(si, profile_id)  # read by every line (_item)
-    si.flags.ebelge_sent_type = sent_type  # likewise (charging unit, device)
+    si.flags.ebelge_sent_type = sent_type  # likewise (charging unit, device, künye)
+    si.flags.ebelge_profile = profile_id
     line_taxes = _line_taxes(si, exemptions, withholdings)
     ytb.forgo(si, line_taxes, exemptions, amount_precision(si.currency))  # 308 / 339: the forgone KDV
     special_base.apply(si, line_taxes, exemptions, amount_precision(si.currency))  # 801-812: KDV on the special base
@@ -414,6 +415,7 @@ def _check(
     special_base.check(si, exemptions)
     energy.check(si, sent_type)
     technology.check(si, sent_type)
+    hks.check(si, profile_id, sent_type)
     ytb.check(si, profile_id, sent_type, exemptions, item_rate_sets)
     return sent_type
 
@@ -779,7 +781,10 @@ def _invoice_line(
             "item": _item(
                 item,
                 investment_incentive=bool(si.flags.get("ebelge_ytb")),
-                additional_ids=technology.item_ids(item, si.flags.get("ebelge_sent_type")),
+                additional_ids=[
+                    *technology.item_ids(item, si.flags.get("ebelge_sent_type")),
+                    *hks.item_ids(item, si.flags.get("ebelge_profile"), si.flags.get("ebelge_sent_type")),
+                ],
                 instances=energy.line_instances(si, si.flags.get("ebelge_sent_type")),
             ),
             "invoicedquantity": abs(flt(item.qty)),
@@ -898,7 +903,8 @@ def _item(
 ) -> str:
     """The goods, with our item code and the customer's own (the item's "Customer Items" table); on
     an investment incentive invoice also its expense type and machine (trebelge.outgoing.ytb).
-    ``additional_ids``: (ID, schemeID) of AdditionalItemIdentification (a Teknoloji Destek device);
+    ``additional_ids``: (ID, schemeID) of AdditionalItemIdentification (a Teknoloji Destek device, an
+    HKS künye number);
     ``instances``: more UBL TR ItemInstance (a charging unit's serial number)."""
     sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
     buyers_code = (item.get("customer_item_code") or "").strip()
