@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge.outgoing import export
-from trebelge.outgoing.order_lines import customer_orders, order_line_references
+from trebelge.outgoing.order_lines import order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
 UBL_VERSION = "2.1"
@@ -203,7 +203,7 @@ def make_ubl_invoice(
                 "pricingcurrencydate": si.posting_date,
             }
         )
-    order_number, order_date = _order_on_top(si)
+    order_number, order_date = order_on_top(si)
     if order_number and order_date:
         invoice.orderreference = _insert("UBL TR OrderReference", {"id": order_number, "issuedate": order_date})
     add_sending_type(invoice, si, profile_id)
@@ -927,16 +927,6 @@ def _party(
     if telephone or email:
         values["contact"] = _record("UBL TR Contact", {"telephone": telephone, "electronicmail": email})
     return _insert("UBL TR Party", values)
-
-
-def _order_on_top(si: Document) -> tuple[str | None, object]:
-    """The order the e-Fatura names at the top (OrderReference): the one customer order of its
-    lines' Sales Orders. From several orders none: each line names its own. Without Sales Orders
-    the invoice's own order number and date (on returns too: their lines name no order)."""
-    if not si.is_return and any(item.get("so_detail") for item in si.items):
-        orders = customer_orders(si.items)
-        return orders[0] if len(orders) == 1 else (None, None)
-    return si.po_no, si.po_date
 
 
 def _delivery_address(si: Document) -> str | None:
