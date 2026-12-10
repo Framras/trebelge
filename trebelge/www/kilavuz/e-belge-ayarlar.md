@@ -51,6 +51,10 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
 | **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
 | **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, yolcu beraberi, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT, 501'li kalem varsa YOLCUBERABERFATURA → müşteri → grup → seri → TICARIFATURA |
+| **e-Belge Fatura Tipi** | Faturadaki bilgilerden çıkmayan tip: SARJ, SARJANLIK (senaryo ENERJI), TEKNOLOJIDESTEK (e-Arşiv). Listede GİB Kod Listeleri → Fatura Tipi'nde **Faturada Seçilir** olanlar çıkar | Tip kalemlerden ve vergilerden belirlenir |
+| **Elektrikli Araç Şarjı**: araç plakası, şarj başlangıcı / bitişi, ESU rapor ID / tarihi, şarj ünitesi seri no | SARJ / SARJANLIK faturasında GİB'in istediği bilgiler | Şarj faturası durur |
+| Satırda **Özel Matrah** | Özel matrahlı (801-812) kalemde KDV'nin hesaplandığı matrah | Özel matrahlı fatura durur |
+| Satırda **Teknoloji Destek Cihazı**, **Cihaz IMEI / Seri No** | Teknoloji Destek faturasında kalemin cihazı | Teknoloji Destek faturası durur |
 | **Yatırım Teşvik Belge No / Tarihi** (müşteriden gelir) | Doluysa fatura yatırım teşvik kapsamında: YATIRIMTESVIK senaryosu ya da e-Arşiv'de YTB tipleri | Normal fatura |
 | Satırda **YTB Harcama Tipi**, **YTB Makine Adı / ID / Teçhizat Sıra No** | Yatırım teşvik faturasında kalemin harcama tipi ve makinesi | Harcama tipi kalemden gelir; yoksa yatırım teşvik faturası durur |
 | **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin varsayılan banka hesabı |
@@ -69,7 +73,9 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **GİB Muafiyet Kodu** | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
 | **GİB Tevkifat Kodu** | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
 | **Vazgeçilen KDV Oranı** | Yatırım teşvik istisnasında (308, 339) e-Belgeye bu oranla vazgeçilen KDV yazılır, fatura tutarına eklenmez; şablonun KDV oranı %0 kalır | 308 / 339 kodlu yatırım teşvik faturası gönderilemez |
-| **GİB Alış Şablonu** | Gelen e-faturanın KDV ve tevkifat **hesabı** bu şablondan alınır. Satış faturalarını etkilemez | Hesap önceki alış faturalarından bulunur; bulunamazsa siz seçersiniz |
+| **Özel Matrah KDV Oranı** | Özel matrah kodlu (801-812) şablonda e-Belgeye kalemin Özel Matrah'ı üzerinden bu oranla KDV yazılır, ödenecek tutara eklenmez; şablonun KDV oranı %0 kalır | Özel matrahlı fatura gönderilemez |
+| Vergiler tablosunda **GİB Vergi Kodu** | Satışta: hesabın vergi satırı e-Belgeye bu kodla yazılır (ÖTV, Konaklama Vergisi; KONAKLAMAVERGISI tipi). Alışta: gelen e-faturanın satırına şablon önerisi | Satışta KDV (0015) sayılır; alışta şablon önerilmez |
+| **GİB Alış Şablonu** | Şablon alış içindir: gelen e-faturanın KDV ve tevkifat **hesabı** bu şablondan alınır. Satış belgesinde kullanılırsa kaydederken uyarılır | Şablon satış içindir; hesap önceki alış faturalarından bulunur, bulunamazsa siz seçersiniz |
 
 ## Ödeme, birim, şirket ve kalem
 

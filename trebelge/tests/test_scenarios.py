@@ -48,14 +48,14 @@ class TestRules(UnitTestCase):
         self.assertTrue(scenarios.profile_rule("KAMU").allows_return)
         self.assertFalse(scenarios.profile_rule("TICARIFATURA").allows_return)
         self.assertEqual(scenarios.profile_rule("TEMELIRSALIYE").document_kind, "e-İrsaliye")
-        self.assertEqual(scenarios.type_rule("SARJ").profiles, "ENERJI")
+        self.assertEqual(scenarios.type_rule("SARJ").profiles, "ENERJI,EARSIVFATURA")  # e-Arşiv: eArsiv.xsd
         rules = scenarios.exemption_rules(["301", "308", "701", "801", "101", "555"])
         self.assertEqual(rules["308"].required_profile, "YATIRIMTESVIK")
         self.assertEqual(rules["101"].tax_type, "ÖTV")
         self.assertIn("IHRACKAYITLI", rules["701"].allowed_invoice_types)
         self.assertEqual(
             {code: rule.trebelge_supported for code, rule in rules.items()},
-            {"301": 1, "308": 1, "701": 1, "801": 0, "101": 0, "555": 0},
+            {"301": 1, "308": 1, "701": 1, "801": 1, "101": 1, "555": 0},
         )
 
 
@@ -101,7 +101,7 @@ class TestChecks(UnitTestCase):
             (("HKS", scenarios.EFATURA), "henüz"),
             (("TICARIFATURA", scenarios.EFATURA, True), "iade"),
             (("TICARIFATURA", scenarios.EFATURA, False, "SARJ"), "yalnız ENERJI"),
-            (("TICARIFATURA", scenarios.EFATURA, False, "OZELMATRAH"), "henüz"),
+            (("TICARIFATURA", scenarios.EFATURA, False, "KOMISYONCU"), "henüz"),
         ):
             with self.subTest(args=args), self.assertRaisesRegex(frappe.ValidationError, message):
                 scenarios.check_profile(*args)
@@ -110,9 +110,9 @@ class TestChecks(UnitTestCase):
         line = lambda code: {"row": {"code": code}}  # noqa: E731
         scenarios.check_exemptions(line("301"), "ISTISNA", "TICARIFATURA")  # GİB's own ISTISNA-1 sample
         for exemptions, invoice_type, message in (
-            (line("801"), "OZELMATRAH", "henüz"),
+            (line("555"), "ISTISNA", "henüz"),
             (line("701"), "ISTISNA", "IHRACKAYITLI"),
-            (line("101"), "ISTISNA", "ÖTV"),
+            (line("801"), "SATIS", "OZELMATRAH"),
         ):
             with self.subTest(exemptions=exemptions), self.assertRaisesRegex(frappe.ValidationError, message):
                 scenarios.check_exemptions(exemptions, invoice_type, "TICARIFATURA")
@@ -129,12 +129,14 @@ class TestInvoiceType(UnitTestCase):
         self.assertEqual(self._type(["351"]), "SATIS")
         self.assertEqual(self._type(["301", "201"]), "ISTISNA")
         self.assertEqual(self._type(["701"]), "IHRACKAYITLI")
+        self.assertEqual(self._type(["806"]), "OZELMATRAH")
+        self.assertEqual(self._type(["101"]), "ISTISNA")  # an ÖTV exemption
 
     def test_taxed_lines_may_stand_next_to_exempt_ones(self):
         self.assertEqual(self._type(["201"], items=3), "ISTISNA")
 
     def test_refused(self):
-        for codes, message in ((["201", "701"], "tek fatura tipi"), (["555"], "henüz"), (["101"], "ÖTV")):
+        for codes, message in ((["201", "701"], "tek fatura tipi"), (["555"], "henüz"), (["806", "301"], "tek fatura tipi")):
             with self.subTest(codes=codes), self.assertRaisesRegex(frappe.ValidationError, message):
                 self._type(codes)
 

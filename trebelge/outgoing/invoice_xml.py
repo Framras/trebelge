@@ -66,10 +66,12 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     _cbc(root, "AccountingCost", inv.get("accountingcost"))  # SGK: İlave Fatura Tipi
     _cbc(root, "LineCountNumeric", inv.linecountnumeric)
     if inv.get("startdate") or inv.get("enddate"):
-        # The period the invoice covers (SGK: Dönem).
+        # The period the invoice covers (SGK: Dönem; SARJ / SARJANLIK: the charging, with times).
         period = _cac(root, "InvoicePeriod")
         _cbc(period, "StartDate", _date(inv.startdate))
+        _cbc(period, "StartTime", _time(inv.get("starttime")))
         _cbc(period, "EndDate", _date(inv.enddate))
+        _cbc(period, "EndTime", _time(inv.get("endtime")))
 
     if inv.orderreference:
         _order_reference(root, inv.orderreference)
@@ -94,7 +96,8 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     for row in inv.additionaldocumentreference:
         reference = frappe.get_doc("UBL TR DocumentReference", row.documentreference)
         element = _cac(root, "AdditionalDocumentReference")
-        _cbc(element, "ID", reference.id)
+        # schemeID: an ESU report (SARJ: ESURaporID).
+        _cbc(element, "ID", reference.id, **({"schemeID": reference.idschemeid} if reference.get("idschemeid") else {}))
         _cbc(element, "IssueDate", _date(reference.issuedate))
         _cbc(element, "DocumentTypeCode", reference.documenttypecode)
         _cbc(element, "DocumentType", reference.documenttype)
@@ -381,6 +384,15 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
         _cbc(_cac(element_item, "BuyersItemIdentification"), "ID", item.buyersitemid)
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
+    for row in item.get("additionalitemid") or []:
+        # A Teknoloji Destek device: its IMEI / serial number, schemeID TELEFON or TABLET_PC.
+        identification = frappe.get_doc("UBL TR ItemIdentification", row.itemidentification)
+        _cbc(
+            _cac(element_item, "AdditionalItemIdentification"),
+            "ID",
+            identification.id,
+            **({"schemeID": identification.idschemeid} if identification.get("idschemeid") else {}),
+        )
     for row in item.get("commodityclass") or []:
         classification = frappe.get_doc("UBL TR CommodityClassification", row.commodityclassification)
         _cbc(_cac(element_item, "CommodityClassification"), "ItemClassificationCode", classification.itemclassificationcode)

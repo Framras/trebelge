@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
-from trebelge.outgoing import export, kamu, sgk, taxfree, ytb
+from trebelge.outgoing import energy, export, kamu, sgk, special_base, tax_types, taxfree, technology, ytb
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -80,8 +80,9 @@ UNNAMED_TAX_IDS = ("11111111111", "2222222222")
 EXPORT_REGISTERED = "IHRACKAYITLI"
 EXEMPT = "ISTISNA"
 WITHHOLDING = "TEVKIFAT"
-# Codes not bound to an invoice type that may mark a 0 % KDV line on a SATIS invoice.
-UNBOUND_ZERO_RATE_CODES = {"351"}
+# Codes not bound to an invoice type that may mark a 0 % line on a SATIS invoice: KDV (351), ÖTV (151)
+# "İstisna Olmayan Diğer".
+UNBOUND_ZERO_RATE_CODES = {"351", "151"}
 ACTUAL = "Actual"
 # GİB's "KDV - İstisna Olmayan Diğer": the reason for a KDV of amount 0 that is not an exemption.
 NOT_EXEMPT_CODE = "351"
@@ -157,8 +158,10 @@ def make_ubl_invoice(
     sent_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
     invoice_type = ytb.base_type(sent_type)  # YTBSATIS is built as SATIS, …
     si.flags.ebelge_ytb = ytb.applies(si, profile_id)  # read by every line (_item)
+    si.flags.ebelge_sent_type = sent_type  # likewise (charging unit, device)
     line_taxes = _line_taxes(si, exemptions, withholdings)
     ytb.forgo(si, line_taxes, exemptions, amount_precision(si.currency))  # 308 / 339: the forgone KDV
+    special_base.apply(si, line_taxes, exemptions, amount_precision(si.currency))  # 801-812: KDV on the special base
     is_export = profile_id == export.EXPORT_PROFILE
     is_taxfree = profile_id == taxfree.PROFILE
     is_diib = export.is_diib(exemptions)
@@ -183,7 +186,9 @@ def make_ubl_invoice(
             "linecountnumeric": len(si.items),
             "accountingsupplierparty": _supplier_party(si),
             # IHRACAT and YOLCUBERABERFATURA go to the Ministry of Trade; the buyer is named apart.
-            "accountingcustomerparty": export.gtb_party() if is_export or is_taxfree else _customer_party(si),
+            "accountingcustomerparty": export.gtb_party()
+            if is_export or is_taxfree
+            else _customer_party(si, identifications=energy.identifications(si, sent_type)),
             "buyercustomerparty": export.buyer_party(si)
             if is_export
             else taxfree.buyer_party(si)
@@ -209,6 +214,7 @@ def make_ubl_invoice(
         invoice.orderreference = _insert("UBL TR OrderReference", top_order)
     add_sending_type(invoice, si, profile_id)
     sgk.add_fields(invoice, si)
+    energy.add_fields(invoice, si, sent_type)
     if si.flags.ebelge_ytb:
         invoice.append("contractdocumentreference", {"documentreference": ytb.contract_reference(si)})
     # Export lines carry the delivery address themselves.
@@ -328,9 +334,12 @@ def _check(
                 "kodu seçili bir kalem vergi şablonu kullanın."
             ).format(si.name)
         )
+    types = tax_types.row_types(si)
+    tax_types.check_codes(types)
     rates = defaultdict(set)
-    item_rates: dict[str, float] = defaultdict(float)
-    item_rate_sets: dict[str, set] = defaultdict(set)
+    item_rates: dict[str, float] = defaultdict(float)  # every tax: ihraç kayıtlı takes all back
+    item_rate_sets: dict[str, set] = defaultdict(set)  # KDV
+    other_rates: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))  # ÖTV, Konaklama Vergisi, …
     items = {item.name: item for item in si.items}
     taxes = {tax.name: tax for tax in si.taxes}
     for row in si.get("item_wise_tax_details") or []:
@@ -338,15 +347,19 @@ def _check(
         rate = row_rate(row, tax, item) if item and tax else flt(row.rate)
         rates[row.tax_row].add(rate)
         item_rates[row.item_row] += rate
-        item_rate_sets[row.item_row].add(rate)
+        if types.get(row.tax_row, KDV) == KDV:
+            item_rate_sets[row.item_row].add(rate)
+        else:
+            other_rates[row.item_row][types[row.tax_row]].add(rate)
     for tax in si.taxes:
         label = tax.description or tax.account_head
-        if tax.charge_type not in TAX_CHARGE_TYPES:
+        allowed = TAX_CHARGE_TYPES + ((tax_types.PREVIOUS_ROW_TOTAL,) if types[tax.name] == KDV else ())
+        if tax.charge_type not in allowed:
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): yalnız net toplam üzerinden ya da tutar olarak girilen KDV "
-                    "destekleniyor. Tevkifat ve diğer vergiler sonraki fazda gelecek."
-                ).format(tax.idx, label)
+                    "Satır {0} ({1}): vergi net toplam üzerinden ya da tutar olarak girilmeli (KDV ayrıca "
+                    "önceki satır toplamı üzerinden, ör. ÖTV'nin üstüne). Hesabın GİB vergi tipi: {2}."
+                ).format(tax.idx, label, types[tax.name])
             )
         negative = [rate < 0 for rate in rates[tax.name]]
         if any(negative) and (invoice_type not in (EXPORT_REGISTERED, WITHHOLDING) or not all(negative)):
@@ -364,12 +377,19 @@ def _check(
     for item in si.items:
         exemption = exemptions.get(item.name) or {}
         code = exemption.get("code")
+        on_kdv = KDV in exemption.get("types", {KDV})
+        other = _other_tax_problem(item, exemption, other_rates.get(item.name, {}))
+        if other:
+            frappe.throw(other)
         if code in charged:
             problem = tax_charged_problem(item.idx, code, item_rate_sets.get(item.name, set()))
             if problem:
                 frappe.throw(problem)
             continue
-        zero_rate_code = bool(code) and (exemption["family"] == EXEMPT or code in UNBOUND_ZERO_RATE_CODES)
+        # A code for another tax (ÖTV, Konaklama Vergisi) leaves the line's KDV as without a code.
+        zero_rate_code = bool(code) and on_kdv and (
+            exemption["family"] in (EXEMPT, special_base.INVOICE_TYPE) or code in UNBOUND_ZERO_RATE_CODES
+        )
         line_rates = item_rate_sets.get(item.name, set())
         if zero_rate_code and line_rates != {0.0}:
             frappe.throw(
@@ -391,13 +411,17 @@ def _check(
                     "tecil hesabına eksi oranla geri almalı (satır {0})."
                 ).format(", ".join(str(item.idx) for item in si.items if item.name in collected))
             )
+    special_base.check(si, exemptions)
+    energy.check(si, sent_type)
+    technology.check(si, sent_type)
     ytb.check(si, profile_id, sent_type, exemptions, item_rate_sets)
     return sent_type
 
 
 def _exemptions(si: Document, check: bool = True) -> dict[str, dict]:
-    """Item row -> {"code", "name", "family"} from the exemption code its Item Tax Template is bound
-    to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları). ``check``: refuse a closed code."""
+    """Item row -> {"code", "name", "family", "types"} from the exemption code its Item Tax Template is
+    bound to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları); "types": the GİB tax types the code is
+    for (its Vergi: KDV, ÖTV, Konaklama Vergisi). ``check``: refuse a closed code."""
     templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
     codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates)
     if not codes:
@@ -409,7 +433,7 @@ def _exemptions(si: Document, check: bool = True) -> dict[str, dict]:
         for row in frappe.get_all(
             "UBL TR TaxExemptionReasonCode",
             filters={"name": ["in", [code for code in codes.values() if code]]},
-            fields=["name", "taxexemptionreasoncodename", "invoicetypecode"],
+            fields=["name", "taxexemptionreasoncodename", "invoicetypecode", "tax_type"],
         )
     }
     return {
@@ -417,6 +441,7 @@ def _exemptions(si: Document, check: bool = True) -> dict[str, dict]:
             "code": codes[item.item_tax_template],
             "name": details[codes[item.item_tax_template]].taxexemptionreasoncodename,
             "family": details[codes[item.item_tax_template]].invoicetypecode,
+            "types": tax_types.codes_of(details[codes[item.item_tax_template]].tax_type),
         }
         for item in si.items
         if codes.get(item.item_tax_template)
@@ -480,7 +505,13 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
     UBL TR InvoiceTypeCode → Alıcı VKN), else the family (the invoice type GİB binds the code to) of
     the lines' exemption codes; else SATIS / IADE. Lines without an
     exemption may stand next to exempt ones (warned about on save: trebelge.scenarios.mixed_hint).
-    What trebelge cannot produce yet is refused from the code lists (trebelge.scenarios)."""
+    What trebelge cannot produce yet is refused from the code lists (trebelge.scenarios).
+
+    A type nothing on the invoice derives (SARJ, SARJANLIK, TEKNOLOJIDESTEK) is the one chosen on it
+    (e-Belge Fatura Tipi); an invoice with Konaklama Vergisi is KONAKLAMAVERGISI."""
+    chosen = (si.get("ebelge_invoice_type") or "").strip()
+    if chosen and (withholdings or si.get("is_return")):
+        frappe.throw(_("{0} tipi seçili faturada tevkifat ya da iade henüz e-Belgeye aktarılamıyor.").format(chosen))
     if withholdings:
         if exemptions:
             frappe.throw(_("Bir faturada hem tevkifat hem muafiyet kodu olamaz (fatura tipi tek olabilir)."))
@@ -507,6 +538,18 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
             )
         )
     family = families.pop() if families else "IADE" if si.get("is_return") else "SATIS"
+    if chosen:
+        if not scenarios.type_rule(chosen).get("chosen_on_invoice"):
+            frappe.throw(_("{0} faturada seçilen bir tip değil (GİB Kod Listeleri → Fatura Tipi → Faturada Seçilir).").format(chosen))
+        if family != "SATIS":
+            frappe.throw(_("Bir faturada tek fatura tipi olur: seçili {0}, kalemlerin muafiyet kodları {1} istiyor.").format(chosen, family))
+        family = chosen
+    if tax_types.has_accommodation_tax(si):
+        accommodation = tax_types.accommodation_rules()["invoice_type"]
+        if family not in ("SATIS", "IADE", accommodation):
+            frappe.throw(_("Bir faturada tek fatura tipi olur: Konaklama Vergisi {0}, faturanın tipi {1}.").format(accommodation, family))
+        if family == "SATIS":
+            family = accommodation
     receiver = scenarios.receiver_type(scenarios.customer_tax_id(si)) if si.get("customer") else None
     if receiver:
         # GİB rule 525: an invoice to SGK is of its type (or TEVKIFAT, above).
@@ -527,40 +570,53 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
 def _line_taxes(
     si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None, skip: set[str] = frozenset()
 ) -> dict[str, list[dict]]:
-    """Per item row: [{rate, taxable, tax, code, reason}] in the document currency, summing to the
-    header. Rows that take the KDV back (negative rate, ihraç kayıtlı) are not KDV of the line, nor
-    are the tax rows in ``skip`` (a withholding typed as an amount, trebelge.outgoing.purchase_return)."""
+    """Per item row: [{type, rate, taxable, tax, code, reason}] in the document currency, summing to
+    the header. ``type`` is the row's GİB tax type (trebelge.outgoing.tax_types: KDV unless its account
+    is bound to another). Rows that take the tax back (negative rate, ihraç kayıtlı) are not tax of
+    the line, nor are the tax rows in ``skip`` (a withholding typed as an amount,
+    trebelge.outgoing.purchase_return). A KDV "On Previous Row Total" (KDV over ÖTV) has the net amount
+    and the line's earlier taxes as its base."""
     items = {item.name: item for item in si.items}
-    taxes = {tax.name: tax for tax in si.taxes}
+    types = tax_types.row_types(si)
     company_currency = si.currency == COMPANY_CURRENCY
     precision = amount_precision(si.currency)
     # Largest per-line rounding gap accepted: one smallest fraction of the currency.
     tolerance = smallest_fraction(si.currency)
-    by_tax: dict[str, dict[str, dict]] = defaultdict(dict)
+    conversion = 1.0 if company_currency else flt(si.conversion_rate) or 1.0
+    details: dict[str, dict[str, Document]] = defaultdict(dict)
     for row in si.get("item_wise_tax_details") or []:
-        item, tax = items.get(row.item_row), taxes.get(row.tax_row)
-        if not item or not tax:
-            continue
-        if flt(row.rate) < 0:
-            continue
-        rate = row_rate(row, tax, item)
-        taxable = flt(item.net_amount, precision)
-        if tax.charge_type == ACTUAL:
-            # The line's share of the typed amount, as ERPNext booked it (company currency).
-            conversion = 1.0 if company_currency else flt(si.conversion_rate) or 1.0
-            amount = flt(flt(row.amount) / conversion, precision)
-        elif company_currency:
-            amount = flt(row.amount, precision)
-        else:
-            amount = flt(taxable * rate / 100, precision)
-        exemption = exemptions.get(item.name) or {}
-        by_tax[tax.name][item.name] = {
-            "rate": rate,
-            "taxable": taxable,
-            "tax": amount,
-            "code": exemption.get("code"),
-            "reason": exemption.get("name"),
-        }
+        if row.item_row in items:
+            details[row.tax_row][row.item_row] = row
+    # Tax row -> item row -> its amount in the document currency: the base of later "previous row" rows.
+    amounts: dict[str, dict[str, float]] = defaultdict(dict)
+    by_tax: dict[str, dict[str, dict]] = defaultdict(dict)
+    for tax in sorted(si.taxes, key=lambda tax: tax.idx):
+        earlier = tax_types.earlier_rows(si, tax) if tax.charge_type == tax_types.PREVIOUS_ROW_TOTAL else None
+        for item_name, row in details.get(tax.name, {}).items():
+            item = items[item_name]
+            rate = row_rate(row, tax, item)
+            taxable = flt(item.net_amount, precision)
+            if earlier is not None:
+                taxable = flt(taxable + sum(amounts[name].get(item_name, 0.0) for name in earlier), precision)
+            if tax.charge_type == ACTUAL or company_currency:
+                # As ERPNext booked it (company currency); an "Actual" row: the line's share of the amount.
+                amount = flt(flt(row.amount) / conversion, precision)
+            else:
+                amount = flt(taxable * rate / 100, precision)
+            amounts[tax.name][item_name] = amount
+            if flt(row.rate) < 0:
+                continue
+            exemption = exemptions.get(item_name) or {}
+            # An exemption code is written on the tax it is for (KDV, ÖTV, Konaklama Vergisi).
+            applies = types[tax.name] in exemption.get("types", {tax_types.KDV})
+            by_tax[tax.name][item_name] = {
+                "type": types[tax.name],
+                "rate": rate,
+                "taxable": taxable,
+                "tax": amount,
+                "code": exemption.get("code") if applies else None,
+                "reason": exemption.get("name") if applies else None,
+            }
 
     line_taxes: dict[str, list[dict]] = {name: [] for name in items}
     deferrals = {row.tax_row for row in si.get("item_wise_tax_details") or [] if flt(row.rate) < 0} | set(skip)
@@ -583,6 +639,8 @@ def _line_taxes(
             rows[largest]["tax"] = flt(rows[largest]["tax"] + difference, precision)
         for name, row in rows.items():
             if not row["tax"] and not row["code"]:
+                if row["type"] != tax_types.KDV:
+                    continue  # no ÖTV (or other tax) on this line
                 row["code"], row["reason"] = NOT_EXEMPT_CODE, _not_exempt_reason()
             line_taxes[name].append(row)
     if withholdings:
@@ -602,7 +660,8 @@ def _withheld(si: Document, line_taxes: dict, withholdings: dict[str, dict], def
     for name, taxes in line_taxes.items():
         withholding = withholdings.get(name)
         for tax in taxes:
-            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, precision) if withholding else 0.0
+            kdv = tax.get("type", tax_types.KDV) == tax_types.KDV  # only KDV is withheld
+            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, precision) if withholding and kdv else 0.0
             tax["withholding_code"] = withholding and withholding["code"]
             tax["withholding_percent"] = withholding and withholding["percent"]
     header = abs(sum(flt(tax.tax_amount_after_discount_amount, precision) for tax in si.taxes if tax.name in deferrals))
@@ -717,7 +776,12 @@ def _invoice_line(
         {
             "doctype": "UBL TR InvoiceLine",
             "id": str(item.idx),
-            "item": _item(item, investment_incentive=bool(si.flags.get("ebelge_ytb"))),
+            "item": _item(
+                item,
+                investment_incentive=bool(si.flags.get("ebelge_ytb")),
+                additional_ids=technology.item_ids(item, si.flags.get("ebelge_sent_type")),
+                instances=energy.line_instances(si, si.flags.get("ebelge_sent_type")),
+            ),
             "invoicedquantity": abs(flt(item.qty)),
             "invoicedquantityunitcode": _unit_code(item),
             "priceamount": price,
@@ -762,6 +826,23 @@ def tax_charged_problem(idx: int, code: str, rates: set) -> str | None:
     return None
 
 
+def _other_tax_problem(item: Document, exemption: dict, rates: dict[str, set]) -> str | None:
+    """A line whose exemption code is for another tax than KDV (ÖTV 101-108 / 151, Konaklama Vergisi
+    001) needs a row of that tax at 0 % (its template row coded with the tax type) to carry the code; 703 / 704
+    (ihraç kayıtlı with ÖTV) take the ÖTV back like the KDV instead."""
+    code = exemption.get("code")
+    others = exemption.get("types", {KDV}) - {KDV}
+    if not code or not others or exemption.get("family") == EXPORT_REGISTERED:
+        return None
+    found = {kind: line for kind, line in rates.items() if kind in others}
+    if not found or any(line != {0.0} for line in found.values()):
+        return _(
+            "Kalem {0}: muafiyet kodu {1} {2} için; kalemin vergi şablonunda bu GİB Vergi Kodlu %0 oranlı bir satır, "
+            "faturada da o hesabın vergi satırı olmalı."
+        ).format(item.idx, code, ", ".join(sorted(others)))
+    return None
+
+
 def _tax_subtotal(tax: dict, currency: str) -> str:
     return _record(
         "UBL TR TaxSubtotal",
@@ -771,8 +852,8 @@ def _tax_subtotal(tax: dict, currency: str) -> str:
             "taxamount": abs(tax["tax"]),
             "taxamountcurrencyid": currency,
             "percent": tax["rate"],
-            "taxtypecode": KDV,
-            "taxschemename": "KDV",
+            "taxtypecode": tax.get("type") or KDV,
+            "taxschemename": tax_types.scheme_name(tax.get("type") or KDV),
             "taxexemptionreasoncode": tax.get("code"),
             "taxexemptionreason": tax.get("reason"),
             "calculationsequencenumeric": ytb.FORGONE_SEQUENCE if tax.get("forgone") else None,
@@ -782,12 +863,13 @@ def _tax_subtotal(tax: dict, currency: str) -> str:
 
 def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     precision = amount_precision(si.currency)
-    # One subtotal per rate and exemption code.
+    # One subtotal per tax type, rate and exemption code.
     by_rate: dict[tuple, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
     for taxes in line_taxes.values():
         for tax in taxes:
-            group = by_rate[(tax["rate"], tax.get("code") or "", bool(tax.get("forgone")))]
-            group.update(rate=tax["rate"], code=tax.get("code"), reason=tax.get("reason"), forgone=tax.get("forgone"))
+            kind = tax.get("type") or KDV
+            group = by_rate[(kind, tax["rate"], tax.get("code") or "", bool(tax.get("forgone")))]
+            group.update(type=kind, rate=tax["rate"], code=tax.get("code"), reason=tax.get("reason"), forgone=tax.get("forgone"))
             group["taxable"] += tax["taxable"]
             group["tax"] += tax["tax"]
     subtotals = [
@@ -808,9 +890,16 @@ def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     )
 
 
-def _item(item: Document, investment_incentive: bool = False) -> str:
+def _item(
+    item: Document,
+    investment_incentive: bool = False,
+    additional_ids: list[tuple[str, str]] | tuple = (),
+    instances: list[str] | tuple = (),
+) -> str:
     """The goods, with our item code and the customer's own (the item's "Customer Items" table); on
-    an investment incentive invoice also its expense type and machine (trebelge.outgoing.ytb)."""
+    an investment incentive invoice also its expense type and machine (trebelge.outgoing.ytb).
+    ``additional_ids``: (ID, schemeID) of AdditionalItemIdentification (a Teknoloji Destek device);
+    ``instances``: more UBL TR ItemInstance (a charging unit's serial number)."""
     sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
     buyers_code = (item.get("customer_item_code") or "").strip()
     buyers_id = _named_record("UBL TR ItemIdentification", buyers_code, {"id": buyers_code}) if buyers_code else None
@@ -826,6 +915,15 @@ def _item(item: Document, investment_incentive: bool = False) -> str:
         for batch_id, expiry in _batches(item)
     ]
     extra, machines = ytb.item_values(item) if investment_incentive else ({}, [])
+    machines = [*machines, *instances]
+    if additional_ids:
+        extra = {
+            **extra,
+            "additionalitemid": [
+                {"itemidentification": _named_record("UBL TR ItemIdentification", code, {"id": code, "idschemeid": scheme})}
+                for code, scheme in additional_ids
+            ],
+        }
     if extra or machines:
         return _insert("UBL TR Item", {**values, **extra, "iteminstance": [{"iteminstance": i} for i in machines + lots]})
     if not lots:
@@ -914,8 +1012,9 @@ def _seller_details(company: Document) -> dict:
     }
 
 
-def _customer_party(si: Document) -> str:
-    """Buyer of an invoice or delivery note.
+def _customer_party(si: Document, identifications: list[dict] | tuple = ()) -> str:
+    """Buyer of an invoice or delivery note; ``identifications``: more of its PartyIdentification
+    (a charged vehicle's plate).
 
     For GİB's placeholder customers (unnamed buyers, see UNNAMED_TAX_IDS) the tax number stays the
     placeholder, and the buyer's name comes from the contact selected on the document, if any.
@@ -937,6 +1036,7 @@ def _customer_party(si: Document) -> str:
         telephone=si.get("contact_mobile"),
         email=si.get("contact_email"),
         label=_("Müşteri {0}").format(si.customer),
+        identifications=tuple(identifications),
     )
 
 
