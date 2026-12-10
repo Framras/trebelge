@@ -281,14 +281,16 @@ def _amount_withholdings(pi: Document) -> tuple[set[str], dict | None]:
 def _collected_only(
     pi: Document, line_taxes: dict[str, list[dict]], withholdings: dict[str, dict], amount_rows: set[str] = frozenset()
 ) -> None:
-    """Each line's KDV becomes the part the supplier collected (KDV - withheld)."""
+    """Each line's KDV becomes the part the seller collected (KDV - withheld); other taxes (ÖTV) are
+    not withheld. Also used for a Sales Invoice return of a withholding invoice (sales_invoice)."""
     precision = amount_precision(pi.currency)
     rows = []
     for name, taxes in line_taxes.items():
         withholding = withholdings.get(name)
         for tax in taxes:
             tax["taxable"], tax["tax"] = abs(tax["taxable"]), abs(tax["tax"])
-            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, precision) if withholding else 0.0
+            kdv = tax.get("type", "0015") == "0015"
+            tax["withheld"] = flt(tax["tax"] * withholding["percent"] / 100, precision) if withholding and kdv else 0.0
             if tax["withheld"]:
                 rows.append(tax)
     deferrals = {row.tax_row for row in pi.get("item_wise_tax_details") or [] if flt(row.rate) < 0} | set(amount_rows)
