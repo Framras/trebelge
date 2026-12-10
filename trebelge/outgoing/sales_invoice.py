@@ -60,6 +60,7 @@ from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
+from trebelge import scenarios
 from trebelge.outgoing import export
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
@@ -79,20 +80,8 @@ UNNAMED_TAX_IDS = ("11111111111", "2222222222")
 EXPORT_REGISTERED = "IHRACKAYITLI"
 EXEMPT = "ISTISNA"
 WITHHOLDING = "TEVKIFAT"
-SUPPORTED_FAMILIES = (EXPORT_REGISTERED, EXEMPT)
 # Codes not bound to an invoice type that may mark a 0 % KDV line on a SATIS invoice.
 UNBOUND_ZERO_RATE_CODES = {"351"}
-# Codes that need data or a scenario not supported yet.
-UNSUPPORTED_CODES = {
-    "703": "ÖTV gerekir",
-    "704": "ÖTV gerekir",
-    "308": "YATIRIMTESVIK senaryosu gerekir",
-    "339": "YATIRIMTESVIK senaryosu gerekir",
-    "555": "KDV oran kontrolüne tabi olmayan satış",
-    "151": "ÖTV kodu",
-    "001": "konaklama vergisi kodu",
-    **{str(code): "ÖTV kodu" for code in range(101, 109)},
-}
 ACTUAL = "Actual"
 # GİB's "KDV - İstisna Olmayan Diğer": the reason for a KDV of amount 0 that is not an exemption.
 NOT_EXEMPT_CODE = "351"
@@ -296,25 +285,16 @@ def _check(
                 invoice_id
             )
         )
-    if si.is_return and profile_id not in RETURN_PROFILES:
-        frappe.throw(
-            _("İade faturası {0} senaryosuyla gönderilemez; {1} kullanılmalı.").format(
-                profile_id, ", ".join(RETURN_PROFILES)
-            )
-        )
     if si.is_return and not INVOICE_ID.match(original_invoice_id or ""):
         frappe.throw(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
     invoice_type = _invoice_type(si, exemptions, withholdings)
+    kind = scenarios.EARSIV if profile_id == scenarios.EARCHIVE_PROFILE else scenarios.EFATURA
+    scenarios.check_profile(profile_id, kind, bool(si.is_return), invoice_type)
+    scenarios.check_exemptions(exemptions, invoice_type, profile_id)
     if profile_id == export.EXPORT_PROFILE:
         export.check(si, exemptions)
-    elif export.is_export(exemptions):
-        frappe.throw(
-            _("Muafiyet kodu {0} (mal ihracatı) yalnız {1} senaryosuyla gönderilir.").format(
-                export.EXPORT_CODE, export.EXPORT_PROFILE
-            )
-        )
     if export.is_diib(exemptions):
         export.check_diib(si)
     if not si.taxes:
@@ -384,14 +364,14 @@ def _check(
     return invoice_type
 
 
-def _exemptions(si: Document) -> dict[str, dict]:
+def _exemptions(si: Document, check: bool = True) -> dict[str, dict]:
     """Item row -> {"code", "name", "family"} from the exemption code its Item Tax Template is bound
-    to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları)."""
+    to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları). ``check``: refuse a closed code."""
     templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
     codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates)
     if not codes:
         return {}
-    for code in sorted(set(codes.values())):
+    for code in sorted(set(codes.values())) if check else ():
         validate_for_production("TaxExemptionReasonCode", code)
     details = {
         row.name: row
@@ -465,36 +445,39 @@ def _check_withholding_rates(si: Document, withholdings: dict[str, dict]) -> Non
 
 
 def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None) -> str:
+    """The one GİB invoice type: TEVKIFAT with withholding codes; else the family (the invoice type
+    GİB binds the code to) of the lines' exemption codes; else SATIS / IADE. Lines without an
+    exemption may stand next to exempt ones (warned about on save: trebelge.scenarios.mixed_hint).
+    What trebelge cannot produce yet is refused from the code lists (trebelge.scenarios)."""
     if withholdings:
         if exemptions:
             frappe.throw(_("Bir faturada hem tevkifat hem muafiyet kodu olamaz (fatura tipi tek olabilir)."))
-        if si.is_return:
+        if si.get("is_return"):
             frappe.throw(_("Tevkifatlı iade faturaları (TEVKIFATIADE) henüz e-belgeye aktarılamıyor."))
         return WITHHOLDING
-    families_by_code = {e["code"]: e["family"] for e in exemptions.values()}
-    for code, family in sorted(families_by_code.items()):
-        if code in UNSUPPORTED_CODES:
+    rules = scenarios.exemption_rules(e["code"] for e in exemptions.values())
+    for code, rule in sorted(rules.items()):
+        if not rule.trebelge_supported:
             frappe.throw(
-                _("Muafiyet kodu {0} henüz desteklenmiyor: {1}.").format(code, _(UNSUPPORTED_CODES[code]))
+                _("Muafiyet kodu {0} ({1}, {2}) henüz e-Belgeye aktarılamıyor.").format(
+                    code, rule.tax_type or "-", rule.taxexemptionreasoncodename or "-"
+                )
             )
-        if not family and code not in UNBOUND_ZERO_RATE_CODES:
-            frappe.throw(_("Muafiyet kodu {0} henüz desteklenmiyor.").format(code))
-    if si.is_return and exemptions:
+        if not rule.invoicetypecode and code not in UNBOUND_ZERO_RATE_CODES:
+            frappe.throw(_("Muafiyet kodu {0} henüz e-Belgeye aktarılamıyor.").format(code))
+    if si.get("is_return") and exemptions:
         frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
-    bound = {name: e for name, e in exemptions.items() if e["family"]}
-    if not bound:
-        return "IADE" if si.is_return else "SATIS"
-    families = {e["family"] for e in bound.values()}
-    if len(families) > 1 or len(bound) != len(si.items):
+    families = {rules[e["code"]].invoicetypecode for e in exemptions.values() if rules.get(e["code"]) and rules[e["code"]].invoicetypecode}
+    if not families:
+        return "IADE" if si.get("is_return") else "SATIS"
+    if len(families) > 1:
         frappe.throw(
-            _(
-                "Bir faturadaki tüm kalemlerin kalem vergi şablonu aynı türde GİB muafiyet kodu "
-                "taşımalı (fatura tipi tek olabilir)."
+            _("Bir faturada tek fatura tipi olur; kalemlerin muafiyet kodları farklı tipler istiyor: {0}.").format(
+                ", ".join(sorted(families))
             )
         )
     family = families.pop()
-    if family not in SUPPORTED_FAMILIES:
-        frappe.throw(_("{0} tipi faturalar henüz e-belgeye aktarılamıyor.").format(family))
+    scenarios.check_invoice_type(family)
     return family
 
 

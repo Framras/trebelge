@@ -25,13 +25,13 @@ Yalnız System Manager değiştirebilir.
 | **Başlangıç Sayacı** | Entegratörle: yalnız denetimdir, altında numara gelirse uyarır. **GİB Portal'da: ilk yılın ilk numarasını belirler** | 1 |
 | **Şablon (XSLT)** | Alıcının gördüğü fatura görünümünü değiştirir; tutar ve veriler değişmez | GİB'in standart görünümü |
 | **Varsayılan** | Seri seçilmemiş belgeler bu seriyle gider | İlk satır varsayılan olur |
-| **e-Fatura Senaryosu** | Müşterisinde ve müşteri grubunda senaryo olmayan faturalar için geçerli olur | Ticari |
+| **Senaryo** | e-Fatura serisinde: müşterisinde ve müşteri grubunda senaryo olmayan faturalar için; e-İrsaliye serisinde: senaryosu boş irsaliyeler için | TICARIFATURA / TEMELIRSALIYE |
 
 ## Müşteri ve müşteri grubu
 
 | Ayar | Nerede | Değiştirince ne olur | Boşsa |
 | --- | --- | --- | --- |
-| **e-Fatura Senaryosu** | Customer → e-Belge | Yeni faturaların senaryosu. **Ticari** faturayı alıcı 8 gün içinde reddedebilir; **Temel** faturayı reddedemez | Müşteri grubu, sonra seri, sonra Ticari |
+| **e-Fatura Senaryosu** | Customer → e-Belge | Yeni faturaların senaryosu (GİB listesinden). **TICARIFATURA**'yı alıcı 8 gün içinde reddedebilir; **TEMELFATURA**'yı reddedemez | Müşteri grubu, sonra seri, sonra TICARIFATURA |
 | **e-Fatura Senaryosu** | Customer Group → hesaplar tablosu, şirketin satırı | Senaryosu boş olan müşterilerin hepsini etkiler | Serinin senaryosu |
 | **eFatura kullanıcısı** | Customer / Supplier | İşaretliyse belge e-Fatura, değilse e-Arşiv olur. GİB listesi yazar | e-Arşiv |
 | **eIrsaliye kullanıcısı** | Customer / Supplier | İşaretliyse irsaliye müşteriye, değilse GİB'in sanal alıcısına gider | Sanal alıcı |
@@ -48,7 +48,8 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- |
 | **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
 | **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
-| **e-Fatura Senaryosu** | Alıcının reddetme hakkı. İhracat ve iade faturasında seçim dikkate alınmaz | Müşteri → grup → seri → Ticari |
+| **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT → müşteri → grup → seri → TICARIFATURA |
+| **e-İrsaliye Senaryosu**, **e-İrsaliye Tipi** (irsaliyede) | İrsaliyenin GİB senaryosu; MATBUDAN tipi matbu irsaliyenin numarası ve tarihiyle gider | Seri → TEMELIRSALIYE; SEVK |
 | **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
 | **DİİB Satır Kodu** (satırda) | Yalnız 702 kodlu satırda yazılır | 702'li fatura durur |
 
@@ -58,7 +59,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 
 | Ayar | Değiştirince ne olur | Boşsa |
 | --- | --- | --- |
-| **GİB Muafiyet Kodu** | Fatura tipi ISTISNA ya da IHRACKAYITLI olur; kod faturada görünür. 301 faturayı ihracat senaryosuna çevirir | %0 KDV'li fatura gönderilemez |
+| **GİB Muafiyet Kodu** | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
 | **GİB Tevkifat Kodu** | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
 | **GİB Alış Şablonu** | Gelen e-faturanın KDV ve tevkifat **hesabı** bu şablondan alınır. Satış faturalarını etkilemez | Hesap önceki alış faturalarından bulunur; bulunamazsa siz seçersiniz |
 

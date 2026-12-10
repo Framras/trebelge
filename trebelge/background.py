@@ -122,4 +122,17 @@ def _answer_states(cursor: str) -> None:
 
 
 # In this order.
-WORKS = {"read_unread": _read_unread, "reread": _reread, "relink": _relink, "answer_states": _answer_states}
+def _scenario_values(cursor: str) -> None:
+    """The former e-Fatura Senaryosu values (Ticari / Temel) become GİB codes (quick: in one go)."""
+    from trebelge.scenarios import convert_legacy_values
+
+    convert_legacy_values()
+
+
+WORKS = {
+    "read_unread": _read_unread,
+    "reread": _reread,
+    "relink": _relink,
+    "answer_states": _answer_states,
+    "scenario_values": _scenario_values,
+}

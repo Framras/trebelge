@@ -195,11 +195,11 @@ class TestOrtakGönderim(test_direct.DirectCase):
         self.assertEqual((record.invoice_number, FakeIntegrator.sent[0].prefix), (number, None))
 
     def test_scenario_comes_from_the_customer_and_can_be_chosen(self):
-        self.assertEqual(self._efatura().efatura_scenario, "Ticari")
-        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", "Temel")
+        self.assertEqual(self._efatura().efatura_scenario, "TICARIFATURA")
+        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", "TEMELFATURA")
         si = self._efatura()
-        self.assertEqual((si.efatura_scenario, invoice_profile(si)), ("Temel", "TEMELFATURA"))
-        si.efatura_scenario = "Ticari"
+        self.assertEqual((si.efatura_scenario, invoice_profile(si)), ("TEMELFATURA", "TEMELFATURA"))
+        si.efatura_scenario = "TICARIFATURA"
         si.save()
         self._process(self._queue(si))
         self.assertEqual(FakeIntegrator.sent[-1].profile, "TICARIFATURA")
@@ -207,9 +207,9 @@ class TestOrtakGönderim(test_direct.DirectCase):
         # Submitted before the field existed: the customer's.
         si.efatura_scenario = None
         self.assertEqual(invoice_profile(si), "TEMELFATURA")
-        # A return is always TEMELFATURA, whatever was chosen.
+        # A return keeps only a scenario GİB allows returns in (not TICARIFATURA): else TEMELFATURA.
         credit = frappe.copy_doc(si)
-        credit.update({"is_return": 1, "efatura_scenario": "Ticari"})
+        credit.update({"is_return": 1, "efatura_scenario": "TICARIFATURA"})
         fill_scenario(credit)
         self.assertEqual((credit.efatura_scenario, invoice_profile(credit)), (None, "TEMELFATURA"))
         frappe.db.set_value("Customer", self.customer.name, "is_efatura_user", 0)
@@ -218,8 +218,8 @@ class TestOrtakGönderim(test_direct.DirectCase):
     def test_default_scenario_customer_then_group_then_series(self):
         frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", None)
         row = {"document_type": "e-Fatura", "prefix": "DGR", "is_default": 1, "start_counter": 1}
-        self._settings(integrator="deneme", series_rows=[{**row, "efatura_scenario": "Temel"}])
-        self.assertEqual(self._efatura().efatura_scenario, "Temel")
+        self._settings(integrator="deneme", series_rows=[{**row, "efatura_scenario": "TEMELFATURA"}])
+        self.assertEqual(self._efatura().efatura_scenario, "TEMELFATURA")
         group = frappe.db.get_value("Customer", self.customer.name, "customer_group")
         frappe.db.delete("Party Account", {"parenttype": "Customer Group", "parent": group, "company": self.company})
         frappe.get_doc(
@@ -229,12 +229,12 @@ class TestOrtakGönderim(test_direct.DirectCase):
                 "parentfield": "accounts",
                 "parent": group,
                 "company": self.company,
-                "efatura_scenario": "Ticari",
+                "efatura_scenario": "TICARIFATURA",
             }
         ).db_insert()
-        self.assertEqual(self._efatura().efatura_scenario, "Ticari")
-        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", "Temel")
-        self.assertEqual(self._efatura().efatura_scenario, "Temel")
+        self.assertEqual(self._efatura().efatura_scenario, "TICARIFATURA")
+        frappe.db.set_value("Customer", self.customer.name, "efatura_scenario", "TEMELFATURA")
+        self.assertEqual(self._efatura().efatura_scenario, "TEMELFATURA")
 
     def test_ebelge_fields_are_locked_while_the_invoice_is_sent(self):
         si = self._efatura()
@@ -246,15 +246,15 @@ class TestOrtakGönderim(test_direct.DirectCase):
         self.assertTrue(si.get_onload("ebelge_sent"))
         si.group_same_items = 1
         si.save()  # other fields are not locked
-        si.efatura_scenario = "Temel"
+        si.efatura_scenario = "TEMELFATURA"
         with self.assertRaisesRegex(frappe.ValidationError, "e-Fatura Senaryosu değiştirilemez"):
             si.save()
         FakeIntegrator.status = Status("Hata", "1163", "Şematron hatası")
         sending.refresh(record.name)
         si.reload()
-        si.efatura_scenario = "Temel"
+        si.efatura_scenario = "TEMELFATURA"
         si.save()  # refused at GİB: may be corrected and sent again
-        self.assertEqual(si.efatura_scenario, "Temel")
+        self.assertEqual(si.efatura_scenario, "TEMELFATURA")
 
     def test_button_shows_for_an_integrator_with_a_web_service(self):
         self.assertTrue(sending.sends(self.company))

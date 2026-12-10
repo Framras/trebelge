@@ -11,7 +11,7 @@ tax id is the one in the XML and the sender is the document's company. The docum
 - keeps the XML's ETTN in "e-Belge ETTN" (``ebelge_ettn``): it counts as sent (trebelge.sent),
   so its e-Belge fields are locked;
 - is closed for e-Belge sending (trebelge.closed), so it is never sent again;
-- gets, on an e-Fatura, the scenario the XML was issued with;
+- gets the scenario the XML was issued with (e-Fatura, e-İrsaliye);
 - gets its e-Belge: the XML is read into its UBL record, a sending record ("TR GIB Giden e-Belge",
   Entegratör ``eslestir``) is made, and the archive keeps the XML and PDF under it, and so does the
   UBL record (trebelge.ubl_files). The document itself gets only the PDF.
@@ -39,7 +39,7 @@ SAVEPOINT = "trebelge_assign_sent"
 MAX_XML_BYTES = 20 * 1024 * 1024
 MAX_FILES = 20000
 TAX_SCHEMES = ("VKN", "TCKN")
-SCENARIOS = {"TICARIFATURA": "Ticari", "TEMELFATURA": "Temel"}
+DESPATCH_SCENARIO = "eirsaliye_scenario"
 # root tag → (doctype, number field, sender party path, customer party path)
 KINDS = {
     INVOICE_TAG: ("Sales Invoice", "fatura_no", "AccountingSupplierParty", "AccountingCustomerParty"),
@@ -192,9 +192,11 @@ def _write(name: str, read: dict, xml: bytes) -> None:
         frappe.throw(_("{0} bu sistemden gönderilmiş.").format(name))
     doc.set(ETTN, read["ettn"])
     doc.set(CLOSED, 1)
-    scenario = SCENARIOS.get(read["profile"])
-    if doc.doctype == "Sales Invoice" and scenario and not doc.is_return:
-        doc.set(SCENARIO, scenario)
+    kind = frappe.db.get_value("UBL TR ProfileID", read["profile"], "document_kind") if read.get("profile") else None
+    if doc.doctype == "Sales Invoice" and kind == "e-Fatura" and not doc.is_return:
+        doc.set(SCENARIO, read["profile"])
+    elif doc.doctype == "Delivery Note" and kind == "e-İrsaliye":
+        doc.set(DESPATCH_SCENARIO, read["profile"])
     doc.save()
     _keep_ebelge(doc, read, xml)
     doc.add_comment("Info", _("Başka sistemden gönderilmiş e-belge eşleştirildi: {0}, ETTN {1}.").format(read["number"], read["ettn"]))

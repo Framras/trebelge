@@ -37,7 +37,7 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 
 KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesinde bağlanır (**GİB Kod Listeleri → İstisna / Tevkifat → ERPNext Kayıtları**). (Şablondaki eski **GİB Muafiyet Kodu** ve **GİB Tevkifat Kodu** alanları kaldırıldı; değerleri güncellemede bu tablolara aktarıldı.) Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
 
-- **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer.
+- **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer. **GİB Kod Listeleri → İstisna** her kodun ilgili olduğu vergiyi (KDV, ÖTV, Konaklama Vergisi), GİB grubunu, kullanılabileceği fatura tiplerini, gerektirdiği senaryoyu ve trebelge'nin onu üretip üretemediğini gösterir.
 - **Tevkifat kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
 - **GİB Alış Şablonu**: isteğe bağlı; gelen e-faturadan alış faturası taslaklaştırılırken vergi hesabının alınacağı şablonları işaretler.
 - İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
@@ -96,20 +96,40 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 ### Senaryo nasıl seçilir
 
+Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçilir. Listede her senaryonun hangi belge için olduğu, iade faturasına izin verip vermediği, hangi fatura tipleriyle kullanılabildiği ve trebelge'nin onu henüz üretip üretemediği (**trebelge Üretebilir**) yazar. Bu alanları her güncelleme GİB'in kurallarından doldurur; kullanıcı değiştirmez.
+
 | Durum | Senaryo |
 | --- | --- |
-| Müşteri e-Fatura kullanıcısı | Faturadaki **e-Fatura Senaryosu**: Ticari (TICARIFATURA) ya da Temel (TEMELFATURA) |
-| Müşteri e-Fatura kullanıcısı, iade faturası | TEMELFATURA |
-| Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA |
-| Mal ihracatı (muafiyet kodu 301) | IHRACAT; alıcı Ticaret Bakanlığı (GTB) |
-| İrsaliye | TEMELIRSALIYE |
+| Müşteri e-Fatura kullanıcısı | Faturadaki **e-Fatura Senaryosu** (ör. TICARIFATURA, TEMELFATURA, IHRACAT) |
+| İade faturası | Seçilen senaryo GİB'e göre iadeye izin veriyorsa o (TEMELFATURA, KAMU, …), vermiyorsa TEMELFATURA |
+| Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA; IHRACAT ve YOLCUBERABERFATURA hariç (bunlar Ticaret Bakanlığı'na gider, alıcının e-Fatura kullanıcısı olması gerekmez) |
+| Kalemde mal ihracatı kodu (301) | Senaryo boşsa IHRACAT önerilir; değiştirilebilir. 301 başka senaryoda ISTISNA tipi faturadır; kaydederken uyarılır |
+| İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
 Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
 
-1. Müşteri → e-Belge → **e-Fatura Senaryosu**
-2. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
-3. TR GIB eBelge Company Settings → Seriler → **e-Fatura Senaryosu**
-4. Hiçbiri seçili değilse Ticari
+1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT
+2. Müşteri → e-Belge → **e-Fatura Senaryosu**
+3. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
+4. TR GIB eBelge Company Settings → Seriler → **Senaryo**
+5. Hiçbiri seçili değilse TICARIFATURA
+
+Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. KAMU, HKS, YATIRIMTESVIK) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
+
+**Matbudan e-İrsaliye:** önce kâğıda basılmış (matbu) bir irsaliye için e-İrsaliye düzenlenecekse irsaliyede **e-İrsaliye Tipi**ni MATBUDAN seçin, **Matbu İrsaliye No** ve **Matbu İrsaliye Tarihi**ni girin. Bunlar e-İrsaliyeye matbu belge bilgisi olarak yazılır.
+
+### Kaydederken uyarılar
+
+Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonradan durduracak durumlar turuncu bir **e-Belge Uyarısı** ile hemen söylenir; kayıt engellenmez:
+
+- senaryo bu belge türüne ait değil, iadeye izin vermiyor ya da trebelge henüz üretemiyor;
+- kalemlerin muafiyet kodları farklı fatura tipleri istiyor, ya da kodu trebelge henüz üretemiyor (ör. ÖTV, özel matrah, 555);
+- bir muafiyet kodu bu fatura tipinde ya da senaryoda kullanılamıyor (ör. 701 yalnız IHRACKAYITLI);
+- kalemde mal ihracatı kodu (301) var ama senaryo IHRACAT değil;
+- istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
+- matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik.
+
+Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB'in kabul etmeyeceği belge gönderilmez.
 
  Belge gönderilince posta kutusu, seri ve senaryo kilitlenir; gönderim hata alırsa ya da iptal edilirse yeniden açılır.
 
