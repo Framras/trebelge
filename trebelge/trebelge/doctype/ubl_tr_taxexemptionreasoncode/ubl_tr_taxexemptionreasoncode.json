@@ -12,6 +12,7 @@
   "invoicetypecode",
   "list",
   "tax_type",
+  "tax_charged",
   "gib_group",
   "allowed_invoice_types",
   "required_profile",
@@ -53,6 +54,14 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Vergi",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Bu kodla vergi hesaplanır (oran %0 olamaz): yolcu beraberi eşya (501). GİB'in kurallarından gelir.",
+   "fieldname": "tax_charged",
+   "fieldtype": "Check",
+   "label": "Vergi Hesaplanır",
    "read_only": 1
   },
   {
@@ -112,7 +121,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 10:00:00.000000",
+ "modified": "2026-12-11 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR TaxExemptionReasonCode",

@@ -15,6 +15,7 @@ Yalnız System Manager değiştirebilir.
 | GİB Listesindeki … Etiketleri | Yalnız bilgi; değiştirilemez | — |
 | **Sunucu İmzası**, PKCS#11 Kütüphanesi, Kart Etiketi, Kart PIN | Yalnız GİB Portal ve Doğrudan Entegrasyon'da kullanılır. **Yanlış PIN birkaç denemede kartı kilitler** | Özel entegratörle gönderimde gerekmez |
 | **Initiate eBelge Parties** (düğme) | Bütün carilerin e-Fatura / e-İrsaliye işaretlerini ve posta kutularını GİB listesinden yeniler; arka planda çalışır | Her gece kendiliğinden çalışır |
+| **Aracı Kurum**, **Aracı Kurum Posta Kutusu** (Yolcu Beraberi) | YOLCUBERABERFATURA'da KDV iadesini yapan aracı kurum: tedarikçinin vergi numarası ve varsayılan adresi ile posta kutusu etiketi e-Belgeye yazılır | Yolcu beraberi fatura gönderilemez |
 | UBL Versiyon / Özelleştirme Numarası | Gönderilen belgeyi etkilemez | — |
 
 ### Seriler tablosu
@@ -49,7 +50,8 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- |
 | **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
 | **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
-| **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT → müşteri → grup → seri → TICARIFATURA |
+| **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, yolcu beraberi, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT, 501'li kalem varsa YOLCUBERABERFATURA → müşteri → grup → seri → TICARIFATURA |
+| **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
 | **e-İrsaliye Senaryosu**, **e-İrsaliye Tipi** (irsaliyede) | İrsaliyenin GİB senaryosu; MATBUDAN tipi matbu irsaliyenin numarası ve tarihiyle gider | Seri → TEMELIRSALIYE; SEVK |
 | **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
 | **DİİB Satır Kodu** (satırda) | Yalnız 702 kodlu satırda yazılır | 702'li fatura durur |
