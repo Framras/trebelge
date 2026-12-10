@@ -7,8 +7,8 @@
   row number on the Sales Order.
 - SalesOrderLineID: the row number on the Sales Order.
 - OrderReference: the customer's order number and date on that Sales Order, when both are filled.
-  An e-Fatura names a single order once, at the top (``customer_orders``), and its lines leave it
-  out; an e-Fatura from several orders names each line's order on the line.
+  An e-Fatura or e-İrsaliye names a single order once, at the top (``order_on_top``), and its lines
+  leave it out; one from several orders names each line's order on the line.
 
 The customer's line number is the optional field ``custom_po_line_no`` of the item rows, which a
 site or app adds; nothing depends on it.
@@ -50,6 +50,17 @@ def order_line_references(items: list[Document], orders_on_lines: bool = True) -
             },
         )
     return found
+
+
+def order_on_top(doc: Document) -> tuple[str | None, object]:
+    """The order an e-Fatura or e-İrsaliye names at the top (OrderReference): the one customer order
+    of its lines' Sales Orders. From several orders none: each line names its own (ERPNext joins
+    their numbers in ``po_no`` as "A, B", which is not one order). Without Sales Orders the
+    document's own order number and date; on returns too, as their lines name no order."""
+    if not doc.get("is_return") and any(item.get("so_detail") for item in doc.items):
+        orders = customer_orders(doc.items)
+        return orders[0] if len(orders) == 1 else (None, None)
+    return doc.po_no, doc.po_date
 
 
 def customer_orders(items: list[Document]) -> list[tuple[str, object]]:

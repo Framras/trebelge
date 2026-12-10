@@ -28,7 +28,7 @@ from frappe.utils import flt, get_time
 from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.notes import automatic_notes, ebelge_notes
-from trebelge.outgoing.order_lines import order_line_references
+from trebelge.outgoing.order_lines import order_line_references, order_on_top
 from trebelge.outgoing.sales_invoice import (
     CUSTOMIZATION_ID,
     INVOICE_ID,
@@ -74,12 +74,13 @@ def make_ubl_despatch(
         ),
         ettn=ettn,
     )
-    if dn.po_no and dn.po_date:
+    order_number, order_date = order_on_top(dn)
+    if order_number and order_date:
         despatch.append(
             "orderreference",
-            {"orderreference": _insert("UBL TR OrderReference", {"id": dn.po_no, "issuedate": dn.po_date})},
+            {"orderreference": _insert("UBL TR OrderReference", {"id": order_number, "issuedate": order_date})},
         )
-    add_lines(despatch, dn.items, order_line_references(dn.items))
+    add_lines(despatch, dn.items, order_line_references(dn.items, orders_on_lines=not despatch.orderreference))
     despatch.insert(ignore_permissions=True)
     return despatch.name
 

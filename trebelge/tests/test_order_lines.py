@@ -70,15 +70,14 @@ class TestOrderLines(UnitTestCase):
 
 
 class TestOrderOnTop(UnitTestCase):
-    """Which order the e-Fatura names at the top: one order there, several on the lines."""
+    """Which order an e-Fatura or e-İrsaliye names at the top: one order there, several on the lines."""
 
     def _top(self, orders: list, **si) -> tuple:
-        from trebelge.outgoing import sales_invoice
-
         values = {"is_return": 0, "po_no": "PO-1, PO-2", "po_date": "2026-01-02", "items": [frappe._dict(so_detail="R1")]}
         doc = SimpleNamespace(**{**values, **si})  # a dict's "items" is its method
-        with patch.object(sales_invoice, "customer_orders", return_value=orders):
-            return sales_invoice._order_on_top(doc)
+        doc.get = lambda field: getattr(doc, field, None)
+        with patch.object(order_lines, "customer_orders", return_value=orders):
+            return order_lines.order_on_top(doc)
 
     def test_one_order_at_the_top(self):
         self.assertEqual(self._top([("PO-1", "2026-01-02")]), ("PO-1", "2026-01-02"))
@@ -89,3 +88,6 @@ class TestOrderOnTop(UnitTestCase):
     def test_without_sales_orders_the_invoices_own_order(self):
         self.assertEqual(self._top([], items=[frappe._dict()], po_no="PO-9"), ("PO-9", "2026-01-02"))
         self.assertEqual(self._top([], is_return=1, po_no="PO-9"), ("PO-9", "2026-01-02"))
+
+    def test_delivery_note_without_is_return_field_value(self):
+        self.assertEqual(self._top([("PO-1", "2026-01-02")], is_return=None), ("PO-1", "2026-01-02"))

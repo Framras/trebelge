@@ -145,7 +145,7 @@ Satış faturasıyla aynıdır; farkları:
 | e-Belge Serisi + entegratörün sayacı | İrsaliye no |
 | `posting_date`, `posting_time` | Düzenleme ve sevk tarihi, saati |
 | `remarks` | `Note` |
-| `po_no`, `po_date` | Sipariş |
+| Satırların satış siparişlerindeki müşteri sipariş no ve tarihi, tek sipariş varsa; satış siparişi yoksa `po_no`, `po_date` | Sipariş (`OrderReference`) |
 | `shipping_address_name`, yoksa `customer_address` | Teslimat adresi |
 | `dispatch_address_name` | Sevk adresi |
 | `transporter` (Supplier) | Taşıyıcı |
@@ -153,5 +153,6 @@ Satış faturasıyla aynıdır; farkları:
 | `vehicle_no` | Plaka |
 | `qty`, UOM → Common Code | Miktar, birim |
 | Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |
+| Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi | `OrderLineReference/OrderReference` |
 
 **Sıcak satış (Stock Entry):** aynıdır; alıcı "Muhtelif Müşteriler", adresler `source_warehouse_address` ve `target_warehouse_address` alanlarından gelir.
