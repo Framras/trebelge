@@ -1,0 +1,24 @@
+{
+ "custom_fields": [
+  {
+   "creation": "2026-12-13 10:00:00.000000",
+   "description": "Bu kategorinin hangi taraf için olduğu. GİB vergi kodları satışta ve alışta aynıdır; yönü kategori söyler. İade kategorisi belgesinin tarafındadır: satış iadesi Satış, alış iadesi Alış (iade olup olmadığı belgenin kendisindedir). Gelen e-faturadan alış faturası oluşturulurken kalemin bu kategorideki şablonu önerilir; satış belgesinde Alış kategorisi ya da yalnız Alış kategorilerinde kullanılan şablon kaydederken uyarılır.",
+   "dt": "Tax Category",
+   "fieldname": "ebelge_direction",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "insert_after": "title",
+   "label": "e-Belge Yönü",
+   "modified": "2026-12-13 10:00:00.000000",
+   "module": "Trebelge",
+   "name": "Tax Category-ebelge_direction",
+   "options": "\nSatış\nAlış"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Tax Category",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

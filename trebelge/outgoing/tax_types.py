@@ -9,9 +9,9 @@ of the invoice takes the code of its account on the templates of the invoice's l
 template codes, or codes with a withholding code (written under WithholdingTaxTotal, not here), is
 KDV (0015), so invoices with KDV alone are unchanged.
 
-Direction: the same codes are used on sales and purchases. A template marked "GİB Alış Şablonu" is a
-purchase template (received invoices take their accounts from those); one on a sales line is warned
-about on save (direction_hint), not refused: the user decides.
+Direction: the same codes are used on sales and purchases; the side is the tax category's e-Belge
+Yönü (trebelge.tax_direction). A purchase category or template on a sales document is warned about
+on save, not refused: the user decides.
 
 ÖTV (0071, 0073-0077, 9077) is a row of its own, on net total or as an amount. The KDV on top of it
 (KDV's base includes ÖTV) is ERPNext's "On Previous Row Total" over the ÖTV row: its base on a line is
@@ -69,25 +69,6 @@ def row_types(si: Document) -> dict[str, str]:
             )
         types[tax.name] = found.pop() if found else KDV
     return types
-
-
-def purchase_templates(templates) -> list[str]:
-    """Those of ``templates`` marked GİB Alış Şablonu (purchase direction)."""
-    templates = sorted({t for t in templates if t})
-    if not templates:
-        return []
-    return frappe.get_all("Item Tax Template", filters={"name": ["in", templates], "gib_purchase_template": 1}, pluck="name")
-
-
-def direction_hint(doc) -> str | None:
-    """Save warning on a sales document whose lines use a purchase template (GİB Alış Şablonu)."""
-    found = purchase_templates(item.get("item_tax_template") for item in doc.get("items") or [])
-    if not found:
-        return None
-    return _(
-        "Satış belgesinde alış için işaretli vergi şablonu (GİB Alış Şablonu) kullanılmış: {0}. GİB vergi kodları "
-        "satışta ve alışta aynıdır; satışta işaretsiz (satış) şablonu seçin."
-    ).format(", ".join(found))
 
 
 def check_codes(types: dict[str, str]) -> None:
