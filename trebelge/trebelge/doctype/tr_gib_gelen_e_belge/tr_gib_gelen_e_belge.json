@@ -46,6 +46,8 @@
   "ubl_receipt",
   "received_on",
   "section_answer",
+  "answer_state",
+  "answer_deadline",
   "answer",
   "answer_description",
   "column_break_answer",
@@ -53,6 +55,11 @@
   "answer_error",
   "receipt_number",
   "receipt_uuid",
+  "section_booking",
+  "booking_decision_note",
+  "column_break_booking",
+  "booking_decision_by",
+  "booking_decision_on",
   "section_error",
   "error"
  ],
@@ -413,12 +420,59 @@
    "fieldtype": "Small Text",
    "label": "Okuma Hatası",
    "read_only": 1
+  },
+  {
+   "fieldname": "answer_state",
+   "fieldtype": "Select",
+   "label": "Yanıt Durumu",
+   "options": "\nYanıt Bekliyor\nYanıtlandı\nSüre Doldu",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Ticari faturada (8 gün) ve e-İrsaliyede (7 gün) yanıtın durumu; süresi geçen yanıtı GİB almaz."
+  },
+  {
+   "fieldname": "answer_deadline",
+   "fieldtype": "Datetime",
+   "label": "Son Yanıt",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Ulaşma Zamanı + 8 gün (ticari fatura) ya da 7 gün (e-İrsaliye). Ticari fatura bu tarihe kadar yanıtlanmazsa TTK 21/2 gereği kabul edilmiş sayılır."
+  },
+  {
+   "fieldname": "section_booking",
+   "fieldtype": "Section Break",
+   "label": "Kayıt Kararı",
+   "depends_on": "booking_decision_on",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "booking_decision_note",
+   "fieldtype": "Small Text",
+   "label": "Karar Anındaki Durum",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_booking",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "booking_decision_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Karar Veren",
+   "read_only": 1
+  },
+  {
+   "fieldname": "booking_decision_on",
+   "fieldtype": "Datetime",
+   "label": "Karar Zamanı",
+   "read_only": 1
   }
  ],
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 21:00:00.000000",
+ "modified": "2026-12-10 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Gelen e-Belge",

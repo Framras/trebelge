@@ -22,19 +22,19 @@ only the PDF.
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_days, flt, get_datetime, now_datetime
+from frappe.utils import flt, now_datetime
+
+from trebelge.answers import comment_on_new_purchase_invoice, refuse_late
 
 DOCTYPE = "TR GIB Gelen e-Belge"
 SENT = "TR GIB Giden e-Belge"
 EFATURA, EIRSALIYE, RECEIPT = "e-Fatura", "e-İrsaliye", "İrsaliye Yanıtı"
 ANSWER_PROFILE = "TICARIFATURA"
-ANSWER_DAYS = 8
 ANSWERABLE_STATUSES = ("Alındı", "Okunamadı")
 RETURN_TYPES = ("IADE", "TEVKIFATIADE")
 ANSWER_STATUS = {"KABUL": "Kabul Edildi", "RED": "Reddedildi"}
@@ -463,21 +463,11 @@ def answer_invoice(name: str, answer: str, description: str | None = None) -> st
         frappe.throw(_("{0} durumundaki faturaya yanıt verilemez.").format(doc.status))
     if answer == "RED" and not description:
         frappe.throw(_("Red için gerekçe yazın."))
-    deadline = answer_deadline(doc.received_on)
-    if deadline and now_datetime() > deadline:
-        frappe.throw(
-            _("Yanıt süresi {0} tarihinde doldu (8 gün); fatura sistem üzerinden yanıtlanamaz.").format(
-                frappe.format(deadline, {"fieldtype": "Datetime"})
-            )
-        )
+    refuse_late(doc)
     doc.update({"status": "Yanıt Kuyrukta", "answer": answer, "answer_description": description, "answer_error": None})
     doc.save(ignore_permissions=True)
     frappe.enqueue("trebelge.received.send_answer", queue="long", name=doc.name, enqueue_after_commit=True)
     return doc.status
-
-
-def answer_deadline(received_on: str | datetime | None) -> datetime | None:
-    return add_days(get_datetime(received_on), ANSWER_DAYS) if received_on else None
 
 
 def send_answer(name: str) -> None:
@@ -524,6 +514,7 @@ def send_receipt_advice(name: str) -> str:
         frappe.throw(_("{0} durumundaki irsaliyeye yanıt gönderilemez.").format(doc.status))
     if not doc.despatch_lines:
         frappe.throw(_("İrsaliyenin satırları yok."))
+    refuse_late(doc)
     get_series(doc.company, RECEIPT_SERIES)  # refuses when no İrsaliye Yanıtı series is defined
     doc.update({"status": "Yanıt Kuyrukta", "answer_error": None})
     doc.save(ignore_permissions=True)
@@ -683,6 +674,7 @@ def make_purchase_invoice(name: str) -> str:
     earlier = {line.ubl_line: rows[line.against_row] for line in doc.lines if line.against_row in rows}
     pi = purchase_invoice_from_ubl(doc.ubl_invoice, doc.company, doc.supplier, items=items, templates=templates, earlier=earlier)
     _link(doc, "Purchase Invoice", pi.name)
+    comment_on_new_purchase_invoice(doc, pi.name)
     return pi.name
 
 

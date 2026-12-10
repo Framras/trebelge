@@ -22,9 +22,11 @@ class TRGIBGeleneBelge(Document):
 		# Answered lines are fixed; a record that could not be read has none: reading it again fills them.
 		if before and before.status not in ("Alındı", "Okunamadı") and _answers(before) != _answers(self):
 			frappe.throw(_("{0} durumundaki irsaliyenin satırları değiştirilemez.").format(before.status))
+		from trebelge.answers import fill
 		from trebelge.earlier_documents import keep_links
 
 		keep_links(self)
+		fill(self)
 
 	def on_trash(self) -> None:
 		# trebelge keeps every received e-Belge with its files and state; deleting the ERPNext
