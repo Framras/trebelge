@@ -98,7 +98,7 @@ class TestChecks(UnitTestCase):
         scenarios.check_profile("TEMELIRSALIYE", scenarios.EIRSALIYE)
         for args, message in (
             (("TEMELIRSALIYE", scenarios.EFATURA), "e-İrsaliye senaryosu"),
-            (("HKS", scenarios.EFATURA), "henüz"),
+            (("ILAC_TIBBICIHAZ", scenarios.EFATURA), "henüz"),
             (("TICARIFATURA", scenarios.EFATURA, True), "iade"),
             (("TICARIFATURA", scenarios.EFATURA, False, "SARJ"), "yalnız ENERJI"),
             (("TICARIFATURA", scenarios.EFATURA, False, "KOMISYONCU"), "henüz"),
@@ -144,7 +144,7 @@ class TestInvoiceType(UnitTestCase):
 class TestWarnings(UnitTestCase):
     def test_warned_not_blocked(self):
         dn = frappe._dict(doctype="Delivery Note", docstatus=0, customer="C", company="Co", is_return=0,
-                          eirsaliye_scenario="HKSIRSALIYE", eirsaliye_type="MATBUDAN")
+                          eirsaliye_scenario="IDISIRSALIYE", eirsaliye_type="MATBUDAN")
         frappe.local.message_log = []
         with patch.object(frappe, "msgprint") as msgprint:
             scenarios.warn(dn)  # does not raise

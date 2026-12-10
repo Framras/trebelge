@@ -44,10 +44,10 @@ PRINTED_DOCUMENT_TYPE = "MATBU"
 # What trebelge can produce today; the others come with the scenario packages.
 TAXFREE_PROFILE = "YOLCUBERABERFATURA"
 TAXFREE_CODE = "501"
-SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "ENERJI", "EARSIVFATURA", "TEMELIRSALIYE"})
+SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "ENERJI", "HKS", "EARSIVFATURA", "TEMELIRSALIYE", "HKSIRSALIYE"})
 SUPPORTED_INVOICE_TYPES = frozenset({
     "SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT", "SGK", "OZELMATRAH", "KONAKLAMAVERGISI",
-    "SARJ", "SARJANLIK", "TEKNOLOJIDESTEK", "YTBSATIS", "YTBIADE", "YTBISTISNA", "YTBTEVKIFAT",
+    "SARJ", "SARJANLIK", "TEKNOLOJIDESTEK", "YTBSATIS", "YTBIADE", "YTBISTISNA", "YTBTEVKIFAT", "HKSSATIS",
 })
 # Types a receiver's own type (SGK) takes the place of; others (IHRACKAYITLI, OZELMATRAH) to it are refused.
 RECEIVER_TYPE_REPLACES = frozenset({"SATIS", "ISTISNA"})
@@ -246,9 +246,16 @@ def _ytb_earchive(profile: str | None, invoice_type: str | None) -> bool:
 
 def final_type(doc, profile: str, invoice_type: str) -> str:
     """The invoice type as sent: an investment incentive invoice (YTB No) on e-Arşiv takes the YTB
-    type of its type (SATIS → YTBSATIS, …); on e-Fatura it keeps it under YATIRIMTESVIK."""
-    if profile == EARCHIVE_PROFILE and doc.doctype == "Sales Invoice" and (doc.get("ytb_no") or "").strip():
+    type of its type (SATIS → YTBSATIS, …); on e-Fatura it keeps it under YATIRIMTESVIK. Likewise an
+    invoice chosen as HKS takes on e-Arşiv the HKS type (SATIS → HKSSATIS)."""
+    if profile != EARCHIVE_PROFILE or doc.doctype != "Sales Invoice":
+        return invoice_type
+    if (doc.get("ytb_no") or "").strip():
         return ytb_rules()["earchive_types"].get(invoice_type, invoice_type)
+    from trebelge.outgoing import hks
+
+    if chosen(doc) == hks.rules()["profile"]:
+        return hks.earchive_type(invoice_type)
     return invoice_type
 
 
@@ -330,6 +337,7 @@ def _checks(doc):
         if not doc.is_return:
             yield lambda: check_profile(despatch_profile(doc), EIRSALIYE)
             yield lambda: printed_despatch_problem(doc)
+            yield lambda: hks_problem(doc, despatch_profile(doc))
         return
     from trebelge.outgoing.sales_invoice import _exemptions, _invoice_type, _withholdings
 
@@ -345,13 +353,14 @@ def _checks(doc):
         invoice_type = final_type(doc, profile, _invoice_type(doc, exemptions, withholdings))
         check_profile(profile, kind, bool(doc.is_return), invoice_type)
         check_exemptions(exemptions, invoice_type, profile)
-        from trebelge.outgoing import energy, special_base, technology, ytb
+        from trebelge.outgoing import energy, hks, special_base, technology, ytb
 
         found = [
             *ytb.problems(doc, profile, invoice_type, exemptions),
             *special_base.problems(doc, exemptions),
             *energy.problems(doc, invoice_type),
             *technology.problems(doc, invoice_type),
+            *hks.problems(doc, profile, invoice_type),
         ]
         return " ".join(found) or None
 
@@ -361,6 +370,12 @@ def _checks(doc):
     yield lambda: public_hint(doc)
     yield lambda: mixed_hint(doc, exemptions)
     yield lambda: tax_direction_hint(doc)
+
+
+def hks_problem(doc, profile: str) -> str | None:
+    from trebelge.outgoing import hks
+
+    return " ".join(hks.problems(doc, profile)) or None
 
 
 def tax_direction_hint(doc) -> str | None:

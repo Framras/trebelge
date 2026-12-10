@@ -78,5 +78,6 @@
     "report_types": ["SARJ"],
     "serial_types": ["SARJANLIK"]
   },
+  "hks": {"source": "GİB şematron kuralları HKSInvioceCheck ve DespatchAdviceHKSKunyeCheck (her satırda 19 karakterli KUNYENO), UBL-TR Kod Listeleri v1.43 (HKS, HKSIRSALIYE, KUNYENO), eArsiv.xsd faturaTipEnum (HKSSATIS, HKSKOMISYONCU); örnek HKS-Ornek1.xml. KOMISYONCU / HKSKOMISYONCU kesinti satırları için GİB kılavuzu yok: üretilmez", "profile": "HKS", "despatch_profile": "HKSIRSALIYE", "earchive_types": {"SATIS": "HKSSATIS", "KOMISYONCU": "HKSKOMISYONCU"}, "scheme": "KUNYENO", "length": 19},
   "technology_support": {"source": "GİB şematron kuralları 178, 262, 459", "invoice_type": "TEKNOLOJIDESTEK", "buyer_scheme": "TCKN", "device_schemes": ["TELEFON", "TABLET_PC"]}
 }
