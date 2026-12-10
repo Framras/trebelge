@@ -645,6 +645,20 @@
    "modified": "2026-12-12 10:00:00.000000",
    "module": "Trebelge",
    "name": "Sales Invoice-esu_serial_no"
+  },
+  {
+   "allow_on_submit": 1,
+   "creation": "2026-12-13 14:00:00.000000",
+   "description": "İnşaat Demiri İzleme Sistemi'nin (IDIS) bildirimde verdiği sevkiyat numarası: SE-0000000 ya da ES-0000000. IDIS faturasında ve IDISIRSALIYE'de satıcının SEVKIYATNO kimliği olarak yazılır (GİB kılavuzu); irsaliyeden faturaya kendiliğinden geçer.",
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice",
+   "fieldname": "idis_shipment_no",
+   "fieldtype": "Data",
+   "insert_after": "ebelge_invoice_type",
+   "label": "IDIS Sevkiyat No",
+   "modified": "2026-12-13 14:00:00.000000",
+   "module": "Trebelge",
+   "name": "Sales Invoice-idis_shipment_no"
   }
  ],
  "custom_perms": [],

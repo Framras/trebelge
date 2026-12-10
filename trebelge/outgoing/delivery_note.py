@@ -43,7 +43,7 @@ from trebelge.outgoing.sales_invoice import (
     _unit_code,
 )
 
-from trebelge.outgoing import hks
+from trebelge.outgoing import hks, idis
 from trebelge.scenarios import (
     DESPATCH_PROFILE,
     DESPATCH_TYPE,
@@ -86,6 +86,7 @@ def make_ubl_despatch(
             transporter=dn.transporter,
         ),
         ettn=ettn,
+        supplier_identifications=idis.supplier_identifications(dn, profile_id),
     )
     if dn.get("eirsaliye_type") == PRINTED_DESPATCH_TYPE:  # e-İrsaliye of a printed delivery note
         despatch.despatchadvicetypecode = PRINTED_DESPATCH_TYPE
@@ -102,16 +103,23 @@ def make_ubl_despatch(
         dn.items,
         order_line_references(dn.items, orders_on_lines=not despatch.orderreference),
         {} if dn.is_return else latest_delivery_dates(dn.items),
-        additional_ids=lambda item: hks.item_ids(item, profile_id),
+        additional_ids=lambda item: [*hks.item_ids(item, profile_id), *idis.item_ids(item, profile_id)],
     )
     despatch.insert(ignore_permissions=True)
     return despatch.name
 
 
 def new_despatch(
-    source: Document, despatch_id: str, profile_id: str, customer_party: str, shipment: str, ettn: str | None = None
+    source: Document,
+    despatch_id: str,
+    profile_id: str,
+    customer_party: str,
+    shipment: str,
+    ettn: str | None = None,
+    supplier_identifications: list[dict] | tuple = (),
 ) -> Document:
-    """Unsaved UBL TR Despatch Advice header for a stock document (Delivery Note, Stock Entry)."""
+    """Unsaved UBL TR Despatch Advice header for a stock document (Delivery Note, Stock Entry);
+    ``supplier_identifications``: more of the sender's PartyIdentification (IDIS: SEVKIYATNO)."""
     return frappe.get_doc(
         {
             "doctype": "UBL TR Despatch Advice",
@@ -125,7 +133,7 @@ def new_despatch(
             "issuetime": _time(source),
             "despatchadvicetypecode": DESPATCH_TYPE,
             "linecountnumeric": len(source.items),
-            "despatchsupplierparty": _supplier_party(source),
+            "despatchsupplierparty": _supplier_party(source, supplier_identifications),
             "deliverycustomerparty": customer_party,
             "shipment": shipment,
             "note": [{"note": note} for note in ebelge_notes(source, automatic_notes(source))],
@@ -180,6 +188,7 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
     if problem:
         frappe.throw(problem)
     hks.check(dn, profile_id)
+    idis.check(dn, profile_id)
     check_number(dn, despatch_id)
     tax_id = (frappe.db.get_value("Customer", dn.customer, "tax_id") or "").strip()
     if tax_id == UNNAMED_PERSON and not dn.get("contact_person"):

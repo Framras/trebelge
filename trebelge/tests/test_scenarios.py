@@ -98,7 +98,7 @@ class TestChecks(UnitTestCase):
         scenarios.check_profile("TEMELIRSALIYE", scenarios.EIRSALIYE)
         for args, message in (
             (("TEMELIRSALIYE", scenarios.EFATURA), "e-İrsaliye senaryosu"),
-            (("ILAC_TIBBICIHAZ", scenarios.EFATURA), "henüz"),
+            (("OZELFATURA", scenarios.EFATURA), "henüz"),
             (("TICARIFATURA", scenarios.EFATURA, True), "iade"),
             (("TICARIFATURA", scenarios.EFATURA, False, "SARJ"), "yalnız ENERJI"),
             (("TICARIFATURA", scenarios.EFATURA, False, "KOMISYONCU"), "henüz"),
@@ -149,7 +149,7 @@ class TestWarnings(UnitTestCase):
         with patch.object(frappe, "msgprint") as msgprint:
             scenarios.warn(dn)  # does not raise
         message = msgprint.call_args.args[0]
-        self.assertIn("henüz", message)
+        self.assertIn("IDIS Sevkiyat No", message)
         self.assertIn("matbu irsaliyenin numarası", message)
         self.assertEqual(frappe.local.message_log, [])  # each problem shown once, in the warning
 
