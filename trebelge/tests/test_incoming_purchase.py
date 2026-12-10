@@ -92,6 +92,8 @@ class TestItemMatching(UnitTestCase):
             {"parent": "ITEM-3", "supplier_part_no": None, "custom_supplier_part_name": "Parça 3"},
         ],
         "Item": ["ITEM-2", "ITEM-3"],
+        "UBL TR ItemIdentifications": [],
+        "Item Barcode": [],
     }
 
     def _get_all(self, doctype: str, **_kwargs) -> list:
@@ -101,16 +103,53 @@ class TestItemMatching(UnitTestCase):
         lines = [frappe._dict(name=f"L{n}", item=f"I{n}") for n in (1, 2, 3)]
         with patch.object(frappe, "get_all", side_effect=self._get_all) as get_all:
             self.assertEqual(_items_by_part_no("S", lines), {"L1": "ITEM-1", "L2": "ITEM-2", "L3": "ITEM-3"})
-        self.assertEqual(get_all.call_count, 7)  # however many lines
+        self.assertEqual(get_all.call_count, 8)  # however many lines
 
-    def test_despatch_lines_match_on_the_suppliers_part_number(self):
+    def test_despatch_lines_match_as_invoice_lines(self):
         despatch = frappe._dict(despatchline=[frappe._dict(despatchline=f"D{n}") for n in (1, 2, 3)])
         with (
             patch.object(frappe, "get_doc", return_value=despatch),
             patch.object(frappe, "get_all", side_effect=self._get_all) as get_all,
         ):
-            self.assertEqual(items_by_part_no_for_despatch("S", "UBL"), {"1": "ITEM-1"})
-        self.assertEqual(get_all.call_count, 4)
+            self.assertEqual(items_by_part_no_for_despatch("S", "UBL"), {"1": "ITEM-1", "2": "ITEM-2", "3": "ITEM-3"})
+        self.assertEqual(get_all.call_count, 9)
+
+    def test_order_buyers_code_then_barcode_then_part_number(self):
+        """U-B: our code written by the supplier wins; a barcode (no GİB scheme) of exactly one
+        enabled Item comes before the supplier's part number; a GİB-scheme id is no barcode."""
+        tables = {
+            **self.TABLES,
+            "UBL TR Item": [
+                {"name": "I1", "sellersitemid": "S1", "buyersitemid": None},  # barcode beats part no
+                {"name": "I2", "sellersitemid": "S1", "buyersitemid": "B2"},  # buyer's code wins
+                {"name": "I3", "sellersitemid": None, "buyersitemid": None, "itemname": "x"},  # KUNYENO only
+            ],
+            "UBL TR ItemIdentifications": [
+                {"parent": "I1", "itemidentification": "BC"},
+                {"parent": "I3", "itemidentification": "K"},
+            ],
+            "UBL TR ItemIdentification": [
+                {"name": "S1", "id": "PART-1"},
+                {"name": "B2", "id": "ITEM-2"},
+                {"name": "BC", "id": "8690000000001", "idschemeid": None},
+                {"name": "K", "id": "1231231231231231123", "idschemeid": "KUNYENO"},
+            ],
+            "Item Barcode": [{"parent": "ITEM-3", "barcode": "8690000000001"}],
+            "Item": ["ITEM-2", "ITEM-3"],
+            "Item Supplier": [{"parent": "ITEM-1", "supplier_part_no": "PART-1"}],
+        }
+
+        def get_all(doctype, **kwargs):
+            rows = [frappe._dict(r) if isinstance(r, dict) else r for r in tables[doctype]]
+            barcodes = (kwargs.get("filters") or {}).get("barcode")
+            if doctype == "Item Barcode" and barcodes:
+                rows = [r for r in rows if r.barcode in barcodes[1]]
+            return rows
+
+        from trebelge.incoming_purchase import match_items
+
+        with patch.object(frappe, "get_all", side_effect=get_all), patch("trebelge.incoming_purchase.items_by_name", return_value={}):
+            self.assertEqual(match_items("S", {"L1": "I1", "L2": "I2", "L3": "I3"}), {"L1": "ITEM-3", "L2": "ITEM-2"})
 
 
 class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):

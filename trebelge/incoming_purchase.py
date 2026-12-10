@@ -18,6 +18,8 @@ Both are drafts for the user to check and submit. Nothing is posted.
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -312,34 +314,59 @@ def _unit_label(unit_code: str | None, uom: str | None) -> str | None:
 
 
 def _items_by_part_no(supplier: str, lines: list[Document]) -> dict[str, str]:
-    """Invoice line -> ERPNext Item, matched only exactly: the item whose Item Supplier part number is
-    the line's seller item id, else the item whose code is the line's buyer item id, else the item the
-    supplier's name for it was matched to before. A line without an exact match is left to the user,
-    who sees the sender's item on the row."""
-    codes = _item_codes([line.item for line in lines])
-    seller_ids = {line.name: codes[line.item][0] for line in lines if line.item in codes and codes[line.item][0]}
-    buyer_ids = {line.name: codes[line.item][1] for line in lines if line.item in codes and codes[line.item][1]}
-    matched = {}
+    """Invoice line -> ERPNext Item (``match_items``)."""
+    return match_items(supplier, {line.name: line.item for line in lines if line.item})
+
+
+def match_items(supplier: str, lines: dict[str, str]) -> dict[str, str]:
+    """Line -> ERPNext Item, for ``lines`` (line -> its UBL TR Item), matched only exactly, in this
+    order (U-B): the buyer's code the sender wrote (BuyersItemIdentification: our item code, an
+    enabled Item), the barcode (AdditionalItemIdentification without a GİB scheme: the Item Barcode
+    of exactly one enabled Item), the supplier's part number (SellersItemIdentification: Item ->
+    Supplier Items), the supplier's name for it matched before (trebelge.supplier_item_names).
+    A line without an exact match is left to the user, who sees the sender's item on the row."""
+    keys = _item_keys(list(set(lines.values())))
+    matched: dict[str, str] = {}
+
+    def rest(field: str) -> dict[str, object]:
+        return {line: keys[item][field] for line, item in lines.items() if line not in matched and item in keys and keys[item][field]}
+
+    buyer_ids = rest("buyer")
+    if buyer_ids:
+        existing = set(frappe.get_all("Item", filters={"name": ["in", list(set(buyer_ids.values()))], "disabled": 0}, pluck="name"))
+        matched.update({line: code for line, code in buyer_ids.items() if code in existing})
+    barcodes = rest("barcodes")
+    if barcodes:
+        found = defaultdict(set)
+        for row in frappe.get_all(
+            "Item Barcode",
+            filters={"parenttype": "Item", "barcode": ["in", list({code for codes in barcodes.values() for code in codes})]},
+            fields=["parent", "barcode"],
+        ):
+            found[row.barcode].add(row.parent)
+        enabled = set(
+            frappe.get_all("Item", filters={"name": ["in", list({i for items in found.values() for i in items})], "disabled": 0}, pluck="name")
+        ) if found else set()
+        for line, codes in barcodes.items():
+            items = {item for code in codes for item in found.get(code, ()) if item in enabled}
+            if len(items) == 1:
+                matched[line] = items.pop()
+    seller_ids = rest("seller")
     if seller_ids:
-        rows = frappe.get_all(
+        by_part = {}
+        for row in frappe.get_all(
             "Item Supplier",
             filters={"supplier": supplier, "supplier_part_no": ["in", list(set(seller_ids.values()))]},
             fields=["parent", "supplier_part_no"],
-        )
-        by_part = {row.supplier_part_no: row.parent for row in rows}
-        matched = {name: by_part[code] for name, code in seller_ids.items() if code in by_part}
-    rest = {name: code for name, code in buyer_ids.items() if name not in matched}
-    if rest:
-        existing = set(
-            frappe.get_all("Item", filters={"name": ["in", list(set(rest.values()))], "disabled": 0}, pluck="name")
-        )
-        matched.update({name: code for name, code in rest.items() if code in existing})
-    unmatched = {line.name: line.item for line in lines if line.name not in matched}
+        ):
+            by_part.setdefault(row.supplier_part_no, row.parent)
+        matched.update({line: by_part[code] for line, code in seller_ids.items() if code in by_part})
+    unmatched = {line: item for line, item in lines.items() if line not in matched}
     if unmatched:
         names = {
             item.name: item.itemname
             for item in frappe.get_all(
-                "UBL TR Item", filters={"name": ["in", list(unmatched.values())]}, fields=["name", "itemname"]
+                "UBL TR Item", filters={"name": ["in", list(set(unmatched.values()))]}, fields=["name", "itemname"]
             )
         }
         matched.update(items_by_name(supplier, {line: names.get(item) for line, item in unmatched.items()}))
@@ -400,23 +427,14 @@ def items_by_part_no_for_invoice(supplier: str, ubl_lines: list[str]) -> dict[st
 
 
 def items_by_part_no_for_despatch(supplier: str, ubl_despatch: str) -> dict[str, str]:
-    """Despatch line id -> Item matched by the supplier's part number."""
+    """Despatch line id -> Item, matched as an invoice line is (``match_items``)."""
     despatch = frappe.get_doc("UBL TR Despatch Advice", ubl_despatch)
     lines = frappe.get_all(
         "UBL TR DespatchLine",
         filters={"name": ["in", [row.despatchline for row in despatch.despatchline]]},
         fields=["id", "item"],
     )
-    codes = _item_codes([line.item for line in lines])
-    seller_ids = {line.id: codes[line.item][0] for line in lines if line.item in codes and codes[line.item][0]}
-    by_part = {}
-    for row in frappe.get_all(
-        "Item Supplier",
-        filters={"supplier": supplier, "supplier_part_no": ["in", list(set(seller_ids.values()))]},
-        fields=["parent", "supplier_part_no"],
-    ):
-        by_part.setdefault(row.supplier_part_no, row.parent)
-    return {line_id: by_part[code] for line_id, code in seller_ids.items() if code in by_part}
+    return match_items(supplier, {line.id: line.item for line in lines if line.item})
 
 
 def _item_codes(names: list[str]) -> dict[str, tuple[str | None, str | None]]:
@@ -438,6 +456,50 @@ def _item_codes(names: list[str]) -> dict[str, tuple[str | None, str | None]]:
             written.get(item.sellersitemid) or item.sellersitemid,
             written.get(item.buyersitemid) or item.buyersitemid,
         )
+        for item in items
+    }
+
+
+# GİB's AdditionalItemIdentification schemes (UBL-TR code lists, IDIS): not barcodes.
+GIB_ITEM_SCHEMES = {"KUNYENO", "ILAC", "TIBBICIHAZ", "TELEFON", "TABLET_PC", "DIGER", "ETIKETNO"}
+
+
+def _item_keys(names: list[str]) -> dict[str, dict]:
+    """UBL TR Item -> {seller, buyer, barcodes}: the codes the sender wrote; barcodes are its
+    AdditionalItemIdentification without one of GİB's schemes (KUNYENO, ILAC, ... are not barcodes)."""
+    if not names:
+        return {}
+    items = frappe.get_all("UBL TR Item", filters={"name": ["in", names]}, fields=["name", "sellersitemid", "buyersitemid"])
+    additional = defaultdict(list)
+    for row in frappe.get_all(
+        "UBL TR ItemIdentifications",
+        filters={"parent": ["in", names], "parenttype": "UBL TR Item", "parentfield": "additionalitemid"},
+        fields=["parent", "itemidentification"],
+        order_by="idx",
+    ):
+        additional[row.parent].append(row.itemidentification)
+    identifications = {i.sellersitemid for i in items} | {i.buyersitemid for i in items} | {n for ids in additional.values() for n in ids}
+    written = {
+        row.name: row
+        for row in frappe.get_all(
+            "UBL TR ItemIdentification",
+            filters={"name": ["in", [name for name in identifications if name]]},
+            fields=["name", "id", "idschemeid"],
+        )
+    }
+
+    def code(name: str | None) -> str | None:
+        return ((written[name].id if name in written else name) or "").strip() or None
+
+    return {
+        item.name: {
+            "seller": code(item.sellersitemid),
+            "buyer": code(item.buyersitemid),
+            "barcodes": [
+                code(name) for name in additional.get(item.name, [])
+                if code(name) and not (written.get(name) and (written[name].idschemeid or "").upper() in GIB_ITEM_SCHEMES)
+            ],
+        }
         for item in items
     }
 

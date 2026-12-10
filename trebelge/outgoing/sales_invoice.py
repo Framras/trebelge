@@ -176,6 +176,7 @@ def make_ubl_invoice(
     is_taxfree = profile_id == taxfree.PROFILE
     is_diib = export.is_diib(exemptions)
     gtip = export.gtip_codes(si) if is_export or is_diib else {}
+    si.flags.ebelge_gtip_in_delivery = bool(gtip)  # read by every line (_item): GTİP is in its Delivery
 
     currency = _currency_code(si.currency)
     precision = amount_precision(si.currency)
@@ -780,6 +781,15 @@ def add_document_discount(invoice: Document, doc: Document, line_total: float, c
     return discount
 
 
+def _supplier_part_no(doc: Document, item: Document) -> str | None:
+    """On a purchase return the buyer is the supplier: its own code for the item."""
+    if doc.get("doctype") != "Purchase Invoice":
+        return None
+    from trebelge.outgoing.item_ids import supplier_part_no
+
+    return supplier_part_no(item.get("item_code"), doc.get("supplier"))
+
+
 def _invoice_line(
     si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
 ) -> tuple[str, float]:
@@ -802,6 +812,8 @@ def _invoice_line(
                     *idis.item_ids(item, si.flags.get("ebelge_profile")),
                 ],
                 instances=energy.line_instances(si, si.flags.get("ebelge_sent_type")),
+                buyer_code=_supplier_part_no(si, item),
+                gtip=not si.flags.get("ebelge_gtip_in_delivery"),
             ),
             "invoicedquantity": abs(flt(item.qty)),
             "invoicedquantityunitcode": _unit_code(item),
@@ -916,22 +928,38 @@ def _item(
     investment_incentive: bool = False,
     additional_ids: list[tuple[str, str]] | tuple = (),
     instances: list[str] | tuple = (),
+    buyer_code: str | None = None,
+    gtip: bool = True,
 ) -> str:
-    """The goods, with our item code and the customer's own (the item's "Customer Items" table); on
-    an investment incentive invoice also its expense type and machine (trebelge.outgoing.ytb).
+    """The goods, identified as trebelge.outgoing.item_ids says (our item code, the buyer's and the
+    manufacturer's codes, barcodes, brand, country of origin, GTİP); on an investment incentive
+    invoice also its expense type and machine (trebelge.outgoing.ytb).
     ``additional_ids``: (ID, schemeID) of AdditionalItemIdentification (a Teknoloji Destek device, an
     HKS künye number);
-    ``instances``: more UBL TR ItemInstance (a charging unit's serial number)."""
-    sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
-    buyers_code = (item.get("customer_item_code") or "").strip()
-    buyers_id = _named_record("UBL TR ItemIdentification", buyers_code, {"id": buyers_code}) if buyers_code else None
+    ``instances``: more UBL TR ItemInstance (a charging unit's serial number);
+    ``buyer_code``: the buyer's code when the row has none (a purchase return: the supplier's part
+    number); ``gtip``: False when the line writes GTİP elsewhere (IHRACAT, DİİB: in its Delivery)."""
+    from trebelge.outgoing import item_ids
+
+    found = item_ids.identification(item, buyer_code=buyer_code, gtip=gtip and not investment_incentive)
+
+    def identification(code: str | None, scheme: str | None = None) -> str | None:
+        if not code:
+            return None
+        return _named_record("UBL TR ItemIdentification", code, {"id": code, **({"idschemeid": scheme} if scheme else {})})
+
     description = item.description if item.description and item.description != item.item_name else None
     values = {
         "itemname": item.item_name,
         "description": description,
-        "buyersitemid": buyers_id,
-        "sellersitemid": sellers_id,
+        "brandname": found["brand"],
+        "buyersitemid": identification(found["buyers"]),
+        "sellersitemid": identification(item.item_code),
+        "manufacturersitemid": identification(found["manufacturers"]),
+        "origincountry": found["origin"],
     }
+    written = {code for code, _scheme in additional_ids}
+    additional_ids = [*additional_ids, *((code, None) for code in found["barcodes"] if code not in written)]
     lots = [
         _record("UBL TR ItemInstance", {"lotidentification": batch_id, "lotexpirydate": expiry})
         for batch_id, expiry in _batches(item)
@@ -941,9 +969,13 @@ def _item(
     if additional_ids:
         extra = {
             **extra,
-            "additionalitemid": [
-                {"itemidentification": _named_record("UBL TR ItemIdentification", code, {"id": code, "idschemeid": scheme})}
-                for code, scheme in additional_ids
+            "additionalitemid": [{"itemidentification": identification(code, scheme)} for code, scheme in additional_ids],
+        }
+    if found["gtip"]:
+        extra = {
+            **extra,
+            "commodityclass": [
+                {"commodityclassification": _record("UBL TR CommodityClassification", {"itemclassificationcode": found["gtip"]})}
             ],
         }
     if extra or machines:

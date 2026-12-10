@@ -375,20 +375,7 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
         for row in line.taxsubtotals:
             _tax_subtotal(tax_total, row.taxsubtotal)
 
-    item = frappe.get_doc("UBL TR Item", line.item)
-    element_item = _cac(element, "Item")
-    _cbc(element_item, "Description", item.description)
-    _cbc(element_item, "Name", item.itemname)
-    _cbc(element_item, "ModelName", item.get("modelname"))
-    if item.buyersitemid:
-        _cbc(_cac(element_item, "BuyersItemIdentification"), "ID", item.buyersitemid)
-    if item.sellersitemid:
-        _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
-    _additional_item_ids(element_item, item)
-    for row in item.get("commodityclass") or []:
-        classification = frappe.get_doc("UBL TR CommodityClassification", row.commodityclassification)
-        _cbc(_cac(element_item, "CommodityClassification"), "ItemClassificationCode", classification.itemclassificationcode)
-    _item_instances(element_item, item)
+    item_element(element, line.item)
     _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=unit_precision())
 
 
@@ -404,6 +391,37 @@ def _allowance_charge(parent: etree._Element, name: str) -> None:
     _amount(element, "Amount", charge.amount, charge.amountcurrencyid)
     if charge.baseamount:
         _amount(element, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
+
+
+def item_element(parent: etree._Element, name: str) -> None:
+    """cac:Item of a line, the same on every e-Belge (invoice, despatch and receipt advice): what
+    the UBL TR Item holds, in UBL 2.1's order (Description, Name, Keyword, BrandName, ModelName,
+    the buyer's, seller's and manufacturer's identification, AdditionalItemIdentification,
+    OriginCountry, CommodityClassification, ItemInstance)."""
+    item = frappe.get_doc("UBL TR Item", name)
+    element = _cac(parent, "Item")
+    _cbc(element, "Description", item.description)
+    _cbc(element, "Name", item.itemname)
+    _cbc(element, "Keyword", item.get("keyword"))
+    _cbc(element, "BrandName", item.get("brandname"))
+    _cbc(element, "ModelName", item.get("modelname"))
+    for tag, field in (
+        ("BuyersItemIdentification", "buyersitemid"),
+        ("SellersItemIdentification", "sellersitemid"),
+        ("ManufacturersItemIdentification", "manufacturersitemid"),
+    ):
+        if item.get(field):
+            _cbc(_cac(element, tag), "ID", item.get(field))
+    _additional_item_ids(element, item)
+    if item.get("origincountry"):
+        country = frappe.get_doc("UBL TR Country", item.origincountry)
+        element_country = _cac(element, "OriginCountry")
+        _cbc(element_country, "IdentificationCode", country.identificationcode)
+        _cbc(element_country, "Name", country.countryname or country.identificationcode)
+    for row in item.get("commodityclass") or []:
+        classification = frappe.get_doc("UBL TR CommodityClassification", row.commodityclassification)
+        _cbc(_cac(element, "CommodityClassification"), "ItemClassificationCode", classification.itemclassificationcode)
+    _item_instances(element, item)
 
 
 def _additional_item_ids(element_item: etree._Element, item: Document) -> None:
