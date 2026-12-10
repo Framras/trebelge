@@ -593,6 +593,47 @@ def send_receipt_advice(name: str) -> str:
     return doc.status
 
 
+@frappe.whitelist()
+def supplier_iban(name: str) -> dict:
+    """The IBANs the received e-Fatura asks to be paid into (PaymentMeans/PayeeFinancialAccount),
+    each with the supplier's Bank Account that holds it, if any: shown on the form, which offers a
+    new Bank Account for one the supplier does not have (the user completes and saves it)."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("read")
+    if doc.document_type != EFATURA or not doc.ubl_invoice:
+        return {"ibans": []}
+    means = frappe.get_all(
+        "UBL TR Payment Means", filters={"parent": doc.ubl_invoice, "parenttype": "UBL TR Invoice"}, pluck="paymentmeans"
+    )
+    accounts = frappe.get_all("UBL TR PaymentMeans", filters={"name": ["in", means]}, pluck="payeefinancialaccount") if means else []
+    ibans = []
+    for iban in frappe.get_all("UBL TR FinancialAccount", filters={"name": ["in", [a for a in accounts if a]]}, pluck="id"):
+        iban = _iban(iban)
+        if iban and iban not in ibans:
+            ibans.append(iban)
+    known = {}
+    if doc.supplier and ibans:
+        for account in frappe.get_all(
+            "Bank Account", filters={"party_type": "Supplier", "party": doc.supplier}, fields=["name", "iban", "bank_account_no"]
+        ):
+            for value in (account.iban, account.bank_account_no):
+                known.setdefault(_iban(value), account.name)
+    return {"ibans": [{"iban": iban, "bank_account": known.get(iban)} for iban in ibans]}
+
+
+def _iban(value: str | None) -> str:
+    return "".join((value or "").split()).upper()
+
+
+def _ordered_rows(rows: list[str]) -> dict[str, tuple[str, str, int]]:
+    """Purchase Order Item -> (order, its date, the row's No): the order lines an İrsaliye Yanıtı names."""
+    if not rows:
+        return {}
+    items = frappe.get_all("Purchase Order Item", filters={"name": ["in", rows]}, fields=["name", "parent", "idx"])
+    dates = dict(frappe.get_all("Purchase Order", filters={"name": ["in", list({i.parent for i in items})]}, fields=["name", "transaction_date"], as_list=True))
+    return {item.name: (item.parent, str(dates[item.parent]), item.idx) for item in items if item.parent in dates}
+
+
 def process_receipt_advice(name: str) -> None:
     """Build, validate and send one queued İrsaliye Yanıtı (background job)."""
     doc = frappe.get_doc(DOCTYPE, name)
@@ -632,6 +673,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
     series = get_series(doc.company, RECEIPT_SERIES)
     # The integrator replaces this number with the next one in the series.
     placeholder = series_placeholder(series, now_datetime().date())
+    orders = _ordered_rows([line.against_row for line in doc.despatch_lines if line.against_doctype == "Purchase Order" and line.against_row])
     lines = [
         {
             "line_id": line.line_id,
@@ -640,6 +682,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
             "rejected": flt(line.rejected_qty),
             "oversupply": flt(line.oversupply_qty),
             "reject_reason": line.reject_reason,
+            "order": orders.get(line.against_row) if line.against_doctype == "Purchase Order" else None,
         }
         for line in doc.despatch_lines
     ]

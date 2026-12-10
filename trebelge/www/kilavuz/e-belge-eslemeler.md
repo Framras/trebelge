@@ -19,9 +19,10 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 
 | e-Fatura satırı | Alış Faturası satırı |
 | --- | --- |
-| Satıcı kalem kodu (`SellersItemIdentification`) | 1. eşleşme: Item → Supplier Items → `supplier_part_no` |
-| Alıcı kalem kodu (`BuyersItemIdentification`) | 2. eşleşme: Item Code |
-| Kalem adı (`Item/Name`) | 3. eşleşme: Item → Supplier Items → Supplier Part Name |
+| Alıcı kalem kodu (`BuyersItemIdentification`: tedarikçinin yazdığı bizim kodumuz) | 1. eşleşme: Item Code (etkin kalem) |
+| Barkod (`AdditionalItemIdentification`, GİB türü olmayan: KUNYENO, ILAC, TIBBICIHAZ, TELEFON, TABLET_PC, DIGER, ETIKETNO dışında) | 2. eşleşme: Item → Barcodes; yalnız tek bir etkin kalemde varsa |
+| Satıcı kalem kodu (`SellersItemIdentification`) | 3. eşleşme: Item → Supplier Items → `supplier_part_no` |
+| Kalem adı (`Item/Name`) | 4. eşleşme: Item → Supplier Items → Supplier Part Name (daha önce eşleştirdiğiniz ad) |
 | Kod ve ad birlikte | e-Belge Kalemi (`ebelge_item`), salt okunur |
 | Parti (`ItemInstance/LotIdentification`: `LotNumberID`, `ExpiryDate`) | e-Belge Lotları (`ebelge_lots`), salt okunur: "LOT-A (SKT 31-01-2027), LOT-B"; parti (Batch) kaydı oluşturulmaz |
 | Ek kalem kimlikleri (`AdditionalItemIdentification/ID` ve `schemeID`) | e-Belge Ek Kimlikleri (`ebelge_item_ids`), salt okunur, türüyle: "KUNYENO 1231231231231231123" (HKS künyesi), "TELEFON 356938035643809" |
@@ -37,7 +38,11 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
 | Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
 
-**Aktarılmaz:** notlar, sipariş ve irsaliye bilgileri, ödeme şekli, fatura altı indirim.
+**Önceki belgeler:** e-Faturanın adını verdiği irsaliyeler (`DespatchDocumentReference`: bizim Alış İrsaliyemizin Supplier Delivery Note'u) ve siparişler (`OrderReference`, satırda `OrderLineReference`: bizim Satın Alma Siparişimiz ve satır no'su) satırları o belgelerin satırlarına bağlar; taslak alış faturası ERPNext'in kendi bağlantı alanlarıyla (`purchase_receipt`/`pr_detail`, `purchase_order`/`po_detail`) o satırlara karşı yapılır, tutarlar e-Faturadaki gibi kalır.
+
+**IBAN (`PaymentMeans/PayeeFinancialAccount`):** kayıtta gösterilir: tedarikçinin banka hesabında varsa hangisi olduğu, yoksa uyarı ve **IBAN'ı Tedarikçiye Ekle** düğmesi. Düğme tedarikçiye ait, IBAN'ı dolu yeni bir Bank Account formu açar; bankayı seçip siz kaydedersiniz, kendiliğinden kayıt oluşturulmaz.
+
+**Aktarılmaz:** notlar, ödeme şekli, fatura altı indirim.
 
 ## Gelen e-İrsaliye → Alış İrsaliyesi
 
@@ -45,11 +50,13 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | --- | --- |
 | Gönderenin VKN/TCKN'si | Tedarikçi: `tax_id` |
 | İrsaliye no | Supplier Delivery Note (`supplier_delivery_note`) |
-| Satıcı kalem kodu | Item → Supplier Items → `supplier_part_no` |
+| Alıcı kalem kodu, barkod, satıcı kalem kodu, kalem adı | Kalem: e-Faturadaki sırayla eşleşir (yukarıda) |
 | Kalem adı, miktar, birim | e-Belge Kalemi, e-Belge Miktarı, e-Belge Birimi |
 | Parti (`ItemInstance/LotIdentification`: `LotNumberID`, `ExpiryDate`) | e-Belge Lotları (`ebelge_lots`), salt okunur: "LOT-A (SKT 31-01-2027), LOT-B"; parti (Batch) kaydı oluşturulmaz |
 | Ek kalem kimlikleri (`AdditionalItemIdentification/ID` ve `schemeID`) | e-Belge Ek Kimlikleri (`ebelge_item_ids`), salt okunur, türüyle: "KUNYENO 1231231231231231123" (HKS künyesi), "TELEFON 356938035643809" |
 | Sizin girdiğiniz teslim alınan / reddedilen | `qty`, `rejected_qty` |
+
+**Ülke:** gelen belgedeki adreste ülke kodu (`IdentificationCode`) yoksa ülke adından bulunur: o adda ERPNext Country ve onun bağlı olduğu GİB ülke kodu, yoksa GİB ülke listesindeki ad. Bulunamazsa adres ülkesiz kalır; bu belgeye yanıt verilirken ülke eksik diye uyarılır.
 
 ## Gelen iade faturası → Satış İadesi
 
@@ -85,6 +92,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `po_no` ve `po_date` (ikisi de dolu olmalı); satırlar birden çok müşteri siparişinden geliyorsa yazılmaz | Sipariş (`OrderReference/ID`, `IssueDate`) |
 | Satırlar tek satış siparişinden geliyorsa onun adı | `OrderReference/SalesOrderID` |
 | Delivery Note → İrsaliye No ve tarihi | İrsaliye (`DespatchDocumentReference`) |
+| `from_date`, `to_date` (ikisi de doluysa; SGK dönemi ve şarj süresi önceliklidir) | Fatura dönemi (`InvoicePeriod`) |
 | İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
 | Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
 | Bank Account → IBAN | `PayeeFinancialAccount` |
@@ -101,12 +109,18 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `idx` | Satır no |
 | `item_name`, `description` | Ad, açıklama |
 | `item_code` | Satıcı kalem kodu |
-| `customer_item_code` | Alıcı kalem kodu |
+| `customer_item_code` (Item → Customer Items) | Alıcı kalem kodu |
+| `brand`, yoksa Item → Brand | Marka (`BrandName`) |
+| Item → Default Manufacturer Part No | Üretici kalem kodu (`ManufacturersItemIdentification`) |
+| `barcode`, yoksa Item → Barcodes (satırın birimindeki ya da birimsiz olanlar) | Ek kalem kimliği (`AdditionalItemIdentification`), türsüz |
+| Item → Country of Origin (GİB ülke listesine bağlı) | Menşe ülke (`OriginCountry`) |
+| Item → Customs Tariff Number (yalnız rakamları) | GTİP (`CommodityClassification`); ihracat ve DİİB satırlarında GTİP teslimat bilgisinde, yatırım teşvikte sınıflandırma harcama tipi olduğundan burada yazılmaz |
 | `qty`, UOM → Common Code | Miktar, birim |
 | `price_list_rate`, yoksa `net_amount` ÷ `qty` | Birim fiyat |
 | Liste tutarı − `net_amount` | İndirim (`AllowanceCharge`) |
 | `net_amount` | Satır tutarı |
 | Müşteri sipariş satır no (`custom_po_line_no`), yoksa siparişteki satır sırası | `OrderLineReference/LineID` |
+| `dn_detail`: irsaliye satırının no'su, irsaliyenin İrsaliye No ve tarihi (yalnız faturanın adını verdiği e-İrsaliye) | `DespatchLineReference` (`LineID`, `DocumentReference`) |
 | Siparişteki satır sırası | `OrderLineReference/SalesOrderLineID` |
 | Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` (`ID`, `SalesOrderID`, `IssueDate`) |
 | Satırın teslim edildiği irsaliyenin tarihi (stok güncelleyen faturada faturanın tarihi) | `Delivery/ActualDeliveryDate` |
@@ -143,6 +157,7 @@ Satış faturasıyla aynıdır; farkları:
 | --- | --- |
 | Supplier `tax_id`, `supplier_name`, `vergi_dairesi`, `supplier_address` | Alıcı |
 | Asıl alış faturasının `bill_no` ve `bill_date` alanları | `BillingReference` |
+| Item → Supplier Items → `supplier_part_no` (tedarikçinin kodu) | Alıcı kalem kodu |
 | Sipariş, irsaliye, ödeme ve teslimat alanları | Yazılmaz |
 
 ## İrsaliye → e-İrsaliye
@@ -160,8 +175,13 @@ Satış faturasıyla aynıdır; farkları:
 | Driver → `full_name`, `nationality_id` | Şoför |
 | `vehicle_no` | Plaka |
 | `qty`, UOM → Common Code | Miktar, birim |
+| Kalem kodları, marka, barkod, menşe, GTİP | Satış faturasındaki gibi (`Item`) |
 | Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |
 | Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` |
 | Satış siparişi satırının teslim tarihi (termin) | Satır `Shipment/Delivery/LatestDeliveryDate` |
 
+**İrsaliye Yanıtı:** her satır, yanıtlanan e-İrsaliye satırının kalemini gönderenin yazdığı gibi (kodlar, marka, barkod, menşe, GTİP, partiler) tekrarlar.
+
 **Sıcak satış (Stock Entry):** aynıdır; alıcı "Muhtelif Müşteriler", adresler `source_warehouse_address` ve `target_warehouse_address` alanlarından gelir.
+
+**İrsaliye Yanıtı, sipariş:** gelen e-İrsaliyenin satırları Satın Alma Siparişi satırlarına bağlıysa (kayıttaki "Önceki Belge"), yanıtta sipariş yazılır: tüm satırlar tek siparişe bağlıysa yanıtta `OrderReference` (sipariş adı ve tarihi) ve satırlarda yalnız sipariş satır no'su (`OrderLineReference/LineID`); birden çok siparişte her satır kendi siparişiyle.
