@@ -15,6 +15,7 @@
     "invoice_types",
     "receiver_tax_id",
     "receiver_alias",
+    "requires_iban",
     "trebelge_supported",
     "disabled",
     "standard_disabled"
@@ -72,6 +73,14 @@
       "read_only": 1
     },
     {
+      "fieldname": "requires_iban",
+      "fieldtype": "Check",
+      "label": "IBAN Zorunlu",
+      "read_only": 1,
+      "default": "0",
+      "description": "Bu senaryoda ödeme bilgisinde geçerli bir TR IBAN olmalı (KAMU: kural 536). GİB'in kurallarından gelir."
+    },
+    {
       "default": "0",
       "description": "trebelge bu değerle belge üretebiliyor mu. Her güncellemede trebelge belirler; kullanıcı değiştirmez.",
       "fieldname": "trebelge_supported",
@@ -99,7 +108,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-11 10:00:00.000000",
+  "modified": "2026-12-11 16:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR ProfileID",
