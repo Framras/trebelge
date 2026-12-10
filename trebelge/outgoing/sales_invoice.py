@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
-from trebelge.outgoing import export
+from trebelge.outgoing import export, taxfree
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -157,6 +157,7 @@ def make_ubl_invoice(
     invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
     line_taxes = _line_taxes(si, exemptions, withholdings)
     is_export = profile_id == export.EXPORT_PROFILE
+    is_taxfree = profile_id == taxfree.PROFILE
     is_diib = export.is_diib(exemptions)
     gtip = export.gtip_codes(si) if is_export or is_diib else {}
 
@@ -178,8 +179,10 @@ def make_ubl_invoice(
             "documentcurrencycode": currency,
             "linecountnumeric": len(si.items),
             "accountingsupplierparty": _supplier_party(si),
-            "accountingcustomerparty": export.gtb_party() if is_export else _customer_party(si),
-            "buyercustomerparty": export.buyer_party(si) if is_export else None,
+            # IHRACAT and YOLCUBERABERFATURA go to the Ministry of Trade; the buyer is named apart.
+            "accountingcustomerparty": export.gtb_party() if is_export or is_taxfree else _customer_party(si),
+            "buyercustomerparty": export.buyer_party(si) if is_export else taxfree.buyer_party(si) if is_taxfree else None,
+            "taxrepresentativeparty": taxfree.representative_party(si) if is_taxfree else None,
             "note": [{"note": n} for n in ebelge_notes(si, _notes(si, line_taxes))],
         }
     )
@@ -295,6 +298,8 @@ def _check(
     scenarios.check_exemptions(exemptions, invoice_type, profile_id)
     if profile_id == export.EXPORT_PROFILE:
         export.check(si, exemptions)
+    if profile_id == taxfree.PROFILE:
+        taxfree.check(si, exemptions)
     if export.is_diib(exemptions):
         export.check_diib(si)
     if not si.taxes:
@@ -336,9 +341,15 @@ def _check(
             frappe.throw(_("Satır {0} ({1}): kalem bazında KDV bilgisi yok.").format(tax.idx, label))
     if invoice_type == WITHHOLDING:
         _check_withholding_rates(si, withholdings)
+    charged = {code for code, rule in scenarios.exemption_rules(e.get("code") for e in exemptions.values()).items() if rule.tax_charged}
     for item in si.items:
         exemption = exemptions.get(item.name) or {}
         code = exemption.get("code")
+        if code in charged:
+            problem = tax_charged_problem(item.idx, code, item_rate_sets.get(item.name, set()))
+            if problem:
+                frappe.throw(problem)
+            continue
         zero_rate_code = bool(code) and (exemption["family"] == EXEMPT or code in UNBOUND_ZERO_RATE_CODES)
         line_rates = item_rate_sets.get(item.name, set())
         if zero_rate_code and line_rates != {0.0}:
@@ -712,6 +723,13 @@ def _invoice_line(
         )
     line.insert(ignore_permissions=True)
     return line.name, amount
+
+
+def tax_charged_problem(idx: int, code: str, rates: set) -> str | None:
+    """A line whose exemption code calculates the KDV (501, yolcu beraberi eşya) needs a rate above 0."""
+    if not rates or any(rate <= 0 for rate in rates):
+        return _("Kalem {0}: muafiyet kodu {1} ile KDV hesaplanır; seçili şablonda KDV oranı %0'dan büyük olmalı.").format(idx, code)
+    return None
 
 
 def _tax_subtotal(tax: dict, currency: str) -> str:

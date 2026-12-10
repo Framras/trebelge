@@ -14,7 +14,7 @@
 | `xslt/` | GİB'in standart görsel şablonları: `fatura.xslt` = UBL-TR 1.2.1 Paketi `general.xslt`; `irsaliye.xslt` = paketteki `IDIS_Irsaliye.xml` örneğine gömülü e-İrsaliye şablonu. Şirket kendi şablonunu yüklemediğinde kullanılır (`gib_default_xslt`). | 12.01.2026 paketi |
 | `iso-schematron/` | [ISO Schematron XSLT2 iskeleti](https://github.com/Schematron/schematron), MIT lisansı | master, 2026-11-28 |
 | `compiled/` | `schematron/` dosyalarının XSLT 2'ye derlenmiş hali | `compile_schematron()` çıktısı |
-| `kod_listeleri/` | GİB [UBL-TR 1.2.1 Kılavuzları](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/UBLTR_1.2.1_Kilavuzlar.zip) → `KOD LİSTELERİ/UBL-TR Kod Listeleri - V 1.43.pdf`; `tax_exemption_reasons.json` bu PDF'in 1.8 bölümünden (istisna / muafiyet kodları, resmi adlarıyla). 501 şematronda var, kılavuzda adı yok. | V1.43, Temmuz 2026 |
+| `kod_listeleri/` | GİB [UBL-TR 1.2.1 Kılavuzları](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/UBLTR_1.2.1_Kilavuzlar.zip) → `KOD LİSTELERİ/UBL-TR Kod Listeleri - V 1.43.pdf`; `tax_exemption_reasons.json` bu PDF'in 1.8 bölümünden (istisna / muafiyet kodları, resmi adlarıyla). 501 şematronda var, Kod Listeleri'nde adı yok: adı ve "KDV hesaplanır" kuralı GİB [e-Fatura Uygulaması Gümrük İşlemleri Kılavuzu](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/Gumruk_Islemleri_Kilavuzu_Versiyon_1.8.zip) (v1.8) ve örnek `samples/ubltr/YOLCUBERABER.xml`'den (`tax_exemption_reasons.json`'da `source` alanı, `scenarios.json` → `exemption_tax_charged`). | V1.43, Temmuz 2026 |
 
 ## GİB yeni paket yayımladığında
 

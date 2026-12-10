@@ -24,6 +24,10 @@
     "column_break_signing",
     "pkcs11_token",
     "pkcs11_pin",
+    "taxfree_section",
+    "taxfree_intermediary",
+    "column_break_taxfree",
+    "taxfree_intermediary_alias",
     "series_section",
     "preview_banner",
     "series"
@@ -140,6 +144,30 @@
       "depends_on": "server_signing"
     },
     {
+      "fieldname": "taxfree_section",
+      "fieldtype": "Section Break",
+      "label": "Yolcu Beraberi (Tax Free)",
+      "collapsible": 1,
+      "description": "YOLCUBERABERFATURA senaryosunda KDV iadesini yapan aracı kurum (e-Fatura'da TaxRepresentativeParty)."
+    },
+    {
+      "fieldname": "taxfree_intermediary",
+      "fieldtype": "Link",
+      "options": "Supplier",
+      "label": "Aracı Kurum",
+      "description": "Tedarikçi olarak tanımlı aracı kurum: vergi numarası ve varsayılan adresi e-Belgeye yazılır."
+    },
+    {
+      "fieldname": "column_break_taxfree",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "taxfree_intermediary_alias",
+      "fieldtype": "Data",
+      "label": "Aracı Kurum Posta Kutusu",
+      "description": "Aracı kurumun GİB'deki yolcu beraberi posta kutusu etiketi (urn:mail:...)."
+    },
+    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -161,7 +189,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-08 16:00:00.000000",
+  "modified": "2026-12-11 14:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",

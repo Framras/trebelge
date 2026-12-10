@@ -15,6 +15,7 @@ Yalnız System Manager değiştirebilir.
 | GİB Listesindeki … Etiketleri | Yalnız bilgi; değiştirilemez | — |
 | **Sunucu İmzası**, PKCS#11 Kütüphanesi, Kart Etiketi, Kart PIN | Yalnız GİB Portal ve Doğrudan Entegrasyon'da kullanılır. **Yanlış PIN birkaç denemede kartı kilitler** | Özel entegratörle gönderimde gerekmez |
 | **Initiate eBelge Parties** (düğme) | Bütün carilerin e-Fatura / e-İrsaliye işaretlerini ve posta kutularını GİB listesinden yeniler; arka planda çalışır | Her gece kendiliğinden çalışır |
+| **Aracı Kurum**, **Aracı Kurum Posta Kutusu** (Yolcu Beraberi) | YOLCUBERABERFATURA'da KDV iadesini yapan aracı kurum: tedarikçinin vergi numarası ve varsayılan adresi ile posta kutusu etiketi e-Belgeye yazılır | Yolcu beraberi fatura gönderilemez |
 | UBL Versiyon / Özelleştirme Numarası | Gönderilen belgeyi etkilemez | — |
 
 ### Seriler tablosu
@@ -23,6 +24,7 @@ Yalnız System Manager değiştirebilir.
 | --- | --- | --- |
 | **Seri Öneki** | Sonraki belgelerin numarası bu 3 karakterle başlar. Önek entegratörün portalında da tanımlı olmalıdır, yoksa gönderim hata alır. **Eski öneki silmek** o seriyi seçmiş, henüz gönderilmemiş belgeleri durdurur | Zorunlu |
 | **Başlangıç Sayacı** | Entegratörle: yalnız denetimdir, altında numara gelirse uyarır. **GİB Portal'da: ilk yılın ilk numarasını belirler** | 1 |
+| **Son e-Belge No**, **Son e-Belge Zamanı** (salt okunur) | Bu seride verilen son numara: entegratörün döndürdüğü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı, Uygulama Yanıtı; ya da numarayı trebelge veriyorsa trebelge'nin verdiği) her numarada, öncekinden büyükse yazılır. Numarayı trebelge veriyorsa (GİB Portal, İş Net, Nilvera) sayaç buradan devam eder | İlk gönderimde dolar |
 | **Şablon (XSLT)** | Alıcının gördüğü fatura görünümünü değiştirir; tutar ve veriler değişmez | GİB'in standart görünümü |
 | **Varsayılan** | Seri seçilmemiş belgeler bu seriyle gider | İlk satır varsayılan olur |
 | **Senaryo** | e-Fatura serisinde: müşterisinde ve müşteri grubunda senaryo olmayan faturalar için; e-İrsaliye serisinde: senaryosu boş irsaliyeler için | TICARIFATURA / TEMELIRSALIYE |
@@ -48,7 +50,8 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- |
 | **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
 | **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
-| **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT → müşteri → grup → seri → TICARIFATURA |
+| **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, yolcu beraberi, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT, 501'li kalem varsa YOLCUBERABERFATURA → müşteri → grup → seri → TICARIFATURA |
+| **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
 | **e-İrsaliye Senaryosu**, **e-İrsaliye Tipi** (irsaliyede) | İrsaliyenin GİB senaryosu; MATBUDAN tipi matbu irsaliyenin numarası ve tarihiyle gider | Seri → TEMELIRSALIYE; SEVK |
 | **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
 | **DİİB Satır Kodu** (satırda) | Yalnız 702 kodlu satırda yazılır | 702'li fatura durur |

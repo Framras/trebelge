@@ -61,7 +61,7 @@ Her kodun iki işareti vardır:
 
 ## e-Belge serileri
 
-**TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı) için bir ya da daha çok seri tanımlanır:
+**TR GIB eBelge Company Settings → Seriler** (şirket başına): her belge türü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı, Uygulama Yanıtı) için bir ya da daha çok seri tanımlanır. **Uygulama Yanıtı** serisi, ticari faturaya verilen KABUL / RED yanıtlarının numarasıdır; entegratörü trebelge'nin oluşturduğu yanıtı gönderebilen şirketlerde gerekir (aşağıda, Gelen belgeler → Giden yanıtlar):
 
 | Alan | Ne girilir |
 | --- | --- |
@@ -92,7 +92,7 @@ Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulam
 
 ## XML Önizle
 
-Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Numara geçici bir taslak numaradır; gerçek numarayı entegratör verir.
+Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
 
 ### Senaryo nasıl seçilir
 
@@ -104,11 +104,12 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçi
 | İade faturası | Seçilen senaryo GİB'e göre iadeye izin veriyorsa o (TEMELFATURA, KAMU, …), vermiyorsa TEMELFATURA |
 | Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA; IHRACAT ve YOLCUBERABERFATURA hariç (bunlar Ticaret Bakanlığı'na gider, alıcının e-Fatura kullanıcısı olması gerekmez) |
 | Kalemde mal ihracatı kodu (301) | Senaryo boşsa IHRACAT önerilir; değiştirilebilir. 301 başka senaryoda ISTISNA tipi faturadır; kaydederken uyarılır |
+| Kalemde yolcu beraberi eşya kodu (501) | Senaryo boşsa YOLCUBERABERFATURA önerilir; değiştirilebilir. Başka senaryoda kaydederken uyarılır |
 | İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
 Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
 
-1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT
+1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA
 2. Müşteri → e-Belge → **e-Fatura Senaryosu**
 3. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
 4. TR GIB eBelge Company Settings → Seriler → **Senaryo**
@@ -126,6 +127,7 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - kalemlerin muafiyet kodları farklı fatura tipleri istiyor, ya da kodu trebelge henüz üretemiyor (ör. ÖTV, özel matrah, 555);
 - bir muafiyet kodu bu fatura tipinde ya da senaryoda kullanılamıyor (ör. 701 yalnız IHRACKAYITLI);
 - kalemde mal ihracatı kodu (301) var ama senaryo IHRACAT değil;
+- kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
 - istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
 - matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik.
 
@@ -138,6 +140,11 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 - **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir.
 - **İhraç kayıtlı (701, 702)**: KDV hesaplanır ama tahsil edilmez; e-faturada KDV kodla görünür, ödenecek tutar KDV'sizdir.
 - **İhracat (301)**: Incoterm, GİB taşıma şekli, şirket vergi dairesi ve 12 haneli GTİP gerekir.
+- **Yolcu beraberi eşya (Tax Free, 501)**: Türkiye'de oturmayan yolcuya KDV hesaplanarak yapılan satış. Senaryo YOLCUBERABERFATURA, fatura tipi ISTISNA; fatura Ticaret Bakanlığı'na gider (alıcı VKN 1460415308, posta kutusu yolcuberaberpk), yolcu ayrıca alıcı olarak yazılır. Gerekenler:
+  - her kalemin kalem vergi şablonu GİB Kod Listeleri → İstisna'da **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
+  - faturanın e-Belge sekmesindeki **Yolcu Beraberi (Tax Free)** bölümü: yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
+  - TR GIB eBelge Company Settings → **Yolcu Beraberi (Tax Free)**: KDV iadesini yapan aracı kurum (vergi numarası ve varsayılan adresi olan bir Tedarikçi) ve aracı kurumun posta kutusu etiketi.
+  Yolcu beraberi faturanın iadesi e-Belgeye aktarılmaz (iptal / iade aracı kurumla yapılır).
 - **Tevkifat**: şablondaki tevkifat koduyla TEVKIFAT tipinde yazılır; tevkif edilen KDV ayrı gösterilir, ödenecek tutar ondan arındırılır.
 - **Bedelsiz mal**: net tutarı 0 olan ve başka kodu olmayan KDV satırına GİB kodu 351 ("KDV - İstisna Olmayan Diğer") otomatik yazılır; fatura SATIS kalır.
 - **Tutar olarak girilen KDV**: KDV satırı "Actual" ise ERPNext'in satırlara dağıttığı tutar olduğu gibi yazılır; oran, tutarın satır net tutarına bölümüdür.
@@ -285,7 +292,24 @@ Ticari faturaya (TICARIFATURA) **Kabul Et** ya da **Reddet** ile, gelen e-irsali
 - **Yanıt Durumu** alanı: **Yanıt Bekliyor**, **Yanıtlandı**, **Süre Doldu**. **Son Yanıt** sütunu listede görünür. Kenar çubuğundaki **Yanıt Bekleyenler** ve e-Belge ana sayfasındaki **Yanıt Bekleyen Gelen e-Belgeler** kutusu yanıt bekleyenleri gösterir. Süresi geçenler saatlik işle **Süre Doldu** olur.
 - Son yanıt tarihine 2 gün ya da daha az kalan belgeler için, Gelen e-Belge'de yazma yetkisi olan kullanıcılara her gün bildirim gider.
 
-Kabul edilmemiş bir ticari faturanın (yanıt verilmemiş, reddedilmiş ya da süresi dolmuş) alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+Süresi içinde yanıtlanmamış ya da reddedilmiş bir ticari faturanın alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. Süresi dolmuş ve yanıtlanmamış fatura kabul edilmiş sayıldığından soru sorulmaz; durumu (TTK 21/2) yalnızca bilgi olarak yazar. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+
+### Yanıtı entegratörden sorgulama
+
+Yanıt ERPNext dışında (örneğin entegratörün portalında) verilmiş olabilir; o zaman gelen belge **Alındı** durumunda kalır. **Yanıt → Yanıtı Entegratörden Sorgula** (gelen belgede; ondan oluşan alış faturası ve alış irsaliyesinde **e-Belge → Yanıtı Entegratörden Sorgula**) belgenin geldiği entegratöre sorar:
+
+- **Yanıt verilmişse** gelen belgeye yazılır (durum **Kabul Edildi** / **Reddedildi**, e-irsaliyede **Yanıtlandı**; yanıt ve zamanı), belgeye yorum düşülür. Entegratör yanıt belgesini de veriyorsa yanıt, kendi ETTN'siyle giden e-Belge olarak saklanır (imzalı XML ve PDF arşivde).
+- **Yanıt verilmemiş ve süre dolmamışsa** son yanıt tarihi ve kalan süre yazar.
+- **Süre dolmuşsa** ticari fatura TTK 21/2 gereği kabul edilmiş sayılır (yanıt verilemez); belge **Süre Doldu** olur.
+
+Yanıt bekleyen (süresi dolanlar dahil) bütün gelen belgeler her gün arka planda sorgulanır; **Yanıt Sorgulama Zamanı** en son sorgulamayı gösterir. Yanıtı sorgulayamayan entegratörde düğme bunu söyler.
+
+### Giden yanıtlar
+
+Verdiğimiz yanıtlar kendi ETTN'si ve numarasıyla giden e-Belge olarak saklanır (**TR GIB Giden e-Belge**, belge türü **Uygulama Yanıtı** ya da **İrsaliye Yanıtı**): kenar çubuğunda **Giden → Giden Uygulama Yanıtları** ve **Giden İrsaliye Yanıtları**. Kayıt, yanıtlanan gelen belgeye bağlıdır (**Yanıtlanan Gelen e-Belge**; gelen belgede **Giden Yanıt**); durumu diğer giden belgeler gibi entegratörden sorulur (**Durumu Sorgula**, ayrıca her 25 dakikada); XML'i ve PDF'i e-Belge arşivinde ve UBL kaydındadır.
+
+- **İrsaliye Yanıtı**: trebelge oluşturur, entegratör imzalayıp gönderir; her entegratörde giden kaydı oluşur. Bu sürümden önce gönderilenlerin kayıtları güncellemeden sonra arka planda oluşturulur.
+- **Uygulama Yanıtı (KABUL / RED)**: trebelge oluşturur (kendi ETTN'si, Uygulama Yanıtı serisinden numara, red gerekçesi yanıtın açıklamasında), GİB kurallarına (XSD, şematron) göre denetler; entegratör imzalayıp gönderir. Entegratör uygulaması bunu henüz desteklemiyorsa yanıtı entegratör kendisi oluşturur; o yanıtın ETTN'si bilinmediği için giden kaydı oluşmaz, yanıt yalnız gelen belgede görünür (bu sürümden önce verilen KABUL / RED yanıtları da böyledir).
 
 Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır. Her görünümde (önizleme, gelen belge) şablon hata verirse GİB'in standart şablonu kullanılır ve belgede not düşülür.
 

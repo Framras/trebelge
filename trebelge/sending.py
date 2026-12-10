@@ -30,8 +30,10 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_to_date, get_datetime, now_datetime
 
+from trebelge import sent_answers
 from trebelge.closed import refuse_closed
 from trebelge.integrators import Integrator, Outgoing
+from trebelge.sent_answers import ANSWER_TYPES
 
 RECORD = "TR GIB Giden e-Belge"
 QUEUED, SENT, COMPLETED, FAILED, CANCELLED = "Kuyrukta", "Gönderildi", "Tamamlandı", "Hata", "İptal Edildi"
@@ -266,6 +268,10 @@ def _send(doc) -> None:
         frappe.log_error(title=_("e-Belge kaydı: {0}").format(doc.name))
     _write_number(source, number)
     _warn_below_start(source, row, number)
+    try:
+        series.record_number(doc.company, doc.document_type, number)  # the series' counter (master data)
+    except Exception:
+        frappe.log_error(title=_("Seri son numarası yazılamadı: {0}").format(number))
     run_update_hooks(doc)
 
 
@@ -273,7 +279,6 @@ def outgoing_invoice(source, doc, integrator: Integrator, row=None) -> Outgoing:
     """The UBL-TR invoice of a Sales Invoice, or of a Purchase Invoice return, as the integrator
     gets it, checked against GİB's rules."""
     from trebelge import aliases, series
-    from trebelge.outgoing import export
     from trebelge.outgoing.invoice_xml import invoice_xml
 
     row = row or series.document_series(source)
@@ -302,8 +307,11 @@ def outgoing_invoice(source, doc, integrator: Integrator, row=None) -> Outgoing:
     _check(xml, profile)
 
     efatura = doc.document_type == series.EFATURA
-    if profile == export.EXPORT_PROFILE:  # to the Ministry of Trade's customs mailbox
-        receiver_tax_id, receiver_alias = export.GTB_VKN, export.GTB_ALIAS
+    from trebelge.scenarios import profile_rule
+
+    fixed = profile_rule(profile)
+    if fixed.receiver_alias:  # IHRACAT, YOLCUBERABERFATURA: to the Ministry of Trade's mailbox (UBL TR ProfileID)
+        receiver_tax_id, receiver_alias = fixed.receiver_tax_id, fixed.receiver_alias
     else:
         receiver_tax_id = (source.get("tax_id") or frappe.db.get_value(party_type, party, "tax_id") or "").strip()
         receiver_alias = aliases.receiver_alias(source) if efatura else None
@@ -411,7 +419,8 @@ def check_open() -> None:
         limit=STATUS_BATCH,
     )
     for row in names:
-        if row.status == COMPLETED and row.profile_id != COMMERCIAL:
+        # Only a commercial invoice is answered after GİB delivered it; an answer is not.
+        if row.status == COMPLETED and (row.profile_id != COMMERCIAL or row.document_type in ANSWER_TYPES):
             continue
         try:
             refresh(row.name)
@@ -424,7 +433,10 @@ def refresh_status(record: str) -> str:
     """Ask the integrator about one record now (from its form); runs on a worker."""
     doc = frappe.get_doc(RECORD, record)
     doc.check_permission("read")
-    source_of(doc).check_permission("submit")
+    if doc.document_type in ANSWER_TYPES:
+        sent_answers.check_permission(doc)
+    else:
+        source_of(doc).check_permission("submit")
     if doc.status not in (SENT, COMPLETED) or doc.integrator in NO_STATUS:
         frappe.throw(_("{0} durumundaki e-belge sorgulanmaz.").format(_(doc.status)), title=_("e-Belge"))
     frappe.enqueue("trebelge.sending.refresh", record=record, enqueue_after_commit=True)
@@ -436,6 +448,9 @@ def refresh(record: str) -> str:
 
     doc = frappe.get_doc(RECORD, record)
     integrator = _load(doc.integrator, doc.company)
+    if doc.document_type in ANSWER_TYPES:  # our answer to a received e-Belge (trebelge.sent_answers)
+        sent_answers.refresh(doc, integrator)
+        return doc.status
     if doc.document_type == EIRSALIYE:
         status = integrator.despatch_status(doc.ettn)
     else:
