@@ -3,7 +3,8 @@
 
 """Delivery Note -> UBL TR Despatch Advice records (outgoing e-İrsaliye).
 
-Scope: TEMELIRSALIYE, type SEVK, for submitted Delivery Notes that are not returns.
+Scope: the scenario chosen for the Delivery Note (TEMELIRSALIYE today; trebelge.scenarios), type
+SEVK or MATBUDAN (for a printed delivery note), for submitted Delivery Notes that are not returns.
 
 Transport (GİB: a carrier or a driver is required, both may be given):
 - Transporter (a Supplier, so it has a VKN) -> ``Shipment/Delivery/CarrierParty``;
@@ -26,7 +27,6 @@ from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
 from trebelge.closed import refuse_closed
-from trebelge.codelists import validate_for_production
 from trebelge.notes import automatic_notes, ebelge_notes
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.outgoing.sales_invoice import (
@@ -43,9 +43,17 @@ from trebelge.outgoing.sales_invoice import (
     _unit_code,
 )
 
-DESPATCH_PROFILE = "TEMELIRSALIYE"
+from trebelge.scenarios import (
+    DESPATCH_PROFILE,
+    DESPATCH_TYPE,
+    EIRSALIYE,
+    PRINTED_DESPATCH_TYPE,
+    PRINTED_DOCUMENT_TYPE,
+    check_profile,
+    printed_despatch_problem,
+)
+
 UNNAMED_PERSON = "11111111111"
-DESPATCH_TYPE = "SEVK"
 # GİB: Turkish plate = province code 01-81, letters, digits.
 TURKISH_PLATE = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$")
 FOREIGN_PLATE = re.compile(r"^[A-Z0-9_-]+$")
@@ -54,12 +62,16 @@ PASSPORT = re.compile(r"^[A-Z0-9]{5,20}$")
 
 
 def make_ubl_despatch(
-    delivery_note: str, despatch_id: str, profile_id: str = DESPATCH_PROFILE, ettn: str | None = None
+    delivery_note: str, despatch_id: str, profile_id: str | None = None, ettn: str | None = None
 ) -> str:
     """Create the UBL TR Despatch Advice for a submitted Delivery Note and return its UUID (``ettn``
-    when given: a despatch sent again keeps its ETTN)."""
+    when given: a despatch sent again keeps its ETTN). The scenario is the one chosen for it
+    (trebelge.scenarios.despatch_profile) unless ``profile_id`` is given."""
+    from trebelge.scenarios import despatch_profile
+
     dn: Document = frappe.get_doc("Delivery Note", delivery_note)
     refuse_closed(dn)
+    profile_id = profile_id or despatch_profile(dn)
     _check(dn, despatch_id, profile_id)
     despatch = new_despatch(
         dn,
@@ -74,6 +86,13 @@ def make_ubl_despatch(
         ),
         ettn=ettn,
     )
+    if dn.get("eirsaliye_type") == PRINTED_DESPATCH_TYPE:  # e-İrsaliye of a printed delivery note
+        despatch.despatchadvicetypecode = PRINTED_DESPATCH_TYPE
+        printed = _insert(
+            "UBL TR DocumentReference",
+            {"id": dn.printed_despatch_no, "issuedate": str(dn.printed_despatch_date), "documenttype": PRINTED_DOCUMENT_TYPE},
+        )
+        despatch.append("additionaldocumentreference", {"documentreference": printed})
     top_order = order_on_top(dn)
     if top_order:
         despatch.append("orderreference", {"orderreference": _insert("UBL TR OrderReference", top_order)})
@@ -149,9 +168,10 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
         frappe.throw(_("{0} onaylanmamış; e-İrsaliyesi oluşturulamaz.").format(dn.name))
     if dn.is_return:
         frappe.throw(_("{0} bir iade; iade için e-İrsaliyeyi malı gönderen düzenler.").format(dn.name))
-    if profile_id != DESPATCH_PROFILE:
-        frappe.throw(_("Şimdilik yalnız {0} senaryosu destekleniyor.").format(DESPATCH_PROFILE))
-    validate_for_production("ProfileID", profile_id)
+    check_profile(profile_id, EIRSALIYE)
+    problem = printed_despatch_problem(dn)
+    if problem:
+        frappe.throw(problem)
     check_number(dn, despatch_id)
     tax_id = (frappe.db.get_value("Customer", dn.customer, "tax_id") or "").strip()
     if tax_id == UNNAMED_PERSON and not dn.get("contact_person"):

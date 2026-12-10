@@ -73,7 +73,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Satış Faturası | e-Fatura |
 | --- | --- |
 | e-Belge Serisi + entegratörün sayacı | Fatura no (`ID`) |
-| e-Fatura Senaryosu, eFatura kullanıcısı, iade, 301 kodu | Senaryo (`ProfileID`) |
+| e-Fatura Senaryosu (GİB Kod Listeleri → ProfileID), eFatura kullanıcısı, iade, 301 kodu | Senaryo (`ProfileID`) |
+| e-İrsaliye Senaryosu, e-İrsaliye Tipi, Matbu İrsaliye No / Tarihi (irsaliye) | `ProfileID`, `DespatchAdviceTypeCode`, `AdditionalDocumentReference` (`DocumentType` MATBU) |
 | Kalem vergi şablonlarındaki GİB kodları, iade | Fatura tipi (`InvoiceTypeCode`) |
 | `posting_date`, `posting_time` | Tarih ve saat |
 | `currency`, `conversion_rate` | Para birimi ve kur |

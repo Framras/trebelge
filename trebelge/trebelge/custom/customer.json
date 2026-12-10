@@ -153,16 +153,16 @@
   {
    "default": null,
    "depends_on": "is_efatura_user",
-   "description": "Boşsa müşteri grubunun, o da boşsa serinin senaryosu; faturada değiştirilebilir. Ticari faturayı alıcı kabul ya da reddedebilir, temel faturayı reddedemez.",
+   "description": "GİB senaryosu (e-Fatura). Boşsa müşteri grubunun, o da boşsa serinin senaryosu; faturada değiştirilebilir. TICARIFATURA'yı alıcı kabul ya da reddedebilir, TEMELFATURA'yı reddedemez.",
    "doctype": "Custom Field",
    "dt": "Customer",
    "fieldname": "efatura_scenario",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "insert_after": "is_eirsaliye_user",
    "label": "e-Fatura Senaryosu",
    "module": "Trebelge",
    "name": "Customer-efatura_scenario",
-   "options": "\nTicari\nTemel"
+   "options": "UBL TR ProfileID"
   }
  ],
  "custom_perms": [],

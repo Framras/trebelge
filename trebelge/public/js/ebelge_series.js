@@ -16,7 +16,7 @@
 			// Sent: the e-Belge fields are fixed (the server refuses a change: trebelge.sent).
 			if (frm.doc.__onload && frm.doc.__onload.ebelge_sent) {
 				// The number fields too: they hold the number the document was sent with (trebelge.portal.NUMBER_FIELDS).
-				["efatura_alias", "eirsaliye_alias", "ebelge_series", "efatura_scenario", "ebelge_closed", "fatura_no", "custom_irsaliye_no"].forEach((field) => {
+				["efatura_alias", "eirsaliye_alias", "ebelge_series", "efatura_scenario", "eirsaliye_scenario", "eirsaliye_type", "printed_despatch_no", "printed_despatch_date", "ebelge_closed", "fatura_no", "custom_irsaliye_no"].forEach((field) => {
 					if (frm.fields_dict[field]) frm.set_df_property(field, "read_only", 1);
 				});
 			}
