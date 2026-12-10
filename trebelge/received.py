@@ -464,22 +464,45 @@ def answer_invoice(name: str, answer: str, description: str | None = None) -> st
     if answer == "RED" and not description:
         frappe.throw(_("Red için gerekçe yazın."))
     refuse_late(doc)
+    _refuse_without_response_series(doc)
     doc.update({"status": "Yanıt Kuyrukta", "answer": answer, "answer_description": description, "answer_error": None})
     doc.save(ignore_permissions=True)
     frappe.enqueue("trebelge.received.send_answer", queue="long", name=doc.name, enqueue_after_commit=True)
     return doc.status
 
 
-def send_answer(name: str) -> None:
-    """Send a queued KABUL / RED through the integrator the invoice came by (background job)."""
+def _refuse_without_response_series(doc: Document) -> None:
+    """An integrator that sends the Uygulama Yanıtı trebelge builds needs its series (the number)."""
     from trebelge.integrators import integrator_by_id
+    from trebelge.sent_answers import offers
+    from trebelge.series import RESPONSE as RESPONSE_SERIES
+    from trebelge.series import get_series
+
+    if offers(integrator_by_id(doc.company, doc.integrator), "send_application_response"):
+        get_series(doc.company, RESPONSE_SERIES)  # refuses when no Uygulama Yanıtı series is defined
+
+
+def send_answer(name: str) -> None:
+    """Send a queued KABUL / RED through the integrator the invoice came by (background job): the
+    Uygulama Yanıtı trebelge builds, kept as an outgoing e-Belge (trebelge.sent_answers); with an
+    integrator that cannot send one, the answer it builds itself."""
+    from trebelge.integrators import integrator_by_id
+    from trebelge.sent_answers import offers
 
     doc = frappe.get_doc(DOCTYPE, name)
     if doc.status != "Yanıt Kuyrukta":
         return
+    savepoint = "trebelge_application_response"
+    frappe.db.savepoint(savepoint)
     try:
-        integrator_by_id(doc.company, doc.integrator).answer_invoice(doc.uuid, doc.answer, doc.answer_description)
+        integrator = integrator_by_id(doc.company, doc.integrator)
+        if offers(integrator, "send_application_response"):
+            _send_application_response(doc, integrator)
+        else:
+            integrator.answer_invoice(doc.uuid, doc.answer, doc.answer_description)
     except Exception as e:
+        frappe.db.rollback(save_point=savepoint)
+        doc.reload()
         frappe.log_error(title=_("Gelen e-Fatura yanıtı: {0}").format(doc.name))
         # Back to answerable, so the user can try again.
         doc.update(
@@ -488,6 +511,52 @@ def send_answer(name: str) -> None:
     else:
         doc.update({"status": ANSWER_STATUS[doc.answer], "answered_on": now_datetime(), "answer_error": None})
     doc.save(ignore_permissions=True)
+
+
+def _send_application_response(doc: Document, integrator) -> None:
+    """Build, check and send our Uygulama Yanıtı; once the integrator has it, keep it."""
+    from trebelge.integrators import Outgoing
+    from trebelge.outgoing.application_response import PROFILE, application_response_xml, make_ubl_application_response
+    from trebelge.outgoing.invoice_xml import validate_unsigned
+    from trebelge.sender_aliases import FIELDS
+    from trebelge.sent_answers import keep as keep_answer
+    from trebelge.series import RESPONSE as RESPONSE_SERIES
+    from trebelge.series import get_series, record_number
+    from trebelge.series import placeholder as series_placeholder
+
+    if not doc.ubl_invoice:
+        frappe.throw(_("Fatura okunamadığı için yanıtı oluşturulamıyor; önce yeniden okuyun."))
+    series = get_series(doc.company, RESPONSE_SERIES)
+    # The integrator replaces this number with the next one in the series.
+    placeholder = series_placeholder(series, now_datetime().date())
+    ubl_name = make_ubl_application_response(doc.ubl_invoice, doc.company, doc.answer, doc.answer_description, placeholder)
+    xml = application_response_xml(ubl_name, received_xml(doc.name))
+    errors, _expected = validate_unsigned(xml, PROFILE)
+    if errors:
+        frappe.throw(
+            _("GİB doğrulaması başarısız:") + "\n" + "\n".join(f"- {f.message}" for f in errors[:20]),
+            title=_("Uygulama yanıtı"),
+        )
+    sender_alias = frappe.db.get_value("TR GIB eBelge Company Settings", {"company": doc.company}, FIELDS[EFATURA])
+    outgoing = Outgoing(
+        document_type=RESPONSE_SERIES,
+        profile=PROFILE,
+        xml=xml,
+        ettn=ubl_name,
+        number=placeholder,
+        prefix=series.prefix,
+        sender_tax_id=frappe.db.get_value("Company", doc.company, "tax_id"),
+        sender_alias=sender_alias or None,
+        receiver_tax_id=doc.sender_vkn,
+        receiver_alias=None,
+    )
+    number = integrator.send_application_response(outgoing)
+    # Sent: from here on a failure must not undo the answer (it would be sent twice).
+    try:
+        record_number(doc.company, RESPONSE_SERIES, number)  # the series' counter (master data)
+        keep_answer(doc, outgoing, number, doc.integrator)
+    except Exception:
+        frappe.log_error(title=_("Uygulama yanıtı kaydı: {0}").format(doc.name))
 
 
 def requeue_answers(names: list[str]) -> None:
@@ -548,6 +617,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
     from trebelge.outgoing.receipt_advice import make_ubl_receipt
     from trebelge.outgoing.receipt_xml import receipt_xml
     from trebelge.sender_aliases import FIELDS
+    from trebelge.sent_answers import keep as keep_answer
     from trebelge.series import RECEIPT as RECEIPT_SERIES
     from trebelge.series import get_series, record_number
     from trebelge.series import placeholder as series_placeholder
@@ -579,25 +649,24 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
             _("GİB doğrulaması başarısız:") + "\n" + "\n".join(f"- {f.message}" for f in errors[:20]),
             title=_("İrsaliye yanıtı"),
         )
-    number = integrator.send_receipt_advice(
-        Outgoing(
-            document_type=RECEIPT,
-            profile=doc.profile_id or "TEMELIRSALIYE",
-            xml=xml,
-            ettn=ubl_name,
-            number=placeholder,
-            prefix=series.prefix,
-            sender_tax_id=frappe.db.get_value("Company", doc.company, "tax_id"),
-            sender_alias=settings.get(FIELDS[EIRSALIYE]) or None,
-            receiver_tax_id=doc.sender_vkn,
-            receiver_alias=None,
-        )
+    outgoing = Outgoing(
+        document_type=RECEIPT,
+        profile=doc.profile_id or "TEMELIRSALIYE",
+        xml=xml,
+        ettn=ubl_name,
+        number=placeholder,
+        prefix=series.prefix,
+        sender_tax_id=frappe.db.get_value("Company", doc.company, "tax_id"),
+        sender_alias=settings.get(FIELDS[EIRSALIYE]) or None,
+        receiver_tax_id=doc.sender_vkn,
+        receiver_alias=None,
     )
+    number = integrator.send_receipt_advice(outgoing)
     # Sent: from here on a failure must not undo the answer (it would be sent twice).
     try:
         record_number(doc.company, RECEIPT_SERIES, number)  # the series' counter (master data)
-        frappe.db.set_value("UBL TR Receipt Advice", ubl_name, "id", number)
         attach(DOCTYPE, doc.name, f"{number}.xml", xml)
+        keep_answer(doc, outgoing, number, settings.integrator)
     except Exception:
         frappe.log_error(title=_("İrsaliye yanıtı kaydı: {0}").format(doc.name))
     return number, ubl_name

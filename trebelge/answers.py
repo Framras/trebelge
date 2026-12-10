@@ -12,8 +12,9 @@ time a commercial invoice counts as accepted (Türk Ticaret Kanunu 21/2). The de
 The record shows its deadline and answer state ("Yanıt Durumu"); a scheduled job marks the ones whose
 deadline passed and reminds the users two days before it.
 
-trebelge decides nothing for the user: booking a commercial invoice that is not accepted (unanswered,
-rejected or past its deadline) is the user's decision. The Purchase Invoice asks for it before
+trebelge decides nothing for the user: booking a commercial invoice that is not accepted (rejected,
+or unanswered within its deadline) is the user's decision; one unanswered past its deadline counts
+as accepted (TTK 21/2) and is booked without asking. The Purchase Invoice asks for it before
 submit; the decision is kept on the received record (who, when, the answer state then) and written
 as a comment on both documents.
 """
@@ -159,15 +160,31 @@ def fill_all(cursor: str) -> None:
 # The decision to book a commercial invoice -----------------------------------------------------------
 
 
-def needs_decision(record) -> bool:
-    """A commercial invoice not accepted, whose booking the user has not decided yet."""
-    return bool(
+def needs_decision(record, now: datetime | None = None) -> bool:
+    """A commercial invoice not accepted, whose booking the user has not decided yet: rejected, or
+    unanswered within its deadline. One left unanswered past its deadline counts as accepted
+    (Türk Ticaret Kanunu 21/2): nothing to decide."""
+    if not (
         record
         and record.get("document_type") == "e-Fatura"
         and record.get("profile_id") == ANSWER_PROFILE
         and record.get("answer") != "KABUL"
         and record.get("status") != ACCEPTED
         and not record.get("booking_decision_on")
+    ):
+        return False
+    rejected = record.get("status") == "Reddedildi" or record.get("answer") == "RED"
+    return rejected or not deemed_accepted(record, now)
+
+
+def deemed_accepted(record, now: datetime | None = None) -> bool:
+    """Unanswered past its deadline: accepted by law (Türk Ticaret Kanunu 21/2)."""
+    end = deadline(record)
+    return bool(
+        record.get("status") in OPEN_STATUSES
+        and record.get("answer") != "RED"
+        and end
+        and (now or now_datetime()) > end
     )
 
 
