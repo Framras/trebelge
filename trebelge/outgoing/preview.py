@@ -12,8 +12,32 @@ from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
 from trebelge.outgoing.sales_invoice import make_ubl_invoice
 from trebelge.series import series_problem
 
-# Placeholder numbers; the integrator assigns the real ones when the invoice is sent.
+# A preview carries no number: the document is built and checked with a placeholder (GİB's schema
+# requires one), and the placeholder is shown as NO_NUMBER. The integrator gives the real number.
 PREVIEW_PREFIX = "TSK"
+NO_NUMBER = "-"
+CBC = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+
+
+def without_number(xml: bytes, *placeholders: str | None) -> bytes:
+    """``xml`` with the placeholder numbers shown as NO_NUMBER."""
+    from lxml import etree
+
+    placeholders = {p for p in placeholders if p}
+    root = etree.fromstring(xml)
+    for element in root.iter(f"{{{CBC}}}ID"):
+        if (element.text or "").strip() in placeholders:
+            element.text = NO_NUMBER
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
+
+
+def original_number(si) -> str | None:
+    """The returned invoice's own e-Belge number, when it has one."""
+    from trebelge import portal
+
+    if not si.get("return_against"):
+        return None
+    return (frappe.db.get_value("Sales Invoice", si.return_against, portal.NUMBER_FIELD) or "").strip() or None
 
 
 # On Sales Invoice (the choice) and, as its default: Customer, Customer Group (per company), series.
@@ -70,7 +94,7 @@ def preview_sales_invoice_xml(sales_invoice: str) -> dict:
     profile = invoice_profile(si)
     year = str(si.posting_date)[:4]
     invoice_id = f"{PREVIEW_PREFIX}{year}000000001"
-    original_id = f"{PREVIEW_PREFIX}{year}000000000" if si.is_return else None
+    original_id = (original_number(si) or f"{PREVIEW_PREFIX}{year}000000000") if si.is_return else None
 
     savepoint = "trebelge_preview"
     frappe.db.savepoint(savepoint)
@@ -81,9 +105,9 @@ def preview_sales_invoice_xml(sales_invoice: str) -> dict:
 
     errors, expected = validate_unsigned(xml, profile)
     return {
-        "xml": xml.decode("utf-8"),
+        "xml": without_number(xml, invoice_id, original_id if (original_id or "").startswith(PREVIEW_PREFIX) else None).decode("utf-8"),
         "profile": profile,
-        "document_id": invoice_id,
+        "document_id": NO_NUMBER,
         "series_problem": series_problem(si),
         "errors": [{"location": f.location, "message": f.message} for f in errors],
         "expected": [_("e-İmza alanı boş; imzayı entegratör ekler.")] if expected else [],
@@ -110,9 +134,9 @@ def preview_delivery_note_xml(delivery_note: str) -> dict:
 
     errors, expected = validate_unsigned(xml, profile)
     return {
-        "xml": xml.decode("utf-8"),
+        "xml": without_number(xml, despatch_id).decode("utf-8"),
         "profile": profile,
-        "document_id": despatch_id,
+        "document_id": NO_NUMBER,
         "series_problem": series_problem(dn),
         "errors": [{"location": f.location, "message": f.message} for f in errors],
         "expected": [_("e-İmza alanı boş; imzayı entegratör ekler.")] if expected else [],

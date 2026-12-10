@@ -521,7 +521,7 @@ def _send_application_response(doc: Document, integrator) -> None:
     from trebelge.sender_aliases import FIELDS
     from trebelge.sent_answers import keep as keep_answer
     from trebelge.series import RESPONSE as RESPONSE_SERIES
-    from trebelge.series import get_series
+    from trebelge.series import get_series, record_number
     from trebelge.series import placeholder as series_placeholder
 
     if not doc.ubl_invoice:
@@ -553,6 +553,7 @@ def _send_application_response(doc: Document, integrator) -> None:
     number = integrator.send_application_response(outgoing)
     # Sent: from here on a failure must not undo the answer (it would be sent twice).
     try:
+        record_number(doc.company, RESPONSE_SERIES, number)  # the series' counter (master data)
         keep_answer(doc, outgoing, number, doc.integrator)
     except Exception:
         frappe.log_error(title=_("Uygulama yanıtı kaydı: {0}").format(doc.name))
@@ -618,7 +619,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
     from trebelge.sender_aliases import FIELDS
     from trebelge.sent_answers import keep as keep_answer
     from trebelge.series import RECEIPT as RECEIPT_SERIES
-    from trebelge.series import get_series
+    from trebelge.series import get_series, record_number
     from trebelge.series import placeholder as series_placeholder
 
     settings = frappe.db.get_value(SETTINGS_DOCTYPE, {"company": doc.company}, ["integrator", FIELDS[EIRSALIYE]], as_dict=True)
@@ -663,6 +664,7 @@ def _send_receipt_advice(doc: Document) -> tuple[str, str]:
     number = integrator.send_receipt_advice(outgoing)
     # Sent: from here on a failure must not undo the answer (it would be sent twice).
     try:
+        record_number(doc.company, RECEIPT_SERIES, number)  # the series' counter (master data)
         attach(DOCTYPE, doc.name, f"{number}.xml", xml)
         keep_answer(doc, outgoing, number, settings.integrator)
     except Exception:

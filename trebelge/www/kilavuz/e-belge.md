@@ -92,7 +92,7 @@ Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulam
 
 ## XML Önizle
 
-Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Numara geçici bir taslak numaradır; gerçek numarayı entegratör verir.
+Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
 
 ### Senaryo nasıl seçilir
 
