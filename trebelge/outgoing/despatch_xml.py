@@ -23,6 +23,7 @@ from trebelge.outgoing.invoice_xml import (
     _cbc,
     _date,
     _order_line_reference,
+    _order_reference,
     _embedded_xslt,
     _item_instances,
     _number,
@@ -60,10 +61,7 @@ def despatch_xml(despatch_name: str, xslt: bytes | None = None) -> bytes:
         _cbc(root, "Note", note.note)
     _cbc(root, "LineCountNumeric", doc.linecountnumeric)
     for row in doc.orderreference:
-        order = frappe.get_doc("UBL TR OrderReference", row.orderreference)
-        element = _cac(root, "OrderReference")
-        _cbc(element, "ID", order.id)
-        _cbc(element, "IssueDate", _date(order.issuedate))
+        _order_reference(root, row.orderreference)
 
     if xslt:
         _embedded_xslt(root, doc, xslt)
@@ -139,3 +137,15 @@ def _despatch_line(parent: etree._Element, name: str) -> None:
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
     _item_instances(element_item, item)
+    for row in line.get("shipment") or []:
+        _line_shipment(element, row.shipment)
+
+
+def _line_shipment(parent: etree._Element, name: str) -> None:
+    """A line's Shipment: its Delivery's order deadline (LatestDeliveryDate)."""
+    shipment = frappe.get_doc("UBL TR Shipment", name)
+    element = _cac(parent, "Shipment")
+    _cbc(element, "ID", shipment.id)
+    if shipment.delivery:
+        delivery = frappe.get_doc("UBL TR Delivery", shipment.delivery)
+        _cbc(_cac(element, "Delivery"), "LatestDeliveryDate", _date(delivery.latestdeliverydate))

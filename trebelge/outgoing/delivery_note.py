@@ -28,7 +28,7 @@ from frappe.utils import flt, get_time
 from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.notes import automatic_notes, ebelge_notes
-from trebelge.outgoing.order_lines import order_line_references, order_on_top
+from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.outgoing.sales_invoice import (
     CUSTOMIZATION_ID,
     INVOICE_ID,
@@ -74,13 +74,15 @@ def make_ubl_despatch(
         ),
         ettn=ettn,
     )
-    order_number, order_date = order_on_top(dn)
-    if order_number and order_date:
-        despatch.append(
-            "orderreference",
-            {"orderreference": _insert("UBL TR OrderReference", {"id": order_number, "issuedate": order_date})},
-        )
-    add_lines(despatch, dn.items, order_line_references(dn.items, orders_on_lines=not despatch.orderreference))
+    top_order = order_on_top(dn)
+    if top_order:
+        despatch.append("orderreference", {"orderreference": _insert("UBL TR OrderReference", top_order)})
+    add_lines(
+        despatch,
+        dn.items,
+        order_line_references(dn.items, orders_on_lines=not despatch.orderreference),
+        {} if dn.is_return else latest_delivery_dates(dn.items),
+    )
     despatch.insert(ignore_permissions=True)
     return despatch.name
 
@@ -110,21 +112,29 @@ def new_despatch(
     )
 
 
-def add_lines(despatch: Document, items: list[Document], order_lines: dict[str, str]) -> None:
-    """One DespatchLine per item row. GİB requires an order line: without one, the row's own number."""
+def add_lines(
+    despatch: Document, items: list[Document], order_lines: dict[str, str], deadlines: dict | None = None
+) -> None:
+    """One DespatchLine per item row. GİB requires an order line: without one, the row's own number.
+
+    A row with an order deadline (``deadlines``: row -> Sales Order row's delivery date) gets a line
+    Shipment whose Delivery carries it as LatestDeliveryDate."""
     for item in items:
         unit = _unit_code(item)
-        line = _insert(
-            "UBL TR DespatchLine",
-            {
-                "id": str(item.idx),
-                "deliveredquantity": abs(flt(item.qty)),
-                "deliveredquantityunitcode": unit,
-                "orderlinereference": order_lines.get(item.name)
-                or _record("UBL TR OrderLineReference", {"lineid": str(item.idx)}),
-                "item": _item(item),
-            },
-        )
+        values = {
+            "id": str(item.idx),
+            "deliveredquantity": abs(flt(item.qty)),
+            "deliveredquantityunitcode": unit,
+            "orderlinereference": order_lines.get(item.name)
+            or _record("UBL TR OrderLineReference", {"lineid": str(item.idx)}),
+            "item": _item(item),
+        }
+        deadline = (deadlines or {}).get(item.name)
+        if deadline:
+            delivery = _insert("UBL TR Delivery", {"latestdeliverydate": deadline})
+            shipment = _insert("UBL TR Shipment", {"id": str(item.idx), "delivery": delivery})
+            values["shipment"] = [{"shipment": shipment}]
+        line = _insert("UBL TR DespatchLine", values)
         despatch.append(
             "despatchline",
             {"itemname": item.item_name, "delivered": f"{abs(flt(item.qty))} {unit}", "despatchline": line},

@@ -66,10 +66,7 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     _cbc(root, "LineCountNumeric", inv.linecountnumeric)
 
     if inv.orderreference:
-        order = frappe.get_doc("UBL TR OrderReference", inv.orderreference)
-        element = _cac(root, "OrderReference")
-        _cbc(element, "ID", order.id)
-        _cbc(element, "IssueDate", _date(order.issuedate))
+        _order_reference(root, inv.orderreference)
     for row in inv.billingreference:
         reference = frappe.get_doc("UBL TR BillingReference", row.billingreference)
         if reference.invoice:
@@ -316,10 +313,15 @@ def _order_line_reference(parent: etree._Element, name: str) -> None:
     _cbc(element, "LineID", reference.lineid)
     _cbc(element, "SalesOrderLineID", reference.salesorderlineid)
     if reference.orderreference:
-        order = frappe.get_doc("UBL TR OrderReference", reference.orderreference)
-        element_order = _cac(element, "OrderReference")
-        _cbc(element_order, "ID", order.id)
-        _cbc(element_order, "IssueDate", _date(order.issuedate))
+        _order_reference(element, reference.orderreference)
+
+
+def _order_reference(parent: etree._Element, name: str) -> None:
+    order = frappe.get_doc("UBL TR OrderReference", name)
+    element = _cac(parent, "OrderReference")
+    _cbc(element, "ID", order.id)
+    _cbc(element, "SalesOrderID", order.salesorderid)
+    _cbc(element, "IssueDate", _date(order.issuedate))
 
 
 def _invoice_line(parent: etree._Element, name: str) -> None:
@@ -387,10 +389,12 @@ def _item_instances(element_item: etree._Element, item: Document) -> None:
 
 
 def _delivery(parent: etree._Element, name: str) -> None:
-    """Invoice delivery (address), or line delivery: export (address, Incoterm, GTİP, transport mode)
-    or 702 (GTİP, DİİB line code)."""
+    """Invoice delivery (address), or line delivery: delivered and deadline dates, export (address,
+    Incoterm, GTİP, transport mode) or 702 (GTİP, DİİB line code)."""
     delivery = frappe.get_doc("UBL TR Delivery", name)
     element = _cac(parent, "Delivery")
+    _cbc(element, "ActualDeliveryDate", _date(delivery.actualdeliverydate))
+    _cbc(element, "LatestDeliveryDate", _date(delivery.latestdeliverydate))
     if delivery.deliveryaddress:
         _address(_cac(element, "DeliveryAddress"), delivery.deliveryaddress)
     for row in delivery.deliveryterms:
