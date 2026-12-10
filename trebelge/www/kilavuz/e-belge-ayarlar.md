@@ -23,7 +23,7 @@ Yalnız System Manager değiştirebilir.
 | --- | --- | --- |
 | **Seri Öneki** | Sonraki belgelerin numarası bu 3 karakterle başlar. Önek entegratörün portalında da tanımlı olmalıdır, yoksa gönderim hata alır. **Eski öneki silmek** o seriyi seçmiş, henüz gönderilmemiş belgeleri durdurur | Zorunlu |
 | **Başlangıç Sayacı** | Entegratörle: yalnız denetimdir, altında numara gelirse uyarır. **GİB Portal'da: ilk yılın ilk numarasını belirler** | 1 |
-| **Son e-Belge No**, **Son e-Belge Zamanı** (salt okunur) | Bu seride verilen son numara: entegratörün döndürdüğü (ya da numarayı trebelge veriyorsa trebelge'nin verdiği) her numarada, öncekinden büyükse yazılır. Numarayı trebelge veriyorsa (GİB Portal, İş Net, Nilvera) sayaç buradan devam eder | İlk gönderimde dolar |
+| **Son e-Belge No**, **Son e-Belge Zamanı** (salt okunur) | Bu seride verilen son numara: entegratörün döndürdüğü (e-Fatura, e-Arşiv, e-İrsaliye, İrsaliye Yanıtı, Uygulama Yanıtı; ya da numarayı trebelge veriyorsa trebelge'nin verdiği) her numarada, öncekinden büyükse yazılır. Numarayı trebelge veriyorsa (GİB Portal, İş Net, Nilvera) sayaç buradan devam eder | İlk gönderimde dolar |
 | **Şablon (XSLT)** | Alıcının gördüğü fatura görünümünü değiştirir; tutar ve veriler değişmez | GİB'in standart görünümü |
 | **Varsayılan** | Seri seçilmemiş belgeler bu seriyle gider | İlk satır varsayılan olur |
 | **Senaryo** | e-Fatura serisinde: müşterisinde ve müşteri grubunda senaryo olmayan faturalar için; e-İrsaliye serisinde: senaryosu boş irsaliyeler için | TICARIFATURA / TEMELIRSALIYE |

@@ -21,7 +21,7 @@
       "fieldtype": "Select",
       "in_list_view": 1,
       "label": "Belge Türü",
-      "options": "e-Fatura\ne-Arşiv\ne-İrsaliye\nİrsaliye Yanıtı",
+      "options": "e-Fatura\ne-Arşiv\ne-İrsaliye\nİrsaliye Yanıtı\nUygulama Yanıtı",
       "reqd": 1
     },
     {

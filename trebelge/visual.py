@@ -71,7 +71,7 @@ def render_received(xml: bytes) -> str:
 
 
 def summary(root) -> str:
-    """A plain view of a document without a template (e.g. ReceiptAdvice): header and lines."""
+    """A plain view of a document without a template (ReceiptAdvice, ApplicationResponse): header and lines."""
     esc = frappe.utils.escape_html
     head = [
         (_("Belge"), etree.QName(root).localname),
@@ -80,6 +80,15 @@ def summary(root) -> str:
         (_("Tarih"), root.findtext("cbc:IssueDate", namespaces=NS)),
         (_("İrsaliye"), root.findtext("cac:DespatchDocumentReference/cbc:ID", namespaces=NS)),
     ]
+    if etree.QName(root).localname == "ApplicationResponse":
+        response = "cac:DocumentResponse/cac:Response/"
+        head[-1:] = [
+            (_("Yanıt"), root.findtext(f"{response}cbc:ResponseCode", namespaces=NS)),
+            (_("Açıklama"), " ".join(e.text or "" for e in root.findall(f"{response}cbc:Description", NS))),
+            (_("Yanıtlanan Belge"), root.findtext("cac:DocumentResponse/cac:DocumentReference/cbc:ID", namespaces=NS)),
+            (_("Gönderen"), root.findtext("cac:SenderParty/cac:PartyIdentification/cbc:ID", namespaces=NS)),
+            (_("Alıcı"), root.findtext("cac:ReceiverParty/cac:PartyIdentification/cbc:ID", namespaces=NS)),
+        ]
     rows = "".join(f"<tr><th>{esc(k)}</th><td>{esc(v or '')}</td></tr>" for k, v in head)
     lines = ""
     for line in root.findall("cac:ReceiptLine", NS):
