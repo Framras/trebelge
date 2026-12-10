@@ -138,6 +138,35 @@ def sent_despatches(si: Document) -> list[tuple[str, object]]:
     ]
 
 
+def despatch_line_references(si: Document, numbers: set[str]) -> dict[str, str]:
+    """Invoice row -> UBL TR LineReference of the e-İrsaliye line it bills: the line of its Delivery
+    Note row (our e-İrsaliye numbers its lines by the row's No) on the e-İrsaliye named ``numbers``
+    (the invoice's DespatchDocumentReference), with that e-İrsaliye's number and date."""
+    from trebelge.portal import NUMBER_FIELDS
+
+    rows = {item.name: item.dn_detail for item in si.items if item.get("dn_detail") and item.get("delivery_note")}
+    number_field = NUMBER_FIELDS["Delivery Note"]
+    if not rows or not numbers or not frappe.get_meta("Delivery Note").has_field(number_field):
+        return {}
+    dn_rows = {row.name: row for row in frappe.get_all("Delivery Note Item", filters={"name": ["in", list(rows.values())]}, fields=["name", "parent", "idx"])}
+    notes = {
+        row.name: row
+        for row in frappe.get_all(
+            "Delivery Note", filters={"name": ["in", list({row.parent for row in dn_rows.values()})]}, fields=["name", number_field, "posting_date"]
+        )
+    }
+    found = {}
+    for item_name, dn_detail in rows.items():
+        dn_row = dn_rows.get(dn_detail)
+        note = notes.get(dn_row.parent) if dn_row else None
+        number = ((note or {}).get(number_field) or "").strip()
+        if number not in numbers:
+            continue
+        document = _record("UBL TR DocumentReference", {"id": number, "issuedate": str(note.posting_date)})
+        found[item_name] = _record("UBL TR LineReference", {"lineid": str(dn_row.idx), "documentreference": document})
+    return found
+
+
 def make_ubl_invoice(
     sales_invoice: str,
     invoice_id: str,
@@ -226,6 +255,9 @@ def make_ubl_invoice(
     add_sending_type(invoice, si, profile_id)
     sgk.add_fields(invoice, si)
     energy.add_fields(invoice, si, sent_type)
+    if not (invoice.get("startdate") or invoice.get("enddate")) and si.get("from_date") and si.get("to_date"):
+        # The period the invoice covers (ERPNext: From Date / To Date, e.g. a subscription's).
+        invoice.startdate, invoice.enddate = si.from_date, si.to_date
     if si.flags.ebelge_ytb:
         invoice.append("contractdocumentreference", {"documentreference": ytb.contract_reference(si)})
     # Export lines carry the delivery address themselves.
@@ -250,6 +282,7 @@ def make_ubl_invoice(
         )
 
     order_lines = {} if si.is_return else order_line_references(si.items, orders_on_lines=not invoice.orderreference)
+    despatch_lines = despatch_line_references(si, {number for number, _date in despatch_references})
     delivery_dates = {} if si.is_return else _line_delivery_dates(si)
     line_total = 0.0
     for item in si.items:
@@ -261,7 +294,9 @@ def make_ubl_invoice(
             delivery = export.diib_line_delivery(si, item, gtip[item.item_code], dates)
         elif dates:
             delivery = _insert("UBL TR Delivery", dates)
-        line, amount = _invoice_line(si, item, line_taxes[item.name], delivery, order_lines.get(item.name))
+        line, amount = _invoice_line(
+            si, item, line_taxes[item.name], delivery, order_lines.get(item.name), despatch_lines.get(item.name)
+        )
         line_total += amount
         invoice.append(
             "invoicelinesummary",
@@ -791,7 +826,12 @@ def _supplier_part_no(doc: Document, item: Document) -> str | None:
 
 
 def _invoice_line(
-    si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
+    si: Document,
+    item: Document,
+    taxes: list[dict],
+    delivery: str | None = None,
+    order_line: str | None = None,
+    despatch_line: str | None = None,
 ) -> tuple[str, float]:
     """The e-document line and its LineExtensionAmount (after the line's discount)."""
     currency = si.flags.get("ebelge_currency_code") or _currency_code(si.currency)
@@ -829,6 +869,8 @@ def _invoice_line(
     )
     if order_line:
         line.append("orderlinereference", {"orderlinereference": order_line})
+    if despatch_line:
+        line.append("despatchlinereference", {"linereference": despatch_line})
     if delivery:
         line.append("delivery", {"delivery": delivery})
     if allowance:

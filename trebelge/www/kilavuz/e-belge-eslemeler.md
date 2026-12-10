@@ -38,7 +38,11 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
 | Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
 
-**Aktarılmaz:** notlar, sipariş ve irsaliye bilgileri, ödeme şekli, fatura altı indirim.
+**Önceki belgeler:** e-Faturanın adını verdiği irsaliyeler (`DespatchDocumentReference`: bizim Alış İrsaliyemizin Supplier Delivery Note'u) ve siparişler (`OrderReference`, satırda `OrderLineReference`: bizim Satın Alma Siparişimiz ve satır no'su) satırları o belgelerin satırlarına bağlar; taslak alış faturası ERPNext'in kendi bağlantı alanlarıyla (`purchase_receipt`/`pr_detail`, `purchase_order`/`po_detail`) o satırlara karşı yapılır, tutarlar e-Faturadaki gibi kalır.
+
+**IBAN (`PaymentMeans/PayeeFinancialAccount`):** kayıtta gösterilir: tedarikçinin banka hesabında varsa hangisi olduğu, yoksa uyarı ve **IBAN'ı Tedarikçiye Ekle** düğmesi. Düğme tedarikçiye ait, IBAN'ı dolu yeni bir Bank Account formu açar; bankayı seçip siz kaydedersiniz, kendiliğinden kayıt oluşturulmaz.
+
+**Aktarılmaz:** notlar, ödeme şekli, fatura altı indirim.
 
 ## Gelen e-İrsaliye → Alış İrsaliyesi
 
@@ -86,6 +90,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `po_no` ve `po_date` (ikisi de dolu olmalı); satırlar birden çok müşteri siparişinden geliyorsa yazılmaz | Sipariş (`OrderReference/ID`, `IssueDate`) |
 | Satırlar tek satış siparişinden geliyorsa onun adı | `OrderReference/SalesOrderID` |
 | Delivery Note → İrsaliye No ve tarihi | İrsaliye (`DespatchDocumentReference`) |
+| `from_date`, `to_date` (ikisi de doluysa; SGK dönemi ve şarj süresi önceliklidir) | Fatura dönemi (`InvoicePeriod`) |
 | İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
 | Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
 | Bank Account → IBAN | `PayeeFinancialAccount` |
@@ -113,6 +118,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Liste tutarı − `net_amount` | İndirim (`AllowanceCharge`) |
 | `net_amount` | Satır tutarı |
 | Müşteri sipariş satır no (`custom_po_line_no`), yoksa siparişteki satır sırası | `OrderLineReference/LineID` |
+| `dn_detail`: irsaliye satırının no'su, irsaliyenin İrsaliye No ve tarihi (yalnız faturanın adını verdiği e-İrsaliye) | `DespatchLineReference` (`LineID`, `DocumentReference`) |
 | Siparişteki satır sırası | `OrderLineReference/SalesOrderLineID` |
 | Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` (`ID`, `SalesOrderID`, `IssueDate`) |
 | Satırın teslim edildiği irsaliyenin tarihi (stok güncelleyen faturada faturanın tarihi) | `Delivery/ActualDeliveryDate` |
@@ -175,3 +181,5 @@ Satış faturasıyla aynıdır; farkları:
 **İrsaliye Yanıtı:** her satır, yanıtlanan e-İrsaliye satırının kalemini gönderenin yazdığı gibi (kodlar, marka, barkod, menşe, GTİP, partiler) tekrarlar.
 
 **Sıcak satış (Stock Entry):** aynıdır; alıcı "Muhtelif Müşteriler", adresler `source_warehouse_address` ve `target_warehouse_address` alanlarından gelir.
+
+**İrsaliye Yanıtı, sipariş:** gelen e-İrsaliyenin satırları Satın Alma Siparişi satırlarına bağlıysa (kayıttaki "Önceki Belge"), yanıtta sipariş yazılır: tüm satırlar tek siparişe bağlıysa yanıtta `OrderReference` (sipariş adı ve tarihi) ve satırlarda yalnız sipariş satır no'su (`OrderLineReference/LineID`); birden çok siparişte her satır kendi siparişiyle.
