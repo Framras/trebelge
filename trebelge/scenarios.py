@@ -42,7 +42,9 @@ DESPATCH_TYPE, PRINTED_DESPATCH_TYPE = "SEVK", "MATBUDAN"
 PRINTED_DOCUMENT_TYPE = "MATBU"
 
 # What trebelge can produce today; the others come with the scenario packages.
-SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "EARSIVFATURA", "TEMELIRSALIYE"})
+TAXFREE_PROFILE = "YOLCUBERABERFATURA"
+TAXFREE_CODE = "501"
+SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "EARSIVFATURA", "TEMELIRSALIYE"})
 SUPPORTED_INVOICE_TYPES = frozenset({"SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT"})
 # Exemption codes that need a tax or scenario not produced yet (by GİB group, and single codes).
 PENDING_GROUPS = frozenset({"OTV_ISTISNA", "KONAKLAMA", "OZELMATRAH", "DIGER"})
@@ -90,7 +92,7 @@ def _listed(value: str | None) -> list[str]:
 
 def chosen(doc, field: str = FIELD) -> str | None:
     """The scenario chosen for ``doc``: its own, else (e-Fatura) IHRACAT when a line carries the goods
-    export code 301, else the customer's, the customer group's for the company, else the e-Belge
+    export code 301, YOLCUBERABERFATURA when one carries the tax-free code 501, else the customer's, the customer group's for the company, else the e-Belge
     series'."""
     from trebelge.outgoing.preview import _group_scenario, _series_scenario
 
@@ -99,6 +101,8 @@ def chosen(doc, field: str = FIELD) -> str | None:
         return own
     if field == FIELD and _has_export_lines(doc):  # goods export: proposed, the user may change it
         return EXPORT_PROFILE
+    if field == FIELD and _has_lines_of(doc, TAXFREE_CODE):  # tax-free sale to a tourist: proposed likewise
+        return TAXFREE_PROFILE
     customer = frappe._dict()
     if field == FIELD and doc.get("customer"):
         customer = frappe.db.get_value("Customer", doc.customer, [field, "customer_group"], as_dict=True) or customer
@@ -111,20 +115,35 @@ def chosen(doc, field: str = FIELD) -> str | None:
     return profile_of(_series_scenario(doc, EIRSALIYE))
 
 
-def _export_templates() -> list[str]:
-    """Item Tax Templates bound to the goods export code (301)."""
+def _templates_of(code: str) -> list[str]:
+    """Item Tax Templates bound to the exemption ``code``."""
     from trebelge.bindings import BINDING, TABLE
-    from trebelge.outgoing.export import EXPORT_CODE
 
     return frappe.get_all(
         BINDING,
-        filters={"parenttype": EXEMPTION_DOCTYPE, "parentfield": TABLE, "parent": EXPORT_CODE, "reference_doctype": "Item Tax Template"},
+        filters={"parenttype": EXEMPTION_DOCTYPE, "parentfield": TABLE, "parent": code, "reference_doctype": "Item Tax Template"},
         pluck="reference_name",
     )
 
 
+def _export_templates() -> list[str]:
+    """Item Tax Templates bound to the goods export code (301)."""
+    from trebelge.outgoing.export import EXPORT_CODE
+
+    return _templates_of(EXPORT_CODE)
+
+
+def _line_templates(doc) -> set[str]:
+    return {item.get("item_tax_template") for item in doc.get("items") or [] if item.get("item_tax_template")}
+
+
+def _has_lines_of(doc, code: str) -> bool:
+    templates = _line_templates(doc)
+    return bool(templates and templates & set(_templates_of(code)))
+
+
 def _has_export_lines(doc) -> bool:
-    templates = {item.get("item_tax_template") for item in doc.get("items") or [] if item.get("item_tax_template")}
+    templates = _line_templates(doc)
     return bool(templates and templates & set(_export_templates()))
 
 
@@ -178,7 +197,7 @@ def check_invoice_type(invoice_type: str, profile: str | None = None) -> None:
 
 
 def exemption_rules(codes) -> dict[str, frappe._dict]:
-    """Code -> its GİB rules (tax, group, allowed invoice types, scenario needed, supported)."""
+    """Code -> its GİB rules (tax, tax charged, group, allowed invoice types, scenario needed, supported)."""
     codes = sorted({code for code in codes if code})
     if not codes:
         return {}
@@ -187,7 +206,7 @@ def exemption_rules(codes) -> dict[str, frappe._dict]:
         for row in frappe.get_all(
             EXEMPTION_DOCTYPE,
             filters={"name": ["in", codes]},
-            fields=["name", "taxexemptionreasoncodename", "invoicetypecode", "tax_type", "gib_group",
+            fields=["name", "taxexemptionreasoncodename", "invoicetypecode", "tax_type", "tax_charged", "gib_group",
                     "allowed_invoice_types", "required_profile", "trebelge_supported"],
         )
     }
@@ -265,6 +284,7 @@ def _checks(doc):
 
     yield invoice_checks
     yield lambda: export_hint(doc, exemptions)
+    yield lambda: taxfree_hint(doc, exemptions)
     yield lambda: mixed_hint(doc, exemptions)
 
 
@@ -277,6 +297,26 @@ def export_hint(doc, exemptions) -> str | None:
     if profile != EXPORT_PROFILE:
         return _("Kalemlerde mal ihracatı kodu ({0}) var ama senaryo {1}. İhracat faturasıysa e-Fatura Senaryosu'nu {2} seçin.").format(
             EXPORT_CODE, profile, EXPORT_PROFILE
+        )
+    return None
+
+
+def taxfree_hint(doc, exemptions) -> str | None:
+    """A tax-free sale (code 501) on another scenario, or what a YOLCUBERABERFATURA still lacks."""
+    from trebelge.outgoing import taxfree
+
+    if doc.doctype != "Sales Invoice":
+        return None
+    profile = invoice_profile(doc)
+    if profile == TAXFREE_PROFILE:
+        found = taxfree.problems(doc, exemptions)
+        if found and profile_of(doc.get(FIELD)) != TAXFREE_PROFILE:
+            # Proposed from the 501 lines: choosing it shows the Yolcu Beraberi section to fill.
+            found.insert(0, _("Senaryo {0} önerildi; e-Fatura Senaryosu'nda seçince Yolcu Beraberi bölümü açılır.").format(TAXFREE_PROFILE))
+        return " ".join(found) or None
+    if any(e["code"] == TAXFREE_CODE for e in exemptions.values()):
+        return _("Kalemlerde yolcu beraberi eşya kodu ({0}) var ama senaryo {1}. Tax Free satışsa e-Fatura Senaryosu'nu {2} seçin.").format(
+            TAXFREE_CODE, profile, TAXFREE_PROFILE
         )
     return None
 
