@@ -10,6 +10,8 @@ frappe.ui.form.on("Sales Invoice", {
 		frm.set_query("ebelge_bank_account", (doc) => ({
 			filters: { company: doc.company, is_company_account: 1, disabled: 0 },
 		}));
+		// Only the types nothing on the invoice derives (scenarios.json → chosen), that trebelge produces.
+		frm.set_query("ebelge_invoice_type", () => ({ filters: { chosen_on_invoice: 1, trebelge_supported: 1 } }));
 	},
 	refresh(frm) {
 		if (frm.doc.docstatus !== 1) {
