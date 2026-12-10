@@ -20,6 +20,7 @@ from trebelge.outgoing.invoice_xml import (
     _cac,
     _cbc,
     _date,
+    item_element,
     _number,
     _party,
     _signature,
@@ -90,9 +91,4 @@ def _receipt_line(parent: etree._Element, name: str) -> None:
     if line.despatchlinereference:
         reference = frappe.get_doc("UBL TR LineReference", line.despatchlinereference)
         _cbc(_cac(element, "DespatchLineReference"), "LineID", reference.lineid)
-    item = frappe.get_doc("UBL TR Item", line.item)
-    element_item = _cac(element, "Item")
-    _cbc(element_item, "Description", item.description)
-    _cbc(element_item, "Name", item.itemname)
-    if item.sellersitemid:
-        _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
+    item_element(element, line.item)
