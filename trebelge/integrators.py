@@ -25,7 +25,7 @@ integrator gives only its web service: ``send_invoice``, ``find_invoice`` and ``
 Receiving: the integrator app only connects. It lists the received documents, hands each one's
 XML to trebelge (trebelge.received.store_invoice), which keeps the record "TR GIB Gelen e-Belge",
 and marks it received at its side. trebelge asks it to fetch now (``fetch_incoming``), to answer a
-commercial invoice (``answer_invoice``), for its own PDF of a document (``document_pdf``), and,
+commercial invoice (``send_application_response``; ``answer_invoice`` while that is missing), for its own PDF of a document (``document_pdf``), and,
 from the "Gelen e-Belgeleri Yeniden Al" button (trebelge.incoming_refetch), to list the received
 documents again from a date and store those the system does not hold (``incoming_types``,
 ``refetch_incoming``).
@@ -47,7 +47,7 @@ SETTINGS_DOCTYPE = "TR GIB eBelge Company Settings"
 class Outgoing:
     """A document ready for the integrator: GİB-valid UBL-TR, not signed (the integrator signs)."""
 
-    document_type: str  # "e-Fatura", "e-Arşiv", "e-İrsaliye" or "İrsaliye Yanıtı"
+    document_type: str  # "e-Fatura", "e-Arşiv", "e-İrsaliye", "İrsaliye Yanıtı" or "Uygulama Yanıtı"
     profile: str  # ProfileID, e.g. TICARIFATURA, EARSIVFATURA
     xml: bytes
     ettn: str  # the same for every attempt, so a lost answer is found again (find_invoice)
@@ -155,7 +155,18 @@ class Integrator:
         raise NotImplementedError
 
     def answer_invoice(self, ettn: str, answer: str, description: str | None) -> None:
-        """Send KABUL or RED for a received commercial invoice. Raise on any refusal."""
+        """Send KABUL or RED for a received commercial invoice, the integrator building the answer.
+        Used only while ``send_application_response`` is not implemented. Raise on any refusal."""
+        raise NotImplementedError
+
+    def send_application_response(self, outgoing: Outgoing) -> str:
+        """Sign and send our Uygulama Yanıtı (ApplicationResponse, KABUL / RED) that trebelge built;
+        returns its number. ``outgoing.document_type`` is "Uygulama Yanıtı", ``outgoing.ettn`` the
+        answer's own ETTN; the receiver is the invoice's seller. Raise on any refusal."""
+        raise NotImplementedError
+
+    def answer_status(self, document_type: str, ettn: str) -> Status:
+        """The status of an answer we sent ("Uygulama Yanıtı" or "İrsaliye Yanıtı", by its own ETTN)."""
         raise NotImplementedError
 
     def send_receipt_advice(self, outgoing: Outgoing) -> str:

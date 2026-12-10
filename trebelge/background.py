@@ -121,5 +121,21 @@ def _answer_states(cursor: str) -> None:
     return fill_all(cursor)
 
 
+def _earlier_answers(cursor: str) -> str | None:
+    """The next İrsaliye Yanıtı sent before answers were kept as outgoing e-Belge gets its record."""
+    from trebelge.received import EIRSALIYE
+    from trebelge.sent_answers import keep_earlier
+
+    filters = {"document_type": EIRSALIYE, "receipt_uuid": ["is", "set"], "answer_record": ["is", "not set"]}
+    name = _next_received(cursor, filters)
+    return name and _guarded(name, "Gönderilmiş irsaliye yanıtının kaydı oluşturulamadı: {0}", keep_earlier)
+
+
 # In this order.
-WORKS = {"read_unread": _read_unread, "reread": _reread, "relink": _relink, "answer_states": _answer_states}
+WORKS = {
+    "read_unread": _read_unread,
+    "reread": _reread,
+    "relink": _relink,
+    "answer_states": _answer_states,
+    "earlier_answers": _earlier_answers,
+}

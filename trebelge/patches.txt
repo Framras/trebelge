@@ -19,3 +19,4 @@ trebelge.patches.v16.relink_amended_and_return_purchase_documents
 trebelge.patches.v16.run_received_data_work_on_a_worker
 trebelge.patches.v16.remove_tr_ubl_workspace
 trebelge.patches.v16.fill_answer_states
+trebelge.patches.v16.keep_earlier_answers
