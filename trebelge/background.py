@@ -140,6 +140,13 @@ def _check_answers(cursor: str) -> str | None:
 
 
 # In this order.
+def _scenario_values(cursor: str) -> None:
+    """The former e-Fatura Senaryosu values (Ticari / Temel) become GİB codes (quick: in one go)."""
+    from trebelge.scenarios import convert_legacy_values
+
+    convert_legacy_values()
+
+
 WORKS = {
     "read_unread": _read_unread,
     "reread": _reread,
@@ -147,4 +154,5 @@ WORKS = {
     "answer_states": _answer_states,
     "earlier_answers": _earlier_answers,
     "check_answers": _check_answers,
+    "scenario_values": _scenario_values,
 }

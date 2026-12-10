@@ -1,0 +1,37 @@
+{
+  "source": "GİB e-FaturaPaketi (29) schematron: UBL-TR_Codelist.xml (ProfileIDType, ProfileIDTypeEarchive, ProfileIDTypeDespatchAdvice, InvoiceTypeCodeList, YatirimTesvikEArsivInvoiceTypeCodeList) and UBL-TR_Common_Schematron.xml rules 176 (IADE), 276 and 346-347 (Ministry of Trade receiver: VKN 1460415308, its mailboxes), 177 (ENERJI), 178 (TEKNOLOJIDESTEK), 366 (ILAC_TIBBICIHAZ), 370 (YATIRIMTESVIK), 374 (IDIS)",
+  "profiles": {
+    "TICARIFATURA": {"kind": "e-Fatura"},
+    "TEMELFATURA": {"kind": "e-Fatura", "allows_return": true},
+    "YOLCUBERABERFATURA": {"kind": "e-Fatura", "receiver_tax_id": "1460415308", "receiver_alias": "urn:mail:yolcuberaberpk@gtb.gov.tr"},
+    "IHRACAT": {"kind": "e-Fatura", "receiver_tax_id": "1460415308", "receiver_alias": "urn:mail:ihracatpk@gtb.gov.tr"},
+    "OZELFATURA": {"kind": "e-Fatura"},
+    "KAMU": {"kind": "e-Fatura", "allows_return": true},
+    "HKS": {"kind": "e-Fatura"},
+    "ENERJI": {"kind": "e-Fatura", "invoice_types": ["SARJ", "SARJANLIK"]},
+    "ILAC_TIBBICIHAZ": {"kind": "e-Fatura", "allows_return": true, "invoice_types": ["SATIS", "ISTISNA", "TEVKIFAT", "TEVKIFATIADE", "IADE", "IHRACKAYITLI"]},
+    "YATIRIMTESVIK": {"kind": "e-Fatura", "allows_return": true, "invoice_types": ["SATIS", "ISTISNA", "IADE", "TEVKIFAT", "TEVKIFATIADE"]},
+    "IDIS": {"kind": "e-Fatura", "allows_return": true, "invoice_types": ["SATIS", "ISTISNA", "IADE", "TEVKIFAT", "TEVKIFATIADE", "IHRACKAYITLI"]},
+    "EARSIVFATURA": {"kind": "e-Arşiv", "allows_return": true},
+    "TEMELIRSALIYE": {"kind": "e-İrsaliye"},
+    "HKSIRSALIYE": {"kind": "e-İrsaliye"},
+    "IDISIRSALIYE": {"kind": "e-İrsaliye"}
+  },
+  "invoice_types": {
+    "SATIS": {}, "IADE": {"is_return": true}, "TEVKIFAT": {}, "TEVKIFATIADE": {"is_return": true},
+    "ISTISNA": {}, "OZELMATRAH": {}, "IHRACKAYITLI": {}, "SGK": {}, "KOMISYONCU": {},
+    "HKSSATIS": {}, "HKSKOMISYONCU": {}, "KONAKLAMAVERGISI": {},
+    "SARJ": {"profiles": ["ENERJI"]}, "SARJANLIK": {"profiles": ["ENERJI"]},
+    "TEKNOLOJIDESTEK": {"profiles": ["EARSIVFATURA"]},
+    "YTBSATIS": {"profiles": ["EARSIVFATURA"]}, "YTBIADE": {"profiles": ["EARSIVFATURA"], "is_return": true},
+    "YTBISTISNA": {"profiles": ["EARSIVFATURA"]}, "YTBTEVKIFAT": {"profiles": ["EARSIVFATURA"]},
+    "YTBTEVKIFATIADE": {"profiles": ["EARSIVFATURA"], "is_return": true}
+  },
+  "exemption_invoice_types": {
+    "istisnaTaxExemptionReasonCodeType": ["ISTISNA", "IADE", "IHRACKAYITLI", "SGK", "YTBIADE", "YTBISTISNA"],
+    "ozelMatrahTaxExemptionReasonCodeType": ["OZELMATRAH", "IADE", "SGK"],
+    "ihracExemptionReasonCodeType": ["IHRACKAYITLI", "IADE", "SGK"]
+  },
+  "exemption_profiles": {"YatirimTesvikTaxExemptionReasonCodeType": "YATIRIMTESVIK"},
+  "exemption_tax_types": {"OTV_ISTISNA": "ÖTV", "KONAKLAMA": "Konaklama Vergisi", "default": "KDV", "codes": {"703": "KDV, ÖTV", "704": "KDV, ÖTV"}}
+}

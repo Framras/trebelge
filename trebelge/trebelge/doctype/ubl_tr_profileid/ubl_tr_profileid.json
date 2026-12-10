@@ -10,6 +10,12 @@
   "field_order": [
     "profileid",
     "description",
+    "document_kind",
+    "allows_return",
+    "invoice_types",
+    "receiver_tax_id",
+    "receiver_alias",
+    "trebelge_supported",
     "disabled",
     "standard_disabled"
   ],
@@ -27,6 +33,52 @@
       "fieldtype": "Data",
       "in_list_view": 1,
       "label": "Açıklama"
+    },
+    {
+      "description": "GİB'in senaryo listesinden (UBL-TR_Codelist.xml).",
+      "fieldname": "document_kind",
+      "fieldtype": "Select",
+      "in_list_view": 1,
+      "label": "Belge Türü",
+      "options": "\ne-Fatura\ne-Arşiv\ne-İrsaliye",
+      "read_only": 1
+    },
+    {
+      "default": "0",
+      "description": "GİB: IADE tipi fatura yalnız bu senaryolarda düzenlenir.",
+      "fieldname": "allows_return",
+      "fieldtype": "Check",
+      "label": "İade Faturası Olabilir",
+      "read_only": 1
+    },
+    {
+      "description": "Virgülle ayrılmış; boşsa senaryoya özel bir sınır yok.",
+      "fieldname": "invoice_types",
+      "fieldtype": "Small Text",
+      "label": "İzin Verilen Fatura Tipleri",
+      "read_only": 1
+    },
+    {
+      "description": "GİB: bu senaryodaki fatura müşteriye değil bu alıcıya gider (ör. IHRACAT: Ticaret Bakanlığı). Müşterinin e-Fatura kullanıcısı olması gerekmez.",
+      "fieldname": "receiver_tax_id",
+      "fieldtype": "Data",
+      "label": "Alıcı VKN",
+      "read_only": 1
+    },
+    {
+      "fieldname": "receiver_alias",
+      "fieldtype": "Data",
+      "label": "Alıcı Posta Kutusu",
+      "read_only": 1
+    },
+    {
+      "default": "0",
+      "description": "trebelge bu değerle belge üretebiliyor mu. Her güncellemede trebelge belirler; kullanıcı değiştirmez.",
+      "fieldname": "trebelge_supported",
+      "fieldtype": "Check",
+      "label": "trebelge Üretebilir",
+      "no_copy": 1,
+      "read_only": 1
     },
     {
       "default": "0",
@@ -47,7 +99,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-05 13:00:00.000000",
+  "modified": "2026-12-11 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR ProfileID",

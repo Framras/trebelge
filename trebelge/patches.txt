@@ -21,3 +21,4 @@ trebelge.patches.v16.remove_tr_ubl_workspace
 trebelge.patches.v16.fill_answer_states
 trebelge.patches.v16.keep_earlier_answers
 trebelge.patches.v16.check_received_answers
+trebelge.patches.v16.scenario_values
