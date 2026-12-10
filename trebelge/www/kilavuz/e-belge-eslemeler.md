@@ -33,7 +33,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | --- | --- |
 | Her KDV oranı, her tevkifat kodu, diğer vergiler | Her biri için bir satır; tevkifat eksi tutarla |
 | Oran, matrah, vergi | e-Belge Vergisi (`ebelge_tax`), salt okunur |
-| Hesap | 1. "GİB Alış Şablonu" işaretli şablon, 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
+| Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
+| Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
 
 **Aktarılmaz:** notlar, sipariş ve irsaliye bilgileri, ödeme şekli, fatura altı indirim.
 

@@ -6,7 +6,8 @@
 One row per tax the e-Fatura states (KDV by rate, withholding by code, other taxes), with what it
 states kept read-only on the row ("e-Belge Vergisi"). No setup is needed. A row's account is, in
 this order:
-1. the one of the company's Item Tax Templates marked "GİB Alış Şablonu" with that rate or code;
+1. the one of the company's purchase templates (listed on Items only under tax categories whose
+   e-Belge Yönü is Alış, trebelge.tax_direction) with that rate or code;
 2. the one the same tax was last booked to on a submitted Purchase Invoice;
 3. for KDV, the account with that rate most used on submitted Purchase Invoices;
 4. none: the user chooses it on the draft.
@@ -14,7 +15,8 @@ this order:
 KDV is calculated by its rate (by each line's own, when there are several), as on any invoice, so a
 partial return works. Where that does not give the stated amount, the row gets the amount itself.
 A line's Item Tax Template is the one the user chose for it, else the one whose rows satisfy all of
-the line's (GİB tax code, rate) pairs (``matching_templates``); the chosen template's account books
+the line's (GİB tax code, rate) pairs (``matching_templates``); of several, the one ERPNext gives the
+line's item for the draft's tax category, else the only purchase template. The chosen template's account books
 that rate. When the e-Fatura's line amounts include KDV (against
 UBL-TR, but its totals show it), the KDV rows are marked "included in the rate".
 """
@@ -37,12 +39,19 @@ SUBTOTAL_FIELDS = ["percent", "taxtypecode", "taxschemename", "taxableamount", "
 
 
 def taxes_from_ubl(
-    inv: Document, lines: list[Document], company: str, chosen: dict[str, str | None] | None = None
+    inv: Document,
+    lines: list[Document],
+    company: str,
+    chosen: dict[str, str | None] | None = None,
+    items: dict[str, str | None] | None = None,
+    tax_category: str | None = None,
 ) -> tuple[list[dict], dict[str, str]]:
     """(tax rows, invoice line -> Item Tax Template)
 
     ``chosen``: invoice line -> the Item Tax Template the user picked for it. It is the line's
     template, and its account for the line's KDV rate is the account of that KDV row.
+    ``items`` (invoice line -> Item) and ``tax_category`` (the draft's): for the other lines, the
+    template ERPNext gives the item for that category is offered first (``suggested_templates``).
     """
     taxes = stated_taxes(inv)
     templates = _templates(company)
@@ -79,27 +88,38 @@ def taxes_from_ubl(
                 "included_in_print_rate": 1 if included else 0,
             }
         )
-    suggested = suggested_templates(company, [line.name for line in lines if line.name not in chosen])
+    suggested = suggested_templates(
+        company, [line.name for line in lines if line.name not in chosen], items=items, tax_category=tax_category
+    )
     return rows, {**suggested, **chosen}
 
 
-def suggested_templates(company: str, lines: list[str]) -> dict[str, str]:
+def suggested_templates(
+    company: str, lines: list[str], items: dict[str, str | None] | None = None, tax_category: str | None = None
+) -> dict[str, str]:
     """Invoice line -> the Item Tax Template offered for it: the only one of the company's templates
-    whose rows satisfy all of the line's (GİB tax code, rate) pairs; of several, the only one marked
-    "GİB Alış Şablonu". Otherwise none: the user selects. For the user to check or change before the
-    Purchase Invoice is made."""
+    whose rows satisfy all of the line's (GİB tax code, rate) pairs; of several, the one ERPNext gives
+    the line's item (``items``) for ``tax_category``, else the only purchase template (e-Belge Yönü
+    Alış). Otherwise none: the user selects. For the user to check or change before the Purchase
+    Invoice is made."""
+    from trebelge.tax_direction import item_template
+
     found = {}
     for line, names in matching_templates(company, lines).items():
-        marked = [name for name, is_marked in names if is_marked]
+        purchase = [name for name, is_purchase in names if is_purchase]
         if len(names) == 1:
             found[line] = names[0][0]
-        elif len(marked) == 1:
-            found[line] = marked[0]
+            continue
+        own = item_template((items or {}).get(line), company, tax_category)
+        if own in {name for name, _purchase in names}:
+            found[line] = own
+        elif len(purchase) == 1:
+            found[line] = purchase[0]
     return found
 
 
 def matching_templates(company: str, lines: list[str]) -> dict[str, list[tuple[str, int]]]:
-    """Invoice line -> [(template, marked GİB Alış Şablonu)] of the company's templates whose
+    """Invoice line -> [(template, is a purchase template)] of the company's templates whose
     (GİB tax code, rate) pairs are exactly the line's."""
     signatures = line_signatures(lines)
     if not signatures:
@@ -107,7 +127,7 @@ def matching_templates(company: str, lines: list[str]) -> dict[str, list[tuple[s
     templates = template_signatures(company)
     found = {}
     for line, pairs in signatures.items():
-        names = [(name, marked) for name, (marked, template_pairs) in templates.items() if template_pairs == pairs]
+        names = [(name, purchase) for name, (purchase, template_pairs) in templates.items() if template_pairs == pairs]
         if names:
             found[line] = names
     return found
@@ -155,15 +175,16 @@ def line_signatures(lines: list[str]) -> dict[str, frozenset]:
 
 
 def template_signatures(company: str) -> dict[str, tuple[int, frozenset]]:
-    """Item Tax Template -> (marked GİB Alış Şablonu, its (GİB tax code, rate) pairs), for the
+    """Item Tax Template -> (is a purchase template, its (GİB tax code, rate) pairs), for the
     company's templates whose every row has a GİB tax code. A withholding row carries its
     withholding code and the negative percent of the KDV withheld (624 %20: -20)."""
-    templates = {
-        t.name: t.gib_purchase_template
-        for t in frappe.get_all("Item Tax Template", filters={"company": company, "disabled": 0}, fields=["name", "gib_purchase_template"])
-    }
-    if not templates:
+    from trebelge.tax_direction import purchase_templates
+
+    names = frappe.get_all("Item Tax Template", filters={"company": company, "disabled": 0}, pluck="name")
+    if not names:
         return {}
+    purchase = purchase_templates(names)
+    templates = {name: int(name in purchase) for name in names}
     rows = defaultdict(list)
     for row in frappe.get_all(
         "Item Tax Template Detail",
@@ -189,20 +210,24 @@ def template_query(doctype: str, txt: str, searchfield: str, start: int, page_le
     code, rate) pairs; when none does, all the company's templates, for the user to select."""
     company, line = filters.get("company"), filters.get("ubl_line")
     frappe.has_permission("Item Tax Template", "read", throw=True)
-    names = [name for name, _marked in matching_templates(company, [line]).get(line, [])] if line else []
+    from trebelge.tax_direction import purchase_templates
+
+    names = [name for name, _purchase in matching_templates(company, [line]).get(line, [])] if line else []
     conditions = {"company": company, "disabled": 0}
     if names:
         conditions["name"] = ["in", names]
-    return frappe.get_list(
+    found = frappe.get_list(
         "Item Tax Template",
         filters=conditions,
         or_filters={"name": ["like", f"%{txt}%"], "title": ["like", f"%{txt}%"]},
         fields=["name", "title"],
-        order_by="gib_purchase_template desc, name",
+        order_by="name",
         limit_start=start,
         limit_page_length=page_len,
         as_list=True,
     )
+    purchase = purchase_templates(row[0] for row in found)
+    return sorted(found, key=lambda row: row[0] not in purchase)  # purchase templates first
 
 
 def kdv_included(inv: Document, lines: list[Document], taxes: list) -> bool:
@@ -336,13 +361,15 @@ def _is_kdv(tax) -> bool:
 
 
 def _templates(company: str) -> list:
-    """The company's Item Tax Templates with their rates: account -> rate."""
-    templates = frappe.get_all(
-        "Item Tax Template",
-        filters={"company": company, "disabled": 0},
-        fields=["name", "gib_purchase_template"],
-        order_by="gib_purchase_template desc, name",
-    )
+    """The company's Item Tax Templates with their rates (account -> rate) and whether each is a
+    purchase template; purchase templates first."""
+    from trebelge.tax_direction import purchase_templates
+
+    templates = frappe.get_all("Item Tax Template", filters={"company": company, "disabled": 0}, fields=["name"], order_by="name")
+    purchase = purchase_templates(t.name for t in templates)
+    for template in templates:
+        template.purchase = template.name in purchase
+    templates.sort(key=lambda t: not t.purchase)
     withholding = codes_for("UBL TR Withholdingtaxcode", "Item Tax Template", [t.name for t in templates])
     rates = defaultdict(dict)
     for row in frappe.get_all(
@@ -373,7 +400,7 @@ def _account(tax, templates: list, company: str) -> str | None:
     marked = {
         account
         for template in templates
-        if template.gib_purchase_template and (tax.code == KDV or withheld)
+        if template.purchase and (tax.code == KDV or withheld)
         for account, rate in template.rates.items()
         if (rate < 0 and template.withholding_code == tax.key if withheld else rate == tax.percent)
     }

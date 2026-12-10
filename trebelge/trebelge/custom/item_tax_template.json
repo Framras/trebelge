@@ -1,27 +1,15 @@
 {
  "custom_fields": [
   {
-   "default": "0",
-   "description": "İşaretli şablon alış içindir: gelen e-faturadan alış faturası oluşturulurken KDV ve tevkifat hesabı, oranı ya da kodu işaretli şablondan alınır. İşaretsiz şablonlar satış içindir; satış belgesinde işaretli şablon kullanılırsa kaydederken uyarılır.",
-   "dt": "Item Tax Template",
-   "fieldname": "gib_purchase_template",
-   "fieldtype": "Check",
-   "insert_after": "company",
-   "label": "GİB Alış Şablonu",
-   "modified": "2026-12-12 10:00:00.000000",
-   "module": "Trebelge",
-   "name": "Item Tax Template-gib_purchase_template"
-  },
-  {
    "creation": "2026-12-11 18:00:00.000000",
    "description": "Yatırım teşvik istisnasında (308, 339) KDV alınmaz; e-Belgeye bu oranla hesaplanan vazgeçilen KDV, fatura tutarına eklenmeden yazılır (GİB kılavuzu). Şablonun kendi KDV oranı %0 kalır.",
    "doctype": "Custom Field",
    "dt": "Item Tax Template",
    "fieldname": "ytb_forgone_rate",
    "fieldtype": "Percent",
-   "insert_after": "gib_purchase_template",
+   "insert_after": "company",
    "label": "Vazgeçilen KDV Oranı",
-   "modified": "2026-12-11 18:00:00.000000",
+   "modified": "2026-12-13 10:00:00.000000",
    "module": "Trebelge",
    "name": "Item Tax Template-ytb_forgone_rate"
   },

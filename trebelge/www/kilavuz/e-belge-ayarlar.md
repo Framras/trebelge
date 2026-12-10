@@ -15,6 +15,7 @@ Yalnız System Manager değiştirebilir.
 | GİB Listesindeki … Etiketleri | Yalnız bilgi; değiştirilemez | — |
 | **Sunucu İmzası**, PKCS#11 Kütüphanesi, Kart Etiketi, Kart PIN | Yalnız GİB Portal ve Doğrudan Entegrasyon'da kullanılır. **Yanlış PIN birkaç denemede kartı kilitler** | Özel entegratörle gönderimde gerekmez |
 | **Initiate eBelge Parties** (düğme) | Bütün carilerin e-Fatura / e-İrsaliye işaretlerini ve posta kutularını GİB listesinden yeniler; arka planda çalışır | Her gece kendiliğinden çalışır |
+| **Alış Vergi Kategorisi** (Gelen e-Fatura) | Gelen e-faturadan oluşturulan alış faturasının vergi kategorisi, tedarikçinin kendi kategorisi yoksa; ERPNext kalemlerin vergi şablonunu buna göre seçer. Listede e-Belge Yönü Alış olanlar çıkar | Tedarikçinin kategorisi; o da yoksa kategorisiz taslak, şablon yalnız vergilerin uyduğu tek şablondan önerilir |
 | **Aracı Kurum**, **Aracı Kurum Posta Kutusu** (Yolcu Beraberi) | YOLCUBERABERFATURA'da KDV iadesini yapan aracı kurum: tedarikçinin vergi numarası ve varsayılan adresi ile posta kutusu etiketi e-Belgeye yazılır | Yolcu beraberi fatura gönderilemez |
 | UBL Versiyon / Özelleştirme Numarası | Gönderilen belgeyi etkilemez | — |
 
@@ -75,7 +76,12 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **Vazgeçilen KDV Oranı** | Yatırım teşvik istisnasında (308, 339) e-Belgeye bu oranla vazgeçilen KDV yazılır, fatura tutarına eklenmez; şablonun KDV oranı %0 kalır | 308 / 339 kodlu yatırım teşvik faturası gönderilemez |
 | **Özel Matrah KDV Oranı** | Özel matrah kodlu (801-812) şablonda e-Belgeye kalemin Özel Matrah'ı üzerinden bu oranla KDV yazılır, ödenecek tutara eklenmez; şablonun KDV oranı %0 kalır | Özel matrahlı fatura gönderilemez |
 | Vergiler tablosunda **GİB Vergi Kodu** | Satışta: hesabın vergi satırı e-Belgeye bu kodla yazılır (ÖTV, Konaklama Vergisi; KONAKLAMAVERGISI tipi). Alışta: gelen e-faturanın satırına şablon önerisi | Satışta KDV (0015) sayılır; alışta şablon önerilmez |
-| **GİB Alış Şablonu** | Şablon alış içindir: gelen e-faturanın KDV ve tevkifat **hesabı** bu şablondan alınır. Satış belgesinde kullanılırsa kaydederken uyarılır | Şablon satış içindir; hesap önceki alış faturalarından bulunur, bulunamazsa siz seçersiniz |
+
+## Vergi kategorisi (Tax Category)
+
+| Ayar | Değiştirince ne olur | Boşsa |
+| --- | --- | --- |
+| **e-Belge Yönü** (Satış / Alış) | Kategorinin hangi taraf için olduğu; iade kategorisi belgesinin tarafındadır (satış iadesi Satış, alış iadesi Alış). Yalnız Alış kategorilerinde bağlı şablon (Kalem → Vergi) alış şablonudur: gelen e-faturada hesabı ve önerisi ondan gelir. Satış belgesinde Alış kategorisi ya da alış şablonu kaydederken uyarılır | Kategori yön bildirmez; şablonları alış şablonu sayılmaz, uyarı olmaz |
 
 ## Ödeme, birim, şirket ve kalem
 
