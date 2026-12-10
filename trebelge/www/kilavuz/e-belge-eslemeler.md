@@ -51,6 +51,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Ek kalem kimlikleri (`AdditionalItemIdentification/ID` ve `schemeID`) | e-Belge Ek Kimlikleri (`ebelge_item_ids`), salt okunur, türüyle: "KUNYENO 1231231231231231123" (HKS künyesi), "TELEFON 356938035643809" |
 | Sizin girdiğiniz teslim alınan / reddedilen | `qty`, `rejected_qty` |
 
+**Ülke:** gelen belgedeki adreste ülke kodu (`IdentificationCode`) yoksa ülke adından bulunur: o adda ERPNext Country ve onun bağlı olduğu GİB ülke kodu, yoksa GİB ülke listesindeki ad. Bulunamazsa adres ülkesiz kalır; bu belgeye yanıt verilirken ülke eksik diye uyarılır.
+
 ## Gelen iade faturası → Satış İadesi
 
 | e-Fatura | Satış İadesi |
