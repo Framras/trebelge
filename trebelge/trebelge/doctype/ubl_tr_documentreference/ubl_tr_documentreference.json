@@ -8,6 +8,7 @@
  "engine": "InnoDB",
  "field_order": [
   "id",
+  "idschemeid",
   "issuedate",
   "documenttypecode",
   "documenttype",
@@ -32,6 +33,12 @@
    "fieldtype": "Small Text",
    "in_list_view": 1,
    "label": "S\u0131ra numaras\u0131"
+  },
+  {
+   "description": "Numaran\u0131n t\u00fcr\u00fc (\u00f6r. YTBNO: yat\u0131r\u0131m te\u015fvik belgesi).",
+   "fieldname": "idschemeid",
+   "fieldtype": "Data",
+   "label": "ID schemeID"
   },
   {
    "description": "Belgenin d\u00fczenlenme tarihi girilecektir.",
@@ -133,7 +140,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2022-04-23 14:01:03.250569",
+ "modified": "2026-12-11 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR DocumentReference",

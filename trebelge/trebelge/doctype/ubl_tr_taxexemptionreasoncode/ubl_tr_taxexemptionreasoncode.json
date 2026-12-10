@@ -13,6 +13,7 @@
   "list",
   "tax_type",
   "tax_charged",
+  "tax_forgone",
   "gib_group",
   "allowed_invoice_types",
   "required_profile",
@@ -62,6 +63,14 @@
    "fieldname": "tax_charged",
    "fieldtype": "Check",
    "label": "Vergi Hesaplanır",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Bu kodla KDV alınmaz ama vazgeçilen KDV oranı ve tutarıyla, fatura tutarına eklenmeden yazılır (yatırım teşvik: 308, 339). Oran kalem vergi şablonunun Vazgeçilen KDV Oranı'ndan gelir. GİB'in kurallarından gelir.",
+   "fieldname": "tax_forgone",
+   "fieldtype": "Check",
+   "label": "Vazgeçilen Vergi Yazılır",
    "read_only": 1
   },
   {
@@ -121,7 +130,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 14:00:00.000000",
+ "modified": "2026-12-11 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR TaxExemptionReasonCode",
