@@ -80,6 +80,9 @@ UNNAMED_TAX_IDS = ("11111111111", "2222222222")
 EXPORT_REGISTERED = "IHRACKAYITLI"
 EXEMPT = "ISTISNA"
 WITHHOLDING = "TEVKIFAT"
+# A return of a withholding invoice: each line shows the original KDV rate but only the KDV collected
+# (KDV - withheld) and no WithholdingTaxTotal, as the purchase return writes it (purchase_return).
+WITHHOLDING_RETURN = "TEVKIFATIADE"
 # Codes not bound to an invoice type that may mark a 0 % line on a SATIS invoice: KDV (351), ÖTV (151)
 # "İstisna Olmayan Diğer".
 UNBOUND_ZERO_RATE_CODES = {"351", "151"}
@@ -160,7 +163,13 @@ def make_ubl_invoice(
     si.flags.ebelge_ytb = ytb.applies(si, profile_id)  # read by every line (_item)
     si.flags.ebelge_sent_type = sent_type  # likewise (charging unit, device, künye)
     si.flags.ebelge_profile = profile_id
-    line_taxes = _line_taxes(si, exemptions, withholdings)
+    if invoice_type == WITHHOLDING_RETURN:
+        from trebelge.outgoing.purchase_return import _collected_only
+
+        line_taxes = _line_taxes(si, exemptions)
+        _collected_only(si, line_taxes, withholdings)
+    else:
+        line_taxes = _line_taxes(si, exemptions, withholdings)
     ytb.forgo(si, line_taxes, exemptions, amount_precision(si.currency))  # 308 / 339: the forgone KDV
     special_base.apply(si, line_taxes, exemptions, amount_precision(si.currency))  # 801-812: KDV on the special base
     is_export = profile_id == export.EXPORT_PROFILE
@@ -363,7 +372,7 @@ def _check(
                 ).format(tax.idx, label, types[tax.name])
             )
         negative = [rate < 0 for rate in rates[tax.name]]
-        if any(negative) and (invoice_type not in (EXPORT_REGISTERED, WITHHOLDING) or not all(negative)):
+        if any(negative) and (invoice_type not in (EXPORT_REGISTERED, WITHHOLDING, WITHHOLDING_RETURN) or not all(negative)):
             frappe.throw(
                 _(
                     "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta (muafiyet kodu 701) "
@@ -372,7 +381,7 @@ def _check(
             )
         if not rates[tax.name]:
             frappe.throw(_("Satır {0} ({1}): kalem bazında KDV bilgisi yok.").format(tax.idx, label))
-    if invoice_type == WITHHOLDING:
+    if invoice_type in (WITHHOLDING, WITHHOLDING_RETURN):
         _check_withholding_rates(si, withholdings)
     charged = {code for code, rule in scenarios.exemption_rules(e.get("code") for e in exemptions.values()).items() if rule.tax_charged}
     for item in si.items:
@@ -519,9 +528,12 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
     if withholdings:
         if exemptions:
             frappe.throw(_("Bir faturada hem tevkifat hem muafiyet kodu olamaz (fatura tipi tek olabilir)."))
-        if si.get("is_return"):
-            frappe.throw(_("Tevkifatlı iade faturaları (TEVKIFATIADE) henüz e-belgeye aktarılamıyor."))
-        return WITHHOLDING
+        if not si.get("is_return"):
+            return WITHHOLDING
+        receiver = scenarios.receiver_type(scenarios.customer_tax_id(si)) if si.get("customer") else None
+        if receiver:  # GİB rule 525, as below
+            frappe.throw(_("{0} alıcısına iade faturası gönderilemez: GİB bu alıcıya yalnız {0} ya da TEVKIFAT tipini kabul eder.").format(receiver.name))
+        return WITHHOLDING_RETURN
     rules = scenarios.exemption_rules(e["code"] for e in exemptions.values())
     for code, rule in sorted(rules.items()):
         if not rule.trebelge_supported:
