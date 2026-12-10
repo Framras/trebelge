@@ -384,15 +384,7 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
         _cbc(_cac(element_item, "BuyersItemIdentification"), "ID", item.buyersitemid)
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
-    for row in item.get("additionalitemid") or []:
-        # A Teknoloji Destek device: its IMEI / serial number, schemeID TELEFON or TABLET_PC.
-        identification = frappe.get_doc("UBL TR ItemIdentification", row.itemidentification)
-        _cbc(
-            _cac(element_item, "AdditionalItemIdentification"),
-            "ID",
-            identification.id,
-            **({"schemeID": identification.idschemeid} if identification.get("idschemeid") else {}),
-        )
+    _additional_item_ids(element_item, item)
     for row in item.get("commodityclass") or []:
         classification = frappe.get_doc("UBL TR CommodityClassification", row.commodityclassification)
         _cbc(_cac(element_item, "CommodityClassification"), "ItemClassificationCode", classification.itemclassificationcode)
@@ -412,6 +404,19 @@ def _allowance_charge(parent: etree._Element, name: str) -> None:
     _amount(element, "Amount", charge.amount, charge.amountcurrencyid)
     if charge.baseamount:
         _amount(element, "BaseAmount", charge.baseamount, charge.baseamountcurrencyid)
+
+
+def _additional_item_ids(element_item: etree._Element, item: Document) -> None:
+    """AdditionalItemIdentification with its schemeID: a Teknoloji Destek device (IMEI / serial
+    number, TELEFON or TABLET_PC), an HKS künye number (KUNYENO)."""
+    for row in item.get("additionalitemid") or []:
+        identification = frappe.get_doc("UBL TR ItemIdentification", row.itemidentification)
+        _cbc(
+            _cac(element_item, "AdditionalItemIdentification"),
+            "ID",
+            identification.id,
+            **({"schemeID": identification.idschemeid} if identification.get("idschemeid") else {}),
+        )
 
 
 def _item_instances(element_item: etree._Element, item: Document) -> None:
