@@ -148,8 +148,9 @@ def buyer_party(si: Document) -> str:
     )
 
 
-def line_delivery(si: Document, item: Document, gtip: str) -> str:
-    """Delivery of one export line: address, Incoterm, GTİP and transport mode."""
+def line_delivery(si: Document, item: Document, gtip: str, dates: dict | None = None) -> str:
+    """Delivery of one export line: address, Incoterm, GTİP and transport mode; ``dates`` are the
+    line's delivery dates (``sales_invoice._line_delivery_dates``)."""
     from trebelge.outgoing.sales_invoice import _address, _insert, _record
 
     address = si.get("shipping_address_name") or si.customer_address
@@ -169,12 +170,14 @@ def line_delivery(si: Document, item: Document, gtip: str) -> str:
             "deliveryaddress": _address(address, _("Teslim adresi")),
             "deliveryterms": [{"deliveryterms": _record("UBL TR DeliveryTerms", {"id": si.incoterm})}],
             "shipment": shipment,
+            **(dates or {}),
         },
     )
 
 
-def diib_line_delivery(si: Document, item: Document, gtip: str) -> str:
-    """Delivery of one 702 line: GTİP and the buyer's DİİB line code (customs declaration issuer)."""
+def diib_line_delivery(si: Document, item: Document, gtip: str, dates: dict | None = None) -> str:
+    """Delivery of one 702 line: GTİP and the buyer's DİİB line code (customs declaration issuer);
+    ``dates`` are the line's delivery dates."""
     from trebelge.outgoing.sales_invoice import _address, _insert
 
     issuer = _insert(
@@ -194,4 +197,4 @@ def diib_line_delivery(si: Document, item: Document, gtip: str) -> str:
             "transporthandlingunit": [{"transporthandlingunit": unit}],
         },
     )
-    return _insert("UBL TR Delivery", {"shipment": shipment})
+    return _insert("UBL TR Delivery", {"shipment": shipment, **(dates or {})})
