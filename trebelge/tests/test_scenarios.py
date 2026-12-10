@@ -97,7 +97,7 @@ class TestChecks(UnitTestCase):
         scenarios.check_profile("TEMELIRSALIYE", scenarios.EIRSALIYE)
         for args, message in (
             (("TEMELIRSALIYE", scenarios.EFATURA), "e-İrsaliye senaryosu"),
-            (("KAMU", scenarios.EFATURA), "henüz"),
+            (("HKS", scenarios.EFATURA), "henüz"),
             (("TICARIFATURA", scenarios.EFATURA, True), "iade"),
             (("TICARIFATURA", scenarios.EFATURA, False, "SARJ"), "yalnız ENERJI"),
             (("TICARIFATURA", scenarios.EFATURA, False, "OZELMATRAH"), "henüz"),

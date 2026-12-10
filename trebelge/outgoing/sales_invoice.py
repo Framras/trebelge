@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
-from trebelge.outgoing import export, taxfree
+from trebelge.outgoing import export, kamu, sgk, taxfree
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -181,7 +181,13 @@ def make_ubl_invoice(
             "accountingsupplierparty": _supplier_party(si),
             # IHRACAT and YOLCUBERABERFATURA go to the Ministry of Trade; the buyer is named apart.
             "accountingcustomerparty": export.gtb_party() if is_export or is_taxfree else _customer_party(si),
-            "buyercustomerparty": export.buyer_party(si) if is_export else taxfree.buyer_party(si) if is_taxfree else None,
+            "buyercustomerparty": export.buyer_party(si)
+            if is_export
+            else taxfree.buyer_party(si)
+            if is_taxfree
+            else kamu.buyer_party(si)
+            if profile_id == kamu.PROFILE
+            else None,
             "taxrepresentativeparty": taxfree.representative_party(si) if is_taxfree else None,
             "note": [{"note": n} for n in ebelge_notes(si, _notes(si, line_taxes))],
         }
@@ -199,11 +205,15 @@ def make_ubl_invoice(
     if top_order:
         invoice.orderreference = _insert("UBL TR OrderReference", top_order)
     add_sending_type(invoice, si, profile_id)
+    sgk.add_fields(invoice, si)
     # Export lines carry the delivery address themselves.
     delivery_address = None if is_export else _delivery_address(si)
     if delivery_address:
         invoice.append("delivery", {"delivery": _insert("UBL TR Delivery", {"deliveryaddress": delivery_address})})
-    for means in _payment_means(si):
+    means_list = _payment_means(si)
+    if scenarios.profile_rule(profile_id).requires_iban:
+        means_list = kamu.with_iban(si, means_list)  # KAMU: a TR IBAN, rule 536
+    for means in means_list:
         invoice.append("paymentmeans", {"paymentmeans": means})
     if si.due_date:
         invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
@@ -300,6 +310,9 @@ def _check(
         export.check(si, exemptions)
     if profile_id == taxfree.PROFILE:
         taxfree.check(si, exemptions)
+    if scenarios.profile_rule(profile_id).requires_iban:
+        kamu.check(si)
+    sgk.check(si, invoice_type)
     if export.is_diib(exemptions):
         export.check_diib(si)
     if not si.taxes:
@@ -456,8 +469,9 @@ def _check_withholding_rates(si: Document, withholdings: dict[str, dict]) -> Non
 
 
 def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None) -> str:
-    """The one GİB invoice type: TEVKIFAT with withholding codes; else the family (the invoice type
-    GİB binds the code to) of the lines' exemption codes; else SATIS / IADE. Lines without an
+    """The one GİB invoice type: TEVKIFAT with withholding codes; else the type a receiver needs (SGK:
+    UBL TR InvoiceTypeCode → Alıcı VKN), else the family (the invoice type GİB binds the code to) of
+    the lines' exemption codes; else SATIS / IADE. Lines without an
     exemption may stand next to exempt ones (warned about on save: trebelge.scenarios.mixed_hint).
     What trebelge cannot produce yet is refused from the code lists (trebelge.scenarios)."""
     if withholdings:
@@ -479,15 +493,23 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
     if si.get("is_return") and exemptions:
         frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
     families = {rules[e["code"]].invoicetypecode for e in exemptions.values() if rules.get(e["code"]) and rules[e["code"]].invoicetypecode}
-    if not families:
-        return "IADE" if si.get("is_return") else "SATIS"
     if len(families) > 1:
         frappe.throw(
             _("Bir faturada tek fatura tipi olur; kalemlerin muafiyet kodları farklı tipler istiyor: {0}.").format(
                 ", ".join(sorted(families))
             )
         )
-    family = families.pop()
+    family = families.pop() if families else "IADE" if si.get("is_return") else "SATIS"
+    receiver = scenarios.receiver_type(scenarios.customer_tax_id(si)) if si.get("customer") else None
+    if receiver:
+        # GİB rule 525: an invoice to SGK is of its type (or TEVKIFAT, above).
+        if si.get("is_return"):
+            frappe.throw(_("{0} alıcısına iade faturası gönderilemez: GİB bu alıcıya yalnız {0} ya da TEVKIFAT tipini kabul eder.").format(receiver.name))
+        if family not in scenarios.RECEIVER_TYPE_REPLACES:
+            frappe.throw(_("{0} alıcısına {1} tipinde fatura henüz e-Belgeye aktarılamıyor.").format(receiver.name, family))
+        family = receiver.name
+    if family in ("SATIS", "IADE"):
+        return family
     scenarios.check_invoice_type(family)
     return family
 
@@ -1090,29 +1112,38 @@ def _currency_code(currency: str) -> str:
     return code
 
 
-def _payee_account(si: Document, mode_of_payment: str) -> str | None:
-    """The company's bank account the invoice is paid into, the first with an IBAN of: the
-    customer's "Company Bank Account", the one of the mode of payment's account, the default one."""
+def bank_account(si: Document, mode_of_payment: str | None = None) -> frappe._dict | None:
+    """The company's bank account the invoice is paid into ({iban, account}), the first with an IBAN
+    of: the invoice's "Ödeme Banka Hesabı", the customer's "Company Bank Account", the one of the mode
+    of payment's account, the default one."""
     of_company = {"company": si.company, "is_company_account": 1, "disabled": 0, "iban": ["is", "set"]}
     customer_choice = frappe.db.get_value("Customer", si.customer, "default_bank_account")
-    mode_account = frappe.db.get_value(
+    mode_account = mode_of_payment and frappe.db.get_value(
         "Mode of Payment Account", {"parent": mode_of_payment, "company": si.company}, "default_account"
     )
     for choice in (
+        si.get("ebelge_bank_account") and {"name": si.ebelge_bank_account},
         customer_choice and {"name": customer_choice},
         mode_account and {"account": mode_account},
         {"is_default": 1},
     ):
-        bank = choice and frappe.db.get_value(
-            "Bank Account", {**of_company, **choice}, ["iban", "account"], as_dict=True
-        )
+        bank = choice and frappe.db.get_value("Bank Account", {**of_company, **choice}, ["iban", "account"], as_dict=True)
         if bank:
-            currency = frappe.get_cached_value("Account", bank.account, "account_currency")
-            return _record(
-                "UBL TR FinancialAccount",
-                {"id": "".join(bank.iban.split()).upper(), "currencycode": _currency_code(currency) if currency else None},
-            )
+            bank.iban = "".join(bank.iban.split()).upper()
+            return bank
     return None
+
+
+def _payee_account(si: Document, mode_of_payment: str | None) -> str | None:
+    """The UBL TR FinancialAccount of the invoice's bank account (see bank_account)."""
+    bank = bank_account(si, mode_of_payment)
+    if not bank:
+        return None
+    currency = frappe.get_cached_value("Account", bank.account, "account_currency") if bank.account else None
+    return _record(
+        "UBL TR FinancialAccount",
+        {"id": bank.iban, "currencycode": _currency_code(currency) if currency else None},
+    )
 
 
 def _return_reference(si: Document, original_invoice_id: str) -> str:
