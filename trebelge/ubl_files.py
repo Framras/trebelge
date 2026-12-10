@@ -3,7 +3,8 @@
 
 """The e-Belge is the UBL record: its XML and its PDF are attached to it.
 
-A UBL-TR document is stored as "UBL TR Invoice", "UBL TR Despatch Advice" or "UBL TR Receipt Advice",
+A UBL-TR document is stored as "UBL TR Invoice", "UBL TR Despatch Advice", "UBL TR Receipt Advice" or
+"UBL TR Application Response",
 named by its UUID, whichever integrator carried it. That record keeps the document's XML and PDF:
 
 - a received document, when it is read (trebelge.incoming);
@@ -25,13 +26,14 @@ import xml.etree.ElementTree as ET
 import frappe
 from frappe import _
 
-from trebelge.incoming import CBC, CREDITNOTE_TAG, DESPATCH_TAG, INVOICE_TAG, RECEIPT_TAG
+from trebelge.incoming import APPLICATION_RESPONSE_TAG, CBC, CREDITNOTE_TAG, DESPATCH_TAG, INVOICE_TAG, RECEIPT_TAG
 
 DOCTYPES = {
     INVOICE_TAG: "UBL TR Invoice",
     DESPATCH_TAG: "UBL TR Despatch Advice",
     RECEIPT_TAG: "UBL TR Receipt Advice",
     CREDITNOTE_TAG: "UBL TR Credit Note",
+    APPLICATION_RESPONSE_TAG: "UBL TR Application Response",
 }
 
 

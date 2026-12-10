@@ -11,6 +11,7 @@
   "delivery_note",
   "purchase_invoice",
   "stock_entry",
+  "answered",
   "company",
   "customer",
   "supplier",
@@ -73,6 +74,14 @@
    "fieldtype": "Link",
    "label": "Stok Hareketi",
    "options": "Stock Entry",
+   "read_only": 1
+  },
+  {
+   "description": "Kayıt bir yanıtsa (Uygulama Yanıtı, İrsaliye Yanıtı): yanıtlanan gelen e-Belge.",
+   "fieldname": "answered",
+   "fieldtype": "Link",
+   "label": "Yanıtlanan Gelen e-Belge",
+   "options": "TR GIB Gelen e-Belge",
    "read_only": 1
   },
   {
@@ -139,7 +148,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Belge Türü",
-   "options": "e-Fatura\ne-Arşiv\ne-İrsaliye",
+   "options": "e-Fatura\ne-Arşiv\ne-İrsaliye\nUygulama Yanıtı\nİrsaliye Yanıtı",
    "read_only": 1
   },
   {
@@ -287,7 +296,7 @@
    "link_fieldname": "record_name"
   }
  ],
- "modified": "2026-12-08 23:00:00.000000",
+ "modified": "2026-12-10 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Giden e-Belge",

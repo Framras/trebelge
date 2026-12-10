@@ -58,6 +58,11 @@ class TestDeadline(UnitTestCase):
 class TestBookingDecision(UnitTestCase):
     """Booking a commercial invoice that is not accepted is asked, never decided by trebelge."""
 
+    def setUp(self):
+        clock = patch.object(answers, "now_datetime", return_value=datetime(2026, 12, 2))  # within the 8 days
+        clock.start()
+        self.addCleanup(clock.stop)
+
     def test_needs_decision(self):
         self.assertTrue(answers.needs_decision(_record()))
         self.assertTrue(answers.needs_decision(_record(status="Reddedildi", answer="RED")))
@@ -66,6 +71,13 @@ class TestBookingDecision(UnitTestCase):
         self.assertFalse(answers.needs_decision(_record(profile_id="TEMELFATURA")))
         self.assertFalse(answers.needs_decision(_record(booking_decision_on=datetime(2026, 12, 2))))
         self.assertFalse(answers.needs_decision(None))
+
+    def test_past_deadline_unanswered_counts_as_accepted(self):
+        late = datetime(2026, 12, 9, 10, 1)
+        self.assertFalse(answers.needs_decision(_record(), late))  # TTK 21/2: nothing to decide
+        self.assertTrue(answers.deemed_accepted(_record(), late))
+        self.assertTrue(answers.needs_decision(_record(status="Reddedildi", answer="RED"), late))  # RED stays asked
+        self.assertFalse(answers.deemed_accepted(_record(status="Reddedildi", answer="RED"), late))
 
     def test_situation_states_the_facts(self):
         with patch.object(answers, "now_datetime", return_value=datetime(2026, 12, 2)):
