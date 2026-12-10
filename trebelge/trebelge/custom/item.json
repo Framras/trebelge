@@ -1,0 +1,23 @@
+{
+ "custom_fields": [
+  {
+   "creation": "2026-12-11 18:00:00.000000",
+   "description": "Yatırım teşvik harcama tipi: 01 Makine ve teçhizat, yazılım ve gayrimaddi hak; 02 İnşaat işleri; 03 Arsa / arazi satışı; 04 Diğer harcamalar. Faturada satırda değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Item",
+   "fieldname": "ytb_expense_type",
+   "fieldtype": "Select",
+   "insert_after": "taxes",
+   "label": "Yatırım Teşvik Harcama Tipi",
+   "modified": "2026-12-11 18:00:00.000000",
+   "module": "Trebelge",
+   "name": "Item-ytb_expense_type",
+   "options": "\n01\n02\n03\n04"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Item",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

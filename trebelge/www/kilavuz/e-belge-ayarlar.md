@@ -51,6 +51,8 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
 | **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
 | **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, yolcu beraberi, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT, 501'li kalem varsa YOLCUBERABERFATURA → müşteri → grup → seri → TICARIFATURA |
+| **Yatırım Teşvik Belge No / Tarihi** (müşteriden gelir) | Doluysa fatura yatırım teşvik kapsamında: YATIRIMTESVIK senaryosu ya da e-Arşiv'de YTB tipleri | Normal fatura |
+| Satırda **YTB Harcama Tipi**, **YTB Makine Adı / ID / Teçhizat Sıra No** | Yatırım teşvik faturasında kalemin harcama tipi ve makinesi | Harcama tipi kalemden gelir; yoksa yatırım teşvik faturası durur |
 | **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin varsayılan banka hesabı |
 | **Kamu ve SGK Bilgileri**: hizmetten faydalanan birim VKN / adı; SGK ilave fatura tipi, mükellef kodu / adı, dosya no, dönem | KAMU'da alıcı birim; SGK'ya giden faturada SGK'nın istediği alanlar | KAMU: müşteri; SGK: fatura durur |
 | **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
@@ -66,6 +68,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- |
 | **GİB Muafiyet Kodu** | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
 | **GİB Tevkifat Kodu** | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
+| **Vazgeçilen KDV Oranı** | Yatırım teşvik istisnasında (308, 339) e-Belgeye bu oranla vazgeçilen KDV yazılır, fatura tutarına eklenmez; şablonun KDV oranı %0 kalır | 308 / 339 kodlu yatırım teşvik faturası gönderilemez |
 | **GİB Alış Şablonu** | Gelen e-faturanın KDV ve tevkifat **hesabı** bu şablondan alınır. Satış faturalarını etkilemez | Hesap önceki alış faturalarından bulunur; bulunamazsa siz seçersiniz |
 
 ## Ödeme, birim, şirket ve kalem

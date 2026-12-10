@@ -44,13 +44,13 @@ PRINTED_DOCUMENT_TYPE = "MATBU"
 # What trebelge can produce today; the others come with the scenario packages.
 TAXFREE_PROFILE = "YOLCUBERABERFATURA"
 TAXFREE_CODE = "501"
-SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "EARSIVFATURA", "TEMELIRSALIYE"})
-SUPPORTED_INVOICE_TYPES = frozenset({"SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT", "SGK"})
+SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "EARSIVFATURA", "TEMELIRSALIYE"})
+SUPPORTED_INVOICE_TYPES = frozenset({"SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT", "SGK", "YTBSATIS", "YTBIADE", "YTBISTISNA", "YTBTEVKIFAT"})
 # Types a receiver's own type (SGK) takes the place of; others (IHRACKAYITLI, OZELMATRAH) to it are refused.
 RECEIVER_TYPE_REPLACES = frozenset({"SATIS", "ISTISNA"})
 # Exemption codes that need a tax or scenario not produced yet (by GİB group, and single codes).
 PENDING_GROUPS = frozenset({"OTV_ISTISNA", "KONAKLAMA", "OZELMATRAH", "DIGER"})
-PENDING_CODES = frozenset({"703", "704", "308", "339"})  # 703/704 with ÖTV; 308/339 YATIRIMTESVIK
+PENDING_CODES = frozenset({"703", "704"})  # 703/704 with ÖTV
 
 # Values of the former e-Fatura Senaryosu select (converted by background work "scenario_values").
 LEGACY = {"Ticari": "TICARIFATURA", "Temel": "TEMELFATURA"}
@@ -112,7 +112,8 @@ def _listed(value: str | None) -> list[str]:
 
 def chosen(doc, field: str = FIELD) -> str | None:
     """The scenario chosen for ``doc``: its own, else (e-Fatura) IHRACAT when a line carries the goods
-    export code 301, YOLCUBERABERFATURA when one carries the tax-free code 501, else the customer's, the
+    export code 301, YOLCUBERABERFATURA when one carries the tax-free code 501, YATIRIMTESVIK when it
+    has an investment incentive certificate (YTB No; on e-Arşiv the YTB invoice types), else the customer's, the
     customer group's for the company, the one the receiver's guide wants (SGK: TEMELFATURA), else the
     e-Belge series'."""
     from trebelge.outgoing.preview import _group_scenario, _series_scenario
@@ -124,6 +125,8 @@ def chosen(doc, field: str = FIELD) -> str | None:
         return EXPORT_PROFILE
     if field == FIELD and _has_lines_of(doc, TAXFREE_CODE):  # tax-free sale to a tourist: proposed likewise
         return TAXFREE_PROFILE
+    if field == FIELD and (doc.get("ytb_no") or "").strip():  # an investment incentive certificate: likewise
+        return ytb_rules()["profile"]
     customer = frappe._dict()
     if field == FIELD and doc.get("customer"):
         customer = frappe.db.get_value("Customer", doc.customer, [field, "customer_group"], as_dict=True) or customer
@@ -215,6 +218,26 @@ def check_profile(profile: str, kind: str, is_return: bool = False, invoice_type
         check_invoice_type(invoice_type, profile)
 
 
+def ytb_rules() -> dict:
+    """GİB's investment incentive rules (scenarios.json → ytb)."""
+    from trebelge.codelists import scenario_rules
+
+    return scenario_rules()["ytb"]
+
+
+def _ytb_earchive(profile: str | None, invoice_type: str | None) -> bool:
+    """An e-Arşiv invoice of a YTB type: the incentive codes (308, 339) are allowed there (rule 318)."""
+    return profile == EARCHIVE_PROFILE and invoice_type in set(ytb_rules()["earchive_types"].values())
+
+
+def final_type(doc, profile: str, invoice_type: str) -> str:
+    """The invoice type as sent: an investment incentive invoice (YTB No) on e-Arşiv takes the YTB
+    type of its type (SATIS → YTBSATIS, …); on e-Fatura it keeps it under YATIRIMTESVIK."""
+    if profile == EARCHIVE_PROFILE and doc.doctype == "Sales Invoice" and (doc.get("ytb_no") or "").strip():
+        return ytb_rules()["earchive_types"].get(invoice_type, invoice_type)
+    return invoice_type
+
+
 def check_invoice_type(invoice_type: str, profile: str | None = None) -> None:
     rule = type_rule(invoice_type)
     limited = _listed(rule.profiles)
@@ -250,7 +273,7 @@ def check_exemptions(exemptions: dict[str, dict], invoice_type: str, profile: st
                     code, rule.tax_type or "-", rule.taxexemptionreasoncodename or "-"
                 )
             )
-        if rule.required_profile and profile and profile != rule.required_profile:
+        if rule.required_profile and profile and profile != rule.required_profile and not _ytb_earchive(profile, invoice_type):
             frappe.throw(_("Muafiyet kodu {0} yalnız {1} senaryosunda kullanılır.").format(code, rule.required_profile))
         allowed = _listed(rule.allowed_invoice_types)
         if allowed and invoice_type not in allowed:
@@ -305,10 +328,12 @@ def _checks(doc):
             return None
         profile = invoice_profile(doc)
         kind = EARSIV if profile == EARCHIVE_PROFILE else EFATURA
-        invoice_type = _invoice_type(doc, exemptions, withholdings)
+        invoice_type = final_type(doc, profile, _invoice_type(doc, exemptions, withholdings))
         check_profile(profile, kind, bool(doc.is_return), invoice_type)
         check_exemptions(exemptions, invoice_type, profile)
-        return None
+        from trebelge.outgoing import ytb
+
+        return " ".join(ytb.problems(doc, profile, invoice_type, exemptions)) or None
 
     yield invoice_checks
     yield lambda: export_hint(doc, exemptions)

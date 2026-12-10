@@ -83,6 +83,12 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
         _cbc(element, "ID", reference.id)
         _cbc(element, "IssueDate", _date(reference.issuedate))
 
+    for row in inv.get("contractdocumentreference") or []:
+        # The investment incentive certificate: ID schemeID="YTBNO" and its date.
+        reference = frappe.get_doc("UBL TR DocumentReference", row.documentreference)
+        element = _cac(root, "ContractDocumentReference")
+        _cbc(element, "ID", reference.id, **({"schemeID": reference.idschemeid} if reference.get("idschemeid") else {}))
+        _cbc(element, "IssueDate", _date(reference.issuedate))
     if xslt:
         _embedded_xslt(root, inv, xslt)
     for row in inv.additionaldocumentreference:
@@ -316,6 +322,10 @@ def _tax_subtotal(parent: etree._Element, name: str) -> None:
     element = _cac(parent, "TaxSubtotal")
     _amount(element, "TaxableAmount", subtotal.taxableamount, subtotal.taxableamountcurrencyid)
     _amount(element, "TaxAmount", subtotal.taxamount, subtotal.taxamountcurrencyid)
+    # -1: shown, not added to the invoice amounts (the forgone KDV of an investment incentive).
+    # Only when set: an empty one reads 0, and other invoices do not carry it.
+    if subtotal.get("calculationsequencenumeric"):
+        _cbc(element, "CalculationSequenceNumeric", subtotal.calculationsequencenumeric)
     _cbc(element, "Percent", _number(subtotal.percent, 2))
     category = _cac(element, "TaxCategory")
     _cbc(category, "TaxExemptionReasonCode", subtotal.taxexemptionreasoncode)
@@ -366,10 +376,14 @@ def _invoice_line(parent: etree._Element, name: str) -> None:
     element_item = _cac(element, "Item")
     _cbc(element_item, "Description", item.description)
     _cbc(element_item, "Name", item.itemname)
+    _cbc(element_item, "ModelName", item.get("modelname"))
     if item.buyersitemid:
         _cbc(_cac(element_item, "BuyersItemIdentification"), "ID", item.buyersitemid)
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
+    for row in item.get("commodityclass") or []:
+        classification = frappe.get_doc("UBL TR CommodityClassification", row.commodityclassification)
+        _cbc(_cac(element_item, "CommodityClassification"), "ItemClassificationCode", classification.itemclassificationcode)
     _item_instances(element_item, item)
     _amount(_cac(element, "Price"), "PriceAmount", line.priceamount, line.priceamountcurrencyid, places=unit_precision())
 
