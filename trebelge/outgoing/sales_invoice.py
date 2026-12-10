@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge.outgoing import export
-from trebelge.outgoing.order_lines import order_line_references, order_on_top
+from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
 UBL_VERSION = "2.1"
@@ -203,9 +203,9 @@ def make_ubl_invoice(
                 "pricingcurrencydate": si.posting_date,
             }
         )
-    order_number, order_date = order_on_top(si)
-    if order_number and order_date:
-        invoice.orderreference = _insert("UBL TR OrderReference", {"id": order_number, "issuedate": order_date})
+    top_order = order_on_top(si)
+    if top_order:
+        invoice.orderreference = _insert("UBL TR OrderReference", top_order)
     add_sending_type(invoice, si, profile_id)
     # Export lines carry the delivery address themselves.
     delivery_address = None if is_export else _delivery_address(si)
@@ -226,13 +226,17 @@ def make_ubl_invoice(
         )
 
     order_lines = {} if si.is_return else order_line_references(si.items, orders_on_lines=not invoice.orderreference)
+    delivery_dates = {} if si.is_return else _line_delivery_dates(si)
     line_total = 0.0
     for item in si.items:
+        dates = delivery_dates.get(item.name)
         delivery = None
         if is_export:
-            delivery = export.line_delivery(si, item, gtip[item.item_code])
+            delivery = export.line_delivery(si, item, gtip[item.item_code], dates)
         elif is_diib:
-            delivery = export.diib_line_delivery(si, item, gtip[item.item_code])
+            delivery = export.diib_line_delivery(si, item, gtip[item.item_code], dates)
+        elif dates:
+            delivery = _insert("UBL TR Delivery", dates)
         line, amount = _invoice_line(si, item, line_taxes[item.name], delivery, order_lines.get(item.name))
         line_total += amount
         invoice.append(
@@ -927,6 +931,31 @@ def _party(
     if telephone or email:
         values["contact"] = _record("UBL TR Contact", {"telephone": telephone, "electronicmail": email})
     return _insert("UBL TR Party", values)
+
+
+def _line_delivery_dates(si: Document) -> dict[str, dict]:
+    """Item row -> its InvoiceLine/Delivery dates: ActualDeliveryDate, the posting date of the
+    Delivery Note the row was delivered with (the invoice's own when it updates stock), and
+    LatestDeliveryDate, the order deadline (Sales Order row's delivery date)."""
+    notes = list({item.delivery_note for item in si.items if item.get("delivery_note")})
+    posting_dates = (
+        dict(frappe.get_all("Delivery Note", filters={"name": ["in", notes]}, fields=["name", "posting_date"], as_list=True))
+        if notes
+        else {}
+    )
+    deadlines = latest_delivery_dates(si.items)
+    found = {}
+    for item in si.items:
+        dates = {}
+        if item.get("delivery_note") in posting_dates:
+            dates["actualdeliverydate"] = posting_dates[item.delivery_note]
+        elif si.get("update_stock") and not item.get("delivered_by_supplier"):
+            dates["actualdeliverydate"] = si.posting_date
+        if deadlines.get(item.name):
+            dates["latestdeliverydate"] = deadlines[item.name]
+        if dates:
+            found[item.name] = dates
+    return found
 
 
 def _delivery_address(si: Document) -> str | None:
