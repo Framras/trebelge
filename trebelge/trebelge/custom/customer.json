@@ -163,6 +163,31 @@
    "module": "Trebelge",
    "name": "Customer-efatura_scenario",
    "options": "UBL TR ProfileID"
+  },
+  {
+   "creation": "2026-12-11 18:00:00.000000",
+   "description": "Müşterinin yatırım teşvik belgesi; faturaya ve siparişe kendiliğinden gelir, belgede değiştirilebilir.",
+   "doctype": "Custom Field",
+   "dt": "Customer",
+   "fieldname": "ytb_no",
+   "fieldtype": "Data",
+   "insert_after": "ebelge_aliases",
+   "label": "Yatırım Teşvik Belge No",
+   "modified": "2026-12-11 18:00:00.000000",
+   "module": "Trebelge",
+   "name": "Customer-ytb_no"
+  },
+  {
+   "creation": "2026-12-11 18:00:00.000000",
+   "doctype": "Custom Field",
+   "dt": "Customer",
+   "fieldname": "ytb_date",
+   "fieldtype": "Date",
+   "insert_after": "ytb_no",
+   "label": "Yatırım Teşvik Belge Tarihi",
+   "modified": "2026-12-11 18:00:00.000000",
+   "module": "Trebelge",
+   "name": "Customer-ytb_date"
   }
  ],
  "custom_perms": [],

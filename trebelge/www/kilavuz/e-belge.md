@@ -105,20 +105,21 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçi
 | İade faturası | Seçilen senaryo GİB'e göre iadeye izin veriyorsa o (TEMELFATURA, KAMU, …), vermiyorsa TEMELFATURA |
 | Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA; IHRACAT ve YOLCUBERABERFATURA hariç (bunlar Ticaret Bakanlığı'na gider, alıcının e-Fatura kullanıcısı olması gerekmez) |
 | Kalemde mal ihracatı kodu (301) | Senaryo boşsa IHRACAT önerilir; değiştirilebilir. 301 başka senaryoda ISTISNA tipi faturadır; kaydederken uyarılır |
+| Faturada Yatırım Teşvik Belge No var | Senaryo boşsa YATIRIMTESVIK; müşteri e-Fatura kullanıcısı değilse EARSIVFATURA ve YTB fatura tipleri (YTBSATIS, YTBISTISNA, …) |
 | Müşteri SGK (VKN 7750409379) | Senaryo faturada, müşteride ya da grupta seçilmemişse TEMELFATURA (SGK'nın kılavuzu); fatura tipi SGK (tevkifatlıysa TEVKIFAT) |
 | Kalemde yolcu beraberi eşya kodu (501) | Senaryo boşsa YOLCUBERABERFATURA önerilir; değiştirilebilir. Başka senaryoda kaydederken uyarılır |
 | İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
 Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
 
-1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA
+1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA, faturada Yatırım Teşvik Belge No varsa YATIRIMTESVIK
 2. Müşteri → e-Belge → **e-Fatura Senaryosu**
 3. Müşteri grubu → hesaplar tablosunda şirketin satırı → **e-Fatura Senaryosu** (hesap boş kalabilir)
 4. Alıcının kılavuzunun istediği senaryo (SGK: TEMELFATURA; GİB Kod Listeleri → Fatura Tipi → Alıcının Senaryosu)
 5. TR GIB eBelge Company Settings → Seriler → **Senaryo**
 6. Hiçbiri seçili değilse TICARIFATURA
 
-Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. HKS, YATIRIMTESVIK, ENERJI) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
+Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. HKS, ENERJI, ILAC_TIBBICIHAZ) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
 
 **Matbudan e-İrsaliye:** önce kâğıda basılmış (matbu) bir irsaliye için e-İrsaliye düzenlenecekse irsaliyede **e-İrsaliye Tipi**ni MATBUDAN seçin, **Matbu İrsaliye No** ve **Matbu İrsaliye Tarihi**ni girin. Bunlar e-İrsaliyeye matbu belge bilgisi olarak yazılır.
 
@@ -130,6 +131,7 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - kalemlerin muafiyet kodları farklı fatura tipleri istiyor, ya da kodu trebelge henüz üretemiyor (ör. ÖTV, özel matrah, 555);
 - bir muafiyet kodu bu fatura tipinde ya da senaryoda kullanılamıyor (ör. 701 yalnız IHRACKAYITLI);
 - kalemde mal ihracatı kodu (301) var ama senaryo IHRACAT değil;
+- yatırım teşvik faturasında belge no / tarihi, kalemin harcama tipi, makine bilgileri ya da şablonun vazgeçilen KDV oranı eksik;
 - KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
 - kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
 - istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
@@ -144,6 +146,11 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 - **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir.
 - **İhraç kayıtlı (701, 702)**: KDV hesaplanır ama tahsil edilmez; e-faturada KDV kodla görünür, ödenecek tutar KDV'sizdir.
 - **İhracat (301)**: Incoterm, GİB taşıma şekli, şirket vergi dairesi ve 12 haneli GTİP gerekir.
+- **Yatırım teşvik (YTB)**: müşterinin **Yatırım Teşvik Belge No / Tarihi** (Müşteri → e-Belge) sipariş ve faturaya kendiliğinden gelir; faturada değiştirilebilir. Belge no doluysa fatura yatırım teşvik kapsamındadır: e-Fatura'da YATIRIMTESVIK senaryosu (SATIS, ISTISNA, IADE, TEVKIFAT), e-Arşiv'de YTBSATIS, YTBISTISNA, YTBIADE, YTBTEVKIFAT tipleri. GİB'in kılavuzu ve kuralları:
+  - belge numarası 6 hanedir, tarihiyle birlikte e-Belgeye yazılır;
+  - her kalemin **YTB Harcama Tipi** olur (Kalem → Yatırım Teşvik Harcama Tipi'nden gelir, faturada değiştirilebilir): 01 makine ve teçhizat, yazılım, gayrimaddi hak; 02 inşaat işleri; 03 arsa / arazi; 04 diğer;
+  - 01'de **YTB Makine ID** ve **Makine Teçhizat Sıra No** girilir (Makine Adı boşsa kalemin adı);
+  - iade dışında her kalemde KDV olur. KDV alınmayacaksa (istisna): 01 kalemleri **308**, 02 kalemleri **339** koduna bağlı, KDV oranı %0 olan bir kalem vergi şablonuyla yazılır; fatura ISTISNA (e-Arşiv'de YTBISTISNA) olur. Şablonda **Vazgeçilen KDV Oranı** (ör. 20) girilir: e-Belgeye vazgeçilen KDV bu oranla, fatura tutarına eklenmeden yazılır. 03 ve 04 istisna olamaz.
 - **KAMU** (kamu idareleri): müşterinin ya da faturanın senaryosu KAMU seçilir. GİB'in kuralına göre faturada geçerli bir Türkiye IBAN'ı olmalıdır: ödeme planında banka ödeme şekli varsa onun IBAN'ı, yoksa ödeme şekli 42 (banka hesabına ödeme) ile faturanın **Ödeme Banka Hesabı**, müşterinin Company Bank Account'u ya da şirketin varsayılan banka hesabı yazılır. Kamu e-Fatura Kılavuzu'nun "ikinci VKN"si, yani hizmetten faydalanan ve ödemeyi yapan birim, alıcı (BuyerCustomerParty) olarak yazılır: faturanın **Kamu ve SGK Bilgileri** bölümündeki **Hizmetten Faydalanan Birim VKN / Adı**, boşsa müşterinin kendisi. Sözleşmeyi imzalayan birimle aynıysa boş bırakın. KAMU'da iade faturası gönderilebilir.
 - **SGK** (Sosyal Güvenlik Kurumu, VKN 7750409379): müşterinin vergi numarası bu ise fatura tipi kendiliğinden SGK olur (tevkifatlıysa TEVKIFAT; GİB başka tip kabul etmez, SGK'ya iade faturası gönderilemez). Faturanın **Kamu ve SGK Bilgileri** bölümünde SGK'nın istediği alanlar girilir:
   - **SGK İlave Fatura Tipi**: SAGLIK_HAS (hastane), SAGLIK_ECZ (eczane), SAGLIK_OPT (optik), SAGLIK_MED (medikal), ABONELIK, MAL_HIZMET, DIGER;
