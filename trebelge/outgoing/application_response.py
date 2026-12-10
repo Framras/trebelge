@@ -12,9 +12,10 @@ its reason.
 GİB's schematron requires: ProfileID TICARIFATURA, one DocumentResponse whose Response has a
 ResponseCode from its list, a DocumentReference with DocumentTypeCode and DocumentType, a
 cac:Signature, and the parties' VKN with a name (TCKN with a person). Element order follows
-UBL-ApplicationResponse-2.1.xsd. As in GİB's system-response sample, the DocumentReference
-identifies the document answered (here the invoice's ETTN) and the Response's ReferenceID the
-answer itself.
+UBL-ApplicationResponse-2.1.xsd. The DocumentReference identifies the invoice answered by its
+ETTN, with DocumentTypeCode and DocumentType "FATURA", as in answers sent through an integrator's
+portal (checked against signed ones). Those also carry optional parts this answer leaves out:
+a LineResponse repeating the answer, a Note, and the answer's own XSLT as an attachment.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from trebelge.outgoing.sales_invoice import CUSTOMIZATION_ID, INVOICE_ID, UBL_VE
 
 PROFILE = "TICARIFATURA"
 ANSWERS = ("KABUL", "RED")
-# What the DocumentReference says the answered document is (GİB Entegrasyon Kılavuzu, Ek 3).
+# What the DocumentReference says the answered document is (as in answers sent through integrators).
 DOCUMENT_TYPE_CODE = DOCUMENT_TYPE = "FATURA"
 
 NS_RESPONSE = "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2"
