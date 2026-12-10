@@ -46,6 +46,19 @@
       "DIGER": {"label": "Diğer", "fields": {}, "period": false}
     }
   },
+  "exemption_tax_forgone": {"source": "Yatırım Teşvik Kapsamında Yapılan Teslimlere İlişkin Fatura Teknik Kılavuzu v1.1 (2.1.4) ve şematron kuralları 480, 496, 500: istisna satırında vazgeçilen KDV oranı ve tutarıyla, CalculationSequenceNumeric -1 (fatura tutarına eklenmez)", "codes": ["308", "339"]},
+  "ytb": {
+    "source": "Yatırım Teşvik Kapsamında Yapılan Teslimlere İlişkin Fatura Teknik Kılavuzu v1.1 ve şematron kuralları 318, 370, 378, 468-500; örnekler YTB_*.xml",
+    "profile": "YATIRIMTESVIK",
+    "certificate_scheme": "YTBNO",
+    "earchive_types": {"SATIS": "YTBSATIS", "ISTISNA": "YTBISTISNA", "IADE": "YTBIADE", "TEVKIFAT": "YTBTEVKIFAT", "TEVKIFATIADE": "YTBTEVKIFATIADE"},
+    "expense_types": {
+      "01": {"label": "Makine ve teçhizat, yazılım ve gayrimaddi hak", "exemption": "308", "machine": true},
+      "02": {"label": "İnşaat işleri", "exemption": "339"},
+      "03": {"label": "Arsa / arazi satışı", "taxed": true},
+      "04": {"label": "Diğer harcamalar", "taxed": true}
+    }
+  },
   "exemption_tax_charged": {"source": "Gümrük İşlemleri Kılavuzu 1.8, örnek YOLCUBERABER.xml: KDV hesaplanır (oran > 0)", "codes": ["501"]},
   "exemption_tax_types": {"OTV_ISTISNA": "ÖTV", "KONAKLAMA": "Konaklama Vergisi", "default": "KDV", "codes": {"703": "KDV, ÖTV", "704": "KDV, ÖTV"}}
 }

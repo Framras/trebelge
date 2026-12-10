@@ -10,6 +10,19 @@
    "label": "GİB Alış Şablonu",
    "module": "Trebelge",
    "name": "Item Tax Template-gib_purchase_template"
+  },
+  {
+   "creation": "2026-12-11 18:00:00.000000",
+   "description": "Yatırım teşvik istisnasında (308, 339) KDV alınmaz; e-Belgeye bu oranla hesaplanan vazgeçilen KDV, fatura tutarına eklenmeden yazılır (GİB kılavuzu). Şablonun kendi KDV oranı %0 kalır.",
+   "doctype": "Custom Field",
+   "dt": "Item Tax Template",
+   "fieldname": "ytb_forgone_rate",
+   "fieldtype": "Percent",
+   "insert_after": "gib_purchase_template",
+   "label": "Vazgeçilen KDV Oranı",
+   "modified": "2026-12-11 18:00:00.000000",
+   "module": "Trebelge",
+   "name": "Item Tax Template-ytb_forgone_rate"
   }
  ],
  "custom_perms": [],

@@ -18,13 +18,14 @@ from trebelge.outgoing import sales_invoice
 def _customer(efatura_user=1, scenario=None, group=None):
     real = frappe.db.get_value
 
-    def get_value(doctype, name=None, fields=None, *args, **kwargs):
-        if doctype == "Customer":
+    def get_value(*args, **kwargs):
+        if (args[0] if args else kwargs.get("doctype")) == "Customer":
+            fields = args[2] if len(args) > 2 else kwargs.get("fieldname")
             values = frappe._dict(is_efatura_user=efatura_user, efatura_scenario=scenario, customer_group=group)
             if isinstance(fields, list | tuple):
                 return values if kwargs.get("as_dict") else [values[f] for f in fields]
             return values.get(fields)
-        return real(doctype, name, fields, *args, **kwargs)
+        return real(*args, **kwargs)  # as called: Frappe itself calls with keywords only
 
     return patch.object(frappe.db, "get_value", side_effect=get_value)
 
@@ -54,7 +55,7 @@ class TestRules(UnitTestCase):
         self.assertIn("IHRACKAYITLI", rules["701"].allowed_invoice_types)
         self.assertEqual(
             {code: rule.trebelge_supported for code, rule in rules.items()},
-            {"301": 1, "308": 0, "701": 1, "801": 0, "101": 0, "555": 0},
+            {"301": 1, "308": 1, "701": 1, "801": 0, "101": 0, "555": 0},
         )
 
 
