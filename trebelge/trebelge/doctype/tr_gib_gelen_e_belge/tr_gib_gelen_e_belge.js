@@ -28,6 +28,7 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 			grid.refresh();
 		}
 		if (frm.is_new()) return;
+		show_answer_deadline(frm);
 
 		frm.add_custom_button(__("Görüntüle (PDF)"), () => {
 			const query = new URLSearchParams({ name: frm.doc.name }).toString();
@@ -85,9 +86,17 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 					frappe.msgprint(__("Önce satırlardaki değişiklikleri kaydedin."));
 					return;
 				}
-				frappe
-					.xcall("trebelge.received.make_purchase_invoice", { name: frm.doc.name })
-					.then((name) => frappe.set_route("Form", "Purchase Invoice", name));
+				// A commercial invoice not accepted: the user decides whether to book it (trebelge.answers).
+				frappe.xcall("trebelge.answers.decision_for_received", { name: frm.doc.name }).then((question) => {
+					const make = () =>
+						frappe
+							.xcall("trebelge.received.make_purchase_invoice", { name: frm.doc.name })
+							.then((name) => frappe.set_route("Form", "Purchase Invoice", name));
+					if (!question) return make();
+					ask_booking_decision(question, () =>
+						frappe.xcall("trebelge.answers.record_decision", { record: question.record }).then(make)
+					);
+				});
 			});
 		}
 
@@ -117,6 +126,38 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 		);
 	},
 });
+
+// The answer deadline at the top: time left, or that it passed (trebelge.answers).
+function show_answer_deadline(frm) {
+	const { answer_state: state, answer_deadline: deadline } = frm.doc;
+	if (!state || !deadline) return;
+	const when = frappe.datetime.str_to_user(deadline);
+	if (state === "Yanıtlandı") return;
+	if (state === "Süre Doldu" || frappe.datetime.str_to_obj(deadline) < new Date()) {
+		const note =
+			frm.doc.document_type === "e-Fatura"
+				? __("Türk Ticaret Kanunu 21/2 gereği fatura kabul edilmiş sayılır; sistem üzerinden yanıt verilemez.")
+				: __("Sistem üzerinden yanıt verilemez.");
+		frm.set_intro(__("Yanıt süresi {0} tarihinde doldu. {1}", [when, note]), "red");
+		return;
+	}
+	const hours = Math.floor((frappe.datetime.str_to_obj(deadline) - new Date()) / 36e5);
+	const left = hours >= 24 ? __("{0} gün {1} saat kaldı", [Math.floor(hours / 24), hours % 24]) : __("{0} saat kaldı", [hours]);
+	frm.set_intro(__("Yanıt için son: {0} ({1}).", [when, left]), hours < 48 ? "orange" : "blue");
+}
+
+// Booking a commercial invoice that is not accepted: the facts, and the user's choice.
+function ask_booking_decision(question, proceed) {
+	frappe.confirm(
+		`${frappe.utils.escape_html(question.message)}<br><br>${__(
+			"Faturayı yine de kaydetmek istiyor musunuz? Kararınız ve bu durum faturaya ve e-belge kaydına yorum olarak yazılır."
+		)}`,
+		proceed,
+		null,
+		__("Devam Et"),
+		__("Vazgeç")
+	);
+}
 
 function despatch_buttons(frm) {
 	if (frm.doc.purchase_receipt) {
