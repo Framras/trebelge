@@ -131,6 +131,14 @@ def _earlier_answers(cursor: str) -> str | None:
     return name and _guarded(name, "Gönderilmiş irsaliye yanıtının kaydı oluşturulamadı: {0}", keep_earlier)
 
 
+def _check_answers(cursor: str) -> str | None:
+    """Ask the integrator about the next received record still waiting for an answer."""
+    from trebelge.answer_check import check_one, waiting_filters
+
+    name = _next_received(cursor, waiting_filters())
+    return name and _guarded(name, "Gelen e-Belge yanıtı entegratörden sorgulanamadı: {0}", check_one)
+
+
 # In this order.
 WORKS = {
     "read_unread": _read_unread,
@@ -138,4 +146,5 @@ WORKS = {
     "relink": _relink,
     "answer_states": _answer_states,
     "earlier_answers": _earlier_answers,
+    "check_answers": _check_answers,
 }

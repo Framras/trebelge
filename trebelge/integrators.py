@@ -34,7 +34,7 @@ documents again from a date and store those the system does not hold (``incoming
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 import frappe
 from frappe import _
@@ -74,6 +74,21 @@ class Status:
     # Values GİB reports back for the record, by its field name (e.g. an export invoice's customs
     # declaration: gtb_refno, gcb_tescil_no, fiili_ihracat_tarihi).
     details: dict = field(default_factory=dict)
+
+
+@dataclass
+class ReceivedAnswer:
+    """The answer given to a received document, as its integrator knows it, wherever it was given
+    (through trebelge, or the integrator's portal): ``answer`` KABUL or RED for a commercial
+    invoice, KABUL for an e-İrsaliye answered with an İrsaliye Yanıtı; the answer document's own
+    ETTN, number and signed XML when the integrator gives them."""
+
+    answer: str
+    description: str | None = None
+    answered_on: datetime | None = None
+    ettn: str | None = None
+    number: str | None = None
+    xml: bytes | None = None
 
 
 @dataclass
@@ -163,6 +178,11 @@ class Integrator:
         """Sign and send our Uygulama Yanıtı (ApplicationResponse, KABUL / RED) that trebelge built;
         returns its number. ``outgoing.document_type`` is "Uygulama Yanıtı", ``outgoing.ettn`` the
         answer's own ETTN; the receiver is the invoice's seller. Raise on any refusal."""
+        raise NotImplementedError
+
+    def received_answer(self, document_type: str, ettn: str) -> ReceivedAnswer | None:
+        """The answer given to the received ``document_type`` ("e-Fatura", "e-İrsaliye") of ``ettn``,
+        or None while it has none. Raise NotImplementedError for a type it cannot tell."""
         raise NotImplementedError
 
     def answer_status(self, document_type: str, ettn: str) -> Status:

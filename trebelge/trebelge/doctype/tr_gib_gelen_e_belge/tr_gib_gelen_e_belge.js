@@ -29,6 +29,18 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 		}
 		if (frm.is_new()) return;
 		show_answer_deadline(frm);
+		// Answered outside ERPNext (the integrator's portal)? Ask the integrator it came by.
+		if (["Yanıt Bekliyor", "Süre Doldu"].includes(frm.doc.answer_state) && frm.perm[0]?.write) {
+			frm.add_custom_button(
+				__("Yanıtı Entegratörden Sorgula"),
+				() =>
+					frappe.xcall("trebelge.answer_check.check_answer", { name: frm.doc.name }).then((message) => {
+						frappe.msgprint({ message, title: __("e-Belge Yanıtı"), indicator: "blue" });
+						frm.reload_doc();
+					}),
+				__("Yanıt")
+			);
+		}
 
 		frm.add_custom_button(__("Görüntüle (PDF)"), () => {
 			const query = new URLSearchParams({ name: frm.doc.name }).toString();

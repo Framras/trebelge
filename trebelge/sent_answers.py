@@ -67,6 +67,40 @@ def keep(received, outgoing: Outgoing, number: str, integrator: str) -> str:
     return record.name
 
 
+def keep_found(received, found) -> str:
+    """An answer the integrator gave back for a received record (trebelge.answer_check), sent
+    through trebelge or its portal: its outgoing record with the signed copy, unless kept already."""
+    from trebelge import archive
+    from trebelge.visual import pdf, render_received
+
+    document_type = RECEIPT_ANSWER if received.document_type == "e-İrsaliye" else RESPONSE
+    if frappe.db.exists(RECORD, found.ettn):
+        received.answer_record = found.ettn
+        return found.ettn
+    record = frappe.get_doc(
+        {
+            "doctype": RECORD,
+            "ettn": found.ettn,
+            "answered": received.name,
+            "company": received.company,
+            "supplier": received.get("supplier"),
+            "integrator": received.integrator,
+            "status": SENT,
+            "document_type": document_type,
+            "profile_id": received.profile_id,
+            "invoice_number": found.number,
+            "sent_at": found.answered_on,
+        }
+    ).insert(ignore_permissions=True)
+    name = archive.keep_signed(
+        record, received.name, document_type, found.ettn, found.number or found.ettn, found.xml, pdf(render_received(found.xml))
+    )
+    record.db_set("signed_copy", name, update_modified=False)
+    record.add_comment("Info", _("Yanıt entegratörden alındı (trebelge dışında, örneğin entegratör portalında verilmiş olabilir)."))
+    received.answer_record = record.name  # the caller saves the received record
+    return record.name
+
+
 def refresh(doc, integrator: Integrator) -> None:
     """Status of a sent answer from its integrator; one that does not report it is left as it is."""
     if not offers(integrator, "answer_status"):
