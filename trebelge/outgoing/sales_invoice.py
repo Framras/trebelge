@@ -61,7 +61,7 @@ from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
-from trebelge.outgoing import export, kamu, sgk, taxfree
+from trebelge.outgoing import export, kamu, sgk, taxfree, ytb
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -154,8 +154,11 @@ def make_ubl_invoice(
     refuse_closed(si)
     exemptions = _exemptions(si)
     withholdings = _withholdings(si)
-    invoice_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
+    sent_type = _check(si, invoice_id, profile_id, original_invoice_id, exemptions, withholdings)
+    invoice_type = ytb.base_type(sent_type)  # YTBSATIS is built as SATIS, …
+    si.flags.ebelge_ytb = ytb.applies(si, profile_id)  # read by every line (_item)
     line_taxes = _line_taxes(si, exemptions, withholdings)
+    ytb.forgo(si, line_taxes, exemptions, amount_precision(si.currency))  # 308 / 339: the forgone KDV
     is_export = profile_id == export.EXPORT_PROFILE
     is_taxfree = profile_id == taxfree.PROFILE
     is_diib = export.is_diib(exemptions)
@@ -175,7 +178,7 @@ def make_ubl_invoice(
             "copyindicator": "false",
             "issuedate": si.posting_date,
             "issuetime": get_time(si.posting_time).strftime("%H:%M:%S"),
-            "invoicetypecode": invoice_type,
+            "invoicetypecode": sent_type,
             "documentcurrencycode": currency,
             "linecountnumeric": len(si.items),
             "accountingsupplierparty": _supplier_party(si),
@@ -206,6 +209,8 @@ def make_ubl_invoice(
         invoice.orderreference = _insert("UBL TR OrderReference", top_order)
     add_sending_type(invoice, si, profile_id)
     sgk.add_fields(invoice, si)
+    if si.flags.ebelge_ytb:
+        invoice.append("contractdocumentreference", {"documentreference": ytb.contract_reference(si)})
     # Export lines carry the delivery address themselves.
     delivery_address = None if is_export else _delivery_address(si)
     if delivery_address:
@@ -258,10 +263,10 @@ def make_ubl_invoice(
     if invoice_type == WITHHOLDING:
         invoice.append("withholdingtaxtotal", {"taxtotal": _withholding_total(si, line_taxes)})
         # The withheld KDV is paid by the buyer to the tax office: grand total = net + KDV - withheld.
-        tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
+        tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes if not t.get("forgone"))
     if invoice_type == EXPORT_REGISTERED:
         # The KDV is shown but not collected: the payable amount (grand total) excludes it.
-        tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes)
+        tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes if not t.get("forgone"))
     document_discount = add_document_discount(invoice, si, line_total, currency)
     for field, value in (
         ("lineextensionamount", line_total),
@@ -303,9 +308,10 @@ def _check(
             _("İade edilen {0} faturasının e-belge numarası verilmeli.").format(si.return_against)
         )
     invoice_type = _invoice_type(si, exemptions, withholdings)
+    sent_type = scenarios.final_type(si, profile_id, invoice_type)
     kind = scenarios.EARSIV if profile_id == scenarios.EARCHIVE_PROFILE else scenarios.EFATURA
-    scenarios.check_profile(profile_id, kind, bool(si.is_return), invoice_type)
-    scenarios.check_exemptions(exemptions, invoice_type, profile_id)
+    scenarios.check_profile(profile_id, kind, bool(si.is_return), sent_type)
+    scenarios.check_exemptions(exemptions, sent_type, profile_id)
     if profile_id == export.EXPORT_PROFILE:
         export.check(si, exemptions)
     if profile_id == taxfree.PROFILE:
@@ -385,7 +391,8 @@ def _check(
                     "tecil hesabına eksi oranla geri almalı (satır {0})."
                 ).format(", ".join(str(item.idx) for item in si.items if item.name in collected))
             )
-    return invoice_type
+    ytb.check(si, profile_id, sent_type, exemptions, item_rate_sets)
+    return sent_type
 
 
 def _exemptions(si: Document, check: bool = True) -> dict[str, dict]:
@@ -710,14 +717,15 @@ def _invoice_line(
         {
             "doctype": "UBL TR InvoiceLine",
             "id": str(item.idx),
-            "item": _item(item),
+            "item": _item(item, investment_incentive=bool(si.flags.get("ebelge_ytb"))),
             "invoicedquantity": abs(flt(item.qty)),
             "invoicedquantityunitcode": _unit_code(item),
             "priceamount": price,
             "priceamountcurrencyid": currency,
             "lineextensionamount": amount,
             "lineextensionamountcurrencyid": currency,
-            "taxamount": abs(sum(t["tax"] for t in taxes)),
+            # A forgone KDV (308 / 339) is shown, not added.
+            "taxamount": abs(sum(t["tax"] for t in taxes if not t.get("forgone"))),
             "taxamountcurrencyid": currency,
             "taxsubtotals": [{"taxsubtotal": _tax_subtotal(t, currency)} for t in taxes],
         }
@@ -767,6 +775,7 @@ def _tax_subtotal(tax: dict, currency: str) -> str:
             "taxschemename": "KDV",
             "taxexemptionreasoncode": tax.get("code"),
             "taxexemptionreason": tax.get("reason"),
+            "calculationsequencenumeric": ytb.FORGONE_SEQUENCE if tax.get("forgone") else None,
         },
     )
 
@@ -777,8 +786,8 @@ def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     by_rate: dict[tuple, dict] = defaultdict(lambda: {"taxable": 0.0, "tax": 0.0})
     for taxes in line_taxes.values():
         for tax in taxes:
-            group = by_rate[(tax["rate"], tax.get("code") or "")]
-            group.update(rate=tax["rate"], code=tax.get("code"), reason=tax.get("reason"))
+            group = by_rate[(tax["rate"], tax.get("code") or "", bool(tax.get("forgone")))]
+            group.update(rate=tax["rate"], code=tax.get("code"), reason=tax.get("reason"), forgone=tax.get("forgone"))
             group["taxable"] += tax["taxable"]
             group["tax"] += tax["tax"]
     subtotals = [
@@ -792,15 +801,16 @@ def _tax_total(si: Document, line_taxes: dict[str, list[dict]]) -> str:
     return _insert(
         "UBL TR TaxTotal",
         {
-            "taxamount": abs(flt(sum(t["tax"] for t in by_rate.values()), precision)),
+            "taxamount": abs(flt(sum(t["tax"] for t in by_rate.values() if not t.get("forgone")), precision)),
             "taxamountcurrencyid": si.currency,
             "taxsubtotal": subtotals,
         },
     )
 
 
-def _item(item: Document) -> str:
-    """The goods, with our item code and the customer's own (the item's "Customer Items" table)."""
+def _item(item: Document, investment_incentive: bool = False) -> str:
+    """The goods, with our item code and the customer's own (the item's "Customer Items" table); on
+    an investment incentive invoice also its expense type and machine (trebelge.outgoing.ytb)."""
     sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
     buyers_code = (item.get("customer_item_code") or "").strip()
     buyers_id = _named_record("UBL TR ItemIdentification", buyers_code, {"id": buyers_code}) if buyers_code else None
@@ -815,6 +825,9 @@ def _item(item: Document) -> str:
         _record("UBL TR ItemInstance", {"lotidentification": batch_id, "lotexpirydate": expiry})
         for batch_id, expiry in _batches(item)
     ]
+    extra, machines = ytb.item_values(item) if investment_incentive else ({}, [])
+    if extra or machines:
+        return _insert("UBL TR Item", {**values, **extra, "iteminstance": [{"iteminstance": i} for i in machines + lots]})
     if not lots:
         return _record("UBL TR Item", values)
     # Its own record: _record matches items without their child tables, so a shared one would

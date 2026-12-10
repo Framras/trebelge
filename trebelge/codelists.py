@@ -414,11 +414,13 @@ def sync_scenario_rules() -> None:
     official = tax_exemption_reasons()
     tax_types = rules["exemption_tax_types"]
     charged = set(rules.get("exemption_tax_charged", {}).get("codes", []))
+    forgone = set(rules.get("exemption_tax_forgone", {}).get("codes", []))
     for code in frappe.get_all("UBL TR TaxExemptionReasonCode", pluck="name"):
         group = official.get(code, {}).get("group")
         values = {
             "tax_type": tax_types["codes"].get(code) or tax_types.get(group) or tax_types["default"],
             "tax_charged": int(code in charged),
+            "tax_forgone": int(code in forgone),
             "gib_group": group,
             "allowed_invoice_types": _joined(allowed.get(code)),
             "required_profile": profile.get(code) if profile.get(code) and frappe.db.exists("UBL TR ProfileID", profile[code]) else None,
