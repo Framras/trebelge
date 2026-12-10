@@ -250,6 +250,7 @@ doc_events = {
         "on_cancel": "trebelge.received.on_cancel",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
+            "trebelge.aliases.alert_mailbox",
             "trebelge.series.fill_series",
             "trebelge.outgoing.preview.fill_scenario",
             "trebelge.closed.validate",
@@ -279,6 +280,7 @@ doc_events = {
         "before_submit": "trebelge.answers.before_submit",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
+            "trebelge.aliases.alert_mailbox",
             "trebelge.series.fill_series",
             "trebelge.incoming_purchase.warn_ebelge_differences",
             "trebelge.closed.validate",
@@ -308,6 +310,7 @@ doc_events = {
         "on_trash": "trebelge.kept_attachments.keep",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
+            "trebelge.aliases.alert_mailbox",
             "trebelge.series.fill_series",
             "trebelge.closed.validate",
             "trebelge.notes.refresh",

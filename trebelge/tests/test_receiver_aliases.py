@@ -318,3 +318,52 @@ class TestCompanyDetailsJob(IntegrationTestCase):
 
         for doctype in ("Sales Invoice", "Purchase Invoice", "Delivery Note"):
             self.assertIn("trebelge.aliases.fill_receiver_alias", hooks.doc_events[doctype]["before_update_after_submit"])
+
+
+class TestMailboxProblem(UnitTestCase):
+    """Issuing an e-Belge whose receiver mailbox cannot be chosen with certainty: a red alert, and
+    sending stops only when there is no target at all."""
+
+    def _doc(self, **values):
+        doc = frappe.get_doc({"doctype": "Sales Invoice", "customer": "C-1", "customer_address": "ADR-1", **values})
+        return doc
+
+    def _problem(self, rows, goes=True, **values):
+        rows = [frappe._dict(alias=alias, is_default=default, address=address) for alias, default, address in rows]
+        with (
+            patch.object(aliases, "_goes_to_mailbox", return_value=goes),
+            patch.object(aliases, "party_aliases", return_value=rows),
+        ):
+            return aliases.mailbox_problem(self._doc(**values))
+
+    def test_no_problem(self):
+        self.assertIsNone(self._problem([("urn:A", 1, None)]))  # one mailbox
+        self.assertIsNone(self._problem([("urn:A", 1, None), ("urn:B", 0, "ADR-1")]))  # the address's own
+        self.assertIsNone(self._problem([("urn:A", 1, None), ("urn:B", 0, None)], efatura_alias="urn:B"))  # chosen
+        self.assertIsNone(self._problem([], goes=False))  # e-Arşiv, export, closed
+
+    def test_several_without_default_or_address_has_no_target(self):
+        message, stop = self._problem([("urn:A", 0, None), ("urn:B", 0, "ADR-2")])
+        self.assertTrue(stop)
+        self.assertIn("seçilemez", message)
+
+    def test_default_used_for_an_address_without_its_mailbox(self):
+        message, stop = self._problem([("urn:A", 1, None), ("urn:B", 0, "ADR-2")], efatura_alias="urn:A")
+        self.assertFalse(stop)
+        self.assertIn("urn:A", message)
+        self.assertIn("ADR-1", message)
+
+    def test_no_mailbox_on_record(self):
+        message, stop = self._problem([])
+        self.assertFalse(stop)
+        self.assertIn("GİB Listesinde Ara", message)
+
+    def test_alert_and_send_check(self):
+        doc = self._doc()
+        with patch.object(aliases, "mailbox_problem", return_value=("x", True)), patch("frappe.msgprint") as msgprint:
+            aliases.alert_mailbox(doc)
+            self.assertEqual(msgprint.call_args.kwargs["indicator"], "red")
+            self.assertRaises(frappe.ValidationError, aliases.check_mailbox_before_sending, doc)
+        with patch.object(aliases, "mailbox_problem", return_value=("x", False)), patch("frappe.msgprint") as msgprint:
+            aliases.check_mailbox_before_sending(doc)
+            msgprint.assert_called_once()
