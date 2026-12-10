@@ -78,7 +78,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `posting_date`, `posting_time` | Tarih ve saat |
 | `currency`, `conversion_rate` | Para birimi ve kur |
 | Yazıyla tutar, Remarks ve diğer uygulamaların notları | `Note` |
-| `po_no` ve `po_date` (ikisi de dolu olmalı) | Sipariş (`OrderReference`) |
+| Satırların satış siparişlerindeki müşteri sipariş no ve tarihi, tek sipariş varsa; satış siparişi yoksa `po_no` ve `po_date` (ikisi de dolu olmalı) | Sipariş (`OrderReference`) |
 | Delivery Note → İrsaliye No ve tarihi | İrsaliye (`DespatchDocumentReference`) |
 | İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
 | Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
@@ -103,6 +103,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `net_amount` | Satır tutarı |
 | Müşteri sipariş satır no (`custom_po_line_no`), yoksa siparişteki satır sırası | `OrderLineReference/LineID` |
 | Siparişteki satır sırası | `OrderLineReference/SalesOrderLineID` |
+| Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi | `OrderLineReference/OrderReference` |
 
 ### Satıcı, alıcı ve adres
 

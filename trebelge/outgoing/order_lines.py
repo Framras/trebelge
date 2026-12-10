@@ -7,6 +7,8 @@
   row number on the Sales Order.
 - SalesOrderLineID: the row number on the Sales Order.
 - OrderReference: the customer's order number and date on that Sales Order, when both are filled.
+  An e-Fatura names a single order once, at the top (``customer_orders``), and its lines leave it
+  out; an e-Fatura from several orders names each line's order on the line.
 
 The customer's line number is the optional field ``custom_po_line_no`` of the item rows, which a
 site or app adds; nothing depends on it.
@@ -20,8 +22,10 @@ from frappe.model.document import Document
 PO_LINE_NO = "custom_po_line_no"
 
 
-def order_line_references(items: list[Document]) -> dict[str, str]:
-    """Item row -> UBL TR OrderLineReference; rows without an order line are left out."""
+def order_line_references(items: list[Document], orders_on_lines: bool = True) -> dict[str, str]:
+    """Item row -> UBL TR OrderLineReference; rows without an order line are left out.
+
+    With ``orders_on_lines`` off the references carry no OrderReference (the document names it)."""
     from trebelge.outgoing.sales_invoice import _insert, _record
 
     order_rows, orders = _sales_orders({item.so_detail for item in items if item.get("so_detail")})
@@ -33,7 +37,7 @@ def order_line_references(items: list[Document]) -> dict[str, str]:
         if not line_id:
             continue
         order = orders.get(row.parent)
-        if order and order.po_no and order.po_date and order.name not in order_references:
+        if orders_on_lines and _named(order) and order.name not in order_references:
             order_references[order.name] = _insert(
                 "UBL TR OrderReference", {"id": order.po_no, "issuedate": order.po_date}
             )
@@ -46,6 +50,23 @@ def order_line_references(items: list[Document]) -> dict[str, str]:
             },
         )
     return found
+
+
+def customer_orders(items: list[Document]) -> list[tuple[str, object]]:
+    """The customer's orders (number, date) of the rows' Sales Orders, each once, in row order.
+
+    Only orders with both number and date count, as only those are written."""
+    order_rows, orders = _sales_orders({item.so_detail for item in items if item.get("so_detail")})
+    found: list[tuple[str, object]] = []
+    for item in items:
+        order = orders.get((order_rows.get(item.get("so_detail")) or frappe._dict()).parent)
+        if _named(order) and (order.po_no, order.po_date) not in found:
+            found.append((order.po_no, order.po_date))
+    return found
+
+
+def _named(order: dict | None) -> bool:
+    return bool(order and order.po_no and order.po_date)
 
 
 def _sales_orders(so_details: set[str]) -> tuple[dict, dict]:
