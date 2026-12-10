@@ -45,6 +45,9 @@ SIGNED_COPY_DAYS = 30
 SIGNED_COPY_BATCH = 50
 SAVEPOINT = "trebelge_sending"
 COMMERCIAL = "TICARIFATURA"  # the buyer may still accept or reject it once it is delivered
+# Answered after delivery, so asked about until answered: a commercial invoice by its buyer, an
+# export invoice by the Ministry of Trade (GTB), whose answer has no time limit (trebelge.outgoing.export).
+ANSWERED_PROFILES = (COMMERCIAL, "IHRACAT")
 # Records of documents no integrator sends, so none is asked about them: a GİB Portal package
 # (trebelge.portal) and a document sent from another system, matched by "Eşleştir" (trebelge.assign_sent).
 PORTAL, MATCHED = "gib_portal", "eslestir"
@@ -407,8 +410,8 @@ def despatch_references(si) -> list[tuple[str, object]]:
 
 
 def check_open() -> None:
-    """Scheduler: ask the integrators about sent documents not asked recently; a commercial
-    invoice also after delivery, until the buyer answers."""
+    """Scheduler: ask the integrators about sent documents not asked recently; a commercial or
+    export invoice also after delivery, until the buyer (GTB) answers."""
     cutoff = add_to_date(now_datetime(), minutes=-STATUS_INTERVAL_MINUTES)
     names = frappe.get_all(
         RECORD,
@@ -419,8 +422,8 @@ def check_open() -> None:
         limit=STATUS_BATCH,
     )
     for row in names:
-        # Only a commercial invoice is answered after GİB delivered it; an answer is not.
-        if row.status == COMPLETED and (row.profile_id != COMMERCIAL or row.document_type in ANSWER_TYPES):
+        # Only a commercial or export invoice is answered after GİB delivered it; an answer is not.
+        if row.status == COMPLETED and (row.profile_id not in ANSWERED_PROFILES or row.document_type in ANSWER_TYPES):
             continue
         try:
             refresh(row.name)
@@ -458,13 +461,31 @@ def refresh(record: str) -> str:
     doc.update(
         {"status": status.status, "status_code": status.code, "status_description": status.description, "checked_at": now_datetime()}
     )
-    doc.update({field: value for field, value in (status.details or {}).items() if value and doc.meta.has_field(field)})
+    doc.update({field: value for field, value in _details(doc, status).items() if value and doc.meta.has_field(field)})
     doc.save(ignore_permissions=True)
     if status.signed and doc.document_type == EARSIV:
         _queue_signed(doc)
     _attach_pdf(doc, integrator)
     run_update_hooks(doc)
     return doc.status
+
+
+def _details(doc, status) -> dict:
+    """The values GİB reported back for the record: an export invoice's customs declaration from
+    GTB's answer (its XML when the integrator gives it, then the integrator's own values), the
+    export date as YYYY-MM-DD; a RED's reason as the description when the integrator gave none."""
+    from trebelge.outgoing import export
+
+    details = {}
+    if doc.profile_id == export.EXPORT_PROFILE:
+        answer = export.answer_details(status.response_xml)
+        if answer.get("note") and not status.description and answer.get("answer") == "RED":
+            details["status_description"] = answer["note"]
+        details.update({field: answer[field] for field in export.ANSWER_IDS.values() if answer.get(field)})
+    details.update({field: value for field, value in (status.details or {}).items() if value})
+    if details.get("fiili_ihracat_tarihi"):
+        details["fiili_ihracat_tarihi"] = export.export_date(details["fiili_ihracat_tarihi"])
+    return details
 
 
 def _queue_signed(doc) -> None:
