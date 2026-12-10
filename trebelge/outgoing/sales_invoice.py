@@ -138,6 +138,35 @@ def sent_despatches(si: Document) -> list[tuple[str, object]]:
     ]
 
 
+def despatch_line_references(si: Document, numbers: set[str]) -> dict[str, str]:
+    """Invoice row -> UBL TR LineReference of the e-İrsaliye line it bills: the line of its Delivery
+    Note row (our e-İrsaliye numbers its lines by the row's No) on the e-İrsaliye named ``numbers``
+    (the invoice's DespatchDocumentReference), with that e-İrsaliye's number and date."""
+    from trebelge.portal import NUMBER_FIELDS
+
+    rows = {item.name: item.dn_detail for item in si.items if item.get("dn_detail") and item.get("delivery_note")}
+    number_field = NUMBER_FIELDS["Delivery Note"]
+    if not rows or not numbers or not frappe.get_meta("Delivery Note").has_field(number_field):
+        return {}
+    dn_rows = {row.name: row for row in frappe.get_all("Delivery Note Item", filters={"name": ["in", list(rows.values())]}, fields=["name", "parent", "idx"])}
+    notes = {
+        row.name: row
+        for row in frappe.get_all(
+            "Delivery Note", filters={"name": ["in", list({row.parent for row in dn_rows.values()})]}, fields=["name", number_field, "posting_date"]
+        )
+    }
+    found = {}
+    for item_name, dn_detail in rows.items():
+        dn_row = dn_rows.get(dn_detail)
+        note = notes.get(dn_row.parent) if dn_row else None
+        number = ((note or {}).get(number_field) or "").strip()
+        if number not in numbers:
+            continue
+        document = _record("UBL TR DocumentReference", {"id": number, "issuedate": str(note.posting_date)})
+        found[item_name] = _record("UBL TR LineReference", {"lineid": str(dn_row.idx), "documentreference": document})
+    return found
+
+
 def make_ubl_invoice(
     sales_invoice: str,
     invoice_id: str,
@@ -176,6 +205,7 @@ def make_ubl_invoice(
     is_taxfree = profile_id == taxfree.PROFILE
     is_diib = export.is_diib(exemptions)
     gtip = export.gtip_codes(si) if is_export or is_diib else {}
+    si.flags.ebelge_gtip_in_delivery = bool(gtip)  # read by every line (_item): GTİP is in its Delivery
 
     currency = _currency_code(si.currency)
     precision = amount_precision(si.currency)
@@ -225,6 +255,9 @@ def make_ubl_invoice(
     add_sending_type(invoice, si, profile_id)
     sgk.add_fields(invoice, si)
     energy.add_fields(invoice, si, sent_type)
+    if not (invoice.get("startdate") or invoice.get("enddate")) and si.get("from_date") and si.get("to_date"):
+        # The period the invoice covers (ERPNext: From Date / To Date, e.g. a subscription's).
+        invoice.startdate, invoice.enddate = si.from_date, si.to_date
     if si.flags.ebelge_ytb:
         invoice.append("contractdocumentreference", {"documentreference": ytb.contract_reference(si)})
     # Export lines carry the delivery address themselves.
@@ -249,6 +282,7 @@ def make_ubl_invoice(
         )
 
     order_lines = {} if si.is_return else order_line_references(si.items, orders_on_lines=not invoice.orderreference)
+    despatch_lines = despatch_line_references(si, {number for number, _date in despatch_references})
     delivery_dates = {} if si.is_return else _line_delivery_dates(si)
     line_total = 0.0
     for item in si.items:
@@ -260,7 +294,9 @@ def make_ubl_invoice(
             delivery = export.diib_line_delivery(si, item, gtip[item.item_code], dates)
         elif dates:
             delivery = _insert("UBL TR Delivery", dates)
-        line, amount = _invoice_line(si, item, line_taxes[item.name], delivery, order_lines.get(item.name))
+        line, amount = _invoice_line(
+            si, item, line_taxes[item.name], delivery, order_lines.get(item.name), despatch_lines.get(item.name)
+        )
         line_total += amount
         invoice.append(
             "invoicelinesummary",
@@ -780,8 +816,22 @@ def add_document_discount(invoice: Document, doc: Document, line_total: float, c
     return discount
 
 
+def _supplier_part_no(doc: Document, item: Document) -> str | None:
+    """On a purchase return the buyer is the supplier: its own code for the item."""
+    if doc.get("doctype") != "Purchase Invoice":
+        return None
+    from trebelge.outgoing.item_ids import supplier_part_no
+
+    return supplier_part_no(item.get("item_code"), doc.get("supplier"))
+
+
 def _invoice_line(
-    si: Document, item: Document, taxes: list[dict], delivery: str | None = None, order_line: str | None = None
+    si: Document,
+    item: Document,
+    taxes: list[dict],
+    delivery: str | None = None,
+    order_line: str | None = None,
+    despatch_line: str | None = None,
 ) -> tuple[str, float]:
     """The e-document line and its LineExtensionAmount (after the line's discount)."""
     currency = si.flags.get("ebelge_currency_code") or _currency_code(si.currency)
@@ -802,6 +852,8 @@ def _invoice_line(
                     *idis.item_ids(item, si.flags.get("ebelge_profile")),
                 ],
                 instances=energy.line_instances(si, si.flags.get("ebelge_sent_type")),
+                buyer_code=_supplier_part_no(si, item),
+                gtip=not si.flags.get("ebelge_gtip_in_delivery"),
             ),
             "invoicedquantity": abs(flt(item.qty)),
             "invoicedquantityunitcode": _unit_code(item),
@@ -817,6 +869,8 @@ def _invoice_line(
     )
     if order_line:
         line.append("orderlinereference", {"orderlinereference": order_line})
+    if despatch_line:
+        line.append("despatchlinereference", {"linereference": despatch_line})
     if delivery:
         line.append("delivery", {"delivery": delivery})
     if allowance:
@@ -916,22 +970,38 @@ def _item(
     investment_incentive: bool = False,
     additional_ids: list[tuple[str, str]] | tuple = (),
     instances: list[str] | tuple = (),
+    buyer_code: str | None = None,
+    gtip: bool = True,
 ) -> str:
-    """The goods, with our item code and the customer's own (the item's "Customer Items" table); on
-    an investment incentive invoice also its expense type and machine (trebelge.outgoing.ytb).
+    """The goods, identified as trebelge.outgoing.item_ids says (our item code, the buyer's and the
+    manufacturer's codes, barcodes, brand, country of origin, GTİP); on an investment incentive
+    invoice also its expense type and machine (trebelge.outgoing.ytb).
     ``additional_ids``: (ID, schemeID) of AdditionalItemIdentification (a Teknoloji Destek device, an
     HKS künye number);
-    ``instances``: more UBL TR ItemInstance (a charging unit's serial number)."""
-    sellers_id = _named_record("UBL TR ItemIdentification", item.item_code, {"id": item.item_code})
-    buyers_code = (item.get("customer_item_code") or "").strip()
-    buyers_id = _named_record("UBL TR ItemIdentification", buyers_code, {"id": buyers_code}) if buyers_code else None
+    ``instances``: more UBL TR ItemInstance (a charging unit's serial number);
+    ``buyer_code``: the buyer's code when the row has none (a purchase return: the supplier's part
+    number); ``gtip``: False when the line writes GTİP elsewhere (IHRACAT, DİİB: in its Delivery)."""
+    from trebelge.outgoing import item_ids
+
+    found = item_ids.identification(item, buyer_code=buyer_code, gtip=gtip and not investment_incentive)
+
+    def identification(code: str | None, scheme: str | None = None) -> str | None:
+        if not code:
+            return None
+        return _named_record("UBL TR ItemIdentification", code, {"id": code, **({"idschemeid": scheme} if scheme else {})})
+
     description = item.description if item.description and item.description != item.item_name else None
     values = {
         "itemname": item.item_name,
         "description": description,
-        "buyersitemid": buyers_id,
-        "sellersitemid": sellers_id,
+        "brandname": found["brand"],
+        "buyersitemid": identification(found["buyers"]),
+        "sellersitemid": identification(item.item_code),
+        "manufacturersitemid": identification(found["manufacturers"]),
+        "origincountry": found["origin"],
     }
+    written = {code for code, _scheme in additional_ids}
+    additional_ids = [*additional_ids, *((code, None) for code in found["barcodes"] if code not in written)]
     lots = [
         _record("UBL TR ItemInstance", {"lotidentification": batch_id, "lotexpirydate": expiry})
         for batch_id, expiry in _batches(item)
@@ -941,9 +1011,13 @@ def _item(
     if additional_ids:
         extra = {
             **extra,
-            "additionalitemid": [
-                {"itemidentification": _named_record("UBL TR ItemIdentification", code, {"id": code, "idschemeid": scheme})}
-                for code, scheme in additional_ids
+            "additionalitemid": [{"itemidentification": identification(code, scheme)} for code, scheme in additional_ids],
+        }
+    if found["gtip"]:
+        extra = {
+            **extra,
+            "commodityclass": [
+                {"commodityclassification": _record("UBL TR CommodityClassification", {"itemclassificationcode": found["gtip"]})}
             ],
         }
     if extra or machines:
