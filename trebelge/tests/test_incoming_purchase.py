@@ -138,10 +138,19 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         _stock_accounts(self.company)
         # The tests of this class make several drafts of the same received invoice.
         frappe.db.set_single_value("Accounts Settings", "check_supplier_invoice_uniqueness", 0)
+        # Purchase templates (D1): those _purchase_template makes, as if listed under an Alış tax category.
+        self.purchase = set()
+        patcher = patch(
+            "trebelge.tax_direction.purchase_templates",
+            side_effect=lambda templates=None: self.purchase & set(templates if templates is not None else self.purchase),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _purchase_template(self, title: str, *rates, withholding: str | None = None) -> str:
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
+            self.purchase.add(name)
             return name
         name = (
             frappe.get_doc(
@@ -149,7 +158,6 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
                     "doctype": "Item Tax Template",
                     "title": title,
                     "company": self.company,
-                    "gib_purchase_template": 1,
                     # GİB tax codes: KDV, and on the negative row the withholding code
                     "taxes": [
                         {"tax_type": account, "tax_rate": rate, "gib_tax_code": "0015" if rate >= 0 else withholding.split("-")[0]}
@@ -162,6 +170,7 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         )
         if withholding:
             bind("UBL TR Withholdingtaxcode", withholding, "Item Tax Template", [name])
+        self.purchase.add(name)
         return name
 
     def _received(self, si, profile: str = "TICARIFATURA") -> str:

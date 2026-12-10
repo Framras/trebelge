@@ -17,8 +17,8 @@ class TestTaxesFromEFatura(UnitTestCase):
     """Tax rows of an e-Fatura, with its subtotals and the accounts in place of the database."""
 
     TEMPLATES = [
-        frappe._dict(name="Alış 20", gib_purchase_template=0, rates={"A20": 20.0}),
-        frappe._dict(name="Alış 10", gib_purchase_template=0, rates={"A10": 10.0}),
+        frappe._dict(name="Alış 20", purchase=False, rates={"A20": 20.0}),
+        frappe._dict(name="Alış 10", purchase=False, rates={"A10": 10.0}),
     ]
 
     def _taxes(
