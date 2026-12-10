@@ -51,6 +51,8 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **e-Belge Serisi** | Numaranın öneki ve görünüm | Türün varsayılan serisi |
 | **e-Fatura Posta Kutusu** | Faturanın teslim edildiği kutu | Adresin, sonra carinin varsayılan kutusu |
 | **e-Fatura Senaryosu** | Faturanın GİB senaryosu; alıcının reddetme hakkı, ihracat, yolcu beraberi, iade. İadeye izin vermeyen senaryo iadede TEMELFATURA olur | 301'li kalem varsa IHRACAT, 501'li kalem varsa YOLCUBERABERFATURA → müşteri → grup → seri → TICARIFATURA |
+| **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin varsayılan banka hesabı |
+| **Kamu ve SGK Bilgileri**: hizmetten faydalanan birim VKN / adı; SGK ilave fatura tipi, mükellef kodu / adı, dosya no, dönem | KAMU'da alıcı birim; SGK'ya giden faturada SGK'nın istediği alanlar | KAMU: müşteri; SGK: fatura durur |
 | **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
 | **e-İrsaliye Senaryosu**, **e-İrsaliye Tipi** (irsaliyede) | İrsaliyenin GİB senaryosu; MATBUDAN tipi matbu irsaliyenin numarası ve tarihiyle gider | Seri → TEMELIRSALIYE; SEVK |
 | **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
