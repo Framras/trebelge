@@ -427,6 +427,12 @@
    "group": "TAM_ISTISNA"
   },
   {
+   "code": "501",
+   "name": "Türkiye'de İkamet Etmeyenlere KDV Hesaplanarak Yapılan Satışlar (Yolcu Beraberi Eşya)",
+   "group": "YOLCUBERABER",
+   "source": "GİB e-Fatura Uygulaması Gümrük İşlemleri Kılavuzu 1.8 ve örnek YOLCUBERABER.xml (Kod Listeleri V1.43'te yok)"
+  },
+  {
    "code": "555",
    "name": "KDV Oran Kontrolüne Tabi Olmayan Satışlar",
    "group": "DIGER"
