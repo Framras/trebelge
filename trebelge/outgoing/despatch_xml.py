@@ -25,6 +25,7 @@ from trebelge.outgoing.invoice_xml import (
     _order_line_reference,
     _order_reference,
     _embedded_xslt,
+    _additional_item_ids,
     _item_instances,
     _number,
     _party,
@@ -146,6 +147,7 @@ def _despatch_line(parent: etree._Element, name: str) -> None:
     _cbc(element_item, "Name", item.itemname)
     if item.sellersitemid:
         _cbc(_cac(element_item, "SellersItemIdentification"), "ID", item.sellersitemid)
+    _additional_item_ids(element_item, item)
     _item_instances(element_item, item)
     for row in line.get("shipment") or []:
         _line_shipment(element, row.shipment)

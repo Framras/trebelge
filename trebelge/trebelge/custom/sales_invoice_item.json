@@ -122,6 +122,22 @@
    "module": "Trebelge",
    "name": "Sales Invoice Item-gib_device_kind",
    "options": "\nTELEFON\nTABLET_PC"
+  },
+  {
+   "creation": "2026-12-13 12:00:00.000000",
+   "description": "Hal Kayıt Sistemi'nde (HKS) malın 19 karakterli künye numarası. HKS senaryosunda (e-Arşiv'de HKSSATIS) ve HKSIRSALIYE'de her satırda zorunludur (GİB şematron); e-Belgeye ek kalem kimliği KUNYENO olarak yazılır. İrsaliyeden faturaya kendiliğinden geçer.",
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice Item",
+   "fieldname": "hks_kunye_no",
+   "fieldtype": "Data",
+   "insert_after": "gib_device_kind",
+   "label": "HKS Künye No",
+   "length": 19,
+   "modified": "2026-12-13 12:00:00.000000",
+   "module": "Trebelge",
+   "name": "Sales Invoice Item-hks_kunye_no",
+   "no_copy": 0,
+   "print_hide": 1
   }
  ],
  "custom_perms": [],

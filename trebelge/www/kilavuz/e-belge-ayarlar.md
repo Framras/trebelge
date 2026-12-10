@@ -61,6 +61,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin varsayılan banka hesabı |
 | **Kamu ve SGK Bilgileri**: hizmetten faydalanan birim VKN / adı; SGK ilave fatura tipi, mükellef kodu / adı, dosya no, dönem | KAMU'da alıcı birim; SGK'ya giden faturada SGK'nın istediği alanlar | KAMU: müşteri; SGK: fatura durur |
 | **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
+| Satırda **HKS Künye No** (fatura ve irsaliye) | HKS faturasında ve HKSIRSALIYE'de malın 19 karakterli künyesi (KUNYENO); irsaliyeden faturaya geçer | HKS belgesi durur |
 | **e-İrsaliye Senaryosu**, **e-İrsaliye Tipi** (irsaliyede) | İrsaliyenin GİB senaryosu; MATBUDAN tipi matbu irsaliyenin numarası ve tarihiyle gider | Seri → TEMELIRSALIYE; SEVK |
 | **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
 | **DİİB Satır Kodu** (satırda) | Yalnız 702 kodlu satırda yazılır | 702'li fatura durur |

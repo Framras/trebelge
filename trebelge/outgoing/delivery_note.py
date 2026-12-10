@@ -43,6 +43,7 @@ from trebelge.outgoing.sales_invoice import (
     _unit_code,
 )
 
+from trebelge.outgoing import hks
 from trebelge.scenarios import (
     DESPATCH_PROFILE,
     DESPATCH_TYPE,
@@ -101,6 +102,7 @@ def make_ubl_despatch(
         dn.items,
         order_line_references(dn.items, orders_on_lines=not despatch.orderreference),
         {} if dn.is_return else latest_delivery_dates(dn.items),
+        additional_ids=lambda item: hks.item_ids(item, profile_id),
     )
     despatch.insert(ignore_permissions=True)
     return despatch.name
@@ -132,12 +134,17 @@ def new_despatch(
 
 
 def add_lines(
-    despatch: Document, items: list[Document], order_lines: dict[str, str], deadlines: dict | None = None
+    despatch: Document,
+    items: list[Document],
+    order_lines: dict[str, str],
+    deadlines: dict | None = None,
+    additional_ids=None,
 ) -> None:
     """One DespatchLine per item row. GİB requires an order line: without one, the row's own number.
 
     A row with an order deadline (``deadlines``: row -> Sales Order row's delivery date) gets a line
-    Shipment whose Delivery carries it as LatestDeliveryDate."""
+    Shipment whose Delivery carries it as LatestDeliveryDate. ``additional_ids``: row -> its
+    (ID, schemeID) AdditionalItemIdentification (HKSIRSALIYE: the künye number)."""
     for item in items:
         unit = _unit_code(item)
         values = {
@@ -146,7 +153,7 @@ def add_lines(
             "deliveredquantityunitcode": unit,
             "orderlinereference": order_lines.get(item.name)
             or _record("UBL TR OrderLineReference", {"lineid": str(item.idx)}),
-            "item": _item(item),
+            "item": _item(item, additional_ids=additional_ids(item) if additional_ids else ()),
         }
         deadline = (deadlines or {}).get(item.name)
         if deadline:
@@ -172,6 +179,7 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
     problem = printed_despatch_problem(dn)
     if problem:
         frappe.throw(problem)
+    hks.check(dn, profile_id)
     check_number(dn, despatch_id)
     tax_id = (frappe.db.get_value("Customer", dn.customer, "tax_id") or "").strip()
     if tax_id == UNNAMED_PERSON and not dn.get("contact_person"):
