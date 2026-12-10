@@ -10,6 +10,9 @@
   "field_order": [
     "invoicetypecode",
     "description",
+    "is_return",
+    "profiles",
+    "trebelge_supported",
     "disabled",
     "standard_disabled"
   ],
@@ -30,6 +33,29 @@
     },
     {
       "default": "0",
+      "fieldname": "is_return",
+      "fieldtype": "Check",
+      "label": "İade Tipi",
+      "read_only": 1
+    },
+    {
+      "description": "Virgülle ayrılmış; boşsa senaryo sınırı yok.",
+      "fieldname": "profiles",
+      "fieldtype": "Small Text",
+      "label": "Yalnız Bu Senaryolarda",
+      "read_only": 1
+    },
+    {
+      "default": "0",
+      "description": "trebelge bu değerle belge üretebiliyor mu. Her güncellemede trebelge belirler; kullanıcı değiştirmez.",
+      "fieldname": "trebelge_supported",
+      "fieldtype": "Check",
+      "label": "trebelge Üretebilir",
+      "no_copy": 1,
+      "read_only": 1
+    },
+    {
+      "default": "0",
       "description": "Kullanıcının: güncellemeler değiştirmez.",
       "fieldname": "disabled",
       "fieldtype": "Check",
@@ -47,7 +73,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-05 13:00:00.000000",
+  "modified": "2026-12-11 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR InvoiceTypeCode",

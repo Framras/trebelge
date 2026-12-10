@@ -62,6 +62,8 @@ def despatch_xml(despatch_name: str, xslt: bytes | None = None) -> bytes:
     _cbc(root, "LineCountNumeric", doc.linecountnumeric)
     for row in doc.orderreference:
         _order_reference(root, row.orderreference)
+    for row in doc.additionaldocumentreference:  # a printed delivery note (MATBUDAN)
+        _printed_reference(root, row.documentreference)
 
     if xslt:
         _embedded_xslt(root, doc, xslt)
@@ -75,6 +77,14 @@ def despatch_xml(despatch_name: str, xslt: bytes | None = None) -> bytes:
         _despatch_line(root, row.despatchline)
 
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", pretty_print=True)
+
+
+def _printed_reference(parent: etree._Element, name: str) -> None:
+    reference = frappe.get_doc("UBL TR DocumentReference", name)
+    element = _cac(parent, "AdditionalDocumentReference")
+    _cbc(element, "ID", reference.id)
+    _cbc(element, "IssueDate", _date(reference.issuedate))
+    _cbc(element, "DocumentType", reference.documenttype)
 
 
 def _shipment(parent: etree._Element, name: str) -> None:
