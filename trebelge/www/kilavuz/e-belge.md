@@ -110,6 +110,7 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçi
 | Müşteri e-Fatura kullanıcısı değil | EARSIVFATURA; IHRACAT ve YOLCUBERABERFATURA hariç (bunlar Ticaret Bakanlığı'na gider, alıcının e-Fatura kullanıcısı olması gerekmez) |
 | Kalemde mal ihracatı kodu (301) | Senaryo boşsa IHRACAT önerilir; değiştirilebilir. 301 başka senaryoda ISTISNA tipi faturadır; kaydederken uyarılır |
 | Faturada Yatırım Teşvik Belge No var | Senaryo boşsa YATIRIMTESVIK; müşteri e-Fatura kullanıcısı değilse EARSIVFATURA ve YTB fatura tipleri (YTBSATIS, YTBISTISNA, …) |
+| Faturada ya da müşteride HKS seçili (Hal Kayıt Sistemi) | HKS; müşteri e-Fatura kullanıcısı değilse EARSIVFATURA ve HKSSATIS tipi |
 | **e-Belge Fatura Tipi** SARJ / SARJANLIK | Senaryo boşsa ENERJI; müşteri e-Fatura kullanıcısı değilse EARSIVFATURA aynı tiple |
 | **e-Belge Fatura Tipi** TEKNOLOJIDESTEK | EARSIVFATURA (GİB bu tipi yalnız e-Arşiv'de kabul eder) |
 | Müşteri SGK (VKN 7750409379) | Senaryo faturada, müşteride ya da grupta seçilmemişse TEMELFATURA (SGK'nın kılavuzu); fatura tipi SGK (tevkifatlıysa TEVKIFAT) |
@@ -125,7 +126,7 @@ Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olanda
 5. TR GIB eBelge Company Settings → Seriler → **Senaryo**
 6. Hiçbiri seçili değilse TICARIFATURA
 
-Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. HKS, ILAC_TIBBICIHAZ, IDIS) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
+Senaryo seçim kutuları yalnız o belge türünün senaryolarını gösterir. trebelge'nin henüz üretemediği bir senaryo (ör. ILAC_TIBBICIHAZ, IDIS, IDISIRSALIYE) seçilebilir ama belge gönderilemez; kaydederken uyarılır.
 
 **Matbudan e-İrsaliye:** önce kâğıda basılmış (matbu) bir irsaliye için e-İrsaliye düzenlenecekse irsaliyede **e-İrsaliye Tipi**ni MATBUDAN seçin, **Matbu İrsaliye No** ve **Matbu İrsaliye Tarihi**ni girin. Bunlar e-İrsaliyeye matbu belge bilgisi olarak yazılır.
 
@@ -139,6 +140,7 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - kalemde mal ihracatı kodu (301) var ama senaryo IHRACAT değil;
 - özel matrahlı kalemde Özel Matrah tutarı ya da şablonun Özel Matrah KDV Oranı eksik;
 - şarj faturasında (SARJ, SARJANLIK) araç plakası, şarj başlangıcı / bitişi, ESU raporu ya da şarj ünitesi seri no eksik; Teknoloji Destek faturasında alıcı TCKN'li kişi değil ya da kalemin cihaz türü / IMEI'si eksik;
+- HKS faturasında ya da HKSIRSALIYE'de bir satırın HKS Künye No'su 19 karakter değil;
 - satış belgesinin vergi kategorisi Alış yönlü, ya da kalemde yalnız Alış kategorilerinde bağlı bir vergi şablonu kullanılmış;
 - yatırım teşvik faturasında belge no / tarihi, kalemin harcama tipi, makine bilgileri ya da şablonun vazgeçilen KDV oranı eksik;
 - KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
@@ -160,6 +162,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
   - her kalemin **YTB Harcama Tipi** olur (Kalem → Yatırım Teşvik Harcama Tipi'nden gelir, faturada değiştirilebilir): 01 makine ve teçhizat, yazılım, gayrimaddi hak; 02 inşaat işleri; 03 arsa / arazi; 04 diğer;
   - 01'de **YTB Makine ID** ve **Makine Teçhizat Sıra No** girilir (Makine Adı boşsa kalemin adı);
   - iade dışında her kalemde KDV olur. KDV alınmayacaksa (istisna): 01 kalemleri **308**, 02 kalemleri **339** koduna bağlı, KDV oranı %0 olan bir kalem vergi şablonuyla yazılır; fatura ISTISNA (e-Arşiv'de YTBISTISNA) olur. Şablonda **Vazgeçilen KDV Oranı** (ör. 20) girilir: e-Belgeye vazgeçilen KDV bu oranla, fatura tutarına eklenmeden yazılır. 03 ve 04 istisna olamaz.
+- **Hal Kayıt Sistemi (HKS, HKSIRSALIYE)**: hal kayıt sistemine bildirilen malın satışında faturanın ya da müşterinin **e-Fatura Senaryosu** HKS, irsaliyenin **e-İrsaliye Senaryosu** HKSIRSALIYE seçilir. e-Fatura'da senaryo HKS, tip her zamanki gibi (SATIS, …); müşteri e-Fatura kullanıcısı değilse e-Arşiv'de HKSSATIS tipi olur. GİB'in kuralına göre her satırda malın 19 karakterli künye numarası bulunur: satırın **HKS Künye No**'su (irsaliyeden faturaya kendiliğinden geçer); e-Belgeye ek kalem kimliği KUNYENO olarak yazılır. Komisyoncu faturası (KOMISYONCU, e-Arşiv'de HKSKOMISYONCU) henüz gönderilemez: GİB'in komisyon, navlun, rüsum, stopaj gibi kesinti satırları için kılavuzu yoktur. GİB şematron kuralları HKSInvioceCheck, DespatchAdviceHKSKunyeCheck ve HKS-Ornek1.xml örneği.
 - **Elektrikli araç şarjı (SARJ, SARJANLIK)**: faturanın **e-Belge Fatura Tipi** seçilir; e-Fatura'da senaryo ENERJI olur, e-Arşiv'de tip aynı kalır. **Elektrikli Araç Şarjı** bölümünde **Araç Plakası** (alıcının PLAKA kimliği olarak yazılır), **Şarj Başlangıcı / Bitişi** (tarih ve saatle fatura dönemi) girilir; SARJ'da **ESU Rapor ID** (GUID) ve **ESU Rapor Tarihi**, SARJANLIK'ta her kaleme yazılan **Şarj Ünitesi Seri No**. GİB şematron kuralları 177, 289, 382, 386, 509 ve SARJ.xml / SARJANLIK.xml örnekleri.
 - **Teknoloji Destek (TEKNOLOJIDESTEK)**: faturanın **e-Belge Fatura Tipi** seçilir; yalnız e-Arşiv'de gönderilir. Alıcı TCKN'li bir kişidir. Her kalemin **Teknoloji Destek Cihazı** (Kalem'den gelir: TELEFON ya da TABLET_PC) ve **Cihaz IMEI / Seri No**'su olur (boşsa satırın tek seri numarası); e-Belgeye ek kalem kimliği olarak yazılır.
 - **KAMU** (kamu idareleri): müşterinin ya da faturanın senaryosu KAMU seçilir. GİB'in kuralına göre faturada geçerli bir Türkiye IBAN'ı olmalıdır: ödeme planında banka ödeme şekli varsa onun IBAN'ı, yoksa ödeme şekli 42 (banka hesabına ödeme) ile faturanın **Ödeme Banka Hesabı**, müşterinin Company Bank Account'u ya da şirketin varsayılan banka hesabı yazılır. Kamu e-Fatura Kılavuzu'nun "ikinci VKN"si, yani hizmetten faydalanan ve ödemeyi yapan birim, alıcı (BuyerCustomerParty) olarak yazılır: faturanın **Kamu ve SGK Bilgileri** bölümündeki **Hizmetten Faydalanan Birim VKN / Adı**, boşsa müşterinin kendisi. Sözleşmeyi imzalayan birimle aynıysa boş bırakın. KAMU'da iade faturası gönderilebilir.

@@ -8,12 +8,16 @@ class TRUBLItemIdentification(TRUBLCommonElement):
     _frappeDoctype: str = 'UBL TR ItemIdentification'
 
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
-        # ['ID'] = ('cbc', 'id', 'Zorunlu(1)')
+        # ['ID'] = ('cbc', 'id', 'Zorunlu(1)'), its schemeID ('idschemeid'): KUNYENO, TELEFON, ...
         id_: Element = element.find('./' + cbcnamespace + 'ID')
         if id_ is not None:
             element_ = id_.text
             if element_ is not None and element_.strip() != '':
-                return self._get_frappedoc(self._frappeDoctype, {'id': element_.strip()})
+                values = {'id': element_.strip()}
+                scheme = (id_.get('schemeID') or '').strip()
+                if scheme:
+                    values['idschemeid'] = scheme
+                return self._get_frappedoc(self._frappeDoctype, values)
 
         return None
 
