@@ -114,5 +114,12 @@ def _relink(cursor: str) -> None:
     return None
 
 
+def _answer_states(cursor: str) -> None:
+    """Deadline and answer state of the received records kept before them (quick: in one go)."""
+    from trebelge.answers import fill_all
+
+    return fill_all(cursor)
+
+
 # In this order.
-WORKS = {"read_unread": _read_unread, "reread": _reread, "relink": _relink}
+WORKS = {"read_unread": _read_unread, "reread": _reread, "relink": _relink, "answer_states": _answer_states}

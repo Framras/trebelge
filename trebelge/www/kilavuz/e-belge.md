@@ -257,6 +257,16 @@ trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR k
 
 Tüm ERPNext belgeleri taslak olarak oluşur; kontrol edip onaylayan kullanıcıdır.
 
+### Yanıt süreleri ve kayıt kararı
+
+Ticari faturaya (TICARIFATURA) **Kabul Et** ya da **Reddet** ile, gelen e-irsaliyeye **Yanıtı Gönder** ile yanıt verilir. Süre belgenin şirketin posta kutusuna ulaştığı andan (**Ulaşma Zamanı**) başlar: ticari faturada **8 gün** (Türk Ticaret Kanunu 21/2; GİB e-Fatura Uygulaması Entegrasyon Kılavuzu), e-irsaliyede **7 gün** (GİB Entegrasyon Kılavuzu). Süresi geçen yanıtı GİB almaz; trebelge de göndermez ve nedenini yazar. Süresinde yanıtlanmayan ticari fatura kabul edilmiş sayılır.
+
+- Gelen belgenin üstünde yanıt için son tarih ve kalan süre yazar (son 2 günde turuncu); süre dolduysa kırmızı uyarı çıkar.
+- **Yanıt Durumu** alanı: **Yanıt Bekliyor**, **Yanıtlandı**, **Süre Doldu**. **Son Yanıt** sütunu listede görünür. Kenar çubuğundaki **Yanıt Bekleyenler** ve e-Belge ana sayfasındaki **Yanıt Bekleyen Gelen e-Belgeler** kutusu yanıt bekleyenleri gösterir. Süresi geçenler saatlik işle **Süre Doldu** olur.
+- Son yanıt tarihine 2 gün ya da daha az kalan belgeler için, Gelen e-Belge'de yazma yetkisi olan kullanıcılara her gün bildirim gider.
+
+Kabul edilmemiş bir ticari faturanın (yanıt verilmemiş, reddedilmiş ya da süresi dolmuş) alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+
 Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır. Her görünümde (önizleme, gelen belge) şablon hata verirse GİB'in standart şablonu kullanılır ve belgede not düşülür.
 
 ## e-Belge kullanıcıları (GİB listesi dosyası)
