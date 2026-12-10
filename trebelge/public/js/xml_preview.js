@@ -16,7 +16,7 @@ trebelge.show_xml_preview = function (r) {
 		: "";
 	const notes = r.expected.map((note) => `<div class="text-muted">${escape(note)}</div>`).join("");
 	const dialog = new frappe.ui.Dialog({
-		title: __("UBL-TR XML ({0}, taslak numara {1})", [r.profile, r.document_id]),
+		title: __("UBL-TR XML ({0}, numara: {1})", [r.profile, r.document_id]),
 		size: "extra-large",
 		fields: [{ fieldtype: "HTML", fieldname: "preview" }],
 	});
