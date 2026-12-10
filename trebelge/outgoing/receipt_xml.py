@@ -21,6 +21,8 @@ from trebelge.outgoing.invoice_xml import (
     _cbc,
     _date,
     _number,
+    _order_line_reference,
+    _order_reference,
     _party,
     _signature,
     _sub,
@@ -54,6 +56,8 @@ def receipt_xml(receipt_name: str) -> bytes:
     for note in doc.note:
         _cbc(root, "Note", note.note)
     _cbc(root, "LineCountNumeric", doc.linecountnumeric)
+    for row in doc.get("orderreference") or []:
+        _order_reference(root, row.orderreference)
 
     reference = frappe.get_doc("UBL TR DocumentReference", doc.despatchdocumentreference)
     element = _cac(root, "DespatchDocumentReference")
@@ -87,6 +91,8 @@ def _receipt_line(parent: etree._Element, name: str) -> None:
     if line.oversupplyquantityunitcode:
         _cbc(element, "OversupplyQuantity", _number(line.oversupplyquantity, 6), unitCode=line.oversupplyquantityunitcode)
     _cbc(element, "ReceivedDate", _date(line.receiveddate))
+    if line.orderlinereference:
+        _order_line_reference(element, line.orderlinereference)
     if line.despatchlinereference:
         reference = frappe.get_doc("UBL TR LineReference", line.despatchlinereference)
         _cbc(_cac(element, "DespatchLineReference"), "LineID", reference.lineid)
