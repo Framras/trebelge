@@ -21,8 +21,8 @@
     "SATIS": {}, "IADE": {"is_return": true}, "TEVKIFAT": {}, "TEVKIFATIADE": {"is_return": true},
     "ISTISNA": {}, "OZELMATRAH": {}, "IHRACKAYITLI": {}, "SGK": {"receiver_tax_id": "7750409379", "receiver_profile": "TEMELFATURA"}, "KOMISYONCU": {},
     "HKSSATIS": {}, "HKSKOMISYONCU": {}, "KONAKLAMAVERGISI": {},
-    "SARJ": {"profiles": ["ENERJI"]}, "SARJANLIK": {"profiles": ["ENERJI"]},
-    "TEKNOLOJIDESTEK": {"profiles": ["EARSIVFATURA"]},
+    "SARJ": {"profiles": ["ENERJI", "EARSIVFATURA"], "chosen": true}, "SARJANLIK": {"profiles": ["ENERJI", "EARSIVFATURA"], "chosen": true},
+    "TEKNOLOJIDESTEK": {"profiles": ["EARSIVFATURA"], "chosen": true},
     "YTBSATIS": {"profiles": ["EARSIVFATURA"]}, "YTBIADE": {"profiles": ["EARSIVFATURA"], "is_return": true},
     "YTBISTISNA": {"profiles": ["EARSIVFATURA"]}, "YTBTEVKIFAT": {"profiles": ["EARSIVFATURA"]},
     "YTBTEVKIFATIADE": {"profiles": ["EARSIVFATURA"], "is_return": true}
@@ -60,5 +60,23 @@
     }
   },
   "exemption_tax_charged": {"source": "Gümrük İşlemleri Kılavuzu 1.8, örnek YOLCUBERABER.xml: KDV hesaplanır (oran > 0)", "codes": ["501"]},
-  "exemption_tax_types": {"OTV_ISTISNA": "ÖTV", "KONAKLAMA": "Konaklama Vergisi", "default": "KDV", "codes": {"703": "KDV, ÖTV", "704": "KDV, ÖTV"}}
+  "exemption_tax_types": {"OTV_ISTISNA": "ÖTV", "KONAKLAMA": "Konaklama Vergisi", "default": "KDV", "codes": {"703": "KDV, ÖTV", "704": "KDV, ÖTV"}},
+  "chosen_types": {"source": "invoice_types → chosen: types nothing on the invoice derives, chosen on the Sales Invoice (e-Belge Fatura Tipi). SARJ / SARJANLIK also on e-Arşiv: GİB eArsiv.xsd faturaTipEnum; rule 177 binds them to ENERJI on e-Fatura."},
+  "tax_type_codes": {
+    "source": "GİB UBL-TR Kod Listeleri V1.43, 1.9 Vergi Kodları Listesi (ÖTV 1.-4. liste) and the Konaklama Vergisi İstisna Kodları Listesi: the tax types the tax of an exemption code (exemption_tax_types) stands on",
+    "KDV": ["0015"],
+    "ÖTV": ["0071", "0073", "0074", "0075", "0076", "0077", "9077"],
+    "Konaklama Vergisi": ["0059"]
+  },
+  "accommodation_tax": {"source": "GİB UBL-TR Kod Listeleri V1.43 (InvoiceTypeCode: konaklama kapsamındaki satışlar KONAKLAMAVERGISI), şematron kuralı 403", "tax_type": "0059", "invoice_type": "KONAKLAMAVERGISI"},
+  "energy": {
+    "source": "GİB şematron kuralları 177, 289, 382, 386, 509; örnekler SARJ.xml, SARJANLIK.xml",
+    "profile": "ENERJI",
+    "plate_scheme": "PLAKA",
+    "plate_pattern": "^[A-Z0-9_-]{1,50}$",
+    "report_scheme": "ESURaporID",
+    "report_types": ["SARJ"],
+    "serial_types": ["SARJANLIK"]
+  },
+  "technology_support": {"source": "GİB şematron kuralları 178, 262, 459", "invoice_type": "TEKNOLOJIDESTEK", "buyer_scheme": "TCKN", "device_schemes": ["TELEFON", "TABLET_PC"]}
 }
