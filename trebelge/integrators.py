@@ -74,6 +74,9 @@ class Status:
     # Values GİB reports back for the record, by its field name (e.g. an export invoice's customs
     # declaration: gtb_refno, gcb_tescil_no, fiili_ihracat_tarihi).
     details: dict = field(default_factory=dict)
+    # The receiver's Uygulama Yanıtı as XML, when the integrator gives it: GTB's answer to an export
+    # invoice carries the customs declaration (read by trebelge.outgoing.export.answer_details).
+    response_xml: bytes | None = None
 
 
 @dataclass

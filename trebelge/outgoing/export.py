@@ -12,8 +12,12 @@ GİB sends an export invoice to the Ministry of Trade's customs system, not to t
   item's "Customs Tariff Number", 12 digits) and transport mode (Sales Invoice "GİB Taşıma
   Şekli");
 - KDV is 0 % with exemption code 301 (11/1-a Mal İhracatı), from the Item Tax Template.
-The Ministry answers with the customs declaration (GÇB) number and export date; the
-integrator reports them with the invoice status.
+The Ministry answers with an Uygulama Yanıtı (ProfileID IHRACAT; GİB Gümrük İşlemleri Kılavuzu
+3.2.2, schematron 519-520): KABUL with its reference number (GTB_REFNO), the customs declaration
+(GÇB) number (GTB_GCB_TESCILNO) and the actual export date (GTB_FIILI_IHRACAT_TARIHI) as its
+SenderParty's identifications, or RED with the reason in its Note. The integrator reports them with
+the invoice status, as values or as that answer's XML (``answer_details``); the sending record keeps
+them and the Sales Invoice shows the GÇB number and export date (trebelge.ebelge_status).
 
 Export-registered sales under a DİİB or temporary admission (ihraç kayıtlı, code 702) are
 IHRACKAYITLI invoices to the domestic buyer, with KDV as for 701; GİB also wants every line's
@@ -110,6 +114,62 @@ def gtip_codes(si: Document) -> dict[str, str]:
         fields=["name", "customs_tariff_number"],
     )
     return {row.name: re.sub(r"\D", "", row.customs_tariff_number or "") for row in rows}
+
+
+# GTB's answer: SenderParty identification scheme -> sending record field.
+ANSWER_IDS = {"GTB_REFNO": "gtb_refno", "GTB_GCB_TESCILNO": "gcb_tescil_no", "GTB_FIILI_IHRACAT_TARIHI": "fiili_ihracat_tarihi"}
+
+
+def answer_details(xml: bytes | None) -> dict:
+    """The values of GTB's Uygulama Yanıtı to an export invoice, by the sending record's field
+    (gtb_refno, gcb_tescil_no, fiili_ihracat_tarihi), plus ``answer`` (KABUL / RED) and ``note``
+    (the reason of a RED). Empty for any other document."""
+    from lxml import etree
+
+    from trebelge.incoming import APPLICATION_RESPONSE_TAG, CAC, CBC
+
+    if not xml:
+        return {}
+    try:
+        root = etree.fromstring(xml, parser=etree.XMLParser(resolve_entities=False, no_network=True))
+    except etree.XMLSyntaxError:
+        return {}
+    ns = {"cbc": CBC[1:-1], "cac": CAC[1:-1]}
+    if root.tag != APPLICATION_RESPONSE_TAG or (root.findtext("cbc:ProfileID", namespaces=ns) or "").strip() != EXPORT_PROFILE:
+        return {}
+    found = {}
+    for node in root.iterfind("cac:SenderParty/cac:PartyIdentification/cbc:ID", ns):
+        field = ANSWER_IDS.get(node.get("schemeID"))
+        if field and (node.text or "").strip():
+            found[field] = node.text.strip()
+    if found.get("fiili_ihracat_tarihi"):
+        found["fiili_ihracat_tarihi"] = export_date(found["fiili_ihracat_tarihi"])
+    answer = (root.findtext("cac:DocumentResponse/cac:Response/cbc:ResponseCode", namespaces=ns) or "").strip()
+    if answer:
+        found["answer"] = answer
+    note = " ".join((n.text or "").strip() for n in root.iterfind("cbc:Note", ns) if (n.text or "").strip())
+    if note:
+        found["note"] = note
+    return found
+
+
+def export_date(value) -> str | None:
+    """The actual export date as YYYY-MM-DD (GİB's form, rule 520) from what an integrator gives
+    (a date, YYYY-MM-DD, DD.MM.YYYY, with or without a time); anything else is kept as given."""
+    from frappe.utils import getdate
+
+    if not value:
+        return None
+    text = str(value).strip()
+    match = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", text) or re.match(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})", text)
+    if not match:
+        return text
+    parts = match.groups()
+    year, month, day = (parts if len(parts[0]) == 4 else parts[::-1])
+    try:
+        return getdate(f"{year}-{month}-{day}").isoformat()
+    except Exception:
+        return text
 
 
 def gtb_party() -> str:
