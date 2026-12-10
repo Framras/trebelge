@@ -273,7 +273,6 @@ def outgoing_invoice(source, doc, integrator: Integrator, row=None) -> Outgoing:
     """The UBL-TR invoice of a Sales Invoice, or of a Purchase Invoice return, as the integrator
     gets it, checked against GİB's rules."""
     from trebelge import aliases, series
-    from trebelge.outgoing import export
     from trebelge.outgoing.invoice_xml import invoice_xml
 
     row = row or series.document_series(source)
@@ -302,8 +301,11 @@ def outgoing_invoice(source, doc, integrator: Integrator, row=None) -> Outgoing:
     _check(xml, profile)
 
     efatura = doc.document_type == series.EFATURA
-    if profile == export.EXPORT_PROFILE:  # to the Ministry of Trade's customs mailbox
-        receiver_tax_id, receiver_alias = export.GTB_VKN, export.GTB_ALIAS
+    from trebelge.scenarios import profile_rule
+
+    fixed = profile_rule(profile)
+    if fixed.receiver_alias:  # IHRACAT, YOLCUBERABERFATURA: to the Ministry of Trade's mailbox (UBL TR ProfileID)
+        receiver_tax_id, receiver_alias = fixed.receiver_tax_id, fixed.receiver_alias
     else:
         receiver_tax_id = (source.get("tax_id") or frappe.db.get_value(party_type, party, "tax_id") or "").strip()
         receiver_alias = aliases.receiver_alias(source) if efatura else None

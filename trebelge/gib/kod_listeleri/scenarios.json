@@ -33,5 +33,6 @@
     "ihracExemptionReasonCodeType": ["IHRACKAYITLI", "IADE", "SGK"]
   },
   "exemption_profiles": {"YatirimTesvikTaxExemptionReasonCodeType": "YATIRIMTESVIK"},
+  "exemption_tax_charged": {"source": "Gümrük İşlemleri Kılavuzu 1.8, örnek YOLCUBERABER.xml: KDV hesaplanır (oran > 0)", "codes": ["501"]},
   "exemption_tax_types": {"OTV_ISTISNA": "ÖTV", "KONAKLAMA": "Konaklama Vergisi", "default": "KDV", "codes": {"703": "KDV, ÖTV", "704": "KDV, ÖTV"}}
 }
