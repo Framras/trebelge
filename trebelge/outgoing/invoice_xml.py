@@ -93,6 +93,9 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
     _party(_cac(root, "AccountingCustomerParty"), frappe.get_doc("UBL TR Party", inv.accountingcustomerparty))
     if inv.get("buyercustomerparty"):
         _party(_cac(root, "BuyerCustomerParty"), frappe.get_doc("UBL TR Party", inv.buyercustomerparty))
+    if inv.get("taxrepresentativeparty"):
+        # A PartyType itself, not a wrapper (tax-free invoices: the intermediary institution).
+        _party(root, frappe.get_doc("UBL TR Party", inv.taxrepresentativeparty), tag="TaxRepresentativeParty")
 
     for row in inv.delivery:
         _delivery(root, row.delivery)
@@ -254,6 +257,13 @@ def _party(parent: etree._Element, party: Document, tag: str = "Party") -> None:
         element_person = _cac(element, "Person")
         _cbc(element_person, "FirstName", person.firstname)
         _cbc(element_person, "FamilyName", person.familyname)
+        _cbc(element_person, "NationalityID", person.nationalityid)
+        if person.get("documentreference"):
+            # The passport of a tax-free buyer (IdentityDocumentReference: ID and IssueDate).
+            reference = frappe.get_doc("UBL TR DocumentReference", person.documentreference)
+            element_reference = _cac(element_person, "IdentityDocumentReference")
+            _cbc(element_reference, "ID", reference.id)
+            _cbc(element_reference, "IssueDate", _date(reference.issuedate))
 
 
 def _address(element: etree._Element, address_name: str) -> None:
