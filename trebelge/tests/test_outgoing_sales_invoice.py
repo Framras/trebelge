@@ -1112,8 +1112,11 @@ class TestExport(ExportCase):
         with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):
             make_ubl_invoice(si.name, INVOICE_ID, "IHRACAT")
 
-        with self.assertRaisesRegex(frappe.ValidationError, "IHRACAT"):
-            make_ubl_invoice(si.name, INVOICE_ID, "EARSIVFATURA")
+        # Code 301 under another scenario is an ISTISNA invoice (GİB's ISTISNA-1 sample): the user
+        # is warned on save (trebelge.scenarios.export_hint), not refused.
+        frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", "020622000000")
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        self.assertEqual(invoice.invoicetypecode, "ISTISNA")
 
 
 class TestDiibExportRegistered(ExportCase):

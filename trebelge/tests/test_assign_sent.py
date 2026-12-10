@@ -126,7 +126,7 @@ class TestGönderilmişEşleştirme(UnitTestCase):
             patch.object(assign_sent, "_keep_ebelge") as keep,
         ):
             assign_sent._write("SI-1", read, b"<xml/>")
-        self.assertEqual((doc.ebelge_ettn, doc.ebelge_closed, doc.efatura_scenario, doc.saved), ("AAAA-1", 1, "Temel", True))
+        self.assertEqual((doc.ebelge_ettn, doc.ebelge_closed, doc.efatura_scenario, doc.saved), ("AAAA-1", 1, "TEMELFATURA", True))
         keep.assert_called_once_with(doc, read, b"<xml/>")
 
     def test_the_ebelge_is_ubl_record_sending_record_and_archive_and_the_document_gets_only_the_pdf(self):

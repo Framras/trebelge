@@ -17,30 +17,21 @@ PREVIEW_PREFIX = "TSK"
 
 
 # On Sales Invoice (the choice) and, as its default: Customer, Customer Group (per company), series.
+# A Link to UBL TR ProfileID; the rules are in trebelge.scenarios.
 SCENARIO = "efatura_scenario"
-SCENARIO_PROFILES = {"Ticari": "TICARIFATURA", "Temel": "TEMELFATURA"}
 
 
 def invoice_profile(si) -> str:
-    """Profile for a Sales Invoice: IHRACAT for goods export (exemption code 301), e-Arşiv for a
-    customer not registered for e-Fatura, TEMELFATURA for a return, else the scenario chosen on
-    the invoice or, when empty, its default."""
-    from trebelge.outgoing import export
-    from trebelge.outgoing.sales_invoice import _exemptions
+    from trebelge.scenarios import invoice_profile as profile
 
-    if export.is_export(_exemptions(si)):
-        return export.EXPORT_PROFILE
-    if not frappe.db.get_value("Customer", si.customer, "is_efatura_user"):
-        return "EARSIVFATURA"
-    if si.is_return:
-        return "TEMELFATURA"
-    return SCENARIO_PROFILES[si.get(SCENARIO) or default_scenario(si)]
+    return profile(si)
 
 
 def default_scenario(si) -> str:
-    """The customer's scenario, else its group's for the company, else the series', else Ticari."""
-    customer = frappe.db.get_value("Customer", si.customer, [SCENARIO, "customer_group"], as_dict=True) or {}
-    return customer.get(SCENARIO) or _group_scenario(customer.get("customer_group"), si.company) or _series_scenario(si) or "Ticari"
+    """The customer's scenario, else its group's for the company, else the series', else TICARIFATURA."""
+    from trebelge.scenarios import DEFAULT_PROFILE, chosen
+
+    return chosen(frappe._dict(si.as_dict(), **{SCENARIO: None})) or DEFAULT_PROFILE
 
 
 def _group_scenario(customer_group: str | None, company: str) -> str | None:
@@ -50,19 +41,24 @@ def _group_scenario(customer_group: str | None, company: str) -> str | None:
     )
 
 
-def _series_scenario(si) -> str | None:
-    """From the invoice's e-Fatura series, else the company's default one."""
-    from trebelge.series import EFATURA, FIELD, company_series
+def _series_scenario(doc, document_type: str = "e-Fatura") -> str | None:
+    """From the document's e-Belge series of ``document_type``, else the company's default one."""
+    from trebelge.series import FIELD, company_series
 
-    rows = [row for row in company_series(si.company) if row.document_type == EFATURA]  # default first
-    row = next((row for row in rows if row.prefix == si.get(FIELD)), None) or (rows[0] if rows else None)
+    rows = [row for row in company_series(doc.company) if row.document_type == document_type]  # default first
+    row = next((row for row in rows if row.prefix == doc.get(FIELD)), None) or (rows[0] if rows else None)
     return row and row.get(SCENARIO)
 
 
 def fill_scenario(doc, method=None) -> None:
-    """validate on Sales Invoice: the default scenario unless another is chosen; none on a return."""
+    """validate on Sales Invoice: the default scenario unless another is chosen (a former Ticari / Temel
+    becomes its code); a return keeps only a scenario GİB allows returns in."""
+    from trebelge.scenarios import profile_of, profile_rule
+
+    doc.set(SCENARIO, profile_of(doc.get(SCENARIO)))
     if doc.is_return:
-        doc.set(SCENARIO, None)
+        if doc.get(SCENARIO) and not profile_rule(doc.get(SCENARIO)).allows_return:
+            doc.set(SCENARIO, None)
     elif doc.customer and not doc.get(SCENARIO):
         doc.set(SCENARIO, default_scenario(doc))
 
@@ -96,12 +92,14 @@ def preview_sales_invoice_xml(sales_invoice: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def preview_delivery_note_xml(delivery_note: str) -> dict:
-    from trebelge.outgoing.delivery_note import DESPATCH_PROFILE, make_ubl_despatch
+    from trebelge.outgoing.delivery_note import make_ubl_despatch
     from trebelge.outgoing.despatch_xml import despatch_xml
+    from trebelge.scenarios import despatch_profile
 
     dn = frappe.get_doc("Delivery Note", delivery_note)
     dn.check_permission("read")
     despatch_id = f"{PREVIEW_PREFIX}{str(dn.posting_date)[:4]}000000001"
+    profile = despatch_profile(dn)
 
     savepoint = "trebelge_preview"
     frappe.db.savepoint(savepoint)
@@ -110,10 +108,10 @@ def preview_delivery_note_xml(delivery_note: str) -> dict:
     finally:
         frappe.db.rollback(save_point=savepoint)
 
-    errors, expected = validate_unsigned(xml, DESPATCH_PROFILE)
+    errors, expected = validate_unsigned(xml, profile)
     return {
         "xml": xml.decode("utf-8"),
-        "profile": DESPATCH_PROFILE,
+        "profile": profile,
         "document_id": despatch_id,
         "series_problem": series_problem(dn),
         "errors": [{"location": f.location, "message": f.message} for f in errors],
