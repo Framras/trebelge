@@ -157,7 +157,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 
 ### Özel durumlar
 
-- **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir.
+- **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir. Tevkifatlı (GİB tevkifat koduna bağlı şablonlu) faturanın iadesi TEVKIFATIADE olur, alış iadesinde olduğu gibi: her satırda asıl KDV oranı, ama yalnız tahsil edilen KDV (KDV − tevkif edilen) yazılır, tevkifat ayrıca gösterilmez; ödenecek tutar net + tahsil edilen KDV'dir. Yatırım teşvikli faturada e-Arşiv'de tipi YTBTEVKIFATIADE olur. SGK'ya iade faturası gönderilemez.
 - **İhraç kayıtlı (701, 702)**: KDV hesaplanır ama tahsil edilmez; e-faturada KDV kodla görünür, ödenecek tutar KDV'sizdir.
 - **İhracat (301)**: Incoterm, GİB taşıma şekli, şirket vergi dairesi ve 12 haneli GTİP gerekir.
 - **Yatırım teşvik (YTB)**: müşterinin **Yatırım Teşvik Belge No / Tarihi** (Müşteri → e-Belge) sipariş ve faturaya kendiliğinden gelir; faturada değiştirilebilir. Belge no doluysa fatura yatırım teşvik kapsamındadır: e-Fatura'da YATIRIMTESVIK senaryosu (SATIS, ISTISNA, IADE, TEVKIFAT), e-Arşiv'de YTBSATIS, YTBISTISNA, YTBIADE, YTBTEVKIFAT tipleri. GİB'in kılavuzu ve kuralları:
