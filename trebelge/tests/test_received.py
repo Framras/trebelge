@@ -199,7 +199,7 @@ class TestAnswer(ReceivedCase):
 
 class TestErpnextDocuments(ReceivedCase):
     def test_purchase_invoice_is_made_once_linked_and_followed(self):
-        doc = self._store()
+        doc = self._store(profile_id="TEMELFATURA")  # answers nothing, so nothing waits (trebelge.rejections)
         frappe.db.set_value(received.DOCTYPE, doc.name, "supplier", frappe.get_all("Supplier", pluck="name", limit=1)[0])
         with patch("trebelge.incoming_purchase.purchase_invoice_from_ubl", return_value=frappe._dict(name="ACC-PINV-TEST-1")) as make:
             self.assertEqual(received.make_purchase_invoice(doc.name), "ACC-PINV-TEST-1")
@@ -217,8 +217,13 @@ class TestErpnextDocuments(ReceivedCase):
         self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, ["purchase_invoice", "erp_status"]), (None, "İşlenmedi"))
 
     def test_unmatched_sender_is_explained(self):
-        doc = self._store()
+        doc = self._store(profile_id="TEMELFATURA")
         with self.assertRaisesRegex(frappe.ValidationError, SENDER):
+            received.make_purchase_invoice(doc.name)
+
+    def test_nothing_is_made_while_our_answer_is_awaited(self):
+        doc = self._store()  # TICARIFATURA, just received
+        with self.assertRaisesRegex(frappe.ValidationError, "yanıt bekliyor"):
             received.make_purchase_invoice(doc.name)
 
     def test_return_is_not_a_purchase(self):
