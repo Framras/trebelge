@@ -27,6 +27,8 @@
   "invoice_type_code",
   "payable_amount",
   "currency",
+  "section_setup",
+  "setup_warnings",
   "section_lines",
   "lines",
   "despatch_lines",
@@ -244,6 +246,21 @@
    "options": "Currency",
    "read_only": 1,
    "depends_on": "eval:doc.document_type=='e-Fatura'"
+  },
+  {
+   "collapsible": 0,
+   "depends_on": "setup_warnings",
+   "fieldname": "section_setup",
+   "fieldtype": "Section Break",
+   "label": "Kurulum Uyarıları"
+  },
+  {
+   "description": "Bu e-Faturadaki istisna ve tevkifat kodları için eksik kurulum (kod bağlantısı, alış vergi kategorisi, GİB Vergi Kodu). Faturayı işlemeyi durdurmaz; \"Kurulumu Kontrol Et\" ile yenilenir.",
+   "fieldname": "setup_warnings",
+   "fieldtype": "Small Text",
+   "label": "Kurulum Uyarıları",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "section_lines",
@@ -509,7 +526,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-12 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Gelen e-Belge",

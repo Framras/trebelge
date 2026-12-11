@@ -161,9 +161,12 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
 - kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
 - istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
-- matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik.
+- matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik;
+- **kurulum**: istisna kodlu bir satır varken belgede Vergi Kategorisi yok ya da kategorinin e-Belge Yönü girilmemiş; satırdaki şablon, ERPNext'in o kategori için kaleme verdiği şablon değil (elle seçilmiş ya da kalemin Item Tax tablosunda bu kategoriyle şablon yok); şablon kodunun istediği biçimde değil: ihraç kayıtlı kodda (701–704) KDV oranı ve aynı oranın eksisi iki satır yok, KDV hesaplanmayan kodda (ör. 301) KDV oranı 0 değil, vazgeçilen KDV'li kodda (308, 339) Vazgeçilen KDV Oranı boş, ya da şablonun satırlarında GİB Vergi Kodu yok.
 
-Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB'in kabul etmeyeceği belge gönderilmez.
+Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB'in kabul etmeyeceği belge gönderilmez. **Entegratöre Gönder** onayında bu uyarılar listelenir; uyarılara rağmen gönderirseniz uyarılar, gönderenin adıyla belgeye ve gönderim kaydına not edilir.
+
+**e-Belge Kurulum Kontrolü** raporu (e-Belge → Raporlar) bütün kurulumu bir kerede gösterir: Alış Vergi Kategorisi girilmemiş şirketler, e-Belge Yönü girilmemiş ama kalemlerde kullanılan vergi kategorileri, koduna uymayan şablonlar, satırlarında GİB Vergi Kodu olmayan tevkifat şablonları ve bir koda bağlı olduğu hâlde hiçbir kalemin Item Tax tablosunda olmayan şablonlar. İlk belgeyi göndermeden önce bu raporun boş olması beklenir.
 
  Belge gönderilince posta kutusu, seri ve senaryo kilitlenir; gönderim hata alırsa ya da iptal edilirse yeniden açılır.
 
@@ -354,6 +357,8 @@ trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR k
 - **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
 - **Alış irsaliyesi**: gelen e-irsaliyeden, teslim alınan ve reddedilen miktarlarla.
 - **Önceki belgelerle eşleştirme**: ERPNext'te alış faturası alış irsaliyesine ya da satın alma siparişine, alış irsaliyesi siparişe karşı yapıldığı gibi, gelen e-faturanın satırı tedarikçinin açık **Alış İrsaliyesi** ya da **Satın Alma Siparişi** satırına, gelen e-irsaliyenin satırı açık sipariş satırına bağlanır (**Önceki Belge** sütunu). Bağlanan satır aynı şirketin, aynı tedarikçinin onaylı, kapanmamış belgesindendir; aynı kalem ve birimdedir; faturalanacak (e-fatura) ya da teslim alınacak (e-irsaliye) miktarı vardır. Sıra: kullanıcının seçtiği belge; e-belgenin satırda andığı sipariş satırı (sipariş no = sipariş adı, satır no = sipariş satırının sırası); e-belgenin andığı belgeler (e-faturadaki irsaliye numarasıyla tedarikçi irsaliye no'su aynı olan alış irsaliyeleri, andığı siparişler); yoksa tedarikçinin tüm açık belgeleri, önce irsaliyeler, en eskisi önce. Kalemi seçilmemiş satır, tedarikçi parça numarası satıcı kalem koduna eşit sipariş ya da irsaliye satırıyla eşleşir ve kalemini oradan alır. Eşleştirme belge gelince, tedarikçi bağlanınca ve **Önceki Belgelerle Eşleştir** düğmesiyle yapılır. Kullanıcı satırda önceki belgeyi değiştirebilir; kaydederken o belgede uygun satır aranır, yoksa uyarılır. Taslak alış faturası ve alış irsaliyesi bu satırlara karşı oluşur; onaylanınca sipariş ve irsaliyenin faturalanan, teslim alınan miktarları ERPNext'in kendi akışıyla güncellenir.
+
+- **Kurulum Uyarıları**: e-fatura okununca içindeki istisna ve tevkifat kodları için kurulum denetlenir ve kaydın **Kurulum Uyarıları** alanına yazılır: kod hiçbir kalem vergi şablonuna bağlı değil (satırın şablonu önerilemez); bağlı şablonlar hiçbir kalemde Alış yönlü bir kategoriyle listelenmemiş; şablonların satırlarında GİB Vergi Kodu yok; şirkette Alış Vergi Kategorisi yok ve tedarikçinin vergi kategorisi de boş. Uyarılar faturanın işlenmesini durdurmaz; taslak alış faturasına da not olarak yazılır. Kurulumu düzelttikten sonra **Kurulumu Kontrol Et** düğmesiyle alan yenilenir.
 
 Tüm ERPNext belgeleri taslak olarak oluşur; kontrol edip onaylayan kullanıcıdır.
 
