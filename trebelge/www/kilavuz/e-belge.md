@@ -16,6 +16,8 @@ trebelge, trtaxoffices'i gerektirir (şirket, müşteri ve tedarikçideki vergi 
 
 Kurulum GİB kod listelerini (muafiyet, tevkifat, birim, taşıma şekli, ödeme şekli, senaryo, fatura tipi) yükler. Yalnızca alan ekler; standart formların görünümünü değiştirmez.
 
+**e-Belge** kenar çubuğu her trebelge kaydına ulaştırır: Gelen, Giden, Raporlar, ERPNext Belgeleri, Ayarlar, **GİB Kod Listeleri** (iletişim kanalı, taraf kimlik şeması, yanıt kodu ve ad alanları dahil), **UBL Kayıtları** (okunan ve üretilen UBL fatura, irsaliye, irsaliye yanıtı, uygulama yanıtı ve gelen CreditNote kayıtları) ve **UBL Bileşenleri** (adres, taraf, teslimat, sevkiyat, vergi toplamı gibi UBL parçaları; kapalı grup, yalnız inceleme için). UBL kayıtları ve bileşenleri belgeler okunurken ve üretilirken oluşur; elle değiştirilmez.
+
 ## Ana veriler
 
 Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML Önizle** adıyla söyler.
