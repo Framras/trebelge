@@ -26,7 +26,8 @@ Receiving: the integrator app only connects. It lists the received documents, ha
 XML to trebelge (trebelge.received.store_invoice), which keeps the record "TR GIB Gelen e-Belge",
 and marks it received at its side. trebelge asks it to fetch now (``fetch_incoming``), to answer a
 commercial invoice (``send_application_response``; ``answer_invoice`` while that is missing), for its own PDF of a document (``document_pdf``), and,
-from the "Gelen e-Belgeleri Yeniden Al" button (trebelge.incoming_refetch), to list the received
+from "Gelen e-Belgeleri Yeniden Al" (trebelge.incoming_refetch; the button is on the integrator app's
+own company settings, opening trebelge's dialog ``public/js/refetch_dialog.js``), to list the received
 documents again from a date and store those the system does not hold (``incoming_types``,
 ``refetch_incoming``).
 """
