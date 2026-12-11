@@ -19,6 +19,13 @@ Cancelled, never deleted. A document that cannot be cancelled (a payment, a retu
 document is linked to it, ...) is left as it is: a comment on it and on the e-Belge record, and a
 notification to the users who work on e-Belge, say why; a draft gets the same note. Each rule runs
 once, when the rejection arrives (a status that changes), never again on later saves or re-reads.
+
+What happened is kept on the e-Belge record ("Red İşlemi", user, 11 December 2026): İptal Edildi,
+İptal Edilemedi (the reason in "Red İşlemi Notu") or Taslak (a draft: delete it). The open ones
+(İptal Edilemedi, Taslak) are listed ("Red Sonrası İptal Bekleyenler" in the sidebar and on the
+e-Belge page), shown on the document as a red note (``onload``), reminded daily (``remind``) and
+tried again from the record ("İptal Etmeyi Yeniden Dene", ``retry``). Cancelling the document by
+hand, or deleting the draft, closes them (``resolve``).
 """
 
 from __future__ import annotations
@@ -33,6 +40,11 @@ COMMERCIAL = "TICARIFATURA"
 # Received record field -> the ERPNext document made from it
 RECEIVED_LINKS = {"purchase_invoice": "Purchase Invoice", "purchase_receipt": "Purchase Receipt", "sales_invoice": "Sales Invoice"}
 SAVEPOINT = "trebelge_rejected"
+CANCELLED, NOT_CANCELLED, DRAFT = "İptal Edildi", "İptal Edilemedi", "Taslak"
+OPEN = (NOT_CANCELLED, DRAFT)
+# The ERPNext documents a rejected e-Belge may have: sent (their link on the sending record) or made
+# from a received one (their link on the received record).
+DOCUMENTS = ("Sales Invoice", "Purchase Invoice", "Purchase Receipt", "Delivery Note", "Stock Entry")
 
 
 # Outward ----------------------------------------------------------------------------------------
@@ -125,9 +137,12 @@ def cancel(doctype: str, name: str, record, why: str) -> bool:
     """Cancel a submitted document of a rejected e-Belge; one that cannot be is left, with a note."""
     doc = frappe.get_doc(doctype, name)
     if doc.docstatus == 2:
+        _set(record, CANCELLED)
         return True
     if doc.docstatus == 0:
-        _note(doc, record, _("{0} {1} taslak; iptal edilecek bir şey yok, gerekmiyorsa silin. {2}").format(_(doctype), name, why))
+        message = _("{0} {1} taslak; iptal edilecek bir şey yok, gerekmiyorsa silin. {2}").format(_(doctype), name, why)
+        _note(doc, record, message)
+        _set(record, DRAFT, message)
         return False
     frappe.db.savepoint(SAVEPOINT)
     try:
@@ -138,12 +153,21 @@ def cancel(doctype: str, name: str, record, why: str) -> bool:
         frappe.clear_messages()
         frappe.log_error(title=_("Reddedilen e-Belgenin belgesi iptal edilemedi: {0}").format(name))
         reason = frappe.utils.strip_html(str(e)) or type(e).__name__
-        _note(doc, record, _("{0} {1} iptal edilemedi; elle iptal edin. {2} Neden: {3}").format(_(doctype), name, why, reason))
+        message = _("{0} {1} iptal edilemedi; elle iptal edin. {2} Neden: {3}").format(_(doctype), name, why, reason)
+        _note(doc, record, message)
+        _set(record, NOT_CANCELLED, message)
         return False
     message = _("{0} {1} iptal edildi. {2}").format(_(doctype), name, why)
     doc.add_comment("Info", message)
     record.add_comment("Info", message)
+    _set(record, CANCELLED)
     return True
+
+
+def _set(record, action: str | None, note: str | None = None) -> None:
+    """"Red İşlemi" on the e-Belge record, without saving it (it may be saving now)."""
+    record.rejection_action, record.rejection_note = action, note
+    frappe.db.set_value(record.doctype, record.name, {"rejection_action": action, "rejection_note": note}, update_modified=False)
 
 
 def _note(doc, record, message: str) -> None:
@@ -167,8 +191,90 @@ def _alert(record, subject: str) -> None:
     try:
         enqueue_create_notification(
             users,
-            {"type": "Alert", "subject": subject, "document_type": record.doctype, "document_name": record.name},
+            {"type": "Alert", "subject": subject, "document_type": record.doctype, "document_name": record.name,
+             "dedupe_on": ["document_type", "document_name", "subject"]},
         )
     except Exception:
         # The comments carry the note; a notification that cannot be queued does not undo them.
         frappe.log_error(title=_("Reddedilen e-Belge bildirimi gönderilemedi: {0}").format(record.name))
+
+
+# Open ones: on the document, closing, retrying, reminding -------------------------------------
+
+
+def _records_of(doctype: str, name: str, open_only: bool = True) -> list:
+    """The e-Belge records whose rejection concerns the document (sent for it, or made into it)."""
+    from trebelge.sending import LINK_FIELDS
+
+    filters = {"rejection_action": ["in", OPEN]} if open_only else {"rejection_action": ["is", "set"]}
+    found = []
+    if doctype in LINK_FIELDS:
+        found += [(SENT, n) for n in frappe.get_all(SENT, filters={LINK_FIELDS[doctype]: name, **filters}, pluck="name")]
+    for field, linked in RECEIVED_LINKS.items():
+        if linked == doctype:
+            found += [(RECEIVED, n) for n in frappe.get_all(RECEIVED, filters={field: name, **filters}, pluck="name")]
+    return found
+
+
+def onload(doc, method=None) -> None:
+    """The form shows an open one as a red note (public/js/ebelge_rejection.js)."""
+    if doc.is_new():
+        return
+    rows = []
+    for record_doctype, record in _records_of(doc.doctype, doc.name):
+        action, note = frappe.db.get_value(record_doctype, record, ["rejection_action", "rejection_note"])
+        rows.append({"doctype": record_doctype, "name": record, "action": action, "note": note})
+    if rows:
+        doc.set_onload("ebelge_rejection", rows)
+
+
+def resolve(doc, method=None) -> None:
+    """on_cancel / on_trash of the document: an open one is closed (cancelled by hand, or the draft deleted)."""
+    for record_doctype, record in _records_of(doc.doctype, doc.name):
+        action = CANCELLED if method == "on_cancel" else None
+        frappe.db.set_value(record_doctype, record, {"rejection_action": action, "rejection_note": None}, update_modified=False)
+        frappe.get_doc(record_doctype, record).add_comment(
+            "Info", _("{0} {1} {2}; red işlemi tamamlandı.").format(_(doc.doctype), doc.name, _("iptal edildi") if action else _("silindi"))
+        )
+
+
+@frappe.whitelist(methods=["POST"])
+def retry(doctype: str, name: str) -> str:
+    """"İptal Etmeyi Yeniden Dene" on the e-Belge record: cancel its documents again (after the user
+    removed what stood in the way); returns what happened."""
+    from trebelge.sending import LINK_FIELDS
+
+    if doctype not in (SENT, RECEIVED):
+        frappe.throw(_("Yalnız e-Belge kaydında kullanılır."))
+    record = frappe.get_doc(doctype, name)
+    record.check_permission("write")
+    if record.rejection_action not in OPEN:
+        frappe.throw(_("Bu kayıtta bekleyen bir red işlemi yok."))
+    if doctype == SENT:
+        links = [(dt, record.get(f)) for dt, f in LINK_FIELDS.items() if record.meta.has_field(f) and record.get(f)]
+        why = _("Alıcı e-Belgeyi reddetti ({0}).").format(record.invoice_number or record.name)
+    else:
+        links = [(dt, record.get(f)) for f, dt in RECEIVED_LINKS.items() if record.get(f)]
+        why = _("e-Belgeyi reddettik ({0}).").format(record.invoice_number or record.name)
+    links = [(dt, n) for dt, n in links if frappe.db.exists(dt, n)]
+    if not links:
+        _set(record, None)
+        return _("Bağlı belge kalmamış; red işlemi kapatıldı.")
+    for linked_doctype, linked in links:
+        frappe.has_permission(linked_doctype, "cancel", doc=linked, throw=True)
+        cancel(linked_doctype, linked, record, why)
+    return {CANCELLED: _("İptal edildi."), NOT_CANCELLED: _("Yine iptal edilemedi: {0}"), DRAFT: _("Belge taslak: {0}")}[
+        record.rejection_action
+    ].format(record.rejection_note or "")
+
+
+def remind() -> None:
+    """Daily: tell the e-Belge users about the open ones."""
+    for record_doctype in (SENT, RECEIVED):
+        count = frappe.db.count(record_doctype, {"rejection_action": ["in", OPEN]})
+        if count:
+            label = _("gönderilen") if record_doctype == SENT else _("gelen")
+            _alert(
+                frappe._dict(doctype=record_doctype, name=None),
+                _("Reddedilen {0} e-Belgelerden {1} tanesinin ERPNext belgesi iptal bekliyor (Red Sonrası İptal Bekleyenler).").format(label, count),
+            )

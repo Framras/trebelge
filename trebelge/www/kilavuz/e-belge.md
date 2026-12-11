@@ -352,7 +352,13 @@ Reddedilen bir e-Belgenin ERPNext belgesi iptal edilir (silinmez), iki yönde de
 - **Biz reddettiğimizde:** ticari faturaya verdiğimiz RED entegratöre ulaşınca (ya da entegratör portalında verilmiş RED **Yanıtı Entegratörden Sorgula** ile bulununca) ondan oluşturulan alış faturası ya da satış iadesi; hiçbir kalemi kabul etmeyen İrsaliye Yanıtımız (**Red**) gönderilince alış irsaliyesi. **Kısmi Kabul**de alış irsaliyesi kalır.
 - **Alıcı reddettiğinde:** gönderdiğimiz ticari faturaya alıcı RED verince (durum **Reddedildi**) satış faturası (iade faturamızda alış faturası); alıcı e-irsaliyemize hiçbir kalemi kabul etmeyen İrsaliye Yanıtı verince irsaliye. İhracat faturasına GTB'nin verdiği ret bu kurala girmez. Reddedilen belge elle de iptal edilebilir.
 
-İptal edilen belgeye ve e-Belge kaydına yorum düşülür. İptal edilemeyen belge (ödeme, iade ya da sonraki bir belge bağlıysa) olduğu gibi kalır; nedeni iki belgeye yorum olarak yazılır ve e-Belge kullanıcılarına bildirim gider: elle iptal edin. Taslak belgeye de not düşülür; gerekmiyorsa silin. Kural ret geldiği anda bir kez çalışır; önceden reddedilmiş belgeler için **Red Durumlarını Sorgula** kullanılır.
+İptal edilen belgeye ve e-Belge kaydına yorum düşülür. İptal edilemeyen belge (ödeme, iade ya da sonraki bir belge bağlıysa) olduğu gibi kalır; nedeni iki belgeye yorum olarak yazılır ve e-Belge kullanıcılarına bildirim gider: elle iptal edin. Taslak belgeye de not düşülür; gerekmiyorsa silin.
+
+Ne olduğu e-Belge kaydının **Red İşlemi** alanında durur: **İptal Edildi**, **İptal Edilemedi** (nedeni **Red İşlemi Notu**'nda) ya da **Taslak**. Son ikisi iş bekler:
+
+- Kenar çubuğunda **Red Sonrası İptal Bekleyenler** (gelen ve giden) ve e-Belge ana sayfasında **Red Sonrası İptal Bekleyen Gelenler / Gidenler** kutuları bunları sayısıyla gösterir; e-Belge kullanıcılarına bekleyenler kaldıkça her gün bildirim gider.
+- Satış faturası, alış faturası, alış irsaliyesi, irsaliye ve stok hareketinin üstünde kırmızı not çıkar: e-Belgesi reddedildi, iptal edilemedi (neden) ve e-Belge kaydına bağlantı.
+- Engel kaldırılınca (örneğin ödeme bağlantısı çözülünce) e-Belge kaydındaki **İptal Etmeyi Yeniden Dene** belgeyi yeniden iptal etmeyi dener. Belge elle iptal edilince ya da taslak silinince durum kendiliğinden kapanır. Kural ret geldiği anda bir kez çalışır; önceden reddedilmiş belgeler için **Red Durumlarını Sorgula** kullanılır.
 
 ### Yanıtı entegratörden sorgulama
 

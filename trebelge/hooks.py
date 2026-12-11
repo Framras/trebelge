@@ -126,6 +126,7 @@ scheduler_events = {
     ],
     "daily": [
         "trebelge.answers.remind",
+        "trebelge.rejections.remind",
         # Answers given outside ERPNext (the integrator's portal): asked on the background runner
         "trebelge.answer_check.queue_all",
     ],
@@ -371,3 +372,15 @@ override_doctype_dashboards = {
 	"Purchase Receipt": "trebelge.connections.purchase_receipt_dashboard",
 	"Delivery Note": "trebelge.connections.delivery_note_dashboard",
 }
+
+# A rejected e-Belge's document (trebelge.rejections): an open "Red İşlemi" is shown on it, and its
+# cancel or delete closes it; on delete before trebelge.received.on_trash clears the links.
+for _doctype in ("Sales Invoice", "Purchase Invoice", "Purchase Receipt", "Delivery Note", "Stock Entry"):
+    _events = doc_events.setdefault(_doctype, {})
+    for _event, _first in (("onload", False), ("on_cancel", False), ("on_trash", True)):
+        _current = _events.get(_event) or []
+        _current = _current if isinstance(_current, list) else [_current]
+        _method = "trebelge.rejections.onload" if _event == "onload" else "trebelge.rejections.resolve"
+        _events[_event] = [_method, *_current] if _first else [*_current, _method]
+    _scripts = doctype_js.get(_doctype) or []
+    doctype_js[_doctype] = [*(_scripts if isinstance(_scripts, list) else [_scripts]), "public/js/ebelge_rejection.js"]
