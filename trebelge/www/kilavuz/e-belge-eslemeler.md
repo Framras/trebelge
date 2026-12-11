@@ -137,9 +137,12 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Vergi dairesi | `vergi_dairesi` | `vergi_dairesi` |
 | Telefon, e-posta | `phone_no`, `email` | `contact_mobile`, `contact_email` |
 | Adres | `company_address` | `customer_address` |
-| MERSİS, ticaret sicil, web sitesi | `mersis_no`, `ticaret_sicil_no`, `website` | — |
+| Faks | `fax` | — |
+| MERSİS no | `mersis_no` | `mersis_no` |
+| Ticaret sicil, web sitesi | `ticaret_sicil_no`, `website` | — |
+| Müşteri no (`MUSTERINO`) | — | Müşterinin kodu (`name`), Selling Settings → Customer Naming By "Customer Name" değilse |
 
-Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, il = `city`, posta kodu = `pincode`, ülke = `country`.
+Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, il = `city`, posta kodu = `pincode`, bölge (`Region`) = `state`, ülke = `country`.
 
 ### İhracat ve DİİB
 

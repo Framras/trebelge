@@ -270,12 +270,7 @@ def _party(parent: etree._Element, party: Document, tag: str = "Party") -> None:
         element_entity = _cac(element, "PartyLegalEntity")
         _cbc(element_entity, "RegistrationName", entity.registrationname)
         _cbc(element_entity, "CompanyID", entity.companyid)
-    if party.contact:
-        contact = frappe.get_doc("UBL TR Contact", party.contact)
-        if contact.telephone or contact.electronicmail:
-            element_contact = _cac(element, "Contact")
-            _cbc(element_contact, "Telephone", contact.telephone)
-            _cbc(element_contact, "ElectronicMail", contact.electronicmail)
+    _contact(element, party)
     if party.person:
         person = frappe.get_doc("UBL TR Person", party.person)
         element_person = _cac(element, "Person")
@@ -313,6 +308,18 @@ def _address(element: etree._Element, address_name: str) -> None:
     element_country = _cac(element, "Country")
     _cbc(element_country, "IdentificationCode", country.identificationcode)
     _cbc(element_country, "Name", country.countryname or country.identificationcode)
+
+
+def _contact(element: etree._Element, party) -> None:
+    """cac:Contact of a party: telephone, fax and e-mail, in UBL 2.1's order; none when all are empty."""
+    if not party.contact:
+        return
+    contact = frappe.get_doc("UBL TR Contact", party.contact)
+    if contact.telephone or contact.get("telefax") or contact.electronicmail:
+        element_contact = _cac(element, "Contact")
+        _cbc(element_contact, "Telephone", contact.telephone)
+        _cbc(element_contact, "Telefax", contact.get("telefax"))
+        _cbc(element_contact, "ElectronicMail", contact.electronicmail)
 
 
 def _document_reference(parent: etree._Element, tag: str, name: str) -> None:
