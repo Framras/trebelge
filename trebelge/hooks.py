@@ -10,7 +10,9 @@ app_color = "grey"
 app_email = "bilgi@framras.com.tr"
 app_license = "MIT"
 
-# Tax office (vergi_dairesi) on Company, Customer, Supplier and Sales Invoice comes from trtaxoffices.
+# Tax office (vergi_dairesi) on Company, Customer, Supplier and Sales Invoice comes from trtaxoffices,
+# and so does DİİB (TR DIIB, the item fields diib and gib_diib_line_code, read through
+# trtaxoffices.dahilde_isleme.lines); trebelge's own item fields are placed after them.
 required_apps = ["erpnext", "trtaxoffices"]
 
 # On the apps screen; its rail (dock/trebelge) and menu (trebelge/sidebar/e_belge) were made in
