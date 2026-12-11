@@ -19,6 +19,8 @@
   "column_break_doc",
   "document_type",
   "status",
+  "rejection_action",
+  "rejection_note",
   "result",
   "company",
   "profile_id",
@@ -174,6 +176,24 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "rejection_action",
+   "fieldtype": "Select",
+   "label": "Red İşlemi",
+   "options": "\nİptal Edildi\nİptal Edilemedi\nTaslak",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "description": "Reddedilen e-Belgenin ERPNext belgesine ne oldu (trebelge.rejections): İptal Edilemedi ve Taslak elle iş bekler."
+  },
+  {
+   "fieldname": "rejection_note",
+   "fieldtype": "Small Text",
+   "label": "Red İşlemi Notu",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "rejection_action"
   },
   {
    "fieldname": "result",
@@ -489,7 +509,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-10 22:00:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Gelen e-Belge",

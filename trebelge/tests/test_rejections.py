@@ -80,3 +80,33 @@ class TestConnections(unittest.TestCase):
         data = connections.sales_invoice_dashboard({"fieldname": "sales_invoice", "transactions": []})
         self.assertNotIn("non_standard_fieldnames", data)
         self.assertEqual(data["transactions"][0]["items"], ["TR GIB Giden e-Belge", "TR GIB Gelen e-Belge"])
+
+
+class TestOpenOnes(unittest.TestCase):
+    def test_hooks_close_before_the_links_are_cleared(self):
+        from trebelge import hooks
+
+        for doctype in rejections.DOCUMENTS:
+            events = hooks.doc_events[doctype]
+            self.assertEqual(events["on_trash"][0], "trebelge.rejections.resolve")  # before received.on_trash
+            self.assertIn("trebelge.rejections.resolve", events["on_cancel"])
+            self.assertIn("trebelge.rejections.onload", events["onload"])
+            self.assertIn("public/js/ebelge_rejection.js", hooks.doctype_js[doctype])
+        self.assertIn("trebelge.rejections.remind", hooks.scheduler_events["daily"])
+
+    def test_every_outcome_is_kept_on_the_record(self):
+        record = frappe._dict(doctype="TR GIB Giden e-Belge", name="R", add_comment=MagicMock())
+        doc = MagicMock(docstatus=0)
+        with patch.object(frappe, "get_doc", return_value=doc), patch.object(frappe.db, "set_value") as set_value, patch.object(rejections, "_alert"):
+            self.assertFalse(rejections.cancel("Sales Invoice", "SI", record, "neden"))
+            self.assertEqual(set_value.call_args.args[2]["rejection_action"], "Taslak")
+            doc.docstatus = 1
+            doc.cancel.side_effect = frappe.LinkExistsError("Ödeme bağlı")
+            with patch.object(frappe.db, "savepoint"), patch.object(frappe.db, "rollback"), patch.object(frappe, "log_error"):
+                self.assertFalse(rejections.cancel("Sales Invoice", "SI", record, "neden"))
+            self.assertEqual(set_value.call_args.args[2]["rejection_action"], "İptal Edilemedi")
+            self.assertIn("Ödeme bağlı", set_value.call_args.args[2]["rejection_note"])
+            doc.cancel.side_effect = None
+            with patch.object(frappe.db, "savepoint"):
+                self.assertTrue(rejections.cancel("Sales Invoice", "SI", record, "neden"))
+            self.assertEqual(set_value.call_args.args[2], {"rejection_action": "İptal Edildi", "rejection_note": None})
