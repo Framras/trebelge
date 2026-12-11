@@ -211,7 +211,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 
 ### Gelen e-Belgeleri yeniden alma
 
-Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), şirketin **e-Belge Şirket Ayarları** (TR GIB eBelge Company Settings) ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere (Sistem Yöneticisi) ve yalnız bunu destekleyen bir entegratör seçiliyken görünür (İzibiz).
+Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), entegratörün kendi şirket ayarları ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle (örneğin **İzibiz Şirket Ayarları**, **İş Net Şirket Ayarları**) o entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: şirketin e-Belge Şirket Ayarları'nı değiştirebilenler (Sistem Yöneticisi) kullanabilir; düğme, entegratör uygulaması bunu destekliyorsa ve o şirket için açıksa görünür.
 
 ### Red durumlarını sorgulama
 

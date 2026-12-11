@@ -44,7 +44,6 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 					.then((message) => frappe.show_alert({ message, indicator: "blue" }))
 			);
 			if (frm.doc.integrator) {
-				frm.add_custom_button(__("Gelen e-Belgeleri Yeniden Al"), () => refetch_dialog(frm));
 				frm.add_custom_button(__("Red Durumlarını Sorgula"), () => rejection_dialog(frm));
 			}
 		}
@@ -104,44 +103,6 @@ function show_signature_test(d) {
 			${row(__("Sertifika"), d.subject)}${row(__("VKN / TCKN"), d.tax_id)}${row(__("Yayıncı"), d.issuer)}
 			${row(__("Seri No"), d.serial_number)}${row(__("Geçerlilik"), `${d.valid_from} – ${d.valid_until}`)}
 		</table>`,
-	});
-}
-
-// "Gelen e-Belgeleri Yeniden Al" (trebelge.incoming_refetch): the integrator lists the received
-// e-Fatura or e-İrsaliye again from a date; those the system does not hold are stored.
-function refetch_dialog(frm) {
-	frappe.xcall("trebelge.incoming_refetch.document_types", { settings: frm.doc.name }).then((types) => {
-		if (!types.length) {
-			frappe.msgprint(__("Seçilen entegratör gelen belgeleri yeniden alamıyor."));
-			return;
-		}
-		const dialog = new frappe.ui.Dialog({
-			title: __("Gelen e-Belgeleri Yeniden Al"),
-			fields: [
-				{
-					fieldname: "help",
-					fieldtype: "HTML",
-					options: `<p class="text-muted">${__(
-						"Entegratör, seçilen tarihten bugüne gelen belgeleri yeniden listeler; sistemde olmayanlar eklenir, olanlar değişmez."
-					)}</p>`,
-				},
-				{ fieldname: "document_type", fieldtype: "Select", label: __("e-Belge Türü"), reqd: 1, options: types.join("\n"), default: types[0] },
-				{
-					fieldname: "start_date",
-					fieldtype: "Date",
-					label: __("Başlangıç Tarihi"),
-					reqd: 1,
-					default: frappe.datetime.add_days(frappe.datetime.get_today(), -7),
-				},
-			],
-			primary_action_label: __("Yeniden Al"),
-			primary_action: (values) =>
-				frappe.xcall("trebelge.incoming_refetch.refetch", { settings: frm.doc.name, ...values }).then((message) => {
-					dialog.hide();
-					frappe.show_alert({ message, indicator: "blue" }, 10);
-				}),
-		});
-		dialog.show();
 	});
 }
 
