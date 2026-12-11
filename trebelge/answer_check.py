@@ -156,11 +156,11 @@ def queue_all() -> None:
 
 def check_one(name: str) -> None:
     """Background work: ask about one record; an integrator that cannot tell is skipped."""
-    from trebelge.integrators import integrator_by_id
+    from trebelge.integrators import FILE, integrator_by_id
     from trebelge.sent_answers import offers
 
     doc = frappe.get_doc(DOCTYPE, name)
-    if not waiting(doc) or not doc.integrator:
+    if not waiting(doc) or not doc.integrator or doc.integrator == FILE:
         return
     integrator = integrator_by_id(doc.company, doc.integrator)
     if not offers(integrator, "received_answer"):

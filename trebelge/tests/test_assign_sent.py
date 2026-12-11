@@ -1,9 +1,7 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-import io
 import json
-import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -11,6 +9,7 @@ import frappe
 from frappe.tests import UnitTestCase
 
 from trebelge import assign_sent, sent
+from trebelge.incoming import DESPATCH_TAG, INVOICE_TAG
 
 CUSTOM_DIR = Path(__file__).resolve().parents[1] / "trebelge" / "custom"
 NS = (
@@ -45,13 +44,16 @@ def despatch(number="IRS2025000000001", ettn="bbbb-1") -> bytes:
 
 
 def row(name="ACC-SINV-1", docstatus=1, customer_tax_id=CUSTOMER, company_tax_id=OURS, ettn=None):
-    return frappe._dict(name=name, docstatus=docstatus, customer_tax_id=customer_tax_id, company="Şirket", company_tax_id=company_tax_id, ebelge_ettn=ettn)
+    return frappe._dict(
+        name=name, doctype="Sales Invoice", docstatus=docstatus, party_tax_id=customer_tax_id, company="Şirket", company_tax_id=company_tax_id, ebelge_ettn=ettn
+    )
 
 
 class FakeDoc:
     def __init__(self, **values):
         self.__dict__.update(values)
         self.saved = False
+        self.meta = MagicMock(has_field=lambda field: True)
 
     def get(self, field, default=None):
         return self.__dict__.get(field, default)
@@ -73,49 +75,82 @@ class TestGönderilmişEşleştirme(UnitTestCase):
     def test_reads_number_ettn_profile_and_both_tax_ids(self):
         read = assign_sent._read(invoice(customer="12345678901"))
         self.assertEqual(
-            (read["doctype"], read["field"], read["number"], read["ettn"], read["profile"]),
-            ("Sales Invoice", "fatura_no", "ABC2025000000001", "AAAA-1", "TICARIFATURA"),
+            (read["tag"], read["number"], read["ettn"], read["profile"]),
+            (INVOICE_TAG, "ABC2025000000001", "AAAA-1", "TICARIFATURA"),
         )
         self.assertEqual((read["sender"], read["customer"]), ({OURS}, {"12345678901"}))
         read = assign_sent._read(despatch())
-        self.assertEqual((read["doctype"], read["field"], read["customer"]), ("Delivery Note", "custom_irsaliye_no", {CUSTOMER}))
+        self.assertEqual((read["tag"], read["customer"]), (DESPATCH_TAG, {CUSTOMER}))
         self.assertIsInstance(assign_sent._read(b"<Order/>"), str)
         self.assertIsInstance(assign_sent._read(b"<Invoice"), str)
 
-    def assign(self, files, found):
-        written = []
+    def match(self, rows):
+        """match() over ``rows`` (Sales Invoices with their tax ids already known)."""
+        get_all = frappe.get_all
         with (
-            patch.object(assign_sent, "_documents", return_value=found),
-            patch.object(assign_sent, "_write", side_effect=lambda name, read, xml: written.append((name, read["ettn"]))),
-            patch.object(assign_sent.frappe.db, "savepoint"),
+            patch.object(assign_sent, "_kinds", return_value=assign_sent.SENT_KINDS[INVOICE_TAG][:1]),
+            patch.object(assign_sent.frappe, "get_all", side_effect=lambda doctype, *a, **k: rows if doctype == "Sales Invoice" else get_all(doctype, *a, **k)),
+            patch.object(assign_sent, "_with_tax_ids", side_effect=lambda kind, found: found),
         ):
-            return assign_sent.assign_files(files), written
+            return assign_sent.match(assign_sent._read(invoice("N1", "e1")))
 
-    def test_assigned_only_when_number_and_tax_ids_agree(self):
-        found = {
-            ("Sales Invoice", "N1"): row("SI-1"),
-            ("Sales Invoice", "N2"): row("SI-2", customer_tax_id="1111111111"),
-            ("Sales Invoice", "N3"): row("SI-3", company_tax_id="2222222222"),
-            ("Sales Invoice", "N4"): row("SI-4", docstatus=0),
-            ("Sales Invoice", "N5"): row("SI-5", ettn="E5"),
-            ("Sales Invoice", "N6"): row("SI-6", ettn="OTHER"),
-        }
-        files = [
-            ("1.xml", invoice("N1", "e1")),
-            ("2.xml", invoice("N2", "e2")),
-            ("3.xml", invoice("N3", "e3")),
-            ("4.xml", invoice("N4", "e4")),
-            ("5.xml", invoice("N5", "e5")),
-            ("6.xml", invoice("N6", "e6")),
-            ("7.xml", invoice("N7", "e7")),
-            ("1-kopya.xml", invoice("N1", "e1")),
+    def test_matched_only_to_one_document_whose_number_and_tax_ids_agree(self):
+        outcome, doc, _why = self.match([row("SI-1")])
+        self.assertEqual((outcome, doc.name), ("found", "SI-1"))
+        for rows, expected in (
+            ([], "N1 numaralı belge yok"),
+            ([row("SI-2", customer_tax_id="1111111111")], "SI-2 karşı tarafının vergi numarası"),
+            ([row("SI-3", company_tax_id="2222222222")], "Gönderen"),
+            ([row("SI-4", docstatus=0)], "SI-4 onaylanmış değil"),
+            ([row("SI-6", ettn="OTHER")], "SI-6 başka bir ETTN"),
+            ([row("SI-7"), row("SI-8")], "birden çok belge var: SI-7, SI-8"),
+        ):
+            with self.subTest(expected):
+                outcome, doc, why = self.match(rows)
+                self.assertEqual((outcome, doc), ("none", None))
+                self.assertIn(expected, why)
+        outcome, doc, why = self.match([row("SI-5", ettn="e1"), row("SI-9")])
+        self.assertEqual((outcome, doc.name), ("already", "SI-5"))
+
+    def test_sent_documents_are_invoices_returns_despatches_and_transfers(self):
+        kinds = {tag: [(k.doctype, k.number_field, k.filters) for k in kinds] for tag, kinds in assign_sent.SENT_KINDS.items()}
+        self.assertEqual(
+            kinds,
+            {
+                INVOICE_TAG: [("Sales Invoice", "fatura_no", {}), ("Purchase Invoice", "ebelge_number", {"is_return": 1})],
+                DESPATCH_TAG: [("Delivery Note", "custom_irsaliye_no", {}), ("Stock Entry", "ebelge_number", {})],
+            },
+        )
+
+    def test_a_transfer_names_the_company_as_its_party(self):
+        rows = [frappe._dict(name="STE-1", company="Şirket")]
+        with patch.object(assign_sent.frappe, "get_all", return_value=[["Şirket", OURS]]):
+            found = assign_sent._with_tax_ids(assign_sent.SENT_KINDS[DESPATCH_TAG][1], rows)
+        self.assertEqual((found[0].doctype, found[0].party_tax_id, found[0].company_tax_id), ("Stock Entry", OURS, OURS))
+
+    def test_candidates_are_the_partys_unmatched_documents_nearest_in_date(self):
+        rows = [
+            frappe._dict(name="SI-FAR", posting_date="2025-01-01", fatura_no="", grand_total=10, customer="C"),
+            frappe._dict(name="SI-NEAR", posting_date="2025-03-02", fatura_no="X1", grand_total=20, customer="C"),
         ]
-        lines, written = self.assign(files, found)
-        self.assertEqual(written, [("SI-1", "E1")])
-        self.assertIn("8 dosya: 1 eşleştirildi, 2 zaten eşleşmişti, 5 eşleştirilmedi.", lines[0])
-        text = "\n".join(lines)
-        for expected in ("2.xml: SI-2 müşterisinin vergi numarası", "3.xml: Gönderen", "4.xml: SI-4 onaylanmış değil", "5.xml: SI-5 zaten", "6.xml: SI-6 başka bir ETTN", "7.xml: N7 numaralı", "1-kopya.xml: SI-1 zaten"):
-            self.assertIn(expected, text)
+
+        def get_all(doctype, filters=None, **kwargs):
+            if doctype == "Customer":
+                self.assertEqual(filters, {"tax_id": ["in", [CUSTOMER]]})
+                return ["C"]
+            self.assertEqual((filters["customer"], filters["docstatus"], filters["ebelge_ettn"]), (["in", ["C"]], 1, ["is", "not set"]))
+            return rows
+
+        read = assign_sent._read(invoice())
+        read["issue_date"] = "2025-03-01"
+        with (
+            patch.object(assign_sent, "_kinds", return_value=assign_sent.SENT_KINDS[INVOICE_TAG][:1]),
+            patch.object(assign_sent.frappe, "get_all", side_effect=get_all),
+            patch.object(assign_sent.frappe, "get_cached_value", return_value=OURS),
+            patch.object(assign_sent.frappe, "get_meta", return_value=MagicMock(has_field=lambda f: True)),
+        ):
+            found = assign_sent.candidates(read, "Şirket")
+        self.assertEqual([(c["name"], c["amount"]) for c in found], [("SI-NEAR", 20.0), ("SI-FAR", 10.0)])
 
     def test_write_marks_sent_closed_scenario_and_keeps_the_ebelge(self):
         doc = FakeDoc(doctype="Sales Invoice", name="SI-1", is_return=0)
@@ -125,21 +160,24 @@ class TestGönderilmişEşleştirme(UnitTestCase):
             patch("trebelge.sent.is_sent", return_value=False),
             patch.object(assign_sent, "_keep_ebelge") as keep,
         ):
-            assign_sent._write("SI-1", read, b"<xml/>")
+            assign_sent._write("Sales Invoice", "SI-1", read, b"<xml/>")
         self.assertEqual((doc.ebelge_ettn, doc.ebelge_closed, doc.efatura_scenario, doc.saved), ("AAAA-1", 1, "TEMELFATURA", True))
+        self.assertEqual(doc.fatura_no, "ABC2025000000001")  # an empty number field gets the XML's
         keep.assert_called_once_with(doc, read, b"<xml/>")
 
     def test_the_ebelge_is_ubl_record_sending_record_and_archive_and_the_document_gets_only_the_pdf(self):
         from trebelge import archive, sending
 
-        for doctype, profile, kind, reader in (
-            ("Sales Invoice", "TICARIFATURA", "e-Fatura", "read_invoice"),
-            ("Sales Invoice", "EARSIVFATURA", "e-Arşiv", "read_invoice"),
-            ("Delivery Note", "TEMELIRSALIYE", "e-İrsaliye", "read_despatch"),
+        for doctype, profile, kind, reader, tag in (
+            ("Sales Invoice", "TICARIFATURA", "e-Fatura", "read_invoice", INVOICE_TAG),
+            ("Sales Invoice", "EARSIVFATURA", "e-Arşiv", "read_invoice", INVOICE_TAG),
+            ("Purchase Invoice", "TEMELFATURA", "e-Fatura", "read_invoice", INVOICE_TAG),
+            ("Delivery Note", "TEMELIRSALIYE", "e-İrsaliye", "read_despatch", DESPATCH_TAG),
+            ("Stock Entry", "TEMELIRSALIYE", "e-İrsaliye", "read_despatch", DESPATCH_TAG),
         ):
-            with self.subTest(kind=kind):
+            with self.subTest(doctype=doctype, kind=kind):
                 doc = FakeDoc(doctype=doctype, name="D-1")
-                read = {"number": "ABC2025000000001", "ettn": "AAAA-1", "profile": profile}
+                read = {"tag": tag, "number": "ABC2025000000001", "ettn": "AAAA-1", "profile": profile}
                 files = []
                 with (
                     patch(f"trebelge.incoming.{reader}") as read_ubl,
@@ -160,33 +198,25 @@ class TestGönderilmişEşleştirme(UnitTestCase):
         read = assign_sent._read(invoice())
         with patch.object(assign_sent.frappe, "get_doc", side_effect=lambda *a: doc if a[0] == "Sales Invoice" else MagicMock()), patch.object(assign_sent, "_keep_ebelge"):
             with patch("trebelge.sent.is_sent", return_value=False):
-                assign_sent._write("SI-1", read, b"<xml/>")
+                assign_sent._write("Sales Invoice", "SI-1", read, b"<xml/>")
             self.assertIsNone(doc.get("efatura_scenario"))
             with patch("trebelge.sent.is_sent", return_value=True), self.assertRaises(frappe.ValidationError):
-                assign_sent._write("SI-1", read, b"<xml/>")
+                assign_sent._write("Sales Invoice", "SI-1", read, b"<xml/>")
 
     def test_assigned_ettn_counts_as_sent(self):
         self.assertTrue(sent.is_sent(FakeDoc(doctype="Sales Invoice", name="SI-1", ebelge_ettn="AAAA-1")))
 
-    def test_zip_gives_its_xml_files(self):
-        content = io.BytesIO()
-        with zipfile.ZipFile(content, "w") as archive:
-            archive.writestr("a/1.xml", invoice("N1"))
-            archive.writestr("2.XML", despatch())
-            archive.writestr("not.txt", "x")
-        file = MagicMock(file_name="eski.zip")
-        file.get_content.return_value = content.getvalue()
-        with patch.object(assign_sent.frappe, "get_doc", return_value=file):
-            self.assertEqual([name for name, _xml in assign_sent._xml_files("/private/files/eski.zip")], ["a/1.xml", "2.XML"])
-        file.get_content.return_value = invoice()
-        with patch.object(assign_sent.frappe, "get_doc", return_value=file):
-            self.assertEqual(len(assign_sent._xml_files("/private/files/1.xml")), 1)
-
     def test_ettn_field_is_read_only_and_kept_after_submit(self):
-        for file in ("sales_invoice", "delivery_note"):
+        for file in ("sales_invoice", "delivery_note", "purchase_invoice", "stock_entry"):
             fields = json.loads((CUSTOM_DIR / f"{file}.json").read_text())["custom_fields"]
             field = next(f for f in fields if f["fieldname"] == assign_sent.ETTN)
             self.assertEqual((field["read_only"], field["allow_on_submit"], field["no_copy"]), (1, 1, 1), file)
+
+    def test_returns_and_transfers_keep_their_ebelge_number(self):
+        for file in ("purchase_invoice", "stock_entry"):
+            fields = json.loads((CUSTOM_DIR / f"{file}.json").read_text())["custom_fields"]
+            field = next(f for f in fields if f["fieldname"] == assign_sent.NUMBER)
+            self.assertEqual((field["allow_on_submit"], field["no_copy"], field["search_index"]), (1, 1, 1), file)
 
 
 class TestRecordsWithoutIntegrator(UnitTestCase):

@@ -7,39 +7,51 @@
   "editable_grid": 1,
   "engine": "InnoDB",
   "field_order": [
-    "last_run",
-    "check_xml_files",
     "sent_section",
     "sent_files",
     "assign_sent",
+    "last_upload",
+    "last_upload_by",
+    "last_run",
     "assign_result"
   ],
   "fields": [
     {
-      "fieldname": "check_xml_files",
-      "fieldtype": "Button",
-      "label": "Check xml files"
-    },
-    {
-      "fieldname": "last_run",
-      "fieldtype": "Datetime",
-      "label": "Last Run"
-    },
-    {
       "fieldname": "sent_section",
       "fieldtype": "Section Break",
-      "label": "Gönderilmiş e-Belgeleri Eşleştir",
+      "label": "e-Belge Dosyalarını Eşleştir",
       "description": "Başka sistemden gönderilmiş e-Fatura, e-Arşiv ve e-İrsaliye XML'lerini (tek XML ya da ZIP) yükleyin. Her XML, belge numarası (Fatura No / İrsaliye No) ve müşterinin vergi numarası tutan onaylanmış belgeye eşleştirilir; belge gönderilmiş sayılır ve e-belge gönderimine kapatılır."
     },
     {
       "fieldname": "sent_files",
       "fieldtype": "Attach",
-      "label": "XML ya da ZIP"
+      "label": "XML ya da ZIP",
+      "description": "Gönderilmiş ya da gelmiş e-Fatura, e-Arşiv, e-İrsaliye ve İrsaliye Yanıtı XML dosyaları: tek XML ya da birçoğunun ZIP'i. Dosyalar açılır, her biri sırayla işlenir (e-Belge → Eşleşmeyen Dosyalar)."
     },
     {
       "fieldname": "assign_sent",
       "fieldtype": "Button",
       "label": "Eşleştir"
+    },
+    {
+      "fieldname": "last_upload",
+      "fieldtype": "Data",
+      "label": "Son Yükleme",
+      "read_only": 1
+    },
+    {
+      "fieldname": "last_upload_by",
+      "fieldtype": "Link",
+      "label": "Yükleyen",
+      "options": "User",
+      "read_only": 1,
+      "hidden": 1
+    },
+    {
+      "fieldname": "last_run",
+      "fieldtype": "Datetime",
+      "label": "Son Çalışma",
+      "read_only": 1
     },
     {
       "fieldname": "assign_result",
@@ -50,7 +62,7 @@
   ],
   "issingle": 1,
   "links": [],
-  "modified": "2026-12-05 12:00:00.000000",
+  "modified": "2026-12-11 18:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "UBL TR Process Files",
@@ -69,5 +81,6 @@
   ],
   "sort_field": "modified",
   "sort_order": "DESC",
-  "track_changes": 1
+  "track_changes": 1,
+  "description": "e-Belge XML dosyalarını yükleyip eşleştirme: gönderilenler ERPNext belgelerine bağlanır, gelenler gelen e-Belge olarak saklanır."
 }
