@@ -161,6 +161,13 @@ def _export_customs(cursor: str) -> None:
     copy_reported_customs()
 
 
+def _match_files(cursor: str) -> str | None:
+    """The next uploaded e-Belge file (trebelge.ebelge_files); the summary when none is left."""
+    from trebelge.ebelge_files import process_next
+
+    return process_next()
+
+
 WORKS = {
     "read_unread": _read_unread,
     "reread": _reread,
@@ -171,4 +178,5 @@ WORKS = {
     "scenario_values": _scenario_values,
     "purchase_marks": _purchase_marks,
     "export_customs": _export_customs,
+    "match_files": _match_files,
 }

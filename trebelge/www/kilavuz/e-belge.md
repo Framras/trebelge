@@ -288,24 +288,36 @@ Devreye alma sırasında sisteme girilen ya da başka bir sistemden e-belge olar
 - **Gönderilmiş** bir belge kapatılamaz, kapalıyken gönderilmiş sayılan bir belge de açılamaz.
 - Gönderime kapalı bir irsaliye, faturasının gönderilmesini durdurmaz. İrsaliye No'su GİB biçimindeyse faturada yine irsaliye referansı olarak yazılır.
 
-## Başka sistemden gönderilmiş belgeleri eşleştirme
+## e-Belge dosyalarını eşleştirme
 
-Devreye almadan önce başka bir sistemden (eski entegratör, GİB Portalı) gönderilmiş e-Fatura, e-Arşiv ve e-İrsaliyelerin XML'leri belgelerine eşleştirilebilir. Böylece belge gönderilmiş sayılır ve yeniden gönderilmez.
+Başka bir sistemden (eski entegratör, entegratör portalı, GİB Portalı) gönderilmiş ya da gelmiş e-Fatura, e-Arşiv, e-İrsaliye ve İrsaliye Yanıtı XML'leri sisteme alınabilir. Gönderilmiş olanlar ERPNext belgelerine eşleştirilir (gönderilmiş sayılır, yeniden gönderilmez); gelmiş olanlar gelen e-Belge olarak saklanır.
 
-1. **UBL TR Process Files** ekranında **XML ya da ZIP** alanına dosyayı yükleyin: tek bir XML ya da çok sayıda XML içeren bir ZIP.
-2. **Eşleştir** düğmesine basın. Dosya arka planda okunur; bitince bildirim gelir, sonuç **Son eşleştirme** alanına yazılır.
+1. **e-Belge → Ayarlar → e-Belge Dosyalarını Eşleştir** (UBL TR Process Files) ekranında **XML ya da ZIP** alanına dosyayı yükleyin: tek bir XML ya da çok sayıda XML içeren bir ZIP.
+2. **Eşleştir** düğmesine basın. Dosya arka planda açılır; yüklenen ZIP silinir, içindeki her XML **Home/e-Belge Yüklemeleri/<yükleme>** klasörüne ayrı bir dosya olarak çıkarılır ve **e-Belge Dosyaları** listesinde bir satır olur. Satırlar dakikada bir, sırayla işlenir; bitince bildirim gelir ve sonuç **Son eşleştirme** alanına yazılır.
 
-Bir XML şu koşullarla belgeye eşleştirilir:
-- XML'deki belge numarası, onaylanmış bir Satış Faturasının **Fatura No**'su ya da İrsaliyenin **İrsaliye No**'su olmalı;
-- XML'deki alıcının vergi numarası (VKN ya da TCKN), belgedeki müşterinin vergi numarasıyla aynı olmalı;
-- XML'deki gönderen, belgenin şirketi olmalı (gelen belgeler eşleştirilmez).
+Açarken her XML'in içerik özeti (hash) sistemdeki dosyalarla karşılaştırılır:
+- dosya bir e-Belge kaydında zaten varsa "zaten var" yazılır, çıkarılmaz ve okunmaz;
+- önceki bir yüklemede varsa o satır yeniden denenir, dosya yeniden çıkarılmaz;
+- aynı ZIP içinde iki kez varsa bir kez alınır.
 
-Eşleşen belgede:
+Her dosyada yön taraflardan bulunur: gönderen bu sistemdeki bir şirketse **Giden**, alıcı ise **Gelen**; ikisi de değilse dosya atlanır. ETTN'si sistemde kayıtlı bir e-Belge ise satır **Zaten Var** olur.
+
+**Giden dosyalar** şu belgeyle eşleştirilir:
+- e-Fatura, e-Arşiv: onaylanmış Satış Faturası (**Fatura No**) ya da alış iadesi faturası (**e-Belge No**);
+- e-İrsaliye: onaylanmış İrsaliye (**İrsaliye No**) ya da depolar arası sevk Stok Hareketi (**e-Belge No**; alıcı şirketin kendisidir).
+
+XML'deki numara belgenin numarası olmalı, XML'deki alıcının vergi numarası (VKN ya da TCKN) belgedeki müşterinin ya da tedarikçinin vergi numarası olmalı, gönderen de belgenin şirketi olmalı. Yalnız bu koşulları sağlayan tek bir belge varsa eşleştirilir (**Eşleştirildi**). Eşleşen belgede:
 - **e-Belge ETTN** alanına XML'in ETTN'si yazılır; belge gönderilmiş sayılır, e-Belge alanları (posta kutusu, seri, senaryo) değiştirilemez;
-- **e-Belge Gönderimine Kapalı** işaretlenir;
+- **e-Belge Gönderimine Kapalı** işaretlenir; numara alanı boşsa XML'deki numara yazılır;
 - XML belgenin e-Belgesi olarak saklanır: UBL kaydına okunur, **TR GIB Giden e-Belge** listesinde Entegratörü `eslestir`, durumu Tamamlandı olan bir gönderim kaydı açılır ve XML ile PDF'i e-Belge Arşivine ve UBL kaydına eklenir. Belgeye yalnız PDF eklenir. e-Faturada senaryo XML'deki senaryo (Ticari ya da Temel) olur.
 
-Eşleşmeyen dosyalar nedeniyle listelenir; belgeye dokunulmaz. Aynı dosya tekrar yüklenirse eşleşmiş belgeler "zaten eşleşmiş" görünür. Alış iadeleri ve stok hareketlerinde belge numarası alanı olmadığından eşleştirilemez.
+**Eşleşmeyen dosyalar** (belge yok ya da birden çok aday var) **e-Belge → Ayarlar → Eşleşmeyen e-Belge Dosyaları** listesinde nedeniyle kalır. Dosyayı açınca XML'deki numara, tarih ve tutarın yanında aynı karşı tarafın henüz eşleşmemiş onaylı belgeleri (numara, tarih, tutar) listelenir. Tarih ve tutar kendiliğinden eşleştirmez: doğru belgeyi **Seç** ile siz seçersiniz; seçim belgeye ve dosyaya yorum olarak yazılır, belgeye ETTN yazılır. Belgeyi sonradan girdiyseniz ya da numarasını düzelttiyseniz **Yeniden Dene**'ye basın. Hiçbir ERPNext belgesi kendiliğinden oluşturulmaz ya da kapatılmaz.
+
+**Gelen dosyalar** (e-Fatura, e-İrsaliye, İrsaliye Yanıtı) entegratörden gelmiş gibi gelen e-Belge olarak saklanır (**Saklandı**); Entegratörü `dosya` olur. Bu kayıtlar entegratöre sorulamaz ve entegratör üzerinden yanıtlanamaz; PDF'leri XML'den çizilir. Numarası girilmiş alış faturaları ve alış irsaliyeleri iş bitince onlara bağlanır.
+
+Uygulama Yanıtı dosyaları ve bizim gönderdiğimiz yanıtlar henüz işlenmez (**Atlandı**).
+
+Eşleşen ya da saklanan dosya e-Belge kaydına taşınır: kayıt aynı dosyayı tutar, yükleme klasöründeki kopyası silinir. Eşleşmeyen dosya yükleme klasöründe kalır.
 
 ## Entegratörle gönderme
 

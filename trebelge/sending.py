@@ -73,14 +73,16 @@ PLACEHOLDER_TAX_IDS = ("11111111111", "2222222222", "5555555555")
 
 
 def record_without_integrator(source, kind: str, document_type: str, status: str, number: str, ettn: str, profile: str):
-    """The sending record of ``source`` (Sales Invoice, Delivery Note) when no integrator sends it
-    (``kind``: PORTAL or MATCHED). Its archive copies hold the e-Belge's XML and PDF."""
+    """The sending record of ``source`` (Sales Invoice, Purchase Invoice return, Delivery Note, Stock
+    Entry) when no integrator sends it (``kind``: PORTAL or MATCHED). Its archive copies hold the
+    e-Belge's XML and PDF."""
     return frappe.get_doc(
         {
             "doctype": RECORD,
             LINK_FIELDS[source.doctype]: source.name,
             "company": source.company,
             "customer": source.get("customer"),
+            "supplier": source.get("supplier"),
             "integrator": kind,
             "status": status,
             "document_type": document_type,
@@ -706,11 +708,13 @@ def _original_number(si) -> str:
 
 
 def _write_number(source, number: str) -> None:
-    """The number into the document's number field (Fatura No, İrsaliye No); one another document
-    holds is reported, not written (the document is sent either way)."""
+    """The number into the document's number field (Fatura No, İrsaliye No; e-Belge No of a Purchase
+    Invoice return and a Stock Entry); one another document holds is reported, not written (the
+    document is sent either way)."""
     from trebelge import portal
+    from trebelge.assign_sent import NUMBER
 
-    field = portal.NUMBER_FIELDS.get(source.doctype)
+    field = portal.NUMBER_FIELDS.get(source.doctype) or (NUMBER if source.doctype in ("Purchase Invoice", "Stock Entry") else None)
     if not field or not source.meta.has_field(field) or (source.get(field) or "").strip() == number:
         return
     try:

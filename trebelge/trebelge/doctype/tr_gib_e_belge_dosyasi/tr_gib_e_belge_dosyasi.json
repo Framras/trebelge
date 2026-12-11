@@ -1,0 +1,216 @@
+{
+ "actions": [],
+ "creation": "2026-12-11 18:00:00.000000",
+ "description": "Yüklenen e-Belge XML dosyası (UBL TR Process Files → Eşleştir): okunduğu hali, eşleştiği ERPNext belgesi ya da saklandığı e-Belge kaydı; eşleşmeyende aday belgeler.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "file",
+  "file_name",
+  "upload",
+  "column_break_1",
+  "direction",
+  "document_type",
+  "company",
+  "section_read",
+  "number",
+  "ettn",
+  "issue_date",
+  "column_break_2",
+  "party_tax_id",
+  "party_name",
+  "amount",
+  "currency",
+  "section_result",
+  "reason",
+  "result_doctype",
+  "result_name",
+  "section_candidates",
+  "candidates",
+  "candidates_html"
+ ],
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "Bekliyor\nEşleştirildi\nSaklandı\nZaten Var\nEşleşmedi\nAtlandı\nHata",
+   "default": "Bekliyor",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Link",
+   "label": "Dosya",
+   "options": "File",
+   "read_only": 1
+  },
+  {
+   "fieldname": "file_name",
+   "fieldtype": "Data",
+   "label": "Dosya Adı",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "upload",
+   "fieldtype": "Data",
+   "label": "Yükleme",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Yön",
+   "options": "\nGiden\nGelen",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Data",
+   "label": "Belge Türü",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Şirket",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_read",
+   "fieldtype": "Section Break",
+   "label": "XML'den Okunan"
+  },
+  {
+   "fieldname": "number",
+   "fieldtype": "Data",
+   "label": "Belge No",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ettn",
+   "fieldtype": "Data",
+   "label": "ETTN",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "label": "Düzenleme Tarihi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "party_tax_id",
+   "fieldtype": "Data",
+   "label": "Karşı Taraf Vergi No",
+   "read_only": 1
+  },
+  {
+   "fieldname": "party_name",
+   "fieldtype": "Data",
+   "label": "Karşı Taraf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Float",
+   "label": "Ödenecek Tutar",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Para Birimi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_result",
+   "fieldtype": "Section Break",
+   "label": "Sonuç"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Açıklama",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result_doctype",
+   "fieldtype": "Link",
+   "label": "Sonuç Belge Türü",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Sonuç Belgesi",
+   "options": "result_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_candidates",
+   "fieldtype": "Section Break",
+   "label": "Aday Belgeler",
+   "depends_on": "eval:doc.status=='Eşleşmedi'"
+  },
+  {
+   "fieldname": "candidates",
+   "fieldtype": "Long Text",
+   "label": "Adaylar",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "candidates_html",
+   "fieldtype": "HTML",
+   "label": "Adaylar"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trebelge",
+ "name": "TR GIB e-Belge Dosyasi",
+ "naming_rule": "Random",
+ "autoname": "hash",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "file_name",
+ "track_changes": 1
+}
