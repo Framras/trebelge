@@ -38,6 +38,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
 | Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
 
+**DİİB (702):** satırdaki alıcı DİİB satır kodu (`Delivery/Shipment/TransportHandlingUnit/CustomsDeclaration/IssuerParty/PartyIdentification/ID`, schemeID ALICIDIBSATIRKOD) → satırın DİİB Satır Kodu (`gib_diib_line_code`); şirketin tek onaylı DİİB'i satırın DİİB'i (`diib`) olur, değilse kullanıcı seçer.
+
 **Önceki belgeler:** e-Faturanın adını verdiği irsaliyeler (`DespatchDocumentReference`: bizim Alış İrsaliyemizin Supplier Delivery Note'u) ve siparişler (`OrderReference`, satırda `OrderLineReference`: bizim Satın Alma Siparişimiz ve satır no'su) satırları o belgelerin satırlarına bağlar; taslak alış faturası ERPNext'in kendi bağlantı alanlarıyla (`purchase_receipt`/`pr_detail`, `purchase_order`/`po_detail`) o satırlara karşı yapılır, tutarlar e-Faturadaki gibi kalır.
 
 **IBAN (`PaymentMeans/PayeeFinancialAccount`):** kayıtta gösterilir: tedarikçinin banka hesabında varsa hangisi olduğu, yoksa uyarı ve **IBAN'ı Tedarikçiye Ekle** düğmesi. Düğme tedarikçiye ait, IBAN'ı dolu yeni bir Bank Account formu açar; bankayı seçip siz kaydedersiniz, kendiliğinden kayıt oluşturulmaz.
