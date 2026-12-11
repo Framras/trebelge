@@ -25,3 +25,4 @@ trebelge.patches.v16.scenario_values
 trebelge.patches.v16.retire_purchase_template_mark
 trebelge.patches.v16.export_customs_on_invoice
 trebelge.patches.v16.reread_countries_by_name
+trebelge.patches.v16.index_file_content_hash

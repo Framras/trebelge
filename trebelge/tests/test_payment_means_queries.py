@@ -22,7 +22,7 @@ class TestÖdemeBilgisiSorguları(UnitTestCase):
             patch.object(sales_invoice, "codes_for", return_value=CODES) as codes_for,
             patch.object(sales_invoice.frappe, "get_all", return_value=TYPES) as get_all,
             patch.object(sales_invoice.frappe.db, "get_value") as get_value,
-            patch.object(sales_invoice, "_payee_account", return_value="IBAN") as payee,
+            patch.object(sales_invoice, "_payee_accounts", return_value=["IBAN"]) as payee,
             patch.object(sales_invoice, "_record", side_effect=lambda _doctype, values: tuple(values.values())),
             patch.object(sales_invoice, "validate_for_production") as validate,
         ):
