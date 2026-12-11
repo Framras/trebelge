@@ -173,6 +173,34 @@ def _read_invoice(doc: Document, xml: bytes | str) -> None:
         frappe.db.rollback(save_point=READ_SAVEPOINT)
         frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
         _unread(doc, e)
+        return
+    note_setup(doc)
+
+
+def note_setup(doc: Document) -> None:
+    """Kurulum Uyarıları: what the setup lacks for the invoice's exemption and withholding codes.
+    Never stops the reading."""
+    if doc.document_type != EFATURA or not doc.ubl_invoice or doc.invoice_type_code in RETURN_TYPES:
+        doc.setup_warnings = None
+        return
+    from trebelge.setup_checks import received_codes, received_problems
+
+    try:
+        found = received_problems(received_codes(doc.ubl_invoice), doc.company, doc.supplier)
+    except Exception:
+        frappe.log_error(title=_("Gelen e-Fatura kurulum kontrolü: {0}").format(doc.name))
+        return
+    doc.setup_warnings = "\n".join(found) or None
+
+
+@frappe.whitelist()
+def check_setup(name: str) -> str | None:
+    """Kurulumu Kontrol Et: the record's setup warnings again, after the user fixed the setup."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("write")
+    note_setup(doc)
+    doc.db_set("setup_warnings", doc.setup_warnings)
+    return doc.setup_warnings
 
 
 def _read_despatch(doc: Document, xml: bytes | str) -> None:
