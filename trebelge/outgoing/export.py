@@ -21,7 +21,8 @@ them and the Sales Invoice shows the GÇB number and export date (trebelge.ebelg
 
 Export-registered sales under a DİİB or temporary admission (ihraç kayıtlı, code 702) are
 IHRACKAYITLI invoices to the domestic buyer, with KDV as for 701; GİB also wants every line's
-GTİP and the buyer's DİİB line code (Sales Invoice Item "DİİB Satır Kodu", 11 characters) in
+GTİP and the buyer's DİİB line code (Sales Invoice Item "DİİB Satır Kodu": field, length and
+reading all trtaxoffices', ``trtaxoffices.dahilde_isleme.lines``) in
 ``Delivery/Shipment``, the code as the customs declaration issuer's ALICIDIBSATIRKOD.
 """
 
@@ -33,6 +34,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from trtaxoffices.dahilde_isleme.lines import LINE_CODE_LENGTH, line_code
+
 EXPORT_PROFILE = "IHRACAT"
 EXPORT_CODE = "301"
 GTB_VKN = "1460415308"
@@ -42,7 +45,6 @@ GTB_TAX_OFFICE = "Ulus"
 GTIP = re.compile(r"^\d{12}$")
 DIIB_CODE = "702"
 DIIB_SCHEME = "ALICIDIBSATIRKOD"
-DIIB_LINE_CODE_LENGTH = 11
 
 
 def is_export(exemptions: dict[str, dict]) -> bool:
@@ -96,12 +98,12 @@ def check_diib(si: Document) -> None:
     missing = [
         str(item.idx)
         for item in si.items
-        if len((item.get("gib_diib_line_code") or "").strip()) != DIIB_LINE_CODE_LENGTH
+        if len(line_code(item)) != LINE_CODE_LENGTH
     ]
     if missing:
         frappe.throw(
             _("Kalem {0}: alıcının DİİB satır kodu {1} karakter olarak girilmemiş (muafiyet kodu {2}).").format(
-                ", ".join(missing), DIIB_LINE_CODE_LENGTH, DIIB_CODE
+                ", ".join(missing), LINE_CODE_LENGTH, DIIB_CODE
             )
         )
 
@@ -244,7 +246,7 @@ def diib_line_delivery(si: Document, item: Document, gtip: str, dates: dict | No
         "UBL TR Party",
         {
             "postaladdress": _address(si.customer_address, _("Alıcı {0}").format(si.customer)),
-            "partyidentification": [{"id": item.gib_diib_line_code.strip(), "schemeid": DIIB_SCHEME}],
+            "partyidentification": [{"id": line_code(item), "schemeid": DIIB_SCHEME}],
         },
     )
     declaration = _insert("UBL TR CustomsDeclaration", {"id": str(item.idx), "issuerparty": issuer})

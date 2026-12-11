@@ -47,7 +47,7 @@ KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesin
 - İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
 - Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
 
-İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir.
+İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir. Satırın **DİİB** alanında müşterinin onaylanmış Dahilde İşleme İzin Belgesi seçilir: belgeler **e-Belge → Dahilde İşleme İzin Belgesi** listesinde ya da müşterinin Bağlantılar bölümünde (Dahilde İşleme) tutulur; şirketin kendi DİİB'leri Şirket kaydında. Alanlar teklif, sipariş, irsaliye ve faturada aynıdır, siparişten faturaya taşınır. Ürünün müşterinin DİİB'indeki adı **Ürün → Müşteri Kalemleri → DİİB Tanım** alanındadır.
 
 ### GİB kod listeleri
 
