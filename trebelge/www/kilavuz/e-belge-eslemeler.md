@@ -96,6 +96,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
 | Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
 | Bank Account → IBAN | `PayeeFinancialAccount` |
+| Bank Account → Bank, Branch Code | `PayeeFinancialAccount/FinancialInstitutionBranch` (şube adı, banka adı) |
+| Bank → SWIFT Number (yurt dışındaki müşteri) | `PayeeFinancialAccount/PaymentNote` ("SWIFT: …") |
 | `due_date` | Son ödeme tarihi |
 | `shipping_address_name`, fatura adresinden farklıysa | `DeliveryAddress` |
 | `net_total` | Matrah (`TaxExclusiveAmount`) |

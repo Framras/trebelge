@@ -236,6 +236,8 @@ doc_events = {
     },
     "Address": {"on_trash": "trebelge.aliases.release_address"},
     "Company": {"validate": "trebelge.party.check_company_numbers"},
+    # e-Belge bank list: why a selected account would not be listed (warning only).
+    "Bank Account": {"validate": "trebelge.outgoing.bank_list.check_bank_account"},
     "Customer": {
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
