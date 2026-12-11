@@ -69,7 +69,6 @@ from trebelge.precision import amount_precision, smallest_fraction, unit_precisi
 UBL_VERSION = "2.1"
 CUSTOMIZATION_ID = "TR1.2"
 KDV = "0015"
-COMPANY_CURRENCY = "TRY"
 # GİB invoice number: 3 characters, 4-digit year, 9-digit sequence.
 INVOICE_ID = re.compile(r"^[A-Z0-9]{3}\d{4}\d{9}$")
 # IADE is not allowed on TICARIFATURA (GİB schematron).
@@ -241,11 +240,12 @@ def make_ubl_invoice(
             "note": [{"note": n} for n in ebelge_notes(si, _notes(si, line_taxes))],
         }
     )
-    if currency != COMPANY_CURRENCY:
+    target = _currency_code(company_currency(si))
+    if currency != target:
         invoice.update(
             {
                 "pricingsourcecurrencycode": currency,
-                "pricingtargetcurrencycode": COMPANY_CURRENCY,
+                "pricingtargetcurrencycode": target,
                 "pricingcalculationrate": si.conversion_rate,
                 "pricingcurrencydate": si.posting_date,
             }
@@ -620,6 +620,11 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
 # Lines and taxes ---------------------------------------------------------------------------
 
 
+def company_currency(doc: Document) -> str:
+    """The document's company currency (Company → Default Currency): what ERPNext books in."""
+    return frappe.get_cached_value("Company", doc.company, "default_currency")
+
+
 def _line_taxes(
     si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None, skip: set[str] = frozenset()
 ) -> dict[str, list[dict]]:
@@ -631,11 +636,11 @@ def _line_taxes(
     and the line's earlier taxes as its base."""
     items = {item.name: item for item in si.items}
     types = tax_types.row_types(si)
-    company_currency = si.currency == COMPANY_CURRENCY
+    in_company_currency = si.currency == company_currency(si)
     precision = amount_precision(si.currency)
     # Largest per-line rounding gap accepted: one smallest fraction of the currency.
     tolerance = smallest_fraction(si.currency)
-    conversion = 1.0 if company_currency else flt(si.conversion_rate) or 1.0
+    conversion = 1.0 if in_company_currency else flt(si.conversion_rate) or 1.0
     details: dict[str, dict[str, Document]] = defaultdict(dict)
     for row in si.get("item_wise_tax_details") or []:
         if row.item_row in items:
@@ -651,7 +656,7 @@ def _line_taxes(
             taxable = flt(item.net_amount, precision)
             if earlier is not None:
                 taxable = flt(taxable + sum(amounts[name].get(item_name, 0.0) for name in earlier), precision)
-            if tax.charge_type == ACTUAL or company_currency:
+            if tax.charge_type == ACTUAL or in_company_currency:
                 # As ERPNext booked it (company currency); an "Actual" row: the line's share of the amount.
                 amount = flt(flt(row.amount) / conversion, precision)
             else:

@@ -87,7 +87,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | e-İrsaliye Senaryosu, e-İrsaliye Tipi, Matbu İrsaliye No / Tarihi (irsaliye) | `ProfileID`, `DespatchAdviceTypeCode`, `AdditionalDocumentReference` (`DocumentType` MATBU) |
 | Kalem vergi şablonlarındaki GİB kodları, iade | Fatura tipi (`InvoiceTypeCode`) |
 | `posting_date`, `posting_time` | Tarih ve saat |
-| `currency`, `conversion_rate` | Para birimi ve kur |
+| `currency`, `conversion_rate`; şirketin para birimi (Company → Default Currency) | Para birimi; fatura şirketin para biriminden farklıysa kur (`PricingExchangeRate`: kaynak fatura, hedef şirketin para birimi) |
 | Yazıyla tutar, Remarks ve diğer uygulamaların notları | `Note` |
 | `po_no` ve `po_date` (ikisi de dolu olmalı); satırlar birden çok müşteri siparişinden geliyorsa yazılmaz | Sipariş (`OrderReference/ID`, `IssueDate`) |
 | Satırlar tek satış siparişinden geliyorsa onun adı | `OrderReference/SalesOrderID` |
