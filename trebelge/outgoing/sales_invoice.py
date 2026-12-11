@@ -1286,10 +1286,11 @@ def _address_record(values: dict) -> str:
 
 
 def _payment_means(si: Document) -> list[str]:
-    """How and to which account the invoice is paid: one record per payment code and account.
+    """How and to which accounts the invoice is paid: one record per payment code and account.
 
     The modes come from the payment schedule (from the payments of a POS invoice); their codes from
     GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları. A mode bound to no code is not written.
+    A mode of type Bank is written once per account of the company's bank list (``bank_list``).
     """
     if si.is_return:
         return []
@@ -1299,7 +1300,7 @@ def _payment_means(si: Document) -> list[str]:
     types = dict(
         frappe.get_all("Mode of Payment", filters={"name": ["in", list(codes)]}, fields=["name", "type"], as_list=True)
     ) if codes else {}
-    accounts = {}  # mode -> payee account: a mode on several rows is looked up once
+    accounts = {}  # mode -> payee accounts: a mode on several rows is looked up once
     found = {}
     for row in rows:
         code = codes.get(row.mode_of_payment)
@@ -1307,10 +1308,11 @@ def _payment_means(si: Document) -> list[str]:
             continue
         validate_for_production("PaymentMeansCode", code)
         mode = row.mode_of_payment
-        # Only a mode of type Bank is paid into a bank account.
+        # Only a mode of type Bank is paid into bank accounts.
         if mode not in accounts:
-            accounts[mode] = _payee_account(si, mode) if types.get(mode) == "Bank" else None
-        found[code, accounts[mode]] = None
+            accounts[mode] = _payee_accounts(si, mode) if types.get(mode) == "Bank" else []
+        for account in accounts[mode] or [None]:
+            found[code, account] = None
     return [
         _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
         for code, account in found
@@ -1341,11 +1343,29 @@ def bank_account(si: Document, mode_of_payment: str | None = None) -> frappe._di
         mode_account and {"account": mode_account},
         {"is_default": 1},
     ):
-        bank = choice and frappe.db.get_value("Bank Account", {**of_company, **choice}, ["iban", "account"], as_dict=True)
+        bank = choice and frappe.db.get_value(
+            "Bank Account", {**of_company, **choice}, ["iban", "account", "bank", "branch_code"], as_dict=True
+        )
         if bank:
             bank.iban = "".join(bank.iban.split()).upper()
             return bank
     return None
+
+
+def _payee_accounts(si: Document, mode_of_payment: str | None) -> list[str]:
+    """The UBL TR FinancialAccounts a bank payment goes to: the invoice's own "Ödeme Banka Hesabı"
+    when chosen, else the company's bank list (``bank_list``); a company that selected no account
+    for the list keeps the single account of ``bank_account``."""
+    from trebelge.outgoing import bank_list
+
+    listed = None if si.get("ebelge_bank_account") else bank_list.accounts(si)
+    if listed is None:
+        account = _payee_account(si, mode_of_payment)
+        return [account] if account else []
+    return [
+        _financial_account(row.iban, row.currency, row.bank, row.branch, bank_list.SWIFT_NOTE.format(row.swift) if row.swift else None)
+        for row in listed
+    ]
 
 
 def _payee_account(si: Document, mode_of_payment: str | None) -> str | None:
@@ -1354,9 +1374,27 @@ def _payee_account(si: Document, mode_of_payment: str | None) -> str | None:
     if not bank:
         return None
     currency = frappe.get_cached_value("Account", bank.account, "account_currency") if bank.account else None
+    return _financial_account(bank.iban, currency, bank.get("bank"), bank.get("branch_code"))
+
+
+def _financial_account(
+    iban: str, currency: str | None, bank: str | None = None, branch: str | None = None, note: str | None = None
+) -> str:
+    """UBL TR FinancialAccount: IBAN, currency, PaymentNote and the branch with its bank's name."""
+    institution = _record("UBL TR FinancialInstitution", {"financialinstitution": bank}) if bank else None
+    branch_record = (
+        _record("UBL TR Branch", {"branchname": (branch or "").strip() or None, "financialinstitution": institution})
+        if institution or (branch or "").strip()
+        else None
+    )
     return _record(
         "UBL TR FinancialAccount",
-        {"id": bank.iban, "currencycode": _currency_code(currency) if currency else None},
+        {
+            "id": iban,
+            "currencycode": _currency_code(currency) if currency else None,
+            "paymentnote": note,
+            "financialinstitutionbranch": branch_record,
+        },
     )
 
 

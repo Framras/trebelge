@@ -93,6 +93,18 @@ IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **
 3. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
 4. **Is Default** işaretli Bank Account
 
+### Banka listesi
+
+Şirket faturada birden çok hesabını göstermek isterse hesapları **Bank Account → e-Belge Banka Listesinde** ile seçer (menüde **e-Belge → Ayarlar → Şirket Banka Hesapları**). En az bir hesap seçilmişse, Bank türündeki ödeme şekli seçili hesapların her biri için ayrı yazılır:
+
+- şirketin para birimindeki hesaplar her faturada;
+- faturanın para birimi ya da fiyat listesinin para birimi şirketinkinden farklıysa o para birimindeki hesaplar da;
+- sıra: önce şirketin para birimi, sonra faturanınki, sonra fiyat listesininki; aynı para biriminde önce **Is Default** hesap, sonra ada göre.
+
+Hesabın para birimi bağlı olduğu muhasebe hesabının (**Account**) para birimidir; muhasebe hesabı ya da IBAN'ı olmayan hesap listeye girmez (kaydederken uyarılır). Her hesapla banka adı (**Bank**) ve şube (**Branch Code**) de yazılır. Müşterinin fatura adresi şirketin ülkesinden başka bir ülkedeyse her hesaba bankanın **SWIFT** kodu (Bank → SWIFT Number) hesap açıklaması olarak eklenir; döviz hesabının bankasında SWIFT yoksa hesap kaydedilirken uyarılır.
+
+Faturada **Ödeme Banka Hesabı** seçilmişse yalnız o hesap yazılır. Hiç hesap seçmemiş şirketlerde yukarıdaki sırayla tek hesap yazılmaya devam eder. Görselin listeyi nasıl gösterdiği şablona bağlıdır: GİB'in standart görseli yalnız ilk IBAN'ı gösterir; şirketin kendi şablonu bütün listeyi gösterebilir.
+
 Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulamayla gelir, adları değiştirebilir, yeni kod ekleyebilirsiniz; güncellemeler bunları korur.
 
 ## XML Önizle
