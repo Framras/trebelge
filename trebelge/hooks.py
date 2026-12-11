@@ -345,7 +345,9 @@ doc_events = {
         "on_trash": "trebelge.kept_attachments.keep",
     },
     # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
-    "TR GIB Giden e-Belge": {"on_change": "trebelge.ebelge_status.follow"},
+    # A rejected e-Belge's ERPNext document is cancelled, both directions (trebelge.rejections).
+    "TR GIB Giden e-Belge": {"on_change": ["trebelge.ebelge_status.follow", "trebelge.rejections.sent_changed"]},
+    "TR GIB Gelen e-Belge": {"on_change": "trebelge.rejections.received_changed"},
 }
 
 # The code lists' initial sets are in trebelge/code_lists (loaded by _CODE_LIST_SYNC), not in
@@ -364,4 +366,8 @@ doc_events = {
 override_doctype_dashboards = {
 	"Customer": "trebelge.connections.customer_dashboard",
 	"Supplier": "trebelge.connections.supplier_dashboard",
+	"Sales Invoice": "trebelge.connections.sales_invoice_dashboard",
+	"Purchase Invoice": "trebelge.connections.purchase_invoice_dashboard",
+	"Purchase Receipt": "trebelge.connections.purchase_receipt_dashboard",
+	"Delivery Note": "trebelge.connections.delivery_note_dashboard",
 }

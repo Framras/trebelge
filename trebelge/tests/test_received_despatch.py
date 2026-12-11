@@ -138,7 +138,8 @@ class TestReceiptAdvice(DespatchCase):
 class TestPurchaseReceipt(DespatchCase):
     def test_purchase_receipt_is_made_once_linked_and_followed(self):
         doc = self._despatch()
-        frappe.db.set_value(received.DOCTYPE, doc.name, "supplier", frappe.get_all("Supplier", pluck="name", limit=1)[0])
+        # Answered: nothing is made before our İrsaliye Yanıtı (trebelge.rejections).
+        frappe.db.set_value(received.DOCTYPE, doc.name, {"supplier": frappe.get_all("Supplier", pluck="name", limit=1)[0], "status": "Yanıtlandı"})
         with patch("trebelge.incoming_purchase.purchase_receipt_from_ubl", return_value=frappe._dict(name="MAT-PRE-TEST-1")) as make:
             self.assertEqual(received.make_purchase_receipt(doc.name), "MAT-PRE-TEST-1")
         rows = make.call_args.args[3]
@@ -157,7 +158,13 @@ class TestPurchaseReceipt(DespatchCase):
         doc.reload()
         doc.despatch_lines[0].update({"rejected_qty": 1, "reject_reason": "kırık"})
         doc.save()
-        with self.assertRaises(frappe.ValidationError):
+        frappe.db.set_value(received.DOCTYPE, doc.name, "status", "Yanıtlandı")
+        with self.assertRaisesRegex(frappe.ValidationError, "red deposu"):
+            received.make_purchase_receipt(doc.name)
+
+    def test_nothing_is_made_before_our_answer(self):
+        doc = self._despatch()
+        with self.assertRaisesRegex(frappe.ValidationError, "yanıt bekliyor"):
             received.make_purchase_receipt(doc.name)
 
 

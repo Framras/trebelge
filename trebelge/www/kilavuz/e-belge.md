@@ -213,6 +213,16 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 
 Gelen e-Fatura veya e-İrsaliye sistemde eksikse (silinmiş ya da hiç kaydedilmemişse), şirketin **e-Belge Şirket Ayarları** (TR GIB eBelge Company Settings) ekranındaki **Gelen e-Belgeleri Yeniden Al** düğmesiyle entegratörden yeniden alınabilir. e-Belge türünü ve başlangıç tarihini seçin: entegratör o tarihten bugüne gelen belgeleri, daha önce alınmış olanlar dahil, yeniden listeler. Sistemde olmayanlar eklenir, olanlar değişmez. İş arka planda yürür; bitince sonuç ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere (Sistem Yöneticisi) ve yalnız bunu destekleyen bir entegratör seçiliyken görünür (İzibiz).
 
+### Red durumlarını sorgulama
+
+Şirketin **e-Belge Şirket Ayarları** ekranındaki **Red Durumlarını Sorgula** düğmesi, seçilen tarihten bugüne gönderilen ve gelen bütün ticari e-Faturaların (TICARIFATURA) red durumunu entegratörden yeniden sorar ve reddedilenlerin ERPNext faturalarını iptal eder (bkz. **Reddedilen e-Belgelerin belgeleri**). Onay sorulur.
+
+- **Gönderilenler:** her faturanın durumu sorulur; kabul edilmiş olanlar ile **Eşleştir** ya da GİB Portal ile kaydedilenler de (bunlarda yalnız ret yazılır, kaydın başka bilgisi değişmez).
+- **Gelenler:** yanıtı kayıtlı olmayan her faturaya verilen yanıt sorulur; örneğin entegratör portalında verilmiş bir RED böyle bulunur.
+- Sonra o tarihten beri reddedilmiş her faturanın (yeni bulunan ya da önceden bilinen) satış, alış ya da satış iadesi faturası hâlâ onaylıysa iptal edilir.
+
+İş arka planda yürür; bitince sorgulanan, reddedilen, iptal edilen ve iptal edilemeyen faturalar ekranda ve bildirimlerde gösterilir. Yönetim işidir: düğme, ayarları değiştirebilenlere ve entegratör seçiliyken görünür. e-İrsaliyeler bu sorguya girmez.
+
 ### e-Belge Durumu
 
 Satış faturası, irsaliye, alış (iade) faturası ve stok hareketinde **e-Belge Durumu** alanı belgenin en son e-Belge gönderim kaydının durumunu gösterir (Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi, Hata, İptal Edildi...). UBL-TR belgesinin kendisinde durum yoktur; durumu entegratör bildirir ve her entegratör kendi ifadesini kullanabilir. Alan salt okunurdur, entegrasyon yazar; listede sütun ve filtre olarak kullanılabilir. Boşsa belge e-Belge olarak gönderilmemiştir.
@@ -246,6 +256,8 @@ Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye
 ### Müşteri ve tedarikçide e-Belgeler
 
 Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o müşteri ya da tedarikçiye bağlı e-Belge kayıtlarını sayısıyla gösterir; tıklayınca liste bu müşteri ya da tedarikçiye süzülmüş açılır. trebelge burada müşteriye ya da tedarikçiye gönderilen (**TR GIB Giden e-Belge**) ve ondan gelen (**TR GIB Gelen e-Belge**) kayıtları gösterir. Kayıtlar yalnız müşteri ya da tedarikçi alanı dolu olduğunda görünür. Kaydı okuma yetkiniz olmayan türler gösterilmez.
+
+Satış faturası, alış faturası, alış irsaliyesi ve irsaliyenin **Connections** sekmesinde de **e-Belge** grubu vardır: belge için gönderilen e-Belge kaydı (**TR GIB Giden e-Belge**) ile belgenin oluşturulduğu ya da bağlandığı gelen e-Belge (**TR GIB Gelen e-Belge**: alış faturasında gelen e-Fatura, alış irsaliyesinde gelen e-İrsaliye, satış iadesinde müşterinin iade faturası, irsaliyede müşterinin İrsaliye Yanıtı). Tıklayınca kayıt açılır.
 
 ## Görsel şablonlar
 
@@ -298,7 +310,7 @@ Belge **TR GIB Giden e-Belge** kaydında "Kuyrukta" olur; arka planda UBL-TR yen
 
 Durum her 10 dakikada entegratöre sorulur (kayıtta **Durumu Sorgula** hemen sorar): Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi (ticari fatura), Hata, İptal Edildi. **Hata**: neden kayıtta yazar; veriyi düzeltip yeniden **Entegratöre Gönder**. GİB'de hata alan fatura aynı numara ve ETTN ile yeniden gider; GİB'in reddettiği bir e-İrsaliye yeniden gönderilirse yeni bir belge (yeni ETTN) olur. İmzalanan e-Arşiv faturası alıcının e-postasına gönderilir (zamanı ve hatası kayıtta); her saat GİB'in tamamladığı belgelerin imzalı XML ve PDF'i arşive alınır. Entegratörün PDF'i hazır olunca kayda ve belgeye eklenir.
 
-Gönderilmiş (Hata ya da İptal Edildi olmayan) belge iptal edilemez; düzeltme iade faturasıyla (irsaliyede yeni irsaliyeyle) yapılır. **e-Arşiv** faturası kayıttaki **e-Arşiv İptal** (gerekçesiyle) ile entegratörde iptal edilir; durum İptal Edildi olur, ardından fatura iptal edilebilir. Gönderim kayıtları silinemez; bağlı olduğu ERPNext belgesi de silinemez.
+Gönderilmiş (Hata ya da İptal Edildi olmayan) belge iptal edilemez; düzeltme iade faturasıyla (irsaliyede yeni irsaliyeyle) yapılır. Alıcının reddettiği belge bunun dışındadır: kendiliğinden iptal edilir, elle de iptal edilebilir (bkz. **Reddedilen e-Belgelerin belgeleri**). **e-Arşiv** faturası kayıttaki **e-Arşiv İptal** (gerekçesiyle) ile entegratörde iptal edilir; durum İptal Edildi olur, ardından fatura iptal edilebilir. Gönderim kayıtları silinemez; bağlı olduğu ERPNext belgesi de silinemez.
 
 ## Gönderilen belgelerin arşivi
 
@@ -330,6 +342,17 @@ Ticari faturaya (TICARIFATURA) **Kabul Et** ya da **Reddet** ile, gelen e-irsali
 - Son yanıt tarihine 2 gün ya da daha az kalan belgeler için, Gelen e-Belge'de yazma yetkisi olan kullanıcılara her gün bildirim gider.
 
 Süresi içinde yanıtlanmamış ya da reddedilmiş bir ticari faturanın alış faturası olarak kaydedilip kaydedilmeyeceğine kullanıcı karar verir. Süresi dolmuş ve yanıtlanmamış fatura kabul edilmiş sayıldığından soru sorulmaz; durumu (TTK 21/2) yalnızca bilgi olarak yazar. **Alış Faturası Oluştur** düğmesinde ve alış faturası onaylanırken (elle girilen ve tedarikçi fatura no ile e-faturaya bağlanan faturalar dahil) durum gösterilir ve sorulur. **Devam Et** seçilirse karar (kim, ne zaman, o anki durum) gelen belgenin **Kayıt Kararı** bölümüne yazılır, gelen belgeye ve alış faturasına yorum olarak düşülür; **Vazgeç** seçilirse onaylama yapılmaz. Karar bir kez verilir; formun dışından (API, veri yükleme) onaylanan fatura, karar formdan verilene kadar onaylanmaz.
+
+Yanıt bekleyen gelen belgeden (süresi dolmamış ve yanıtı gönderilmemiş ticari fatura ya da e-irsaliye) **Alış Faturası Oluştur**, **Alış İrsaliyesi Oluştur** ve **Satış İadesi Oluştur** çalışmaz: önce yanıt gönderilir. Yanıt gönderildikten ya da süre dolduktan sonra oluşturulabilir. Elle girilip tedarikçi fatura no ile bağlanan faturalar bu kuralın dışındadır.
+
+### Reddedilen e-Belgelerin belgeleri
+
+Reddedilen bir e-Belgenin ERPNext belgesi iptal edilir (silinmez), iki yönde de:
+
+- **Biz reddettiğimizde:** ticari faturaya verdiğimiz RED entegratöre ulaşınca (ya da entegratör portalında verilmiş RED **Yanıtı Entegratörden Sorgula** ile bulununca) ondan oluşturulan alış faturası ya da satış iadesi; hiçbir kalemi kabul etmeyen İrsaliye Yanıtımız (**Red**) gönderilince alış irsaliyesi. **Kısmi Kabul**de alış irsaliyesi kalır.
+- **Alıcı reddettiğinde:** gönderdiğimiz ticari faturaya alıcı RED verince (durum **Reddedildi**) satış faturası (iade faturamızda alış faturası); alıcı e-irsaliyemize hiçbir kalemi kabul etmeyen İrsaliye Yanıtı verince irsaliye. İhracat faturasına GTB'nin verdiği ret bu kurala girmez. Reddedilen belge elle de iptal edilebilir.
+
+İptal edilen belgeye ve e-Belge kaydına yorum düşülür. İptal edilemeyen belge (ödeme, iade ya da sonraki bir belge bağlıysa) olduğu gibi kalır; nedeni iki belgeye yorum olarak yazılır ve e-Belge kullanıcılarına bildirim gider: elle iptal edin. Taslak belgeye de not düşülür; gerekmiyorsa silin. Kural ret geldiği anda bir kez çalışır; önceden reddedilmiş belgeler için **Red Durumlarını Sorgula** kullanılır.
 
 ### Yanıtı entegratörden sorgulama
 
