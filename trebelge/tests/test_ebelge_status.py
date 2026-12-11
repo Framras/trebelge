@@ -70,4 +70,4 @@ class TestShipping(UnitTestCase):
             )
 
     def test_trebelges_own_sending_record_is_followed(self):
-        self.assertEqual(hooks.doc_events["TR GIB Giden e-Belge"]["on_change"], "trebelge.ebelge_status.follow")
+        self.assertIn("trebelge.ebelge_status.follow", hooks.doc_events["TR GIB Giden e-Belge"]["on_change"])

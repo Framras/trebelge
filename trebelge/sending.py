@@ -200,7 +200,7 @@ def newest_record(doctype: str, name: str):
     rows = frappe.get_all(
         RECORD,
         filters={LINK_FIELDS[doctype]: name},
-        fields=["name", "status", "sent_at", "invoice_number", "document_type", "integrator"],
+        fields=["name", "status", "sent_at", "invoice_number", "document_type", "integrator", "receipt_result"],
         order_by="creation desc",
         limit=1,
     )
@@ -592,6 +592,7 @@ def keep_signed_copy(record: str) -> None:
 def block_cancel(doc, method=None) -> None:
     """before_cancel: a document at GİB is not cancelled here (GİB has no cancellation; an e-Arşiv
     invoice is cancelled at the integrator first)."""
+    from trebelge.rejections import rejected_sent
     from trebelge.series import EARSIV
 
     if doc.flags.get(CONFIRMED_CANCEL) and "System Manager" in frappe.get_roles():
@@ -599,6 +600,9 @@ def block_cancel(doc, method=None) -> None:
     record = newest_record(doc.doctype, doc.name)
     # A GİB Portal package or a matched document: the user handles it at GİB.
     if not record or record.status in (FAILED, CANCELLED) or record.integrator in NO_STATUS:
+        return
+    # Rejected by its receiver: cancelled, also by hand (trebelge.rejections).
+    if rejected_sent(record):
         return
     if record.status == QUEUED:
         frappe.throw(_("{0} e-belge olarak gönderilmek üzere kuyrukta; iptal edilemez.").format(doc.name), title=_("e-Belge"))
