@@ -19,6 +19,7 @@
   "required_profile",
   "trebelge_supported",
   "erpnext_records",
+  "ebelge_note_template",
   "disabled",
   "standard_disabled"
  ],
@@ -112,6 +113,13 @@
    "options": "UBL TR ERPNext Binding"
   },
   {
+   "description": "Bu kodu taşıyan her fatura satırı için e-Belge Notlarına yazılan yasal not (Jinja). Boşsa not yazılmaz. Kullanılabilenler: doc (fatura), row (satır), code, diib (satırın DİİB'i: belge_no, belge_tarihi, party_name, tax_id), line_code (DİİB satır kodu), diib_tanim, gtip. Örnek: {{ diib.belge_tarihi }} tarih ve {{ diib.belge_no }} sayılı DİİB kapsamında teslim edildiğinden KDV tahsil edilmemiştir.",
+   "fieldname": "ebelge_note_template",
+   "fieldtype": "Code",
+   "label": "e-Belge Notu Şablonu",
+   "options": "Jinja"
+  },
+  {
    "default": "0",
    "description": "Kullanıcının: güncellemeler değiştirmez.",
    "fieldname": "disabled",
@@ -130,7 +138,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 18:00:00.000000",
+ "modified": "2026-12-12 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "UBL TR TaxExemptionReasonCode",

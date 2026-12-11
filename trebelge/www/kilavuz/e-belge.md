@@ -247,6 +247,24 @@ Satış faturası, alış iadesi (Debit Note) ve irsaliyenin e-Belge sekmesindek
 - **Elle** satırlar sizin notlarınızdır (ör. teslimat bilgisi). Tabloya satır ekleyin; Kaynak kendiliğinden "Elle" olur. Bu satırlar otomatik notlardan sonra, tablodaki sırayla e-Belgeye yazılır. Belge onaylandıktan (Submit) sonra da, gönderilene kadar eklenip değiştirilebilir.
 - Belge e-belge olarak gönderildikten sonra tablo değiştirilemez.
 
+**İstisna kodlarının yasal notları:** bir istisna kodunun yasal açıklaması (ör. 701'de "KDV tahsil edilmemiştir", 702'de DİİB'in tarih ve sayısı) her faturaya elle yazılmak zorunda değildir. **GİB Kod Listeleri → İstisna** içinde kodun kaydını açıp **e-Belge Notu Şablonu** alanına metni yazın. Bu kodu taşıyan her satır için not, otomatik satırların sonuna eklenir; aynı metin bir kez yazılır. Şablon boşsa not yazılmaz (varsayılan budur; trebelge hazır metin getirmez).
+
+Şablon Jinja'dır; şu değerler kullanılabilir:
+
+| Değer | Ne |
+| --- | --- |
+| `doc` | fatura (ör. `doc.customer_name`, `doc.posting_date`) |
+| `row` | fatura satırı (ör. `row.item_name`, `row.qty`, `row.idx`) |
+| `code` | istisna kodu |
+| `diib` | satırın DİİB'i: `diib.belge_no`, `diib.belge_tarihi`, `diib.party_name`, `diib.tax_id` (satırda DİİB yoksa boş) |
+| `line_code` | satırın DİİB Satır Kodu |
+| `diib_tanim` | kalemin müşteriye göre DİİB Tanımı (Item → Customer Items) |
+| `gtip` | kalemin GTİP'i |
+
+Örnek (702): `{% if diib %}{{ frappe.format(diib.belge_tarihi, "Date") }} tarih ve {{ diib.belge_no }} sayılı DİİB kapsamında ({{ line_code }}) teslim edildiğinden KDV tahsil edilmemiştir.{% endif %}`
+
+Şablonda hata varsa kayıt sırasında not eski hâliyle kalır; gönderimde hata, kodu ve satırıyla gösterilir.
+
 Notların e-Belgede nasıl göründüğünü **e-Belge → PDF Önizle** ile (satış faturası ve irsaliyede **XML Önizle** ile de) görebilirsiniz. Gönderimde otomatik notlar o anki belgeden yeniden oluşturulur.
 
 ### İmzalı e-Belgeyi yazdırma
