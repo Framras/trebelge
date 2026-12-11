@@ -45,6 +45,7 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 			);
 			if (frm.doc.integrator) {
 				frm.add_custom_button(__("Gelen e-Belgeleri Yeniden Al"), () => refetch_dialog(frm));
+				frm.add_custom_button(__("Red Durumlarını Sorgula"), () => rejection_dialog(frm));
 			}
 		}
 	},
@@ -142,4 +143,41 @@ function refetch_dialog(frm) {
 		});
 		dialog.show();
 	});
+}
+
+// "Red Durumlarını Sorgula" (trebelge.rejection_query): every commercial e-Fatura since a date, sent
+// and received, is asked about at the integrator; the invoices of the rejected ones are cancelled.
+function rejection_dialog(frm) {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Red Durumlarını Sorgula"),
+		fields: [
+			{
+				fieldname: "help",
+				fieldtype: "HTML",
+				options: `<p class="text-muted">${__(
+					"Seçilen tarihten bugüne gönderilen ve gelen ticari e-Faturaların red durumu entegratörden sorgulanır. Reddedilen her faturanın ERPNext faturası (Satış, Alış veya Satış İadesi) iptal edilir; iptal edilemeyenler belgelerine yorum olarak yazılır ve bildirilir."
+				)}</p>`,
+			},
+			{
+				fieldname: "start_date",
+				fieldtype: "Date",
+				label: __("Başlangıç Tarihi"),
+				reqd: 1,
+				default: frappe.datetime.add_months(frappe.datetime.get_today(), -1),
+			},
+		],
+		primary_action_label: __("Sorgula"),
+		primary_action: (values) =>
+			frappe.confirm(
+				__("{0} tarihinden bu yana reddedilmiş faturalar iptal edilecek. Devam edilsin mi?", [
+					frappe.datetime.str_to_user(values.start_date),
+				]),
+				() =>
+					frappe.xcall("trebelge.rejection_query.query", { settings: frm.doc.name, ...values }).then((message) => {
+						dialog.hide();
+						frappe.show_alert({ message, indicator: "blue" }, 10);
+					})
+			),
+	});
+	dialog.show();
 }

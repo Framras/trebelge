@@ -343,7 +343,12 @@ def _link_sent_despatch(doc: Document) -> None:
     if not sent:
         return
     doc.update({"sent_record": sent.name, **{f: sent.get(f) for f in fields[1:]}})
+    earlier = frappe.db.get_value(SENT, sent.name, "receipt_result")
     frappe.db.set_value(SENT, sent.name, {"receipt": doc.name, "receipt_result": doc.result})
+    # Nothing accepted: the Delivery Note / Stock Entry it was sent for is cancelled (trebelge.rejections).
+    from trebelge.rejections import sent_despatch_answered
+
+    sent_despatch_answered(sent.name, doc.result, earlier)
 
 
 def _despatch_sender_name(despatch: str) -> str | None:
@@ -723,11 +728,14 @@ def make_purchase_receipt(name: str, rejected_warehouse: str | None = None) -> s
     from trebelge.earlier_documents import linked_rows
     from trebelge.incoming_purchase import purchase_receipt_from_ubl
 
+    from trebelge.rejections import refuse_while_waiting
+
     doc = frappe.get_doc(DOCTYPE, name)
     doc.check_permission("read")
     frappe.has_permission("Purchase Receipt", "create", throw=True)
     if doc.document_type != EIRSALIYE:
         frappe.throw(_("Alış irsaliyesi yalnız gelen e-İrsaliyeden oluşturulur."))
+    refuse_while_waiting(doc)  # nothing is made before our answer (trebelge.rejections)
     if doc.purchase_receipt and frappe.db.exists("Purchase Receipt", {"name": doc.purchase_receipt, "docstatus": ["<", 2]}):
         frappe.throw(_("Bu e-irsaliyeden zaten alış irsaliyesi oluşturuldu: {0}.").format(doc.purchase_receipt))
     if not doc.ubl_despatch or not doc.despatch_lines:
@@ -770,11 +778,14 @@ def make_purchase_invoice(name: str) -> str:
     from trebelge.earlier_documents import linked_rows
     from trebelge.incoming_purchase import purchase_invoice_from_ubl
 
+    from trebelge.rejections import refuse_while_waiting
+
     doc = frappe.get_doc(DOCTYPE, name)
     doc.check_permission("read")
     frappe.has_permission("Purchase Invoice", "create", throw=True)
     if doc.invoice_type_code in RETURN_TYPES:
         frappe.throw(_('Bu bir iade faturası; "Satış İadesi Oluştur" ile işlenir.'))
+    refuse_while_waiting(doc)  # nothing is made before our answer (trebelge.rejections)
     if doc.purchase_invoice and frappe.db.exists("Purchase Invoice", {"name": doc.purchase_invoice, "docstatus": ["<", 2]}):
         frappe.throw(_("Bu e-faturadan zaten alış faturası oluşturuldu: {0}.").format(doc.purchase_invoice))
     if not doc.ubl_invoice:
@@ -802,11 +813,14 @@ def make_sales_return(name: str) -> str:
     """
     from trebelge.incoming_sales_return import returned_invoice_numbers, sales_return_from_ubl
 
+    from trebelge.rejections import refuse_while_waiting
+
     doc = frappe.get_doc(DOCTYPE, name)
     doc.check_permission("read")
     frappe.has_permission("Sales Invoice", "create", throw=True)
     if doc.invoice_type_code not in RETURN_TYPES:
         frappe.throw(_("{0} bir iade faturası değil.").format(doc.invoice_number))
+    refuse_while_waiting(doc)  # nothing is made before our answer (trebelge.rejections)
     if doc.sales_invoice and frappe.db.exists("Sales Invoice", {"name": doc.sales_invoice, "docstatus": ["<", 2]}):
         frappe.throw(_("Bu iade faturasından zaten satış iadesi oluşturuldu: {0}.").format(doc.sales_invoice))
     if not doc.ubl_invoice:
