@@ -1004,9 +1004,12 @@ def _item(
     written = {code for code, _scheme in additional_ids}
     additional_ids = [*additional_ids, *((code, None) for code in found["barcodes"] if code not in written)]
     lots = [
-        _record("UBL TR ItemInstance", {"lotidentification": batch_id, "lotexpirydate": expiry})
-        for batch_id, expiry in _batches(item)
-    ]
+        _record(
+            "UBL TR ItemInstance",
+            {"lotidentification": batch_id, "lotexpirydate": expiry, "manufactureddate": manufactured},
+        )
+        for batch_id, expiry, manufactured in _batches(item)
+    ] + [_record("UBL TR ItemInstance", {"serialid": serial}) for serial in _serials(item)]
     extra, machines = ytb.item_values(item) if investment_incentive else ({}, [])
     machines = [*machines, *instances]
     if additional_ids:
@@ -1034,14 +1037,38 @@ def _item(
 _BATCH_SOURCES = (("dn_detail", "Delivery Note Item"), ("pr_detail", "Purchase Receipt Item"))
 
 
-def _batches(item: Document) -> list[tuple[str, object]]:
-    """(Batch ID, expiry date) of each batch of the row, in the order picked: its Serial and Batch
-    Bundle, else its Batch No; an invoice row without either takes those of the delivery note or
-    purchase receipt row it was made from. Written as cac:ItemInstance/cac:LotIdentification."""
+def _bundle_and_batch(item: Document) -> tuple[str | None, str | None]:
+    """The row's Serial and Batch Bundle and Batch No; an invoice row without either takes those of
+    the delivery note or purchase receipt row it was made from."""
     bundle, batch = item.get("serial_and_batch_bundle"), item.get("batch_no")
     for field, doctype in _BATCH_SOURCES:
         if not bundle and not batch and item.get(field):
             bundle, batch = frappe.db.get_value(doctype, item.get(field), ["serial_and_batch_bundle", "batch_no"]) or (None, None)
+    return bundle, batch
+
+
+def _serials(item: Document) -> list[str]:
+    """The row's serial numbers, in the order picked: its Serial and Batch Bundle, else its Serial No
+    (one per line), else those of the row it was made from. Written as cac:ItemInstance/cbc:SerialID."""
+    bundle, _batch = _bundle_and_batch(item)
+    if bundle:
+        serials = frappe.get_all(
+            "Serial and Batch Entry", filters={"parent": bundle, "serial_no": ["is", "set"]}, pluck="serial_no", order_by="idx"
+        )
+    else:
+        text = item.get("serial_no") or ""
+        for field, doctype in _BATCH_SOURCES:
+            if not text and item.get(field) and frappe.get_meta(doctype).has_field("serial_no"):
+                text = frappe.db.get_value(doctype, item.get(field), "serial_no") or ""
+        serials = [line.strip() for line in text.splitlines()]
+    return list(dict.fromkeys(serial for serial in serials if serial))
+
+
+def _batches(item: Document) -> list[tuple[str, object, object]]:
+    """(Batch ID, expiry date, manufacturing date) of each batch of the row, in the order picked: its
+    Serial and Batch Bundle, else its Batch No (see _bundle_and_batch). Written as
+    cac:ItemInstance (ManufactureDate, LotIdentification)."""
+    bundle, batch = _bundle_and_batch(item)
     if bundle:
         names = frappe.get_all(
             "Serial and Batch Entry",
@@ -1056,10 +1083,16 @@ def _batches(item: Document) -> list[tuple[str, object]]:
         return []
     found = {
         row.name: row
-        for row in frappe.get_all("Batch", filters={"name": ["in", names]}, fields=["name", "batch_id", "expiry_date"])
+        for row in frappe.get_all(
+            "Batch", filters={"name": ["in", names]}, fields=["name", "batch_id", "expiry_date", "manufacturing_date"]
+        )
     }
     return [
-        ((found[name].batch_id or name) if name in found else name, found[name].expiry_date if name in found else None)
+        (
+            (found[name].batch_id or name) if name in found else name,
+            found[name].expiry_date if name in found else None,
+            found[name].manufacturing_date if name in found else None,
+        )
         for name in names
     ]
 
