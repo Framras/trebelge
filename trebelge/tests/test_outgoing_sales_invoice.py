@@ -7,6 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, nowdate
 from lxml import etree
+from trtaxoffices.dahilde_isleme.lines import LINE_CODE
 
 from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
 from trebelge.bindings import bind, record_for
@@ -1197,7 +1198,7 @@ class TestDiibExportRegistered(ExportCase):
             {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
         ]
         for item, code in zip(items, codes, strict=True):
-            item.update({"income_account": self.income, "item_tax_template": template, "gib_diib_line_code": code})
+            item.update({"income_account": self.income, "item_tax_template": template, LINE_CODE: code})
         return self._invoice(
             items=items,
             taxes=[
@@ -1230,6 +1231,10 @@ class TestDiibExportRegistered(ExportCase):
             root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=ns),
             "9876543210",
         )
+
+    def test_line_code_field_comes_from_trtaxoffices(self):
+        module = frappe.db.get_value("Custom Field", {"dt": "Sales Invoice Item", "fieldname": LINE_CODE}, "module")
+        self.assertEqual(frappe.db.get_value("Module Def", module, "app_name"), "trtaxoffices")
 
     def test_diib_needs_line_codes_and_gtip(self):
         with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):
