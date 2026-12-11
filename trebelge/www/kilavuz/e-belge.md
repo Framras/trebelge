@@ -47,7 +47,7 @@ KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesin
 - İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
 - Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
 
-İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir.
+İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir. Satırın **DİİB** alanında müşterinin onaylanmış Dahilde İşleme İzin Belgesi seçilir: belgeler **e-Belge → Dahilde İşleme İzin Belgesi** listesinde ya da müşterinin Bağlantılar bölümünde (Dahilde İşleme) tutulur; şirketin kendi DİİB'leri Şirket kaydında. Alanlar teklif, sipariş, irsaliye ve faturada aynıdır, siparişten faturaya taşınır. Ürünün müşterinin DİİB'indeki adı **Ürün → Müşteri Kalemleri → DİİB Tanım** alanındadır.
 
 ### GİB kod listeleri
 
@@ -91,7 +91,19 @@ IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **
 1. Faturanın e-Belge sekmesindeki **Ödeme Banka Hesabı**
 2. Müşteri kartındaki **Company Bank Account**
 3. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
-4. **Is Default** işaretli Bank Account
+4. Şirketin **Is Default** işaretli Bank Account'u: e-Belgenin varsayılan ödeme IBAN'ı. Bağlı muhasebe hesabının (Account) para birimi biliniyor ve şirketin para biriminden farklıysa kullanılmaz; para birimi bilinmiyorsa kullanılır.
+
+### Banka listesi
+
+Şirket faturada birden çok hesabını göstermek isterse hesapları **Bank Account → e-Belge Banka Listesinde** ile seçer (menüde **e-Belge → Ayarlar → Şirket Banka Hesapları**). En az bir hesap seçilmişse, Bank türündeki ödeme şekli seçili hesapların her biri için ayrı yazılır:
+
+- şirketin para birimindeki hesaplar her faturada;
+- faturanın para birimi ya da fiyat listesinin para birimi şirketinkinden farklıysa o para birimindeki hesaplar da;
+- sıra: önce şirketin para birimi, sonra faturanınki, sonra fiyat listesininki; aynı para biriminde önce müşteri kartındaki **Company Bank Account** (listeye seçilmemiş olsa da), sonra **Is Default** hesap, sonra ada göre. Müşterinin hesabı, para birimi bu faturanın para birimlerinden biri değilse yazılmaz.
+
+Hesabın para birimi bağlı olduğu muhasebe hesabının (**Account**) para birimidir; muhasebe hesabı ya da IBAN'ı olmayan hesap listeye girmez (kaydederken uyarılır). Her hesapla banka adı (**Bank**) ve şube (**Branch Code**) de yazılır. Müşterinin fatura adresi şirketin ülkesinden başka bir ülkedeyse her hesaba bankanın **SWIFT** kodu (Bank → SWIFT Number) hesap açıklaması olarak eklenir; döviz hesabının bankasında SWIFT yoksa hesap kaydedilirken uyarılır.
+
+Faturada **Ödeme Banka Hesabı** seçilmişse yalnız o hesap yazılır. Hiç hesap seçmemiş şirketlerde yukarıdaki sırayla tek hesap yazılmaya devam eder. Görselin listeyi nasıl gösterdiği şablona bağlıdır: GİB'in standart görseli yalnız ilk IBAN'ı gösterir; şirketin kendi şablonu bütün listeyi gösterebilir.
 
 Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulamayla gelir, adları değiştirebilir, yeni kod ekleyebilirsiniz; güncellemeler bunları korur.
 
@@ -170,7 +182,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
 - **İnşaat demiri (IDIS, IDISIRSALIYE)**: İnşaat Demiri İzleme Sistemi'ne bildirilen teslimlerde faturanın ya da müşterinin senaryosu IDIS, irsaliyenin **e-İrsaliye Senaryosu** IDISIRSALIYE seçilir. Belgeye IDIS'in verdiği **IDIS Sevkiyat No** (SE-0000000 ya da ES-0000000; satıcının SEVKIYATNO kimliği olarak yazılır), her satıra en az bir **IDIS Etiket No** (2 harf ve 7 rakam, her satıra bir tane; ETIKETNO olarak yazılır) girilir. İkisi de irsaliyeden faturaya kendiliğinden geçer. GİB İDİS Kapsamında Yapılan Teslimlere İlişkin Fatura ve İrsaliye Teknik Kılavuzu v1.0.
 - **Elektrikli araç şarjı (SARJ, SARJANLIK)**: faturanın **e-Belge Fatura Tipi** seçilir; e-Fatura'da senaryo ENERJI olur, e-Arşiv'de tip aynı kalır. **Elektrikli Araç Şarjı** bölümünde **Araç Plakası** (alıcının PLAKA kimliği olarak yazılır), **Şarj Başlangıcı / Bitişi** (tarih ve saatle fatura dönemi) girilir; SARJ'da **ESU Rapor ID** (GUID) ve **ESU Rapor Tarihi**, SARJANLIK'ta her kaleme yazılan **Şarj Ünitesi Seri No**. GİB şematron kuralları 177, 289, 382, 386, 509 ve SARJ.xml / SARJANLIK.xml örnekleri.
 - **Teknoloji Destek (TEKNOLOJIDESTEK)**: faturanın **e-Belge Fatura Tipi** seçilir; yalnız e-Arşiv'de gönderilir. Alıcı TCKN'li bir kişidir. Her kalemin **Teknoloji Destek Cihazı** (Kalem'den gelir: TELEFON ya da TABLET_PC) ve **Cihaz IMEI / Seri No**'su olur (boşsa satırın tek seri numarası); e-Belgeye ek kalem kimliği olarak yazılır.
-- **KAMU** (kamu idareleri): müşterinin ya da faturanın senaryosu KAMU seçilir. GİB'in kuralına göre faturada geçerli bir Türkiye IBAN'ı olmalıdır: ödeme planında banka ödeme şekli varsa onun IBAN'ı, yoksa ödeme şekli 42 (banka hesabına ödeme) ile faturanın **Ödeme Banka Hesabı**, müşterinin Company Bank Account'u ya da şirketin varsayılan banka hesabı yazılır. Kamu e-Fatura Kılavuzu'nun "ikinci VKN"si, yani hizmetten faydalanan ve ödemeyi yapan birim, alıcı (BuyerCustomerParty) olarak yazılır: faturanın **Kamu ve SGK Bilgileri** bölümündeki **Hizmetten Faydalanan Birim VKN / Adı**, boşsa müşterinin kendisi. Sözleşmeyi imzalayan birimle aynıysa boş bırakın. KAMU'da iade faturası gönderilebilir.
+- **KAMU** (kamu idareleri): müşterinin ya da faturanın senaryosu KAMU seçilir. GİB'in kuralına göre faturada geçerli bir Türkiye IBAN'ı olmalıdır: ödeme planında banka ödeme şekli varsa onun IBAN'ı, yoksa ödeme şekli 42 (banka hesabına ödeme) ile faturanın **Ödeme Banka Hesabı**, müşterinin Company Bank Account'u ya da şirketin para birimindeki varsayılan banka hesabı yazılır. Kamu e-Fatura Kılavuzu'nun "ikinci VKN"si, yani hizmetten faydalanan ve ödemeyi yapan birim, alıcı (BuyerCustomerParty) olarak yazılır: faturanın **Kamu ve SGK Bilgileri** bölümündeki **Hizmetten Faydalanan Birim VKN / Adı**, boşsa müşterinin kendisi. Sözleşmeyi imzalayan birimle aynıysa boş bırakın. KAMU'da iade faturası gönderilebilir.
 - **SGK** (Sosyal Güvenlik Kurumu, VKN 7750409379): müşterinin vergi numarası bu ise fatura tipi kendiliğinden SGK olur (tevkifatlıysa TEVKIFAT; GİB başka tip kabul etmez, SGK'ya iade faturası gönderilemez). Faturanın **Kamu ve SGK Bilgileri** bölümünde SGK'nın istediği alanlar girilir:
   - **SGK İlave Fatura Tipi**: SAGLIK_HAS (hastane), SAGLIK_ECZ (eczane), SAGLIK_OPT (optik), SAGLIK_MED (medikal), ABONELIK, MAL_HIZMET, DIGER;
   - sağlık gruplarında **Mükellef Kodu** ve **Mükellef Adı** (SGK'da tanımlı kod ve ad; yoksa kod 0000, ad ruhsattaki ad);

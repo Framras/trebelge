@@ -1,0 +1,26 @@
+{
+ "custom_fields": [
+  {
+   "creation": "2026-12-12 12:00:00.000000",
+   "default": "0",
+   "depends_on": "eval:doc.is_company_account",
+   "description": "Şirket hesabı e-Fatura ve e-Arşivin banka listesine yazılır: şirketin para birimindeyse her faturada; başka para birimindeyse faturanın ya da fiyat listesinin para birimi buysa. IBAN ve muhasebe hesabı (Account) dolu olmalı.",
+   "doctype": "Custom Field",
+   "dt": "Bank Account",
+   "fieldname": "ebelge_bank_list",
+   "fieldtype": "Check",
+   "insert_after": "is_company_account",
+   "label": "e-Belge Banka Listesinde",
+   "modified": "2026-12-12 12:00:00.000000",
+   "modified_by": "Administrator",
+   "module": "Trebelge",
+   "name": "Bank Account-ebelge_bank_list",
+   "owner": "Administrator"
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Bank Account",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

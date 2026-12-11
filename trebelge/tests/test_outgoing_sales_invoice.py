@@ -7,6 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, nowdate
 from lxml import etree
+from trtaxoffices.dahilde_isleme.lines import LINE_CODE
 
 from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
 from trebelge.bindings import bind, record_for
@@ -71,6 +72,14 @@ class SalesInvoiceCase(IntegrationTestCase):
     def setUpClass(cls):
         super().setUpClass()
         ignore_other_apps_mandatory_fields(cls)
+        # The site's own company bank accounts would be written as the IBAN or the bank list: the tests
+        # start without them (the class rolls back, the site keeps them).
+        frappe.db.set_value(
+            "Bank Account",
+            {"is_company_account": 1, "account_name": ["not like", "_Test eBelge%"]},
+            "disabled",
+            1,
+        )
 
     def setUp(self):
         sync_gib_code_lists()
@@ -547,6 +556,65 @@ class TestInvoiceXml(SalesInvoiceCase):
         credit.submit()
         xml = self._validated(credit, RETURN_ID, "TEMELFATURA", INVOICE_ID)
         self.assertIn(b"<cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode>", xml)
+
+
+class TestBankList(SalesInvoiceCase):
+    """e-Belge bank list; its accounts are kept apart from TestInvoiceXml's single-account tests."""
+
+    _bank_account = TestInvoiceXml._bank_account
+    _mode = TestInvoiceXml._mode
+    _payment_means = TestInvoiceXml._payment_means
+    _validated = TestInvoiceXml._validated
+
+    def _bank_list_accounts(self) -> tuple[str, str, str, str]:
+        """Selected: two company-currency accounts (one default, one with a branch) and one in EUR; one not
+        selected. Returns the IBANs and the Mode of Payment (records stay until the class ends)."""
+        first, default, foreign, unlisted = ('TR870009905555555555555555', 'TR980009906666666666666666', 'TR120009907777777777777777', 'TR230009908888888888888888')
+        if not frappe.db.exists("Bank Account", {"iban": first}):
+            self._bank_account("Liste Şube", first, ebelge_bank_list=1, branch_code="1145 - Merkez")
+            self._bank_account("Liste Varsayılan", default, ebelge_bank_list=1, is_default=1)
+            eur = _leaf_account(self.company, "Asset", "Bank", "_Test eBelge Liste Döviz", "EUR")
+            self._bank_account("Liste Döviz", foreign, ebelge_bank_list=1, account=eur)
+            self._bank_account("Listede Yok", unlisted)
+            self._mode("Liste Havale", "42")
+        return first, default, foreign, "_Test eBelge Liste Havale"
+
+    def _payment_means_of(self, si) -> list[tuple[str, str | None]]:
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        return [
+            (e.findtext("cbc:PaymentMeansCode", namespaces=ns), e.findtext("cac:PayeeFinancialAccount/cbc:ID", namespaces=ns))
+            for e in root.findall("cac:PaymentMeans", ns)
+        ]
+
+    def test_bank_list(self):
+        """Everything in the company currency: its selected accounts, the default first."""
+        first, default, foreign, transfer = self._bank_list_accounts()
+        self.assertEqual(self._payment_means(transfer), [("42", default), ("42", first)])
+        # An account chosen on the invoice is the only one written.
+        chosen = frappe.db.get_value("Bank Account", {"iban": foreign}, "name")
+        schedule = [{"due_date": nowdate(), "invoice_portion": 100, "mode_of_payment": transfer}]
+        self.assertEqual(self._payment_means_of(self._invoice(payment_schedule=schedule, ebelge_bank_account=chosen)), [("42", foreign)])
+
+    def test_bank_list_in_another_currency(self):
+        """The company-currency accounts, then those in the invoice's currency, with bank and branch names."""
+        company_currency = frappe.db.get_value("Company", self.company, "default_currency")
+        first, default, foreign, transfer = self._bank_list_accounts()
+        receivable = _leaf_account(self.company, "Asset", "Receivable", "_Test eBelge Alıcılar EUR", "EUR")
+        schedule = [{"due_date": nowdate(), "invoice_portion": 100, "mode_of_payment": transfer}]
+        si = self._invoice(currency="EUR", conversion_rate=36.5, debit_to=receivable, payment_schedule=schedule)
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        accounts = root.findall("cac:PaymentMeans/cac:PayeeFinancialAccount", ns)
+        self.assertEqual(
+            [(a.findtext("cbc:ID", namespaces=ns), a.findtext("cbc:CurrencyCode", namespaces=ns)) for a in accounts],
+            [(default, company_currency), (first, company_currency), (foreign, "EUR")],
+        )
+        branch = accounts[1].find("cac:FinancialInstitutionBranch", ns)
+        self.assertEqual(branch.findtext("cbc:Name", namespaces=ns), "1145 - Merkez")
+        self.assertEqual(branch.findtext("cac:FinancialInstitution/cbc:Name", namespaces=ns), "_Test eBelge Banka")
+        # Customer in Türkiye like the company: no SWIFT.
+        self.assertIsNone(accounts[0].find("cbc:PaymentNote", ns))
 
 
 class TestTinyDiscount(SalesInvoiceCase):
@@ -1130,7 +1198,7 @@ class TestDiibExportRegistered(ExportCase):
             {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
         ]
         for item, code in zip(items, codes, strict=True):
-            item.update({"income_account": self.income, "item_tax_template": template, "gib_diib_line_code": code})
+            item.update({"income_account": self.income, "item_tax_template": template, LINE_CODE: code})
         return self._invoice(
             items=items,
             taxes=[
@@ -1163,6 +1231,10 @@ class TestDiibExportRegistered(ExportCase):
             root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=ns),
             "9876543210",
         )
+
+    def test_line_code_field_comes_from_trtaxoffices(self):
+        module = frappe.db.get_value("Custom Field", {"dt": "Sales Invoice Item", "fieldname": LINE_CODE}, "module")
+        self.assertEqual(frappe.db.get_value("Module Def", module, "app_name"), "trtaxoffices")
 
     def test_diib_needs_line_codes_and_gtip(self):
         with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):
