@@ -59,6 +59,7 @@ from frappe.utils import cint, flt, get_time
 from trebelge.bindings import code_for, codes_for
 from trebelge.closed import closed_names, refuse_closed
 from trebelge.codelists import is_usable, validate_for_production
+from trebelge.iban import clean_iban
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
 from trebelge.outgoing import energy, export, hks, idis, kamu, medicine, sgk, special_base, tax_types, taxfree, technology, ytb
@@ -1350,7 +1351,7 @@ def bank_account(si: Document, mode_of_payment: str | None = None) -> frappe._di
         if bank and choice.get("is_default") and _in_other_currency(si.company, bank.account):
             bank = None
         if bank:
-            bank.iban = "".join(bank.iban.split()).upper()
+            bank.iban = clean_iban(bank.iban)
             return bank
     return None
 
@@ -1362,29 +1363,31 @@ def _in_other_currency(company: str, account: str | None) -> bool:
     return bool(currency) and currency != frappe.get_cached_value("Company", company, "default_currency")
 
 
-def _payee_accounts(si: Document, mode_of_payment: str | None) -> list[str]:
-    """The UBL TR FinancialAccounts a bank payment goes to: the invoice's own "Ödeme Banka Hesabı"
-    when chosen, else the company's bank list (``bank_list``); a company that selected no account
-    for the list keeps the single account of ``bank_account``."""
+def payee_banks(si: Document, mode_of_payment: str | None = None) -> list[frappe._dict]:
+    """The company's bank accounts a bank payment goes to ({iban, currency, bank, branch, swift}):
+    the invoice's own "Ödeme Banka Hesabı" when chosen, else the company's bank list
+    (``bank_list``); when that lists no account for this invoice, the single account of
+    ``bank_account``. What the e-Belge writes and what KAMU checks (rule 536) both come from here."""
     from trebelge.outgoing import bank_list
 
-    listed = None if si.get("ebelge_bank_account") else bank_list.accounts(si)
-    if listed is None:
-        account = _payee_account(si, mode_of_payment)
-        return [account] if account else []
-    return [
-        _financial_account(row.iban, row.currency, row.bank, row.branch, bank_list.SWIFT_NOTE.format(row.swift) if row.swift else None)
-        for row in listed
-    ]
-
-
-def _payee_account(si: Document, mode_of_payment: str | None) -> str | None:
-    """The UBL TR FinancialAccount of the invoice's bank account (see bank_account)."""
+    listed = [] if si.get("ebelge_bank_account") else bank_list.accounts(si)
+    if listed:
+        return listed
     bank = bank_account(si, mode_of_payment)
     if not bank:
-        return None
+        return []
     currency = frappe.get_cached_value("Account", bank.account, "account_currency") if bank.account else None
-    return _financial_account(bank.iban, currency, bank.get("bank"), bank.get("branch_code"))
+    return [frappe._dict(iban=bank.iban, currency=currency, bank=bank.get("bank"), branch=bank.get("branch_code"), swift=None)]
+
+
+def _payee_accounts(si: Document, mode_of_payment: str | None) -> list[str]:
+    """The UBL TR FinancialAccounts of ``payee_banks``."""
+    from trebelge.outgoing.bank_list import SWIFT_NOTE
+
+    return [
+        _financial_account(row.iban, row.currency, row.bank, row.branch, SWIFT_NOTE.format(row.swift) if row.swift else None)
+        for row in payee_banks(si, mode_of_payment)
+    ]
 
 
 def _financial_account(
