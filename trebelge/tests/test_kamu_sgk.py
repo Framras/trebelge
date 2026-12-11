@@ -67,9 +67,9 @@ class TestScenario(UnitTestCase):
 
 
 class TestKamu(UnitTestCase):
-    def _problems(self, bank=BANK, **values):
+    def _problems(self, banks=(BANK,), **values):
         si = _invoice(tax_id="1288331521", **values)
-        with patch.object(sales_invoice, "bank_account", return_value=bank):
+        with patch.object(sales_invoice, "payee_banks", return_value=list(banks)):
             return " ".join(kamu.problems(si))
 
     def test_complete(self):
@@ -77,16 +77,22 @@ class TestKamu(UnitTestCase):
         self.assertEqual(self._problems(kamu_beneficiary_tax_id="1234567890"), "")
 
     def test_iban_and_paying_unit(self):
-        self.assertIn("IBAN'ı gerekir", self._problems(bank=None))
-        self.assertIn("geçerli", self._problems(bank=frappe._dict(iban="DE89370400440532013000")))
+        self.assertIn("IBAN'ı gerekir", self._problems(banks=()))
+        self.assertIn("geçerli", self._problems(banks=[frappe._dict(iban="DE89370400440532013000")]))
         self.assertIn("10 haneli VKN", self._problems(kamu_beneficiary_tax_id="12345678901"))
+
+    def test_every_written_iban_is_checked(self):
+        """Rule 536 holds for each account of the bank list, not only the first."""
+        found = self._problems(banks=[BANK, frappe._dict(iban="DE89370400440532013000")])
+        self.assertIn("DE89370400440532013000", found)
+        self.assertNotIn(BANK.iban, found)
 
     def test_an_iban_is_added_when_no_payment_means_carries_one(self):
         si = _invoice()
-        with patch.object(sales_invoice, "_payee_account", return_value="ACC"), patch.object(
+        with patch.object(sales_invoice, "_payee_accounts", return_value=["ACC", "ACC2"]), patch.object(
             sales_invoice, "_record", side_effect=lambda _doctype, values: tuple(values.values())
         ), patch.object(kamu.frappe, "get_all", return_value=[]):
-            self.assertEqual(kamu.with_iban(si, ["M10"]), ["M10", ("42", "ACC")])
+            self.assertEqual(kamu.with_iban(si, ["M10"]), ["M10", ("42", "ACC"), ("42", "ACC2")])
         with patch.object(kamu.frappe, "get_all", return_value=["M42"]):
             self.assertEqual(kamu.with_iban(si, ["M42"]), ["M42"])
 

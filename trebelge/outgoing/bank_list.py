@@ -22,20 +22,23 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from trebelge.iban import clean_iban
+
 FIELD = "ebelge_bank_list"
 SWIFT_NOTE = "SWIFT: {0}"
 
 
-def accounts(si: Document) -> list[frappe._dict] | None:
-    """The invoice's bank list, in order; None when the company selected no account at all (the
-    invoice then keeps its single account, ``sales_invoice.bank_account``)."""
+def accounts(si: Document) -> list[frappe._dict]:
+    """The invoice's bank list, in order. Empty when the company selected no account or none
+    qualifies for this invoice (no IBAN, no ledger Account, another currency): the invoice then
+    keeps its single account (``sales_invoice.payee_banks``)."""
     of_company = {"company": si.company, "is_company_account": 1, "disabled": 0}
     fields = ["name", "bank", "branch_code", "iban", "account", "is_default"]
     rows = frappe.get_all(
         "Bank Account", filters={**of_company, FIELD: 1}, fields=fields, order_by="is_default desc, name asc"
     )
     if not rows:
-        return None
+        return []
     # The customer's own account comes first in its currency, ahead of the default one.
     customers = si.get("customer") and frappe.db.get_value("Customer", si.customer, "default_bank_account")
     if customers:
@@ -59,7 +62,7 @@ def accounts(si: Document) -> list[frappe._dict] | None:
             listed.append(
                 frappe._dict(
                     name=row.name,
-                    iban="".join(row.iban.split()).upper(),
+                    iban=clean_iban(row.iban),
                     currency=currency,
                     bank=row.bank,
                     branch=row.branch_code,

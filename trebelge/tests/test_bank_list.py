@@ -61,7 +61,7 @@ class TestAccounts(UnitTestCase):
             return bank_list.accounts(si), all_
 
     def test_nothing_selected_keeps_the_single_account(self):
-        self.assertIsNone(self._accounts(_si(), rows=[])[0])
+        self.assertEqual(self._accounts(_si(), rows=[])[0], [])
 
     def test_order_and_filter(self):
         listed, get_all = self._accounts(_si(HOME, OTHER))
@@ -114,16 +114,26 @@ class TestPayeeAccounts(UnitTestCase):
             )
         self.assertEqual(made.call_count, 2)
 
-    def test_single_account_when_nothing_selected_or_chosen_on_the_invoice(self):
-        for si, listed in ((_si(), None), (_si(ebelge_bank_account="Chosen"), [frappe._dict()])):
+    def test_single_account_when_the_list_is_empty_or_one_is_chosen_on_the_invoice(self):
+        """An empty list, whether nothing was selected or nothing selected qualifies for this
+        invoice, keeps the single account: the invoice never loses its IBAN to the list."""
+        single = frappe._dict(iban="TR9", account=None, bank="Bank A", branch_code="7")
+        for si, listed in ((_si(), []), (_si(ebelge_bank_account="Chosen"), [frappe._dict()])):
             with (
                 self.subTest(chosen=bool(si.get("ebelge_bank_account"))),
                 patch.object(bank_list, "accounts", return_value=listed) as accounts,
-                patch.object(sales_invoice, "_payee_account", return_value="ACC") as single,
+                patch.object(sales_invoice, "bank_account", return_value=single) as one,
             ):
-                self.assertEqual(sales_invoice._payee_accounts(si, "Havale"), ["ACC"])
-            single.assert_called_once_with(si, "Havale")
+                self.assertEqual(
+                    sales_invoice.payee_banks(si, "Havale"),
+                    [frappe._dict(iban="TR9", currency=None, bank="Bank A", branch="7", swift=None)],
+                )
+            one.assert_called_once_with(si, "Havale")
             self.assertEqual(accounts.called, not si.get("ebelge_bank_account"))
+
+    def test_no_account_at_all(self):
+        with patch.object(bank_list, "accounts", return_value=[]), patch.object(sales_invoice, "bank_account", return_value=None):
+            self.assertEqual(sales_invoice._payee_accounts(_si(), "Havale"), [])
 
     def test_financial_account_records(self):
         made = []
