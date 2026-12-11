@@ -23,27 +23,27 @@ class FakeIntegrator(Integrator):
 class TestRefetch(UnitTestCase):
     def call(self, integrator, start="2026-12-01"):
         with (
-            patch.object(incoming_refetch, "_company", return_value="FİA") as company,
-            patch.object(incoming_refetch, "get_integrator", return_value=integrator),
+            patch.object(incoming_refetch, "_check") as check,
+            patch.object(incoming_refetch, "integrator_by_id", return_value=integrator) as by_id,
             patch.object(incoming_refetch, "today", return_value="2026-12-05"),
             patch.object(incoming_refetch.frappe, "enqueue") as enqueue,
         ):
-            message = incoming_refetch.refetch("FİA", "e-Fatura", start)
-        company.assert_called_once_with("FİA")
+            message = incoming_refetch.refetch("FİA", "deneme", "e-Fatura", start)
+        check.assert_called_once_with("FİA")
+        by_id.assert_called_with("FİA", "deneme")  # the integrator whose settings the button is on
         return message, enqueue
 
     def test_queues_one_job_per_company_and_type(self):
         _message, enqueue = self.call(FakeIntegrator("FİA"))
         kwargs = enqueue.call_args.kwargs
         self.assertEqual(enqueue.call_args.args, ("trebelge.incoming_refetch.run",))
-        self.assertEqual((kwargs["company"], kwargs["document_type"], kwargs["start_date"]), ("FİA", "e-Fatura", "2026-12-01"))
-        self.assertEqual(kwargs["job_id"], "trebelge_refetch::FİA::e-Fatura")
+        self.assertEqual(
+            (kwargs["company"], kwargs["integrator"], kwargs["document_type"], kwargs["start_date"]), ("FİA", "deneme", "e-Fatura", "2026-12-01")
+        )
+        self.assertEqual(kwargs["job_id"], "trebelge_refetch::FİA::deneme::e-Fatura")
         self.assertTrue(kwargs["deduplicate"])
 
-    def test_refused_without_integrator_for_an_unsupported_type_or_a_future_date(self):
-        with self.assertRaises(frappe.ValidationError):
-            self.call(None)
-
+    def test_refused_for_an_unsupported_type_or_a_future_date(self):
         class NoIncoming(Integrator):
             pass
 
@@ -53,28 +53,31 @@ class TestRefetch(UnitTestCase):
             self.call(FakeIntegrator("FİA"), start="2026-12-06")
 
     def test_document_types_are_the_integrators(self):
-        with patch.object(incoming_refetch, "_company", return_value="FİA"), patch.object(incoming_refetch, "get_integrator", return_value=FakeIntegrator("FİA")):
-            self.assertEqual(incoming_refetch.document_types("FİA"), ["e-Fatura", "e-İrsaliye"])
-        with patch.object(incoming_refetch, "_company", return_value="FİA"), patch.object(incoming_refetch, "get_integrator", return_value=None):
-            self.assertEqual(incoming_refetch.document_types("FİA"), [])
+        with patch.object(incoming_refetch, "_check"), patch.object(incoming_refetch, "integrator_by_id", return_value=FakeIntegrator("FİA")):
+            self.assertEqual(incoming_refetch.document_types("FİA", "deneme"), ["e-Fatura", "e-İrsaliye"])
 
     def test_only_those_who_may_change_the_company_settings(self):
         settings = MagicMock(company="FİA")
-        with patch.object(incoming_refetch.frappe, "get_doc", return_value=settings) as get_doc:
-            self.assertEqual(incoming_refetch._company("FİA"), "FİA")
+        with (
+            patch.object(incoming_refetch.frappe.db, "get_value", return_value="FİA"),
+            patch.object(incoming_refetch.frappe, "get_doc", return_value=settings) as get_doc,
+        ):
+            incoming_refetch._check("FİA")
         get_doc.assert_called_once_with("TR GIB eBelge Company Settings", "FİA")
         settings.check_permission.assert_called_once_with("write")
+        with patch.object(incoming_refetch.frappe.db, "get_value", return_value=None), self.assertRaises(frappe.ValidationError):
+            incoming_refetch._check("Ayarı olmayan")
 
 
 class TestRun(UnitTestCase):
     def run_job(self, integrator):
         with (
-            patch.object(incoming_refetch, "get_integrator", return_value=integrator),
+            patch.object(incoming_refetch, "integrator_by_id", return_value=integrator),
             patch.object(incoming_refetch.frappe, "publish_realtime") as publish,
             patch.object(incoming_refetch.frappe, "get_doc", return_value=MagicMock()) as get_doc,
             patch.object(incoming_refetch.frappe, "log_error") as log_error,
         ):
-            incoming_refetch.run("FİA", "e-Fatura", "2026-12-01", "muhasebe@example.com")
+            incoming_refetch.run("FİA", "deneme", "e-Fatura", "2026-12-01", "muhasebe@example.com")
         message = publish.call_args.args[1]
         self.assertEqual(publish.call_args.kwargs["user"], "muhasebe@example.com")
         self.assertEqual(get_doc.call_args.args[0]["for_user"], "muhasebe@example.com")
@@ -106,12 +109,15 @@ class TestRun(UnitTestCase):
 
 
 class TestWiring(UnitTestCase):
-    def test_the_button_is_on_the_company_settings_not_on_the_lists(self):
+    def test_the_dialog_is_trebelges_the_button_the_integrators(self):
         import os
 
-        path = os.path.join(os.path.dirname(incoming_refetch.__file__), "trebelge", "doctype", "tr_gib_ebelge_company_settings", "tr_gib_ebelge_company_settings.js")
-        with open(path, encoding="utf-8") as handle:
+        base = os.path.dirname(incoming_refetch.__file__)
+        with open(os.path.join(base, "public", "js", "refetch_dialog.js"), encoding="utf-8") as handle:
             self.assertIn("trebelge.incoming_refetch.refetch", handle.read())
+        path = os.path.join(base, "trebelge", "doctype", "tr_gib_ebelge_company_settings", "tr_gib_ebelge_company_settings.js")
+        with open(path, encoding="utf-8") as handle:
+            self.assertNotIn("Gelen e-Belgeleri Yeniden Al", handle.read())  # on the integrator's settings (user, 11 Dec 2026)
         scripts = [s for v in hooks.doctype_list_js.values() for s in (v if isinstance(v, list) else [v])]
         self.assertNotIn("public/js/refetch_list.js", scripts)
 

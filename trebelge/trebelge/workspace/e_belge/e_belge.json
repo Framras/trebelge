@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"sy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Yan\\u0131t Bekleyen Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen \\u0130rsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatal\\u0131 G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\\u0131z Sat\\u0131\\u015f Faturalar\\u0131\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s6b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\\u0131\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\\u0130B Kod Listeleri\", \"col\": 4}}]",
+ "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"sy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Yan\u0131t Bekleyen Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"redIptal0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\u0131 \u0130ptal Bekleyen Gelenler\", \"col\": 3}}, {\"id\": \"redIptal1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\u0131 \u0130ptal Bekleyen Gidenler\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\u0130\u015flenmemi\u015f Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\u0130\u015flenmemi\u015f Gelen \u0130rsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen G\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatal\u0131 G\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\u0131z Sat\u0131\u015f Faturalar\u0131\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s6b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\u0131\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\u0130B Kod Listeleri\", \"col\": 4}}]",
  "creation": "2026-12-02 16:45:39.634651",
  "custom_blocks": [],
  "docstatus": 0,
@@ -162,7 +162,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-10 18:00:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",
@@ -253,6 +253,24 @@
    "doc_view": "List",
    "label": "e-Belge Ayarlar\u0131",
    "link_to": "TR GIB eBelge Company Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "format": "{} yan\u0131t bekliyor",
+   "label": "Red Sonras\u0131 \u0130ptal Bekleyen Gelenler",
+   "link_to": "TR GIB Gelen e-Belge",
+   "stats_filter": "{\"rejection_action\": [\"in\", [\"\u0130ptal Edilemedi\", \"Taslak\"]]}",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "format": "{} yan\u0131t bekliyor",
+   "label": "Red Sonras\u0131 \u0130ptal Bekleyen Gidenler",
+   "link_to": "TR GIB Giden e-Belge",
+   "stats_filter": "{\"rejection_action\": [\"in\", [\"\u0130ptal Edilemedi\", \"Taslak\"]]}",
    "type": "DocType"
   }
  ],
