@@ -125,6 +125,13 @@ def invoice_xml(invoice_name: str, xslt: bytes | None = None) -> bytes:
             payee = _cac(element, "PayeeFinancialAccount")
             _cbc(payee, "ID", account.id)
             _cbc(payee, "CurrencyCode", account.currencycode)
+            _cbc(payee, "PaymentNote", account.paymentnote)
+            if account.financialinstitutionbranch:
+                branch = frappe.get_doc("UBL TR Branch", account.financialinstitutionbranch)
+                branch_element = _cac(payee, "FinancialInstitutionBranch")
+                _cbc(branch_element, "Name", branch.branchname)
+                if branch.financialinstitution:
+                    _cbc(_cac(branch_element, "FinancialInstitution"), "Name", branch.financialinstitution)
     if inv.paymentterms:
         terms = frappe.get_doc("UBL TR PaymentTerms", inv.paymentterms)
         element = _cac(root, "PaymentTerms")

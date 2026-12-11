@@ -96,6 +96,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
 | Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
 | Bank Account → IBAN | `PayeeFinancialAccount` |
+| Bank Account → Bank, Branch Code | `PayeeFinancialAccount/FinancialInstitutionBranch` (şube adı, banka adı) |
+| Bank → SWIFT Number (yurt dışındaki müşteri) | `PayeeFinancialAccount/PaymentNote` ("SWIFT: …") |
 | `due_date` | Son ödeme tarihi |
 | `shipping_address_name`, fatura adresinden farklıysa | `DeliveryAddress` |
 | `net_total` | Matrah (`TaxExclusiveAmount`) |
@@ -147,7 +149,8 @@ Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, i
 | `incoterm` | Teslim şekli |
 | `gib_transport_mode` | Taşıma şekli |
 | Item → `customs_tariff_number` | GTİP |
-| `gib_diib_line_code` (702) | Alıcının DİİB satır kodu |
+| `gib_diib_line_code` (702) | Alıcının DİİB satır kodu (alan trtaxoffices'in; teklif, sipariş, irsaliye, fatura ve alış belgelerinde aynı ad) |
+| `diib` | Satırın Dahilde İşleme İzin Belgesi (TR DIIB, trtaxoffices): satışta müşterinin, alışta şirketin onaylanmış belgesi |
 
 ## Alış İadesi → e-Fatura / e-Arşiv
 

@@ -30,6 +30,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, now_datetime
 
 from trebelge.answers import comment_on_new_purchase_invoice, refuse_late
+from trebelge.iban import clean_iban
 
 DOCTYPE = "TR GIB Gelen e-Belge"
 SENT = "TR GIB Giden e-Belge"
@@ -613,7 +614,7 @@ def supplier_iban(name: str) -> dict:
     accounts = frappe.get_all("UBL TR PaymentMeans", filters={"name": ["in", means]}, pluck="payeefinancialaccount") if means else []
     ibans = []
     for iban in frappe.get_all("UBL TR FinancialAccount", filters={"name": ["in", [a for a in accounts if a]]}, pluck="id"):
-        iban = _iban(iban)
+        iban = clean_iban(iban)
         if iban and iban not in ibans:
             ibans.append(iban)
     known = {}
@@ -622,12 +623,8 @@ def supplier_iban(name: str) -> dict:
             "Bank Account", filters={"party_type": "Supplier", "party": doc.supplier}, fields=["name", "iban", "bank_account_no"]
         ):
             for value in (account.iban, account.bank_account_no):
-                known.setdefault(_iban(value), account.name)
+                known.setdefault(clean_iban(value), account.name)
     return {"ibans": [{"iban": iban, "bank_account": known.get(iban)} for iban in ibans]}
-
-
-def _iban(value: str | None) -> str:
-    return "".join((value or "").split()).upper()
 
 
 def _ordered_rows(rows: list[str]) -> dict[str, tuple[str, str, int]]:
@@ -1062,9 +1059,9 @@ def view(name: str) -> None:
 def _integrator_pdf(doc: Document, raise_error: bool = False) -> bytes | None:
     """The integrator's PDF of a received document; None when it gives none. A failed fetch is
     logged and taken as none, or raised with ``raise_error``."""
-    from trebelge.integrators import integrator_by_id
+    from trebelge.integrators import FILE, integrator_by_id
 
-    if not doc.integrator:
+    if not doc.integrator or doc.integrator == FILE:
         return None
     try:
         return integrator_by_id(doc.company, doc.integrator).document_pdf(doc.document_type, doc.uuid, "IN")

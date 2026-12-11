@@ -21,7 +21,6 @@ from xml.etree.ElementTree import XMLParser
 
 from trebelge.EbelgeUsers import EbelgeUsers
 from trebelge.aliases import sync_parties
-from trebelge.XMLFileCoR.InvoiceHandler import InvoiceHandler
 
 USER_LIST_DIR = ("private", "files", "KullaniciListesiXml")
 USER_LIST_FILES = ("newUserPkList.xml", "newUserPkList.zip")
@@ -127,18 +126,3 @@ def _open_user_list(path: str):
             frappe.throw(_("{0} içinde XML dosyası yok.").format(os.path.basename(path)))
         with archive.open(members[0]) as source:
             yield source
-
-
-@frappe.whitelist()
-def check_all_xml_files():
-    hXMLFileHandler = InvoiceHandler()
-    # for all *.xml files
-    for xmlFile in frappe.get_all('File',
-                                  filters={"file_name": ["like", "%.xml"], "is_folder": 0},
-                                  fields={"file_url"}):
-        file_url = xmlFile.get('file_url')
-        # Strip leading slash to prevent absolute path resolution issues
-        file_path = frappe.get_site_path(file_url.lstrip('/'))
-        hXMLFileHandler.handle_xml_file(file_path)
-
-    return frappe.utils.now_datetime()
