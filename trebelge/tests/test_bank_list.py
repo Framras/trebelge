@@ -156,3 +156,22 @@ class TestBankAccountCheck(UnitTestCase):
         with patch.object(bank_list.frappe, "msgprint") as msgprint:
             bank_list.check_bank_account(frappe._dict(ebelge_bank_list=0, is_company_account=1))
         msgprint.assert_not_called()
+
+
+class TestDefaultIban(UnitTestCase):
+    """The default company account is the e-Belge's default IBAN only in the company currency."""
+
+    def _default(self, currency):
+        si = _si(customer="Cust")
+        bank = frappe._dict(iban="tr12 34", account="L", bank="B", branch_code=None)
+        with (
+            patch.object(sales_invoice.frappe.db, "get_value", side_effect=lambda dt, filters, *a, **k: bank if dt == "Bank Account" and filters.get("is_default") else None),
+            patch.object(sales_invoice.frappe, "get_cached_value", side_effect=lambda dt, name, field: {"account_currency": currency, "default_currency": HOME}[field]),
+        ):
+            return sales_invoice.bank_account(si)
+
+    def test_company_currency_default_is_used(self):
+        self.assertEqual(self._default(HOME).iban, "TR1234")
+
+    def test_foreign_currency_default_is_not_used(self):
+        self.assertIsNone(self._default(OTHER))
