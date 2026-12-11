@@ -71,6 +71,14 @@ class SalesInvoiceCase(IntegrationTestCase):
     def setUpClass(cls):
         super().setUpClass()
         ignore_other_apps_mandatory_fields(cls)
+        # The site's own company bank accounts would be written as the IBAN or the bank list: the tests
+        # start without them (the class rolls back, the site keeps them).
+        frappe.db.set_value(
+            "Bank Account",
+            {"is_company_account": 1, "account_name": ["not like", "_Test eBelge%"]},
+            "disabled",
+            1,
+        )
 
     def setUp(self):
         sync_gib_code_lists()

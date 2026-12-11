@@ -1331,7 +1331,8 @@ def _currency_code(currency: str) -> str:
 def bank_account(si: Document, mode_of_payment: str | None = None) -> frappe._dict | None:
     """The company's bank account the invoice is paid into ({iban, account}), the first with an IBAN
     of: the invoice's "Ödeme Banka Hesabı", the customer's "Company Bank Account", the one of the mode
-    of payment's account, the default one."""
+    of payment's account, the company's default one when it is in the company currency (the default
+    payment IBAN of the e-Belge; a default account in another currency is not used)."""
     of_company = {"company": si.company, "is_company_account": 1, "disabled": 0, "iban": ["is", "set"]}
     customer_choice = frappe.db.get_value("Customer", si.customer, "default_bank_account")
     mode_account = mode_of_payment and frappe.db.get_value(
@@ -1346,10 +1347,21 @@ def bank_account(si: Document, mode_of_payment: str | None = None) -> frappe._di
         bank = choice and frappe.db.get_value(
             "Bank Account", {**of_company, **choice}, ["iban", "account", "bank", "branch_code"], as_dict=True
         )
+        if bank and choice.get("is_default") and not _in_company_currency(si.company, bank.account):
+            bank = None
         if bank:
             bank.iban = "".join(bank.iban.split()).upper()
             return bank
     return None
+
+
+def _in_company_currency(company: str, account: str | None) -> bool:
+    """Is the ledger Account (a Bank Account's currency) in the company's default currency?"""
+    if not account:
+        return False
+    return frappe.get_cached_value("Account", account, "account_currency") == frappe.get_cached_value(
+        "Company", company, "default_currency"
+    )
 
 
 def _payee_accounts(si: Document, mode_of_payment: str | None) -> list[str]:

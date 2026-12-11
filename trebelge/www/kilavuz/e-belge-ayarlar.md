@@ -58,7 +58,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | Satırda **Teknoloji Destek Cihazı**, **Cihaz IMEI / Seri No** | Teknoloji Destek faturasında kalemin cihazı | Teknoloji Destek faturası durur |
 | **Yatırım Teşvik Belge No / Tarihi** (müşteriden gelir) | Doluysa fatura yatırım teşvik kapsamında: YATIRIMTESVIK senaryosu ya da e-Arşiv'de YTB tipleri | Normal fatura |
 | Satırda **YTB Harcama Tipi**, **YTB Makine Adı / ID / Teçhizat Sıra No** | Yatırım teşvik faturasında kalemin harcama tipi ve makinesi | Harcama tipi kalemden gelir; yoksa yatırım teşvik faturası durur |
-| **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin varsayılan banka hesabı |
+| **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin para birimindeki varsayılan banka hesabı |
 | **Kamu ve SGK Bilgileri**: hizmetten faydalanan birim VKN / adı; SGK ilave fatura tipi, mükellef kodu / adı, dosya no, dönem | KAMU'da alıcı birim; SGK'ya giden faturada SGK'nın istediği alanlar | KAMU: müşteri; SGK: fatura durur |
 | **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
 | **IDIS Sevkiyat No** (fatura ve irsaliye), satırda **IDIS Etiket No** | IDIS ve IDISIRSALIYE'de satıcının SEVKIYATNO'su ve satırların ETIKETNO'ları; irsaliyeden faturaya geçer | IDIS belgesi durur |
@@ -92,7 +92,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- | --- |
 | **GİB Ödeme Şekli** | Mode of Payment | Faturaya ödeme şekli kodu yazılır. GİB görünümü IBAN'ı yalnız 42'de gösterir | Ödeme bilgisi yazılmaz |
 | **Type = Bank** | Mode of Payment | IBAN yalnız bu türde yazılır | IBAN yazılmaz |
-| **Is Default**, **IBAN** | Bank Account | Başka hesap bulunamayan faturaların IBAN'ı | IBAN yazılmaz |
+| **Is Default**, **IBAN** | Bank Account | Şirketin para birimindeyse e-Belgenin varsayılan ödeme IBAN'ı: başka hesap bulunamayan faturalara (KAMU'nun zorunlu IBAN'ı dahil) yazılır | IBAN yazılmaz |
 | **e-Belge Banka Listesinde** | Bank Account | Hesap faturanın banka listesine yazılır (şirketin para birimindeyse her faturada, değilse faturanın ya da fiyat listesinin para birimi buysa) | Liste yok; tek hesap yazılır |
 | **SWIFT Number** | Bank | Yurt dışındaki müşterinin faturasında hesabın açıklamasına yazılır | SWIFT yazılmaz |
 | **Common Code** | UOM | Birimin GİB kodu. Yanlış kod alıcıda yanlış birim gösterir | O birimi kullanan belge gönderilemez |
