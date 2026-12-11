@@ -1,18 +1,6 @@
 {
  "custom_fields": [
   {
-   "description": "Muafiyet kodu 702 (DİİB / geçici kabul kapsamında ihraç kayıtlı satış) için alıcının DİİB satır kodu, 11 karakter (GİB ALICIDIBSATIRKOD).",
-   "dt": "Sales Invoice Item",
-   "fieldname": "gib_diib_line_code",
-   "fieldtype": "Data",
-   "insert_after": "item_tax_template",
-   "label": "DİİB Satır Kodu",
-   "length": 11,
-   "module": "Trebelge",
-   "name": "Sales Invoice Item-gib_diib_line_code",
-   "no_copy": 0
-  },
-  {
    "allow_on_submit": 1,
    "creation": "2026-12-11 18:00:00.000000",
    "description": "Yatırım teşvik harcama tipi: 01 Makine ve teçhizat, yazılım ve gayrimaddi hak; 02 İnşaat işleri; 03 Arsa / arazi satışı; 04 Diğer harcamalar.",

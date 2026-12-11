@@ -4,9 +4,10 @@
 """Invoices to public bodies (ProfileID KAMU).
 
 GİB's schematron (UBL-TR_Common_Schematron.xml) and the Kamu e-Fatura Teknik Kılavuzu (v1.5):
-- rule 536: PaymentMeans/PayeeFinancialAccount/ID is a valid Turkish IBAN. It comes from the
-  invoice's bank account (sales_invoice.bank_account). When the payment schedule names no bank
-  mode, it is written under the code of scenarios.json → iban_payment_means (42);
+- rule 536: PaymentMeans/PayeeFinancialAccount/ID is a valid Turkish IBAN. Every account the
+  invoice is paid into is checked (sales_invoice.payee_banks: the bank list or the single account).
+  When the payment schedule names no bank mode, they are written under the code of
+  scenarios.json → iban_payment_means (42);
 - the guide's "second VKN": BuyerCustomerParty carries the VKN of the unit that benefits from the
   purchase and pays (Sales Invoice → Hizmetten Faydalanan Birim), the customer itself when empty;
 - rule 176: a return (IADE) may be sent under KAMU.
@@ -27,19 +28,21 @@ VKN = re.compile(r"^\d{10}$")  # the guide's BuyerCustomerParty rule
 
 def problems(si: Document) -> list[str]:
     """What GİB needs for a KAMU invoice and is missing (empty: it can be sent)."""
-    from trebelge.outgoing.sales_invoice import bank_account
+    from trebelge.outgoing.sales_invoice import payee_banks
 
     found = []
-    bank = bank_account(si)
-    if not bank:
+    ibans = [bank.iban for bank in payee_banks(si)]
+    if not ibans:
         found.append(
             _(
                 "KAMU faturasında şirketin IBAN'ı gerekir: faturada Ödeme Banka Hesabı, müşteride Company Bank "
-                "Account ya da şirketin varsayılan banka hesabı (Bank Account, IBAN dolu) seçilmeli."
+                "Account, e-Belge banka listesinde bir hesap ya da şirketin varsayılan banka hesabı (Bank Account, "
+                "IBAN dolu) seçilmeli."
             )
         )
-    elif not IBAN.match(bank.iban):
-        found.append(_("KAMU faturasındaki IBAN ({0}) geçerli bir Türkiye IBAN'ı değil.").format(bank.iban))
+    for iban in ibans:
+        if not IBAN.match(iban):
+            found.append(_("KAMU faturasındaki IBAN ({0}) geçerli bir Türkiye IBAN'ı değil.").format(iban))
     tax_id = buyer_tax_id(si)
     if not VKN.match(tax_id):
         found.append(_("KAMU faturasında ödemeyi yapacak birimin 10 haneli VKN'si gerekir (bulunan: {0}).").format(tax_id or "-"))
@@ -77,14 +80,18 @@ def buyer_party(si: Document) -> str:
 
 
 def with_iban(si: Document, means: list[str]) -> list[str]:
-    """``means`` (UBL TR PaymentMeans) with one carrying the invoice's IBAN, added when none does."""
+    """``means`` (UBL TR PaymentMeans) with one per account the invoice is paid into, added when
+    none carries an IBAN."""
     from trebelge.codelists import scenario_rules
-    from trebelge.outgoing.sales_invoice import _payee_account, _record
+    from trebelge.outgoing.sales_invoice import _payee_accounts, _record
 
     if means and frappe.get_all("UBL TR PaymentMeans", filters={"name": ["in", means], "payeefinancialaccount": ["is", "set"]}, limit=1):
         return means
-    account = _payee_account(si, None)
-    if not account:
-        return means
     code = scenario_rules()["iban_payment_means"]["code"]
-    return [*means, _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})]
+    return [
+        *means,
+        *(
+            _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
+            for account in _payee_accounts(si, None)
+        ),
+    ]

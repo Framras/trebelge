@@ -40,7 +40,7 @@ Yalnız System Manager değiştirebilir.
 | **eIrsaliye kullanıcısı** | Customer / Supplier | İşaretliyse irsaliye müşteriye, değilse GİB'in sanal alıcısına gider | Sanal alıcı |
 | **Posta kutusu: Varsayılan** | Customer / Supplier → e-Belge Posta Kutuları | Belgelerin gittiği posta kutusu | Birden çok kutu varsa **gönderim, biri seçilene kadar durur** |
 | **Posta kutusu: Adres** | Aynı tablo | Fatura adresi bu olan belgeler bu kutuya gider | Varsayılan kutu |
-| **Company Bank Account** | Customer | Faturaya yazılan IBAN bu hesaptan gelir | Ödeme şeklinin hesabı, sonra varsayılan hesap |
+| **Company Bank Account** | Customer | Faturaya yazılan IBAN bu hesaptan gelir; banka listesinde kendi para biriminde ilk sıradadır, varsayılan hesaptan önce | Ödeme şeklinin hesabı, sonra şirketin para birimindeki varsayılan hesap |
 | **Tax ID** | Customer / Supplier | Belgenin alıcısını ve gelen belgenin göndericisini bulur; değişince GİB listesi yeniden aranır | Belge gönderilemez, gelen belge eşleşmez |
 
 ## Faturadaki e-Belge alanları
@@ -58,7 +58,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | Satırda **Teknoloji Destek Cihazı**, **Cihaz IMEI / Seri No** | Teknoloji Destek faturasında kalemin cihazı | Teknoloji Destek faturası durur |
 | **Yatırım Teşvik Belge No / Tarihi** (müşteriden gelir) | Doluysa fatura yatırım teşvik kapsamında: YATIRIMTESVIK senaryosu ya da e-Arşiv'de YTB tipleri | Normal fatura |
 | Satırda **YTB Harcama Tipi**, **YTB Makine Adı / ID / Teçhizat Sıra No** | Yatırım teşvik faturasında kalemin harcama tipi ve makinesi | Harcama tipi kalemden gelir; yoksa yatırım teşvik faturası durur |
-| **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin varsayılan banka hesabı |
+| **Ödeme Banka Hesabı** | e-Belgeye ödeme bilgisi olarak yazılan şirket IBAN'ı (KAMU'da zorunlu) | Müşterinin Company Bank Account'u → ödeme şeklinin hesabı → şirketin para birimindeki varsayılan banka hesabı |
 | **Kamu ve SGK Bilgileri**: hizmetten faydalanan birim VKN / adı; SGK ilave fatura tipi, mükellef kodu / adı, dosya no, dönem | KAMU'da alıcı birim; SGK'ya giden faturada SGK'nın istediği alanlar | KAMU: müşteri; SGK: fatura durur |
 | **Yolcu Beraberi (Tax Free)**: yolcunun adı, soyadı, uyruğu, pasaport no ve tarihi | YOLCUBERABERFATURA'da yolcu alıcı olarak bunlarla yazılır | Yolcu beraberi fatura durur |
 | **IDIS Sevkiyat No** (fatura ve irsaliye), satırda **IDIS Etiket No** | IDIS ve IDISIRSALIYE'de satıcının SEVKIYATNO'su ve satırların ETIKETNO'ları; irsaliyeden faturaya geçer | IDIS belgesi durur |
@@ -92,7 +92,9 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- | --- |
 | **GİB Ödeme Şekli** | Mode of Payment | Faturaya ödeme şekli kodu yazılır. GİB görünümü IBAN'ı yalnız 42'de gösterir | Ödeme bilgisi yazılmaz |
 | **Type = Bank** | Mode of Payment | IBAN yalnız bu türde yazılır | IBAN yazılmaz |
-| **Is Default**, **IBAN** | Bank Account | Başka hesap bulunamayan faturaların IBAN'ı | IBAN yazılmaz |
+| **Is Default**, **IBAN** | Bank Account | e-Belgenin varsayılan ödeme IBAN'ı (muhasebe hesabının para birimi şirketinkinden farklıysa kullanılmaz): başka hesap bulunamayan faturalara (KAMU'nun zorunlu IBAN'ı dahil) yazılır | IBAN yazılmaz |
+| **e-Belge Banka Listesinde** | Bank Account | Hesap faturanın banka listesine yazılır (şirketin para birimindeyse her faturada, değilse faturanın ya da fiyat listesinin para birimi buysa) | Liste yok; tek hesap yazılır |
+| **SWIFT Number** | Bank | Yurt dışındaki müşterinin faturasında hesabın açıklamasına yazılır | SWIFT yazılmaz |
 | **Common Code** | UOM | Birimin GİB kodu. Yanlış kod alıcıda yanlış birim gösterir | O birimi kullanan belge gönderilemez |
 | **MERSİS No**, **Ticaret Sicil No**, **Website** | Company | Gönderilen bütün e-belgelerde görünür | Yazılmaz |
 | **Varsayılan gider hesabı** | Company | Gelen faturada kalemi eşleşmeyen satırlar buraya yazılır | Eşleşmeyen satırı olan faturadan **taslak oluşturulamaz** |
