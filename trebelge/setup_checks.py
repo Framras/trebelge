@@ -14,13 +14,13 @@ Template is bound to an exemption code (GİB Kod Listeleri → İstisna → ERPN
    a code with no tax charged has KDV 0 %; a forgone-tax code (308, 339) has a Vazgeçilen KDV
    Oranı; the KDV row carries its GİB Vergi Kodu.
 
-Received documents (``received_problems``), for every exemption and withholding code of a received
-e-Fatura:
+Received e-Fatura (``received_problems``): what the draft Purchase Invoice needs to get its templates
+and accounts by itself (``trebelge.incoming_taxes``):
 
-1. the code is bound to an Item Tax Template (else the draft gets no template suggestion);
-2. a bound template is listed under a purchase category (e-Belge Yönü Alış) on Items or Item Groups;
-3. the template's rows carry a GİB Vergi Kodu (the suggestion compares by it);
-4. the company has an Alış Vergi Kategorisi or the supplier a tax category (the draft's category).
+1. the company has an Alış Vergi Kategorisi or the supplier a tax category (the draft's category);
+2. for every set of (GİB tax code, rate) pairs the lines state, a template whose coded rows are
+   exactly those; of several, one listed under a purchase category;
+3. every withholding code is bound to a template (the withholding row's account comes from it).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from frappe import _
 from frappe.utils import flt
 
 from trebelge.tax_direction import FIELD as DIRECTION
-from trebelge.tax_direction import PURCHASE, SETTING, SETTINGS, template_directions
+from trebelge.tax_direction import SETTING, SETTINGS
 
 KDV = "0015"
 EXEMPTION = "UBL TR TaxExemptionReasonCode"
@@ -202,9 +202,11 @@ def received_codes(ubl_invoice: str) -> dict[str, set[str]]:
     return codes
 
 
-def received_problems(codes: dict[str, set[str]], company: str, supplier: str | None) -> list[str]:
-    """The setup warnings for the codes of a received e-Fatura: {"exemption": {...}, "withholding": {...}}."""
+def received_problems(ubl_invoice: str, company: str, supplier: str | None) -> list[str]:
+    """The setup warnings for a received e-Fatura: what the draft Purchase Invoice needs to get its
+    templates and accounts by itself."""
     from trebelge.bindings import codes_for
+    from trebelge.incoming_taxes import line_signatures, matching_templates
 
     problems = []
     if not (supplier and frappe.get_cached_value("Supplier", supplier, "tax_category")) and not frappe.db.get_value(
@@ -216,34 +218,43 @@ def received_problems(codes: dict[str, set[str]], company: str, supplier: str | 
                 "şablonları ERPNext'in kategori seçimiyle önerilemez (TR GIB eBelge Company Settings)."
             ).format(company)
         )
-    for doctype, kind in ((EXEMPTION, "exemption"), (WITHHOLDING, "withholding")):
-        wanted = sorted(code for code in codes.get(kind) or () if code)
-        if not wanted:
+    lines = frappe.get_all(
+        "UBL TR InvoiceLine Summary", filters={"parent": ubl_invoice, "parenttype": "UBL TR Invoice"}, pluck="invoiceline"
+    )
+    signatures = line_signatures(lines)
+    matches = matching_templates(company, lines)
+    seen = set()
+    for line in lines:
+        pairs = signatures.get(line)
+        if not pairs or pairs in seen:
             continue
-        bound = _bound_templates(doctype, wanted, codes_for)
-        for code in wanted:
-            templates = bound.get(code, [])
-            if not templates:
+        seen.add(pairs)
+        label = ", ".join(f"{code} %{rate:g}" for code, rate in sorted(pairs))
+        found = matches.get(line, [])
+        if not found:
+            problems.append(
+                _(
+                    "Vergileri {0} olan satırlara uyan kalem vergi şablonu yok: satırları bütün vergilerle aynı "
+                    "olan ve her satırında GİB Vergi Kodu bulunan bir şablon tanımlayın."
+                ).format(label)
+            )
+        elif len(found) > 1 and not any(purchase for _name, purchase in found):
+            problems.append(
+                _(
+                    "Vergileri {0} olan satırlara birden çok şablon uyuyor ({1}) ve hiçbiri Alış yönlü bir kategoride "
+                    "listelenmemiş: şablonu her seferinde kullanıcı seçer."
+                ).format(label, ", ".join(name for name, _purchase in found))
+            )
+    withholding = sorted(received_codes(ubl_invoice)["withholding"])
+    if withholding:
+        bound = _bound_templates(WITHHOLDING, withholding, codes_for)
+        for code in withholding:
+            if not bound.get(code):
                 problems.append(
                     _(
-                        "Kod {0} hiçbir Item Tax Template'e bağlı değil: satırların şablonu önerilemez "
-                        "(GİB Kod Listeleri → kodun kaydı → ERPNext Kayıtları)."
+                        "Tevkifat kodu {0} hiçbir kalem vergi şablonuna bağlı değil: tevkifat satırının hesabı "
+                        "şablondan bulunamaz (GİB Kod Listeleri → Tevkifat → ERPNext Kayıtları)."
                     ).format(code)
-                )
-                continue
-            directions = template_directions(templates)
-            if not any(PURCHASE in directions.get(template, set()) for template in templates):
-                problems.append(
-                    _(
-                        "Kod {0}: bağlı şablonlar ({1}) hiçbir kalemde e-Belge Yönü Alış olan bir vergi kategorisiyle "
-                        "listelenmemiş (Item → Item Tax)."
-                    ).format(code, ", ".join(templates))
-                )
-            rows = _template_rows(templates)
-            missing = [template for template in templates if not any(row.gib_tax_code for row in rows.get(template, []))]
-            if missing:
-                problems.append(
-                    _("Kod {0}: şablonların satırlarında GİB Vergi Kodu yok: {1}.").format(code, ", ".join(missing))
                 )
     return problems
 

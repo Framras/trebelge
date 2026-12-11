@@ -191,9 +191,9 @@ def against_earlier(earlier: frappe._dict | None, doctype: str) -> dict:
 
 def _note_setup(pi: Document, ubl_invoice: str, company: str, supplier: str) -> None:
     """The received record's setup warnings, on the draft too: the user checks its templates."""
-    from trebelge.setup_checks import received_codes, received_problems
+    from trebelge.setup_checks import received_problems
 
-    found = received_problems(received_codes(ubl_invoice), company, supplier)
+    found = received_problems(ubl_invoice, company, supplier)
     if found:
         pi.add_comment("Comment", _("Kurulum uyarıları:") + "<br>" + "<br>".join(frappe.utils.escape_html(m) for m in found))
 
