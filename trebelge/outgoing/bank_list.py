@@ -6,7 +6,8 @@
 The company selects its accounts on Bank Account → "e-Belge Banka Listesinde" (``ebelge_bank_list``).
 An invoice lists the selected accounts in the company currency, then those in the invoice's
 currency and in its price list's currency where these differ from the company currency; within a
-currency the default account first, then by name. No currency is named here: the company currency
+currency the customer's own "Company Bank Account" first (listed even when not selected for the
+list), then the default account, then by name. No currency is named here: the company currency
 is the company's own default currency.
 
 An account's currency is that of its ledger Account (Bank Account has no currency field); an
@@ -28,14 +29,20 @@ SWIFT_NOTE = "SWIFT: {0}"
 def accounts(si: Document) -> list[frappe._dict] | None:
     """The invoice's bank list, in order; None when the company selected no account at all (the
     invoice then keeps its single account, ``sales_invoice.bank_account``)."""
+    of_company = {"company": si.company, "is_company_account": 1, "disabled": 0}
+    fields = ["name", "bank", "branch_code", "iban", "account", "is_default"]
     rows = frappe.get_all(
-        "Bank Account",
-        filters={"company": si.company, "is_company_account": 1, "disabled": 0, FIELD: 1},
-        fields=["name", "bank", "branch_code", "iban", "account", "is_default"],
-        order_by="is_default desc, name asc",
+        "Bank Account", filters={**of_company, FIELD: 1}, fields=fields, order_by="is_default desc, name asc"
     )
     if not rows:
         return None
+    # The customer's own account comes first in its currency, ahead of the default one.
+    customers = si.get("customer") and frappe.db.get_value("Customer", si.customer, "default_bank_account")
+    if customers:
+        own = [row for row in rows if row.name == customers] or frappe.get_all(
+            "Bank Account", filters={**of_company, "name": customers}, fields=fields
+        )
+        rows = own + [row for row in rows if row.name != customers]
     currencies = list_currencies(si)
     ledgers = [row.account for row in rows if row.account]
     currency_of = (

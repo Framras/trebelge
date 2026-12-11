@@ -40,7 +40,7 @@ Yalnız System Manager değiştirebilir.
 | **eIrsaliye kullanıcısı** | Customer / Supplier | İşaretliyse irsaliye müşteriye, değilse GİB'in sanal alıcısına gider | Sanal alıcı |
 | **Posta kutusu: Varsayılan** | Customer / Supplier → e-Belge Posta Kutuları | Belgelerin gittiği posta kutusu | Birden çok kutu varsa **gönderim, biri seçilene kadar durur** |
 | **Posta kutusu: Adres** | Aynı tablo | Fatura adresi bu olan belgeler bu kutuya gider | Varsayılan kutu |
-| **Company Bank Account** | Customer | Faturaya yazılan IBAN bu hesaptan gelir | Ödeme şeklinin hesabı, sonra varsayılan hesap |
+| **Company Bank Account** | Customer | Faturaya yazılan IBAN bu hesaptan gelir; banka listesinde kendi para biriminde ilk sıradadır, varsayılan hesaptan önce | Ödeme şeklinin hesabı, sonra şirketin para birimindeki varsayılan hesap |
 | **Tax ID** | Customer / Supplier | Belgenin alıcısını ve gelen belgenin göndericisini bulur; değişince GİB listesi yeniden aranır | Belge gönderilemez, gelen belge eşleşmez |
 
 ## Faturadaki e-Belge alanları
@@ -92,7 +92,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | --- | --- | --- | --- |
 | **GİB Ödeme Şekli** | Mode of Payment | Faturaya ödeme şekli kodu yazılır. GİB görünümü IBAN'ı yalnız 42'de gösterir | Ödeme bilgisi yazılmaz |
 | **Type = Bank** | Mode of Payment | IBAN yalnız bu türde yazılır | IBAN yazılmaz |
-| **Is Default**, **IBAN** | Bank Account | Şirketin para birimindeyse e-Belgenin varsayılan ödeme IBAN'ı: başka hesap bulunamayan faturalara (KAMU'nun zorunlu IBAN'ı dahil) yazılır | IBAN yazılmaz |
+| **Is Default**, **IBAN** | Bank Account | e-Belgenin varsayılan ödeme IBAN'ı (muhasebe hesabının para birimi şirketinkinden farklıysa kullanılmaz): başka hesap bulunamayan faturalara (KAMU'nun zorunlu IBAN'ı dahil) yazılır | IBAN yazılmaz |
 | **e-Belge Banka Listesinde** | Bank Account | Hesap faturanın banka listesine yazılır (şirketin para birimindeyse her faturada, değilse faturanın ya da fiyat listesinin para birimi buysa) | Liste yok; tek hesap yazılır |
 | **SWIFT Number** | Bank | Yurt dışındaki müşterinin faturasında hesabın açıklamasına yazılır | SWIFT yazılmaz |
 | **Common Code** | UOM | Birimin GİB kodu. Yanlış kod alıcıda yanlış birim gösterir | O birimi kullanan belge gönderilemez |
