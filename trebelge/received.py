@@ -1059,9 +1059,9 @@ def view(name: str) -> None:
 def _integrator_pdf(doc: Document, raise_error: bool = False) -> bytes | None:
     """The integrator's PDF of a received document; None when it gives none. A failed fetch is
     logged and taken as none, or raised with ``raise_error``."""
-    from trebelge.integrators import integrator_by_id
+    from trebelge.integrators import FILE, integrator_by_id
 
-    if not doc.integrator:
+    if not doc.integrator or doc.integrator == FILE:
         return None
     try:
         return integrator_by_id(doc.company, doc.integrator).document_pdf(doc.document_type, doc.uuid, "IN")
