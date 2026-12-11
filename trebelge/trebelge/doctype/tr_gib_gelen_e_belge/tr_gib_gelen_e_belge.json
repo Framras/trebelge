@@ -255,7 +255,7 @@
    "label": "Kurulum Uyarıları"
   },
   {
-   "description": "Bu e-Faturadaki istisna ve tevkifat kodları için eksik kurulum (kod bağlantısı, alış vergi kategorisi, GİB Vergi Kodu). Faturayı işlemeyi durdurmaz; \"Kurulumu Kontrol Et\" ile yenilenir.",
+   "description": "Taslak alış faturasının şablonlarını ve hesaplarını kendisi bulması için eksik kurulum (vergilere uyan şablon, tevkifat kodu bağlantısı, alış vergi kategorisi). Faturayı işlemeyi durdurmaz; \"Kurulumu Kontrol Et\" ile yenilenir.",
    "fieldname": "setup_warnings",
    "fieldtype": "Small Text",
    "label": "Kurulum Uyarıları",

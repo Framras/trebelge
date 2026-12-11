@@ -8,6 +8,7 @@ from frappe.tests import UnitTestCase
 
 from trebelge import setup_checks
 
+REAL_GET_ALL = frappe.get_all
 RULES = {
     "701": frappe._dict(name="701", invoicetypecode="IHRACKAYITLI", tax_type="KDV", tax_charged=1, tax_forgone=0),
     "301": frappe._dict(name="301", invoicetypecode="ISTISNA", tax_type="KDV", tax_charged=0, tax_forgone=0),
@@ -36,7 +37,7 @@ def _get_all(doctype, filters=None, fields=None, **kwargs):
         return [row for row in DETAILS if row.parent in filters["parent"][1]]
     if doctype == "Item Tax Template":
         return [("T308", 0)]
-    raise AssertionError(doctype)
+    return REAL_GET_ALL(doctype, filters=filters, fields=fields, **kwargs)  # metadata
 
 
 class TestTemplateShapes(UnitTestCase):
@@ -100,38 +101,46 @@ class TestSalesProblems(UnitTestCase):
 
 
 class TestReceivedProblems(UnitTestCase):
-    def _problems(self, codes, bound, directions, category="Alış Kategorisi", details=DETAILS):
+    def _problems(self, signatures, matches, withholding=(), bound=None, category="Alış Kategorisi"):
+        lines = list(signatures)
         with (
             patch.object(setup_checks.frappe, "get_cached_value", return_value=None),
             patch.object(setup_checks.frappe.db, "get_value", return_value=category),
-            patch.object(setup_checks, "_bound_templates", return_value=bound),
-            patch.object(setup_checks, "template_directions", return_value=directions),
             patch.object(
                 setup_checks.frappe, "get_all",
-                side_effect=lambda doctype, filters=None, **kw: [r for r in details if r.parent in filters["parent"][1]],
+                side_effect=lambda doctype, **kw: lines if doctype == "UBL TR InvoiceLine Summary" else REAL_GET_ALL(doctype, **kw),
             ),
+            patch("trebelge.incoming_taxes.line_signatures", return_value=signatures),
+            patch("trebelge.incoming_taxes.matching_templates", return_value=matches),
+            patch.object(setup_checks, "received_codes", return_value={"exemption": set(), "withholding": set(withholding)}),
+            patch.object(setup_checks, "_bound_templates", return_value=bound or {}),
         ):
-            return setup_checks.received_problems(codes, "Co", "Sup")
+            return setup_checks.received_problems("INV", "Co", "Sup")
 
-    def test_bound_purchase_template(self):
-        self.assertEqual(self._problems({"exemption": {"301"}}, {"301": ["T301 ok"]}, {"T301 ok": {"Alış"}}), [])
+    def test_every_line_has_its_template(self):
+        kdv20 = frozenset({("0015", 20.0)})
+        self.assertEqual(self._problems({"L1": kdv20, "L2": kdv20}, {"L1": [("T20", 1)], "L2": [("T20", 1)]}), [])
 
-    def test_unbound_code(self):
-        problems = self._problems({"withholding": {"624"}}, {}, {})
+    def test_no_template_for_the_taxes_said_once(self):
+        kdv0 = frozenset({("0015", 0.0)})
+        problems = self._problems({"L1": kdv0, "L2": kdv0}, {})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("0015 %0", problems[0])
+
+    def test_several_templates_none_for_purchases(self):
+        kdv20 = frozenset({("0015", 20.0)})
+        problems = self._problems({"L1": kdv20}, {"L1": [("A", 0), ("B", 0)]})
+        self.assertIn("A, B", problems[0])
+
+    def test_unbound_withholding_code(self):
+        problems = self._problems({}, {}, withholding={"624"})
         self.assertEqual(len(problems), 1)
         self.assertIn("624", problems[0])
-
-    def test_template_only_on_sales_side(self):
-        problems = self._problems({"exemption": {"301"}}, {"301": ["T301 ok"]}, {"T301 ok": {"Satış"}})
-        self.assertIn("Alış", problems[0])
+        self.assertEqual(self._problems({}, {}, withholding={"624"}, bound={"624": ["T624"]}), [])
 
     def test_no_purchase_category(self):
-        problems = self._problems({}, {}, {}, category=None)
+        problems = self._problems({}, {}, category=None)
         self.assertIn("Alış Vergi Kategorisi", problems[0])
-
-    def test_template_rows_without_gib_code(self):
-        problems = self._problems({"exemption": {"301"}}, {"301": ["Tno code"]}, {"Tno code": {"Alış"}})
-        self.assertIn("GİB Vergi Kodu", problems[0])
 
 
 class TestSendWarnings(UnitTestCase):
@@ -156,7 +165,7 @@ class TestSetupReport(UnitTestCase):
                 return ["T301 ok", "T624"]
             if doctype == "Item Tax Template Detail":
                 return [_detail("T624", -20, None)]
-            raise AssertionError(doctype)
+            return REAL_GET_ALL(doctype, filters=filters, fields=fields, pluck=pluck, **kwargs)
 
         def codes_for(code_list, doctype, names):
             return {"T301 ok": "301"} if code_list == setup_checks.EXEMPTION else {"T624": "624-20"}

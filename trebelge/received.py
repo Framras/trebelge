@@ -178,15 +178,15 @@ def _read_invoice(doc: Document, xml: bytes | str) -> None:
 
 
 def note_setup(doc: Document) -> None:
-    """Kurulum Uyarıları: what the setup lacks for the invoice's exemption and withholding codes.
-    Never stops the reading."""
+    """Kurulum Uyarıları: what the setup lacks for the draft Purchase Invoice to get its templates and
+    accounts (taxes and rates, withholding codes, tax category). Never stops the reading."""
     if doc.document_type != EFATURA or not doc.ubl_invoice or doc.invoice_type_code in RETURN_TYPES:
         doc.setup_warnings = None
         return
-    from trebelge.setup_checks import received_codes, received_problems
+    from trebelge.setup_checks import received_problems
 
     try:
-        found = received_problems(received_codes(doc.ubl_invoice), doc.company, doc.supplier)
+        found = received_problems(doc.ubl_invoice, doc.company, doc.supplier)
     except Exception:
         frappe.log_error(title=_("Gelen e-Fatura kurulum kontrolü: {0}").format(doc.name))
         return
