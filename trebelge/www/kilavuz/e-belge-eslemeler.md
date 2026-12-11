@@ -147,7 +147,8 @@ Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, i
 | `incoterm` | Teslim şekli |
 | `gib_transport_mode` | Taşıma şekli |
 | Item → `customs_tariff_number` | GTİP |
-| `gib_diib_line_code` (702) | Alıcının DİİB satır kodu |
+| `gib_diib_line_code` (702) | Alıcının DİİB satır kodu (alan trtaxoffices'in; teklif, sipariş, irsaliye, fatura ve alış belgelerinde aynı ad) |
+| `diib` | Satırın Dahilde İşleme İzin Belgesi (TR DIIB, trtaxoffices): satışta müşterinin, alışta şirketin onaylanmış belgesi |
 
 ## Alış İadesi → e-Fatura / e-Arşiv
 
