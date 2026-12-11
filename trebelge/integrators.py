@@ -266,8 +266,16 @@ def get_integrator(company: str) -> Integrator | None:
     return frappe.get_attr(path)(company)
 
 
+# A received e-Belge kept from an uploaded file (trebelge.ebelge_files): no integrator holds it.
+FILE = "dosya"
+
+
 def integrator_by_id(company: str, key: str) -> Integrator:
     """The integrator ``key`` (its id) for ``company``: the one a received document came through."""
+    if key == FILE:
+        frappe.throw(
+            _("Bu e-Belge dosyadan alındı; entegratör üzerinden sorgulanamaz ve yanıtlanamaz."), title=_("Entegratör")
+        )
     path = integrators().get(key)
     if not path:
         frappe.throw(_("{0} entegratörü kurulu değil.").format(key), title=_("Entegratör"))

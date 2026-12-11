@@ -170,6 +170,38 @@
    "options": "TR GIB eBelge Note",
    "print_hide": 1,
    "depends_on": "eval:doc.is_return"
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:doc.is_return",
+   "description": "Bu belgenin e-Belge numarası: entegratör gönderince yazılır; başka sistemden gönderilmiş belgede elle girilir ya da XML eşleşince yazılır. e-Belge dosyaları bu numarayla eşleştirilir.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice",
+   "fieldname": "ebelge_number",
+   "fieldtype": "Data",
+   "insert_after": "ebelge_notes",
+   "label": "e-Belge No",
+   "module": "Trebelge",
+   "name": "Purchase Invoice-ebelge_number",
+   "no_copy": 1,
+   "print_hide": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:doc.ebelge_ettn",
+   "description": "Başka sistemden gönderilmiş belgenin ETTN'si; XML'i UBL TR Process Files ekranında belgeye eşleştirilince yazılır. Doluysa belge gönderilmiş sayılır.",
+   "doctype": "Custom Field",
+   "dt": "Purchase Invoice",
+   "fieldname": "ebelge_ettn",
+   "fieldtype": "Data",
+   "insert_after": "ebelge_number",
+   "label": "e-Belge ETTN",
+   "module": "Trebelge",
+   "name": "Purchase Invoice-ebelge_ettn",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
   }
  ],
  "custom_perms": [],
