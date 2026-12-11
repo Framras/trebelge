@@ -1096,6 +1096,7 @@ def _supplier_party(si: Document, identifications: list[dict] | tuple = ()) -> s
         tax_office=company.get("vergi_dairesi"),
         telephone=company.phone_no,
         email=company.email,
+        telefax=company.get("fax"),
         label=_("Şirket {0}").format(si.company),
         **_seller_details(company, identifications),
     )
@@ -1138,12 +1139,26 @@ def _customer_party(si: Document, identifications: list[dict] | tuple = ()) -> s
         telephone=si.get("contact_mobile"),
         email=si.get("contact_email"),
         label=_("Müşteri {0}").format(si.customer),
-        identifications=tuple(identifications),
+        identifications=(*customer_identifications(customer), *identifications),
     )
 
 
+def customer_identifications(customer: Document) -> list[dict]:
+    """The buyer's MERSİS no and our customer number (MUSTERINO): the Customer's ID, when Selling
+    Settings → Customer Naming By makes it a code (a naming series or auto name) rather than its
+    name. What is empty is not written."""
+    found = []
+    mersis = (customer.get("mersis_no") or "").strip()
+    if mersis:
+        found.append({"id": mersis, "schemeid": "MERSISNO"})
+    naming = frappe.db.get_single_value("Selling Settings", "cust_master_name")
+    if naming and naming != "Customer Name" and (customer.name or "").strip():
+        found.append({"id": customer.name, "schemeid": "MUSTERINO"})
+    return found
+
+
 def _party(
-    *, tax_id, name, address, tax_office, telephone, email, label, person=None, identifications=(), website=None
+    *, tax_id, name, address, tax_office, telephone, email, label, person=None, identifications=(), website=None, telefax=None
 ) -> str:
     tax_id = (tax_id or "").strip()
     if not tax_id.isdigit() or len(tax_id) not in (10, 11):
@@ -1166,8 +1181,10 @@ def _party(
         values["person"] = _record("UBL TR Person", {"firstname": first, "familyname": family})
     if tax_office:
         values["taxschemename"] = frappe.db.get_value("TR Tax Offices", tax_office, "tax_office_name")
-    if telephone or email:
-        values["contact"] = _record("UBL TR Contact", {"telephone": telephone, "electronicmail": email})
+    if telephone or email or telefax:
+        values["contact"] = _record(
+            "UBL TR Contact", {"telephone": telephone, "telefax": telefax or None, "electronicmail": email}
+        )
     return _insert("UBL TR Party", values)
 
 
@@ -1230,6 +1247,7 @@ def _address_values(name: str) -> dict:
         "citysubdivisionname": address.county or (address.city if country and country != "TR" else None),
         "cityname": address.city,
         "postalzone": address.pincode,
+        "region": (address.get("state") or "").strip() or None,
         "country": country,
     }
     hooks = frappe.get_hooks("trebelge_address")
