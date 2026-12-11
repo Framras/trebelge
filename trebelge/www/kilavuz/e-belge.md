@@ -91,7 +91,7 @@ IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **
 1. Faturanın e-Belge sekmesindeki **Ödeme Banka Hesabı**
 2. Müşteri kartındaki **Company Bank Account**
 3. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
-4. Şirketin **Is Default** işaretli Bank Account'u, muhasebe hesabı (Account) şirketin para birimindeyse: e-Belgenin varsayılan ödeme IBAN'ı. Varsayılan hesap başka para birimindeyse kullanılmaz.
+4. Şirketin **Is Default** işaretli Bank Account'u: e-Belgenin varsayılan ödeme IBAN'ı. Bağlı muhasebe hesabının (Account) para birimi biliniyor ve şirketin para biriminden farklıysa kullanılmaz; para birimi bilinmiyorsa kullanılır.
 
 ### Banka listesi
 
@@ -99,7 +99,7 @@ IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **
 
 - şirketin para birimindeki hesaplar her faturada;
 - faturanın para birimi ya da fiyat listesinin para birimi şirketinkinden farklıysa o para birimindeki hesaplar da;
-- sıra: önce şirketin para birimi, sonra faturanınki, sonra fiyat listesininki; aynı para biriminde önce **Is Default** hesap, sonra ada göre.
+- sıra: önce şirketin para birimi, sonra faturanınki, sonra fiyat listesininki; aynı para biriminde önce müşteri kartındaki **Company Bank Account** (listeye seçilmemiş olsa da), sonra **Is Default** hesap, sonra ada göre. Müşterinin hesabı, para birimi bu faturanın para birimlerinden biri değilse yazılmaz.
 
 Hesabın para birimi bağlı olduğu muhasebe hesabının (**Account**) para birimidir; muhasebe hesabı ya da IBAN'ı olmayan hesap listeye girmez (kaydederken uyarılır). Her hesapla banka adı (**Bank**) ve şube (**Branch Code**) de yazılır. Müşterinin fatura adresi şirketin ülkesinden başka bir ülkedeyse her hesaba bankanın **SWIFT** kodu (Bank → SWIFT Number) hesap açıklaması olarak eklenir; döviz hesabının bankasında SWIFT yoksa hesap kaydedilirken uyarılır.
 

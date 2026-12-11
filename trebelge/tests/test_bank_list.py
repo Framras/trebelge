@@ -46,12 +46,15 @@ LEDGERS = [("L-home", HOME), ("L-home-2", HOME), ("L-other", OTHER), ("L-third",
 
 
 class TestAccounts(UnitTestCase):
-    def _accounts(self, si, rows=ROWS, swift=False):
+    def _accounts(self, si, rows=ROWS, swift=False, customers=None, unlisted=()):
         def get_all(doctype, **kwargs):
+            if doctype == "Bank Account" and "name" in kwargs["filters"]:
+                return [row for row in unlisted if row.name == kwargs["filters"]["name"]]
             return {"Bank Account": rows, "Account": LEDGERS, "Bank": [("Bank A", " AAAATRIS "), ("Bank B", None)]}[doctype]
 
         with (
             patch.object(bank_list.frappe, "get_all", side_effect=get_all) as all_,
+            patch.object(bank_list.frappe.db, "get_value", return_value=customers),
             patch.object(bank_list.frappe, "get_cached_value", side_effect=lambda dt, name, field: _company(field)),
             patch.object(bank_list, "with_swift", return_value=swift),
         ):
@@ -67,6 +70,14 @@ class TestAccounts(UnitTestCase):
         self.assertEqual((listed[1].bank, listed[1].branch, listed[1].currency), ("Bank A", "12 - Center", HOME))
         self.assertEqual(get_all.call_args_list[0].kwargs["filters"][bank_list.FIELD], 1)
         self.assertEqual([c.args[0] for c in get_all.call_args_list], ["Bank Account", "Account"])
+
+    def test_customers_account_comes_first_in_its_currency(self):
+        listed, _ = self._accounts(_si(HOME, OTHER, customer="Cust"), customers="A-home")
+        self.assertEqual([r.name for r in listed], ["A-home", "B-default", "C-other"])
+        # Not selected for the list: still written, first in its currency.
+        extra = frappe._dict(name="F-own", bank="Bank B", branch_code=None, iban="TR55", account="L-other", is_default=0)
+        listed, _ = self._accounts(_si(HOME, OTHER, customer="Cust"), customers="F-own", unlisted=[extra])
+        self.assertEqual([r.name for r in listed], ["B-default", "A-home", "F-own", "C-other"])
 
     def test_swift_only_when_asked(self):
         listed, _ = self._accounts(_si(OTHER, THIRD), swift=True)
@@ -161,9 +172,9 @@ class TestBankAccountCheck(UnitTestCase):
 class TestDefaultIban(UnitTestCase):
     """The default company account is the e-Belge's default IBAN only in the company currency."""
 
-    def _default(self, currency):
+    def _default(self, currency, account="L"):
         si = _si(customer="Cust")
-        bank = frappe._dict(iban="tr12 34", account="L", bank="B", branch_code=None)
+        bank = frappe._dict(iban="tr12 34", account=account, bank="B", branch_code=None)
         with (
             patch.object(sales_invoice.frappe.db, "get_value", side_effect=lambda dt, filters, *a, **k: bank if dt == "Bank Account" and filters.get("is_default") else None),
             patch.object(sales_invoice.frappe, "get_cached_value", side_effect=lambda dt, name, field: {"account_currency": currency, "default_currency": HOME}[field]),
@@ -175,3 +186,14 @@ class TestDefaultIban(UnitTestCase):
 
     def test_foreign_currency_default_is_not_used(self):
         self.assertIsNone(self._default(OTHER))
+
+    def test_unknown_currency_default_is_used(self):
+        self.assertEqual(self._default(None).iban, "TR1234")
+        self.assertEqual(self._default(OTHER, account=None).iban, "TR1234")
+
+    def test_only_active_accounts_are_looked_up(self):
+        si = _si(customer="Cust")
+        with patch.object(sales_invoice.frappe.db, "get_value", return_value=None) as get_value:
+            sales_invoice.bank_account(si)
+        lookups = [c.args[1] for c in get_value.call_args_list if c.args[0] == "Bank Account"]
+        self.assertTrue(lookups and all(f.get("disabled") == 0 for f in lookups))
