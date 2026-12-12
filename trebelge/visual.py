@@ -165,8 +165,20 @@ def _with_note(html: str, note: str) -> str:
     return html[:end] + banner + html[end:]
 
 
+STYLE_BLOCK = re.compile(r"(<style\b[^>]*>)(.*?)(</style\s*>)", re.I | re.S)
+# "<!--" or "-->" right before an at-rule: the PDF library's CSS parser (cssutils 2.11.1) raises a
+# TypeError on "<!--@import", "<!--@charset", "<!--@namespace". CSS ignores both the marker and
+# whitespace, so a space between them changes nothing in the design.
+CSS_MARKER = re.compile(r"(<!--|-->)(?=@)")
+
+
+def css_markers_spaced(html: str) -> str:
+    """``html`` with a space between an HTML comment marker and an at-rule in its style blocks."""
+    return STYLE_BLOCK.sub(lambda m: m.group(1) + CSS_MARKER.sub(r"\1 ", m.group(2)) + m.group(3), html)
+
+
 def pdf(html: str) -> bytes:
     """A4 PDF; GİB's templates are wider than A4 portrait, so they are shrunk to the page."""
     from frappe.utils.pdf import get_pdf
 
-    return get_pdf(html, options={"page-size": "A4"}, smart_shrinking=True)
+    return get_pdf(css_markers_spaced(html), options={"page-size": "A4"}, smart_shrinking=True)
