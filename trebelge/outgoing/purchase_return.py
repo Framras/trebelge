@@ -32,7 +32,6 @@ from trebelge.closed import refuse_closed
 from trebelge.codelists import validate_for_production
 from trebelge.notes import ebelge_notes
 from trebelge.outgoing.sales_invoice import (
-    COMPANY_CURRENCY,
     CUSTOMIZATION_ID,
     INVOICE_ID,
     RETURN_PROFILES,
@@ -49,6 +48,7 @@ from trebelge.outgoing.sales_invoice import (
     _supplier_party,
     _tax_total,
     _currency_code,
+    company_currency,
     _unit_code,
     _withholdings,
     add_sending_type,
@@ -125,11 +125,12 @@ def make_ubl_purchase_return(
         }
     )
     add_sending_type(invoice, pi, profile_id)
-    if currency != COMPANY_CURRENCY:
+    target = _currency_code(company_currency(pi))
+    if currency != target:
         invoice.update(
             {
                 "pricingsourcecurrencycode": currency,
-                "pricingtargetcurrencycode": COMPANY_CURRENCY,
+                "pricingtargetcurrencycode": target,
                 "pricingcalculationrate": pi.conversion_rate,
                 "pricingcurrencydate": pi.posting_date,
             }

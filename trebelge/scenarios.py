@@ -315,6 +315,17 @@ def warn(doc, method=None) -> None:
     e-Belge later. Nothing is blocked here; the user decides and corrects."""
     if doc.docstatus != 0 or doc.get("ebelge_closed") or not doc.get("customer"):
         return
+    messages = warnings(doc)
+    if messages:
+        frappe.msgprint(
+            "<br>".join(frappe.utils.escape_html(m) for m in dict.fromkeys(messages)),
+            title=_("e-Belge Uyarısı"),
+            indicator="orange",
+        )
+
+
+def warnings(doc) -> list[str]:
+    """What the save warnings say about the document, each once."""
     messages = []
     log = frappe.local.message_log
     shown = len(log)
@@ -325,13 +336,37 @@ def warn(doc, method=None) -> None:
             message = str(e)
         if message:
             messages.append(message)
-    del log[shown:]  # what the checks threw is shown once, below
-    if messages:
-        frappe.msgprint(
-            "<br>".join(frappe.utils.escape_html(m) for m in dict.fromkeys(messages)),
-            title=_("e-Belge Uyarısı"),
-            indicator="orange",
-        )
+    del log[shown:]  # what the checks threw is returned instead
+    return list(dict.fromkeys(messages))
+
+
+@frappe.whitelist()
+def send_warnings(doctype: str, name: str) -> list[str]:
+    """The save warnings of a document about to be sent, for the send confirmation."""
+    if doctype not in ("Sales Invoice", "Delivery Note", "Purchase Invoice"):
+        return []
+    doc = frappe.get_doc(doctype, name)
+    doc.check_permission("read")
+    if doctype == "Purchase Invoice" and not doc.get("is_return"):
+        return []
+    return warnings(doc)
+
+
+@frappe.whitelist()
+def log_sent_warnings(doctype: str, name: str, record: str, messages: list[str] | str) -> None:
+    """The user sent the document despite the warnings: say so on the document and its sending record."""
+    if isinstance(messages, str):
+        messages = frappe.parse_json(messages)
+    if not messages:
+        return
+    doc = frappe.get_doc(doctype, name)
+    doc.check_permission("read")
+    text = _("Uyarılara rağmen gönderildi ({0}):").format(frappe.session.user) + "<br>" + "<br>".join(
+        frappe.utils.escape_html(m) for m in messages
+    )
+    doc.add_comment("Comment", text)
+    if frappe.db.exists("TR GIB Giden e-Belge", record):
+        frappe.get_doc("TR GIB Giden e-Belge", record).add_comment("Comment", text)
 
 
 def _checks(doc):
@@ -370,11 +405,20 @@ def _checks(doc):
 
     yield invoice_checks
     yield lambda: export_hint(doc, exemptions)
+    yield lambda: diib_hint(doc, exemptions)
     yield lambda: taxfree_hint(doc, exemptions)
     yield lambda: public_hint(doc)
     yield lambda: mixed_hint(doc, exemptions)
     yield lambda: diib_mixed_hint(doc, exemptions)
     yield lambda: tax_direction_hint(doc)
+    yield lambda: setup_hint(doc, exemptions)
+
+
+def setup_hint(doc, exemptions) -> str | None:
+    """Is the setup behind the exemption codes in place (tax category, ERPNext's template, its shape)?"""
+    from trebelge.setup_checks import sales_problems
+
+    return " ".join(sales_problems(doc, exemptions)) or None
 
 
 def hks_problem(doc, profile: str) -> str | None:
@@ -401,6 +445,15 @@ def export_hint(doc, exemptions) -> str | None:
             EXPORT_CODE, profile, EXPORT_PROFILE
         )
     return None
+
+
+def diib_hint(doc, exemptions) -> str | None:
+    """What a 702 (export-registered under a DİİB) sales document still lacks on its lines."""
+    from trebelge.outgoing import export
+
+    if not export.is_diib(exemptions):
+        return None
+    return " ".join(export.diib_problems(doc)) or None
 
 
 def public_hint(doc) -> str | None:

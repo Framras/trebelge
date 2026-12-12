@@ -38,6 +38,8 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
 | Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
 
+**DİİB (702):** satırdaki alıcı DİİB satır kodu (`Delivery/Shipment/TransportHandlingUnit/CustomsDeclaration/IssuerParty/PartyIdentification/ID`, schemeID ALICIDIBSATIRKOD) → satırın DİİB Satır Kodu (`gib_diib_line_code`); şirketin tek onaylı DİİB'i satırın DİİB'i (`diib`) olur, değilse kullanıcı seçer.
+
 **Önceki belgeler:** e-Faturanın adını verdiği irsaliyeler (`DespatchDocumentReference`: bizim Alış İrsaliyemizin Supplier Delivery Note'u) ve siparişler (`OrderReference`, satırda `OrderLineReference`: bizim Satın Alma Siparişimiz ve satır no'su) satırları o belgelerin satırlarına bağlar; taslak alış faturası ERPNext'in kendi bağlantı alanlarıyla (`purchase_receipt`/`pr_detail`, `purchase_order`/`po_detail`) o satırlara karşı yapılır, tutarlar e-Faturadaki gibi kalır.
 
 **IBAN (`PaymentMeans/PayeeFinancialAccount`):** kayıtta gösterilir: tedarikçinin banka hesabında varsa hangisi olduğu, yoksa uyarı ve **IBAN'ı Tedarikçiye Ekle** düğmesi. Düğme tedarikçiye ait, IBAN'ı dolu yeni bir Bank Account formu açar; bankayı seçip siz kaydedersiniz, kendiliğinden kayıt oluşturulmaz.
@@ -87,7 +89,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | e-İrsaliye Senaryosu, e-İrsaliye Tipi, Matbu İrsaliye No / Tarihi (irsaliye) | `ProfileID`, `DespatchAdviceTypeCode`, `AdditionalDocumentReference` (`DocumentType` MATBU) |
 | Kalem vergi şablonlarındaki GİB kodları, iade | Fatura tipi (`InvoiceTypeCode`) |
 | `posting_date`, `posting_time` | Tarih ve saat |
-| `currency`, `conversion_rate` | Para birimi ve kur |
+| `currency`, `conversion_rate`; şirketin para birimi (Company → Default Currency) | Para birimi; fatura şirketin para biriminden farklıysa kur (`PricingExchangeRate`: kaynak fatura, hedef şirketin para birimi) |
 | Yazıyla tutar, Remarks ve diğer uygulamaların notları | `Note` |
 | `po_no` ve `po_date` (ikisi de dolu olmalı); satırlar birden çok müşteri siparişinden geliyorsa yazılmaz | Sipariş (`OrderReference/ID`, `IssueDate`) |
 | Satırlar tek satış siparişinden geliyorsa onun adı | `OrderReference/SalesOrderID` |
@@ -98,7 +100,10 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Bank Account → IBAN | `PayeeFinancialAccount` |
 | Bank Account → Bank, Branch Code | `PayeeFinancialAccount/FinancialInstitutionBranch` (şube adı, banka adı) |
 | Bank → SWIFT Number (yurt dışındaki müşteri) | `PayeeFinancialAccount/PaymentNote` ("SWIFT: …") |
-| `due_date` | Son ödeme tarihi |
+| Payment Schedule satırı → Due Date | O satırın ödeme şeklinde `PaymentMeans/PaymentDueDate` (her vade satırı ayrı yazılır) |
+| Payment Schedule satırı → Description | `PaymentMeans/InstructionNote` |
+| `due_date` | Son ödeme tarihi (`PaymentTerms/PaymentDueDate`) |
+| `payment_terms_template` | `PaymentTerms/Note` |
 | `shipping_address_name`, fatura adresinden farklıysa | `DeliveryAddress` |
 | `net_total` | Matrah (`TaxExclusiveAmount`) |
 | `grand_total`; tevkifat ve ihraç kayıtlıda matrah + tam KDV | `TaxInclusiveAmount` |
@@ -137,9 +142,12 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Vergi dairesi | `vergi_dairesi` | `vergi_dairesi` |
 | Telefon, e-posta | `phone_no`, `email` | `contact_mobile`, `contact_email` |
 | Adres | `company_address` | `customer_address` |
-| MERSİS, ticaret sicil, web sitesi | `mersis_no`, `ticaret_sicil_no`, `website` | — |
+| Faks | `fax` | — |
+| MERSİS no | `mersis_no` | `mersis_no` |
+| Ticaret sicil, web sitesi | `ticaret_sicil_no`, `website` | — |
+| Müşteri no (`MUSTERINO`) | — | Müşterinin kodu (`name`), Selling Settings → Customer Naming By "Customer Name" değilse |
 
-Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, il = `city`, posta kodu = `pincode`, ülke = `country`.
+Adres kaydından: sokak = `address_line1` + `address_line2`, ilçe = `county`, il = `city`, posta kodu = `pincode`, bölge (`Region`) = `state`, ülke = `country`.
 
 ### İhracat ve DİİB
 
@@ -177,6 +185,14 @@ Satış faturasıyla aynıdır; farkları:
 | `transporter` (Supplier) | Taşıyıcı |
 | Driver → `full_name`, `nationality_id` | Şoför |
 | `vehicle_no` | Plaka |
+| **GİB Taşıma Şekli** (`gib_transport_mode`) | `ShipmentStage/TransportModeCode` |
+| **Dorse Plakası** (`gib_trailer_plate`) | `TransportHandlingUnit/TransportEquipment/ID` (`DORSEPLAKA`) |
+| `lr_no`, `lr_date` (taşıyıcının taşıma belgesi) | `Delivery/TrackingID`, `Delivery/ActualDeliveryDate` |
+| `total_net_weight`, satırların ağırlık birimi (birimler aynıysa ve GİB birim koduna bağlıysa) | `Shipment/NetWeightMeasure` |
+| Onaylı Packing Slip'lerin brüt ağırlıkları toplamı (aynı koşulla) | `Shipment/GrossWeightMeasure` |
+| Her onaylı Packing Slip: koli no aralığı, koli sayısı | `TransportHandlingUnit/ActualPackage` (`ID`, `Quantity`) |
+| `contact_person` → `contact_display`, `contact_mobile`, `contact_email` | `DeliveryCustomerParty/DeliveryContact` |
+| Satır `description`, kalem adından farklıysa | Satır `Note` |
 | `qty`, UOM → Common Code | Miktar, birim |
 | Kalem kodları, marka, barkod, menşe, GTİP | Satış faturasındaki gibi (`Item`) |
 | Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |

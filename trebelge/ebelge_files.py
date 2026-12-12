@@ -107,8 +107,10 @@ def extract(file_url: str, user: str) -> None:
     _tell(user, lines[0])
 
 
-def extract_files(files: list[tuple[str, bytes]], upload_id: str) -> list[str]:
-    """Queue each (file name, XML) not already kept; returns a summary line, then one line a file."""
+def extract_files(files: list[tuple[str, bytes]], upload_id: str, integrator: str | None = None) -> list[str]:
+    """Queue each (file name, XML) not already kept; returns a summary line, then one line a file.
+    ``integrator``: the id of the integrator the files came from (trebelge.sent_fetch), kept on the
+    row: a matched sent file's record names it, so it is followed like one trebelge sent."""
     hashes = [get_content_hash(content) for _name, content in files]
     known = _known_hashes(set(hashes))
     folder = _folder(upload_id)
@@ -123,14 +125,16 @@ def extract_files(files: list[tuple[str, bytes]], upload_id: str) -> list[str]:
         seen.add(content_hash)
         hit = known.get(content_hash)
         if hit and hit.attached_to_doctype == ROW:
-            frappe.db.set_value(ROW, hit.attached_to_name, {"status": WAITING, "reason": None, "upload": upload_id})
+            frappe.db.set_value(
+                ROW, hit.attached_to_name, {"status": WAITING, "reason": None, "upload": upload_id, "integrator": integrator}
+            )
             counts["retried"] += 1
             lines.append(_("{0}: önceki yüklemedeki dosya yeniden denenecek ({1}).").format(name, hit.attached_to_name))
         elif hit:
             counts["kept"] += 1
             lines.append(_("{0}: zaten var ({1} {2}).").format(name, _(hit.attached_to_doctype), hit.attached_to_name))
         else:
-            _queue(name, content, folder, upload_id)
+            _queue(name, content, folder, upload_id, integrator)
             counts["new"] += 1
         if index and index % COMMIT_EVERY == 0 and not frappe.in_test:
             frappe.db.commit()  # a large upload is not one transaction
@@ -168,10 +172,10 @@ def _folder(upload_id: str) -> str:
     return parent
 
 
-def _queue(name: str, content: bytes, folder: str, upload_id: str) -> None:
-    row = frappe.get_doc({"doctype": ROW, "status": WAITING, "file_name": name.rsplit("/", 1)[-1], "upload": upload_id}).insert(
-        ignore_permissions=True
-    )
+def _queue(name: str, content: bytes, folder: str, upload_id: str, integrator: str | None = None) -> None:
+    row = frappe.get_doc(
+        {"doctype": ROW, "status": WAITING, "file_name": name.rsplit("/", 1)[-1], "upload": upload_id, "integrator": integrator}
+    ).insert(ignore_permissions=True)
     file = frappe.get_doc(
         {
             "doctype": "File",
@@ -287,7 +291,7 @@ def _sent(row, read: dict, xml: bytes) -> None:
     if outcome == "already":
         _set(row, ALREADY, why, (doc.doctype, doc.name))
     elif outcome == "found":
-        assign_sent.assign(read, xml, doc.doctype, doc.name)
+        assign_sent.assign(read, xml, doc.doctype, doc.name, integrator=row.get("integrator"))
         _set(row, MATCHED, _("{0} ile eşleştirildi.").format(doc.name), (doc.doctype, doc.name))
         _move(row)
     else:
@@ -391,7 +395,7 @@ def choose(name: str, doctype: str, docname: str) -> str:
     read = assign_sent._read(xml)
     if isinstance(read, str):
         frappe.throw(read, title=_("e-Belge"))
-    assign_sent.assign(read, xml, doctype, docname)
+    assign_sent.assign(read, xml, doctype, docname, integrator=row.get("integrator"))
     _set(row, MATCHED, _("{0} kullanıcı seçimiyle eşleştirildi.").format(docname), (doctype, docname))
     row.add_comment("Info", _("{0}, {1} belgesini seçti.").format(frappe.session.user, docname))
     _move(row)
