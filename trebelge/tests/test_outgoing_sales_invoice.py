@@ -542,7 +542,13 @@ class TestInvoiceXml(SalesInvoiceCase):
 
     def test_notes_default_to_amount_in_words_and_remarks(self):
         si = self._invoice(remarks="Sipariş 42")
-        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        original = frappe.get_hooks
+
+        def get_hooks(hook=None, *args, **kwargs):  # trebelge's own notes: no app supplies them here
+            return [] if hook == "trebelge_invoice_notes" else original(hook, *args, **kwargs)
+
+        with patch.object(frappe, "get_hooks", side_effect=get_hooks):
+            invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
         notes = [row.note for row in invoice.note]
         self.assertEqual(len(notes), 2)
         self.assertEqual(notes[0], amount_in_words(si))
@@ -700,11 +706,15 @@ class TestAmountInWords(SalesInvoiceCase):
 
         country = frappe.db.get_value("Company", self.company, "country")
         self.addCleanup(frappe.db.set_value, "Company", self.company, "country", country)
-        for code, expected in (("tr", "tr"), ("de", "de")):
-            with self.subTest(code=code):
+        german = frappe.db.get_value("Language", "de", "enabled")  # a site setting: set here, put back after
+        self.addCleanup(frappe.db.set_value, "Language", "de", "enabled", german)
+        system = frappe.db.get_single_value("System Settings", "language")
+        for code, enabled, expected in (("tr", 1, "tr"), ("de", 1, "de"), ("de", 0, system)):
+            with self.subTest(code=code, german_enabled=enabled):
+                frappe.db.set_value("Language", "de", "enabled", enabled)
                 frappe.db.set_value("Company", self.company, "country", frappe.db.get_value("Country", {"code": code}))
                 frappe.clear_document_cache("Company", self.company)
-                self.assertEqual(company_language(self.company), expected)
+                self.assertEqual(company_language(self.company), expected)  # a disabled language: the system's
 
 
 class TestEmbeddedXslt(SalesInvoiceCase):
@@ -1073,14 +1083,24 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         cases = (
             ("0 % without a code", self._template("_Test eBelge ISTISNA %0", (self.vat, 0)), {}),
             ("a code on a 20 % template", self._template("_Test eBelge 350 %20", (self.vat, 20), code="350"), {}),
-            ("goods export needs IHRACAT", self._template("_Test eBelge ISTISNA 301", (self.vat, 0), code="301"), {}),
-            ("exempt and ordinary lines", exempt, {"second_template": standard}),
         )
         for reason, template, extra in cases:
             with self.subTest(reason):
                 si = self._fia_invoice(template, self._kdv(), **extra)
                 with self.assertRaises(frappe.ValidationError):
                     make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+
+        # Warned on save, not refused (S1; the user decides): 301 outside IHRACAT is an ISTISNA invoice
+        # (GİB's ISTISNA-1 sample), and exempt lines next to ordinary ones make one ISTISNA invoice.
+        warned = (
+            ("301 outside IHRACAT", self._template("_Test eBelge ISTISNA 301", (self.vat, 0), code="301"), {}),
+            ("exempt and ordinary lines", exempt, {"second_template": standard}),
+        )
+        for reason, template, extra in warned:
+            with self.subTest(reason):
+                si = self._fia_invoice(template, self._kdv(), **extra)
+                invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+                self.assertEqual(invoice.invoicetypecode, "ISTISNA")
 
         untaxed = self._invoice(taxes=[])
         with self.assertRaisesRegex(frappe.ValidationError, "KDV satırı yok"):
@@ -1295,9 +1315,11 @@ class TestExport(ExportCase):
             make_ubl_invoice(si.name, INVOICE_ID, "IHRACAT")
 
         # Code 301 under another scenario is an ISTISNA invoice (GİB's ISTISNA-1 sample): the user
-        # is warned on save (trebelge.scenarios.export_hint), not refused.
+        # is warned on save (trebelge.scenarios.export_hint), not refused. TICARIFATURA needs a buyer
+        # with a VKN / TCKN, so the domestic test customer, not the foreign one.
         frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", "020622000000")
-        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        domestic = self._export_invoice(customer=self.customer.name, customer_address=self.customer_address)
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(domestic.name, INVOICE_ID, "TICARIFATURA"))
         self.assertEqual(invoice.invoicetypecode, "ISTISNA")
 
 
