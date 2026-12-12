@@ -264,12 +264,13 @@ Satış faturası, alış iadesi (Debit Note) ve irsaliyenin e-Belge sekmesindek
 | `row` | fatura satırı (ör. `row.item_name`, `row.qty`, `row.idx`) |
 | `code` | istisna kodu |
 | `diib` | satırın DİİB'i: `diib.belge_no`, `diib.belge_tarihi` (şirketin ülkesinin tarih biçiminde), `diib.party_name`, `diib.tax_id` (satırda DİİB yoksa boş) |
-| `line_code` | satırın DİİB Satır Kodu |
+| `line_code` | satırın DİİB Satır Kodu, GİB'e gittiği gibi 11 hane (26206176013) |
+| `line_code_dotted` | aynı kod DİİB'de yazıldığı gibi, noktalı (26.2.06176.013) |
 | `diib_tanim` | kalemin müşteriye göre DİİB Tanımı (Item → Customer Items) |
 | `gtip` | kalemin GTİP'i |
 | `format_date(...)`, `format_number(..., ondalık)` | başka bir tarihi ya da sayıyı şirketin ülkesinin biçiminde yazar (ör. `format_date(doc.posting_date)`, `format_number(row.qty, 0)`) |
 
-Örnek (702): `{% if diib %}{{ diib.belge_tarihi }} tarih ve {{ diib.belge_no }} sayılı DİİB kapsamında ({{ line_code }}) teslim edildiğinden KDV tahsil edilmemiştir.{% endif %}`
+Örnek (702): `{% if diib %}{{ diib.belge_tarihi }} tarih ve {{ diib.belge_no }} sayılı DİİB kapsamında teslim edildiğinden KDV tahsil edilmemiştir. DİİB Tanım: {{ diib_tanim }} DİİB SATIR NO: {{ line_code_dotted }} GTIP NO: {{ gtip }}{% endif %}`
 
 Şablonda hata varsa kayıt sırasında not eski hâliyle kalır; gönderimde hata, kodu ve satırıyla gösterilir.
 
