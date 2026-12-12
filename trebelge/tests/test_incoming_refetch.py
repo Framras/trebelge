@@ -28,19 +28,19 @@ class TestRefetch(UnitTestCase):
             patch.object(incoming_refetch, "today", return_value="2026-12-05"),
             patch.object(incoming_refetch.frappe, "enqueue") as enqueue,
         ):
-            message = incoming_refetch.refetch("FİA", "deneme", "e-Fatura", start)
-        check.assert_called_once_with("FİA")
-        by_id.assert_called_with("FİA", "deneme")  # the integrator whose settings the button is on
+            message = incoming_refetch.refetch("ABC Ltd.", "deneme", "e-Fatura", start)
+        check.assert_called_once_with("ABC Ltd.")
+        by_id.assert_called_with("ABC Ltd.", "deneme")  # the integrator whose settings the button is on
         return message, enqueue
 
     def test_queues_one_job_per_company_and_type(self):
-        _message, enqueue = self.call(FakeIntegrator("FİA"))
+        _message, enqueue = self.call(FakeIntegrator("ABC Ltd."))
         kwargs = enqueue.call_args.kwargs
         self.assertEqual(enqueue.call_args.args, ("trebelge.incoming_refetch.run",))
         self.assertEqual(
-            (kwargs["company"], kwargs["integrator"], kwargs["document_type"], kwargs["start_date"]), ("FİA", "deneme", "e-Fatura", "2026-12-01")
+            (kwargs["company"], kwargs["integrator"], kwargs["document_type"], kwargs["start_date"]), ("ABC Ltd.", "deneme", "e-Fatura", "2026-12-01")
         )
-        self.assertEqual(kwargs["job_id"], "trebelge_refetch::FİA::deneme::e-Fatura")
+        self.assertEqual(kwargs["job_id"], "trebelge_refetch::ABC Ltd.::deneme::e-Fatura")
         self.assertTrue(kwargs["deduplicate"])
 
     def test_refused_for_an_unsupported_type_or_a_future_date(self):
@@ -48,22 +48,22 @@ class TestRefetch(UnitTestCase):
             pass
 
         with self.assertRaises(frappe.ValidationError):
-            self.call(NoIncoming("FİA"))
+            self.call(NoIncoming("ABC Ltd."))
         with self.assertRaises(frappe.ValidationError):
-            self.call(FakeIntegrator("FİA"), start="2026-12-06")
+            self.call(FakeIntegrator("ABC Ltd."), start="2026-12-06")
 
     def test_document_types_are_the_integrators(self):
-        with patch.object(incoming_refetch, "_check"), patch.object(incoming_refetch, "integrator_by_id", return_value=FakeIntegrator("FİA")):
-            self.assertEqual(incoming_refetch.document_types("FİA", "deneme"), ["e-Fatura", "e-İrsaliye"])
+        with patch.object(incoming_refetch, "_check"), patch.object(incoming_refetch, "integrator_by_id", return_value=FakeIntegrator("ABC Ltd.")):
+            self.assertEqual(incoming_refetch.document_types("ABC Ltd.", "deneme"), ["e-Fatura", "e-İrsaliye"])
 
     def test_only_those_who_may_change_the_company_settings(self):
-        settings = MagicMock(company="FİA")
+        settings = MagicMock(company="ABC Ltd.")
         with (
-            patch.object(incoming_refetch.frappe.db, "get_value", return_value="FİA"),
+            patch.object(incoming_refetch.frappe.db, "get_value", return_value="ABC Ltd."),
             patch.object(incoming_refetch.frappe, "get_doc", return_value=settings) as get_doc,
         ):
-            incoming_refetch._check("FİA")
-        get_doc.assert_called_once_with("TR GIB eBelge Company Settings", "FİA")
+            incoming_refetch._check("ABC Ltd.")
+        get_doc.assert_called_once_with("TR GIB eBelge Company Settings", "ABC Ltd.")
         settings.check_permission.assert_called_once_with("write")
         with patch.object(incoming_refetch.frappe.db, "get_value", return_value=None), self.assertRaises(frappe.ValidationError):
             incoming_refetch._check("Ayarı olmayan")
@@ -77,14 +77,14 @@ class TestRun(UnitTestCase):
             patch.object(incoming_refetch.frappe, "get_doc", return_value=MagicMock()) as get_doc,
             patch.object(incoming_refetch.frappe, "log_error") as log_error,
         ):
-            incoming_refetch.run("FİA", "deneme", "e-Fatura", "2026-12-01", "muhasebe@example.com")
+            incoming_refetch.run("ABC Ltd.", "deneme", "e-Fatura", "2026-12-01", "muhasebe@example.com")
         message = publish.call_args.args[1]
         self.assertEqual(publish.call_args.kwargs["user"], "muhasebe@example.com")
         self.assertEqual(get_doc.call_args.args[0]["for_user"], "muhasebe@example.com")
         return message, log_error
 
     def test_the_integrator_is_asked_from_the_date_and_the_user_told(self):
-        integrator = FakeIntegrator("FİA")
+        integrator = FakeIntegrator("ABC Ltd.")
         message, _log = self.run_job(integrator)
         self.assertEqual(integrator.asked, ("e-Fatura", datetime.date(2026, 12, 1)))
         self.assertEqual(message["indicator"], "green")
@@ -92,7 +92,7 @@ class TestRun(UnitTestCase):
         self.assertIn("3", message["message"])
 
     def test_failures_and_incomplete_days_are_reported(self):
-        integrator = FakeIntegrator("FİA")
+        integrator = FakeIntegrator("ABC Ltd.")
         integrator.result = Refetched(listed=100, added=90, failed=2, incomplete_days=["2026-12-02"])
         message, _log = self.run_job(integrator)
         self.assertEqual(message["indicator"], "orange")
@@ -103,7 +103,7 @@ class TestRun(UnitTestCase):
             def refetch_incoming(self, document_type, start_date):
                 raise ConnectionError("down")
 
-        message, log_error = self.run_job(Broken("FİA"))
+        message, log_error = self.run_job(Broken("ABC Ltd."))
         log_error.assert_called_once()
         self.assertEqual(message["indicator"], "red")
 
@@ -123,5 +123,5 @@ class TestWiring(UnitTestCase):
 
     def test_an_integrator_without_receiving_refuses(self):
         with self.assertRaises(NotImplementedError):
-            Integrator("FİA").refetch_incoming("e-Fatura", datetime.date(2026, 12, 1))
+            Integrator("ABC Ltd.").refetch_incoming("e-Fatura", datetime.date(2026, 12, 1))
         self.assertEqual(Integrator.incoming_types, ())

@@ -65,9 +65,9 @@ class TestLotsOnRows(UnitTestCase):
             patch.object(incoming_purchase, "ebelge_lots", return_value="LOT-A") as lots,
             patch.object(incoming_purchase, "_uom", return_value=None),
         ):
-            row = incoming_purchase._invoice_item(line, "ITEM-1", None, "FİA")
+            row = incoming_purchase._invoice_item(line, "ITEM-1", None, "ABC Ltd.")
         self.assertEqual(row["ebelge_lots"], "LOT-A")
-        lots.assert_called_once_with(item)
+        lots.assert_called_once_with(item, "ABC Ltd.")  # the company: its country writes the dates
 
     def test_receipt_rows_get_the_lots_of_their_despatch_line(self):
         despatch = frappe._dict(despatchline=[frappe._dict(despatchline=f"DL{i}") for i in range(3)])
@@ -75,7 +75,7 @@ class TestLotsOnRows(UnitTestCase):
         with (
             patch.object(incoming_purchase.frappe.db, "get_value", side_effect=lambda dt, name, f: f"ITEM-{name}"),
             patch.object(incoming_purchase.frappe, "get_doc", side_effect=lambda dt, name: name),
-            patch.object(incoming_purchase, "ebelge_lots", side_effect=lambda item: f"lots of {item}"),
+            patch.object(incoming_purchase, "ebelge_lots", side_effect=lambda item, company=None: f"lots of {item}"),
         ):
             # Line 2 was not received: the second receipt row is the third despatch line.
             incoming_purchase._add_despatch_lots(pr, despatch, [{}, {}, {}], [0, 2])

@@ -31,6 +31,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, fmt_money
 
 from trebelge.bindings import codes_for
+from trebelge.company_format import number_format
 from trebelge.precision import amount_precision
 
 KDV = "0015"
@@ -62,7 +63,7 @@ def taxes_from_ubl(
     rows = []
     for tax in taxes:
         tax.account = (picked.get(tax.percent) if _is_kdv(tax) else None) or _account(tax, templates, company)
-        stated = [fmt_money(amount, amount_precision(inv.documentcurrencycode), inv.documentcurrencycode) for amount in (tax.taxable, tax.amount)]
+        stated = [fmt_money(amount, amount_precision(inv.documentcurrencycode), inv.documentcurrencycode, format=number_format(company)) for amount in (tax.taxable, tax.amount)]
         rows.append(
             {
                 "category": "Total",

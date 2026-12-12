@@ -173,6 +173,34 @@ def _read_invoice(doc: Document, xml: bytes | str) -> None:
         frappe.db.rollback(save_point=READ_SAVEPOINT)
         frappe.log_error(title=_("Gelen e-Fatura okunamadı: {0}").format(doc.name))
         _unread(doc, e)
+        return
+    note_setup(doc)
+
+
+def note_setup(doc: Document) -> None:
+    """Kurulum Uyarıları: what the setup lacks for the draft Purchase Invoice to get its templates and
+    accounts (taxes and rates, withholding codes, tax category). Never stops the reading."""
+    if doc.document_type != EFATURA or not doc.ubl_invoice or doc.invoice_type_code in RETURN_TYPES:
+        doc.setup_warnings = None
+        return
+    from trebelge.setup_checks import received_problems
+
+    try:
+        found = received_problems(doc.ubl_invoice, doc.company, doc.supplier)
+    except Exception:
+        frappe.log_error(title=_("Gelen e-Fatura kurulum kontrolü: {0}").format(doc.name))
+        return
+    doc.setup_warnings = "\n".join(found) or None
+
+
+@frappe.whitelist()
+def check_setup(name: str) -> str | None:
+    """Kurulumu Kontrol Et: the record's setup warnings again, after the user fixed the setup."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("write")
+    note_setup(doc)
+    doc.db_set("setup_warnings", doc.setup_warnings)
+    return doc.setup_warnings
 
 
 def _read_despatch(doc: Document, xml: bytes | str) -> None:
@@ -1187,3 +1215,31 @@ def connect_supplier(doc, method=None) -> None:
         match_items(received)
         match_documents(received)
         received.save(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def receipt_answer(doctype: str, name: str) -> dict | None:
+    """The customer's İrsaliye Yanıtı to the newest e-İrsaliye of a Delivery Note or Stock Entry:
+    its result and, per line, the received, short, rejected and oversupplied quantities with the
+    reason. None when no answer has come."""
+    from trebelge.sending import LINK_FIELDS
+
+    if doctype not in ("Delivery Note", "Stock Entry"):
+        frappe.throw(_("{0} bir irsaliye belgesi değil.").format(doctype))
+    frappe.get_doc(doctype, name).check_permission("read")
+    sent = frappe.get_all(
+        SENT,
+        filters={LINK_FIELDS[doctype]: name, "document_type": EIRSALIYE, "receipt": ["is", "set"]},
+        fields=["name", "receipt", "receipt_result"],
+        order_by="creation desc",
+        limit=1,
+    )
+    if not sent:
+        return None
+    lines = frappe.get_all(
+        "TR GIB Gelen e-Belge Yanit Satiri",
+        filters={"parent": sent[0].receipt, "parenttype": DOCTYPE, "parentfield": "receipt_lines"},
+        fields=["line_id", "item_name", "unit", "received_qty", "short_qty", "rejected_qty", "oversupply_qty", "reject_reason"],
+        order_by="idx",
+    )
+    return {"receipt": sent[0].receipt, "result": sent[0].receipt_result, "lines": lines}

@@ -26,6 +26,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, get_time
 
+from trebelge.bindings import code_for
 from trebelge.closed import refuse_closed
 from trebelge.notes import automatic_notes, ebelge_notes
 from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
@@ -79,6 +80,7 @@ def make_ubl_despatch(
         despatch_id,
         profile_id,
         customer_party=_customer_party(dn),
+        customer_contact=delivery_contact(dn),
         shipment=shipment(
             dn,
             delivery_address=dn.shipping_address_name or dn.customer_address,
@@ -117,6 +119,7 @@ def new_despatch(
     shipment: str,
     ettn: str | None = None,
     supplier_identifications: list[dict] | tuple = (),
+    customer_contact: str | None = None,
 ) -> Document:
     """Unsaved UBL TR Despatch Advice header for a stock document (Delivery Note, Stock Entry);
     ``supplier_identifications``: more of the sender's PartyIdentification (IDIS: SEVKIYATNO)."""
@@ -135,6 +138,7 @@ def new_despatch(
             "linecountnumeric": len(source.items),
             "despatchsupplierparty": _supplier_party(source, supplier_identifications),
             "deliverycustomerparty": customer_party,
+            "deliverycustomercontact": customer_contact,
             "shipment": shipment,
             "note": [{"note": note} for note in ebelge_notes(source, automatic_notes(source))],
         }
@@ -163,6 +167,9 @@ def add_lines(
             or _record("UBL TR OrderLineReference", {"lineid": str(item.idx)}),
             "item": _item(item, additional_ids=additional_ids(item) if additional_ids else ()),
         }
+        note = line_note(item)
+        if note:
+            values["note"] = [{"note": note}]
         deadline = (deadlines or {}).get(item.name)
         if deadline:
             delivery = _insert("UBL TR Delivery", {"latestdeliverydate": deadline})
@@ -173,6 +180,14 @@ def add_lines(
             "despatchline",
             {"itemname": item.item_name, "delivered": f"{abs(flt(item.qty))} {unit}", "despatchline": line},
         )
+
+
+def line_note(item: Document) -> str | None:
+    """The row's description as the line's Note, when it says more than the item name."""
+    from frappe.utils import strip_html
+
+    text = " ".join(strip_html(item.get("description") or "").split())
+    return text if text and text != (item.item_name or "").strip() else None
 
 
 # Checks ------------------------------------------------------------------------------------
@@ -238,10 +253,102 @@ def shipment(
     }
     if transporter:
         delivery["carrierparty"] = _carrier_party(transporter)
-    values = {"id": "1", "delivery": _insert("UBL TR Delivery", delivery)}
-    if source.get("driver"):
-        values["shipmentstage"] = [{"shipmentstage": _shipment_stage(source)}]
+    # The carrier's waybill (LR) number and date, when the delivery note has them.
+    if (source.get("lr_no") or "").strip():
+        delivery["trackingid"] = source.lr_no.strip()
+    if source.get("lr_date"):
+        delivery["actualdeliverydate"] = source.lr_date
+    values = {"id": "1", "delivery": _insert("UBL TR Delivery", delivery), **_weights(source)}
+    stage = _shipment_stage(source) if source.get("driver") else None
+    if source.get("gib_transport_mode"):
+        if stage:
+            frappe.db.set_value("UBL TR ShipmentStage", stage, "transportmodecode", source.gib_transport_mode)
+        else:
+            stage = _insert("UBL TR ShipmentStage", {"transportmodecode": source.gib_transport_mode})
+    if stage:
+        values["shipmentstage"] = [{"shipmentstage": stage}]
+    unit = _handling_unit(source)
+    if unit:
+        values["transporthandlingunit"] = [{"transporthandlingunit": unit}]
     return _insert("UBL TR Shipment", values)
+
+
+def _weight_unit(uoms: set) -> str | None:
+    """The GİB unit code of the one UOM ``uoms`` share; None when they differ or it is bound to none."""
+    uoms = {uom for uom in uoms if uom}
+    if len(uoms) != 1:
+        return None
+    return code_for("UBL TR Unitcodes", "UOM", uoms.pop())
+
+
+def packing_slips(source: Document) -> list[frappe._dict]:
+    """The submitted Packing Slips of a Delivery Note, by case number."""
+    if source.doctype != "Delivery Note":
+        return []
+    return frappe.get_all(
+        "Packing Slip",
+        filters={"delivery_note": source.name, "docstatus": 1},
+        fields=["name", "from_case_no", "to_case_no", "gross_weight_pkg", "gross_weight_uom"],
+        order_by="from_case_no",
+    )
+
+
+def _weights(source: Document) -> dict:
+    """Shipment weights: net = the Delivery Note's Total Net Weight in its rows' weight UOM, gross =
+    the sum of its Packing Slips' gross weights. A weight whose UOM differs between rows or slips,
+    or is bound to no GİB unit code (GİB Kod Listeleri → Birim), is not written."""
+    values = {}
+    net = flt(source.get("total_net_weight"))
+    unit = net and _weight_unit({row.get("weight_uom") for row in source.items if flt(row.get("total_weight"))})
+    if net and unit:
+        values.update(netweightmeasure=net, netweightmeasureunitcode=unit)
+    slips = packing_slips(source)
+    gross = sum(flt(slip.gross_weight_pkg) for slip in slips)
+    unit = gross and _weight_unit({slip.gross_weight_uom for slip in slips})
+    if gross and unit:
+        values.update(grossweightmeasure=gross, grossweightmeasureunitcode=unit)
+    return values
+
+
+def _handling_unit(source: Document) -> str | None:
+    """TransportHandlingUnit: one ActualPackage per Packing Slip (ID its case numbers, Quantity how
+    many cases) and the trailer plate (TransportEquipment, schemeID DORSEPLAKA)."""
+    packages = []
+    for slip in packing_slips(source):
+        first, last = int(slip.from_case_no or 0), int(slip.to_case_no or slip.from_case_no or 0)
+        packages.append(
+            _insert(
+                "UBL TR Package",
+                {"id": str(first) if last <= first else f"{first}-{last}", "quantity": max(last - first + 1, 1)},
+            )
+        )
+    plate = re.sub(r"[\s-]", "", source.get("gib_trailer_plate") or "").upper()
+    equipment = []
+    if plate:
+        if not (TURKISH_PLATE.match(plate) or FOREIGN_PLATE.match(plate)):
+            frappe.throw(_("{0}: dorse plakası {1} geçersiz.").format(source.name, source.gib_trailer_plate))
+        equipment.append(_record("UBL TR TransportEquipment", {"id": plate, "schemeid": "DORSEPLAKA"}))
+    if not packages and not equipment:
+        return None
+    return _insert(
+        "UBL TR TransportHandlingUnit",
+        {
+            "actualpackage": [{"package": package} for package in packages],
+            "transportequipment": [{"transportequipment": item} for item in equipment],
+        },
+    )
+
+
+def delivery_contact(source: Document) -> str | None:
+    """DeliveryCustomerParty/DeliveryContact: the Delivery Note's contact person with their mobile
+    and e-mail; None without a contact person."""
+    if not source.get("contact_person"):
+        return None
+    name = (source.get("contact_display") or source.contact_person).strip()
+    return _record(
+        "UBL TR Contact",
+        {"contactname": name, "telephone": source.get("contact_mobile") or None, "electronicmail": source.get("contact_email") or None},
+    )
 
 
 def _carrier_party(transporter: str) -> str:
