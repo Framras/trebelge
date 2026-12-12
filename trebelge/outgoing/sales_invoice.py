@@ -317,8 +317,8 @@ def make_ubl_invoice(
         invoice.append("withholdingtaxtotal", {"taxtotal": _withholding_total(si, line_taxes)})
         # The withheld KDV is paid by the buyer to the tax office: grand total = net + KDV - withheld.
         tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes if not t.get("forgone"))
-    if invoice_type == EXPORT_REGISTERED:
-        # The KDV is shown but not collected: the payable amount (grand total) excludes it.
+    if deferred_tax(invoice_type, exemptions):
+        # The KDV is shown but not collected (also on its return): the payable amount (grand total) excludes it.
         tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes if not t.get("forgone"))
     document_discount = add_document_discount(invoice, si, line_total, currency)
     for field, value in (
@@ -336,6 +336,18 @@ def make_ubl_invoice(
 
 
 # Checks ------------------------------------------------------------------------------------
+
+
+def deferred_tax(invoice_type: str, exemptions: dict[str, dict]) -> bool:
+    """Is the tax calculated but not collected (ihraç kayıtlı): an IHRACKAYITLI invoice, or its return
+    (IADE) whose coded lines are all export-registered?"""
+    if invoice_type == EXPORT_REGISTERED:
+        return True
+    return (
+        invoice_type == "IADE"
+        and bool(exemptions)
+        and all(e.get("family") == EXPORT_REGISTERED for e in exemptions.values())
+    )
 
 
 def _check(
@@ -409,7 +421,10 @@ def _check(
                 ).format(tax.idx, label, types[tax.name])
             )
         negative = [rate < 0 for rate in rates[tax.name]]
-        if any(negative) and (invoice_type not in (EXPORT_REGISTERED, WITHHOLDING, WITHHOLDING_RETURN) or not all(negative)):
+        if any(negative) and (
+            not (deferred_tax(invoice_type, exemptions) or invoice_type in (WITHHOLDING, WITHHOLDING_RETURN))
+            or not all(negative)
+        ):
             frappe.throw(
                 _(
                     "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta (muafiyet kodu 701) "
@@ -449,7 +464,7 @@ def _check(
                     "(GİB Kod Listeleri → İstisna: istisna kodu ya da istisna değilse 351)."
                 ).format(item.idx)
             )
-    if invoice_type == EXPORT_REGISTERED:
+    if deferred_tax(invoice_type, exemptions):
         collected = [name for name, rate in item_rates.items() if abs(rate) > 0.000001]
         if collected:
             frappe.throw(
@@ -581,9 +596,12 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
             )
         if not rule.invoicetypecode and code not in UNBOUND_ZERO_RATE_CODES:
             frappe.throw(_("Muafiyet kodu {0} henüz e-Belgeye aktarılamıyor.").format(code))
-    if si.get("is_return") and exemptions:
-        frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
     families = {rules[e["code"]].invoicetypecode for e in exemptions.values() if rules.get(e["code"]) and rules[e["code"]].invoicetypecode}
+    if si.get("is_return") and exemptions:
+        # GİB rule 324: the export-registered codes (701-704) may stand on an IADE invoice.
+        if families != {EXPORT_REGISTERED}:
+            frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
+        families = set()
     if len(families) > 1:
         frappe.throw(
             _("Bir faturada tek fatura tipi olur; kalemlerin muafiyet kodları farklı tipler istiyor: {0}.").format(
