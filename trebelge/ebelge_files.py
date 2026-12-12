@@ -375,8 +375,10 @@ def _move(row) -> None:
     if content_hash and frappe.db.exists(
         "File", {"content_hash": content_hash, "attached_to_doctype": ["in", list(EBELGE_DOCTYPES)]}
     ):
-        frappe.delete_doc("File", row.file, ignore_permissions=True)
+        name = row.file
+        # The row links the File: the link goes first, or Frappe refuses to delete it.
         row.db_set("file", None, update_modified=False)
+        frappe.delete_doc("File", name, ignore_permissions=True)
 
 
 # The user's choice -------------------------------------------------------------------------------
