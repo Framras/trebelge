@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, flt, nowdate
+from frappe.utils import add_days, flt, getdate, nowdate
 from lxml import etree
 from trtaxoffices.dahilde_isleme.lines import LINE_CODE
 
@@ -359,13 +359,14 @@ class TestInvoiceXml(SalesInvoiceCase):
         bank = self._bank_account("Şekil", of_mode)
         other = self._mode("Döviz Havale", "42", account=bank.account)
         self.assertEqual(self._payment_means(other), [("42", of_mode)])
-        # Different modes: one each; the same code and account are written once.
+        # Different modes: one each; each schedule row keeps its own due date, so the same code and
+        # account on two rows are two PaymentMeans.
         again = self._mode("Havale 2", "42")
         cash = self._mode("Nakit", "10", type="Cash")
         uncoded = self._mode("Kodsuz", None)
         self.assertEqual(
             self._payment_means(transfer, other, again, cash, uncoded),
-            [("42", default), ("42", of_mode), ("10", None)],
+            [("42", default), ("42", of_mode), ("42", default), ("10", None)],
         )
         self.assertEqual(self._payment_means(uncoded), [])
         # The customer's own account comes first, unless it is disabled.
@@ -374,6 +375,30 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertEqual(self._payment_means(other), [("42", of_customer)])
         customers.db_set("disabled", 1)
         self.assertEqual(self._payment_means(other), [("42", of_mode)])
+
+    def test_schedule_due_dates_notes_and_terms_template(self):
+        transfer = self._mode("Havale Vade", "42")
+        first, second = add_days(nowdate(), 30), add_days(nowdate(), 60)
+        schedule = [
+            {"due_date": first, "invoice_portion": 50, "mode_of_payment": transfer, "description": "Peşinat"},
+            {"due_date": second, "invoice_portion": 50, "mode_of_payment": transfer},
+        ]
+        si = self._invoice(payment_schedule=schedule, due_date=second)
+        template = frappe.get_doc({"doctype": "Payment Terms Template", "template_name": "_Test 30-60 Vade", "terms": []})
+        template.flags.ignore_mandatory = True
+        template.db_insert()
+        si.db_set("payment_terms_template", template.name)
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        self.assertEqual(
+            [
+                (e.findtext("cbc:PaymentDueDate", namespaces=ns), e.findtext("cbc:InstructionNote", namespaces=ns))
+                for e in root.findall("cac:PaymentMeans", ns)
+            ],
+            [(str(getdate(first)), "Peşinat"), (str(getdate(second)), None)],
+        )
+        self.assertEqual(root.findtext("cac:PaymentTerms/cbc:Note", namespaces=ns), "_Test 30-60 Vade")
+        self.assertEqual(root.findtext("cac:PaymentTerms/cbc:PaymentDueDate", namespaces=ns), str(getdate(second)))
 
     def test_references_the_sent_despatches_of_its_delivery_notes(self):
         si = self._invoice()

@@ -270,8 +270,9 @@ def make_ubl_invoice(
         means_list = kamu.with_iban(si, means_list)  # KAMU: a TR IBAN, rule 536
     for means in means_list:
         invoice.append("paymentmeans", {"paymentmeans": means})
-    if si.due_date:
-        invoice.paymentterms = _record("UBL TR PaymentTerms", {"paymentduedate": si.due_date})
+    terms = _payment_terms(si)
+    if terms:
+        invoice.paymentterms = _record("UBL TR PaymentTerms", terms)
     if si.is_return:
         invoice.append("billingreference", {"billingreference": _return_reference(si, original_invoice_id)})
     if despatch_references is None:
@@ -1366,6 +1367,8 @@ def _payment_means(si: Document) -> list[str]:
     The modes come from the payment schedule (from the payments of a POS invoice); their codes from
     GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları. A mode bound to no code is not written.
     A mode of type Bank is written once per account of the company's bank list (``bank_list``).
+    Each payment schedule row gives its due date (PaymentDueDate) and its description
+    (InstructionNote); a POS invoice's payments have neither.
     """
     if si.is_return:
         return []
@@ -1386,12 +1389,25 @@ def _payment_means(si: Document) -> list[str]:
         # Only a mode of type Bank is paid into bank accounts.
         if mode not in accounts:
             accounts[mode] = _payee_accounts(si, mode) if types.get(mode) == "Bank" else []
+        due_date = None if si.is_pos else row.get("due_date")
+        note = None if si.is_pos else ((row.get("description") or "").strip() or None)
         for account in accounts[mode] or [None]:
-            found[code, account] = None
+            found[code, due_date, note, account] = None
     return [
-        _record("UBL TR PaymentMeans", {"paymentmeanscode": code, "payeefinancialaccount": account})
-        for code, account in found
+        _record(
+            "UBL TR PaymentMeans",
+            {"paymentmeanscode": code, "paymentduedate": due_date, "instructionnote": note, "payeefinancialaccount": account},
+        )
+        for code, due_date, note, account in found
     ]
+
+
+def _payment_terms(si: Document) -> dict | None:
+    """PaymentTerms of the invoice: its due date and, as the Note, its Payment Terms Template."""
+    note = (si.get("payment_terms_template") or "").strip() or None
+    if not si.due_date and not note:
+        return None
+    return {"paymentduedate": si.due_date, "note": note}
 
 
 def _currency_code(currency: str) -> str:
