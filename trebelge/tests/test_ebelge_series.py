@@ -173,7 +173,8 @@ class TestCompanySeries(SalesInvoiceCase):
         frappe.db.set_value(series.SETTINGS, {"company": si.company}, "preview_banner", None)
         self.assertNotIn("text-align:center", series.render_html(si))  # empty: no banner
         frappe.db.set_value(series.SETTINGS, {"company": si.company}, "preview_banner", "ÖNİZLEME")  # the class rolls back only at its end
-        self.assertIn(f"FAR{str(si.posting_date)[:4]}000000001", html)
+        self.assertNotIn(f"FAR{str(si.posting_date)[:4]}000000001", html)  # no number before the integrator gives one
+        self.assertIn('Fatura No:</span></td><td align="left">-</td>', html)  # shown as "-"
         self.assertEqual(frappe.db.count("UBL TR Invoice"), before)  # nothing kept
         series.preview_pdf("Sales Invoice", si.name)
         self.assertEqual(frappe.local.response.type, "pdf")
