@@ -98,7 +98,10 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Bank Account → IBAN | `PayeeFinancialAccount` |
 | Bank Account → Bank, Branch Code | `PayeeFinancialAccount/FinancialInstitutionBranch` (şube adı, banka adı) |
 | Bank → SWIFT Number (yurt dışındaki müşteri) | `PayeeFinancialAccount/PaymentNote` ("SWIFT: …") |
-| `due_date` | Son ödeme tarihi |
+| Payment Schedule satırı → Due Date | O satırın ödeme şeklinde `PaymentMeans/PaymentDueDate` (her vade satırı ayrı yazılır) |
+| Payment Schedule satırı → Description | `PaymentMeans/InstructionNote` |
+| `due_date` | Son ödeme tarihi (`PaymentTerms/PaymentDueDate`) |
+| `payment_terms_template` | `PaymentTerms/Note` |
 | `shipping_address_name`, fatura adresinden farklıysa | `DeliveryAddress` |
 | `net_total` | Matrah (`TaxExclusiveAmount`) |
 | `grand_total`; tevkifat ve ihraç kayıtlıda matrah + tam KDV | `TaxInclusiveAmount` |
