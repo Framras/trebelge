@@ -769,10 +769,10 @@ def _attach_pdf(doc, integrator: Integrator) -> None:
 
 
 def _render(xml: bytes) -> bytes | None:
-    from trebelge.visual import pdf, render_received
+    from trebelge.visual import received_pdf
 
     try:
-        return pdf(render_received(xml))
+        return received_pdf(xml)
     except Exception:
         frappe.log_error(title=_("e-Belge PDF çizilemedi"))
         return None

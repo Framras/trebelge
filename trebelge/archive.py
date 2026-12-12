@@ -29,7 +29,7 @@ SIGNATURE = "{http://www.w3.org/2000/09/xmldsig#}SignatureValue"
 
 def keep_sent(record, source_name: str, outgoing: Outgoing) -> str:
     """Keep ``outgoing`` as it is about to be sent for the sending record ``record``."""
-    from trebelge.visual import pdf, render_received
+    from trebelge.visual import received_pdf
 
     values = {
         "copy_type": SENT,
@@ -38,7 +38,7 @@ def keep_sent(record, source_name: str, outgoing: Outgoing) -> str:
         "source_name": source_name,
         "template": outgoing.template,
     }
-    return _keep(record, values, outgoing.ettn, outgoing.xml, pdf(render_received(outgoing.xml)))
+    return _keep(record, values, outgoing.ettn, outgoing.xml, received_pdf(outgoing.xml))
 
 
 def keep_signed(

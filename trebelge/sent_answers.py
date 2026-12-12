@@ -71,7 +71,7 @@ def keep_found(received, found) -> str:
     """An answer the integrator gave back for a received record (trebelge.answer_check), sent
     through trebelge or its portal: its outgoing record with the signed copy, unless kept already."""
     from trebelge import archive
-    from trebelge.visual import pdf, render_received
+    from trebelge.visual import received_pdf
 
     document_type = RECEIPT_ANSWER if received.document_type == "e-İrsaliye" else RESPONSE
     if frappe.db.exists(RECORD, found.ettn):
@@ -93,7 +93,7 @@ def keep_found(received, found) -> str:
         }
     ).insert(ignore_permissions=True)
     name = archive.keep_signed(
-        record, received.name, document_type, found.ettn, found.number or found.ettn, found.xml, pdf(render_received(found.xml))
+        record, received.name, document_type, found.ettn, found.number or found.ettn, found.xml, received_pdf(found.xml)
     )
     record.db_set("signed_copy", name, update_modified=False)
     record.add_comment("Info", _("Yanıt entegratörden alındı (trebelge dışında, örneğin entegratör portalında verilmiş olabilir)."))

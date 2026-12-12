@@ -274,8 +274,7 @@ def _keep_ebelge(doc, read: dict, xml: bytes, integrator: str | None = None) -> 
     from trebelge import archive, sending
     from trebelge.files import attach
     from trebelge.incoming import read_despatch, read_invoice
-    from trebelge.visual import pdf as render_pdf
-    from trebelge.visual import render_received
+    from trebelge.visual import received_pdf
 
     if read["tag"] == DESPATCH_TAG:
         document_type = "e-İrsaliye"
@@ -283,7 +282,7 @@ def _keep_ebelge(doc, read: dict, xml: bytes, integrator: str | None = None) -> 
     else:
         document_type = "e-Arşiv" if read["profile"] == "EARSIVFATURA" else "e-Fatura"
         read_invoice(xml)
-    pdf = render_pdf(render_received(xml))
+    pdf = received_pdf(xml)
     record = sending.record_without_integrator(
         doc, integrator or sending.MATCHED, document_type, "Tamamlandı", read["number"], read["ettn"], read["profile"]
     )
