@@ -370,6 +370,7 @@ def _checks(doc):
 
     yield invoice_checks
     yield lambda: export_hint(doc, exemptions)
+    yield lambda: diib_hint(doc, exemptions)
     yield lambda: taxfree_hint(doc, exemptions)
     yield lambda: public_hint(doc)
     yield lambda: mixed_hint(doc, exemptions)
@@ -400,6 +401,15 @@ def export_hint(doc, exemptions) -> str | None:
             EXPORT_CODE, profile, EXPORT_PROFILE
         )
     return None
+
+
+def diib_hint(doc, exemptions) -> str | None:
+    """What a 702 (export-registered under a DİİB) sales document still lacks on its lines."""
+    from trebelge.outgoing import export
+
+    if not export.is_diib(exemptions):
+        return None
+    return " ".join(export.diib_problems(doc)) or None
 
 
 def public_hint(doc) -> str | None:
