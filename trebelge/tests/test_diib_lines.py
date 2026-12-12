@@ -48,9 +48,9 @@ class TestReceivedLineCodes(UnitTestCase):
         get_all.assert_not_called()
 
     def test_row_values(self):
-        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1"]), {"gib_diib_line_code": "12345678901", "diib": "DIIB-1"})
-        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1", "DIIB-2"]), {"gib_diib_line_code": "12345678901"})
-        self.assertEqual(incoming_diib.row_values("12345678901", []), {"gib_diib_line_code": "12345678901"})
+        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1"]), {"gib_diib_line_code": "12345678901", "gib_diib_line_code_fixed": 1, "diib": "DIIB-1"})
+        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1", "DIIB-2"]), {"gib_diib_line_code": "12345678901", "gib_diib_line_code_fixed": 1})
+        self.assertEqual(incoming_diib.row_values("12345678901", []), {"gib_diib_line_code": "12345678901", "gib_diib_line_code_fixed": 1})
         self.assertEqual(incoming_diib.row_values("12.3.45678.901", ["DIIB-1"]), {})
         self.assertEqual(incoming_diib.row_values(None, ["DIIB-1"]), {})
 
