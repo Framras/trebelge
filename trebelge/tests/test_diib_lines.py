@@ -48,9 +48,9 @@ class TestReceivedLineCodes(UnitTestCase):
         get_all.assert_not_called()
 
     def test_row_values(self):
-        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1"]), {"gib_diib_line_code": "12345678901", "diib": "DIIB-1"})
-        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1", "DIIB-2"]), {"gib_diib_line_code": "12345678901"})
-        self.assertEqual(incoming_diib.row_values("12345678901", []), {"gib_diib_line_code": "12345678901"})
+        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1"]), {"gib_diib_line_code": "12345678901", "gib_diib_line_code_fixed": 1, "diib": "DIIB-1"})
+        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1", "DIIB-2"]), {"gib_diib_line_code": "12345678901", "gib_diib_line_code_fixed": 1})
+        self.assertEqual(incoming_diib.row_values("12345678901", []), {"gib_diib_line_code": "12345678901", "gib_diib_line_code_fixed": 1})
         self.assertEqual(incoming_diib.row_values("12.3.45678.901", ["DIIB-1"]), {})
         self.assertEqual(incoming_diib.row_values(None, ["DIIB-1"]), {})
 
@@ -89,8 +89,8 @@ class TestDiibProblems(UnitTestCase):
         self.assertIn("1", warned[0])
 
     def test_gib_rules_are_refused(self):
-        warned, refused = self._problems(_line(1, "123", "DIIB-1"), gtip="3926")
-        self.assertEqual(len(refused), 2)
+        warned, refused = self._problems(_line(1, "123", "DIIB-1"), _line(2, "12345678902", "DIIB-1"), gtip="3926")
+        self.assertEqual(refused, [f"Kalem 1, 2: {export.GIB_702_MESSAGE}"])  # GİB's one message, as GİB words it
         self.assertEqual(warned, refused)
         with patch.object(export, "gtip_codes", return_value={"I1": "3926"}), self.assertRaises(frappe.ValidationError):
             export.check_diib(frappe._dict(items=[_line(1, "123", "DIIB-1")]))
