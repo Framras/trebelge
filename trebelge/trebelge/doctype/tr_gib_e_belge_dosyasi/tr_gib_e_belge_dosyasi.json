@@ -9,6 +9,7 @@
   "file",
   "file_name",
   "upload",
+  "integrator",
   "column_break_1",
   "direction",
   "document_type",
@@ -62,6 +63,13 @@
    "label": "Yükleme",
    "in_standard_filter": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "integrator",
+   "fieldtype": "Data",
+   "label": "Entegratör",
+   "read_only": 1,
+   "description": "Dosya entegratörden alındıysa o entegratör (Gönderilmiş e-Belgeleri Al); eşleşen kaydın entegratörü olur."
   },
   {
    "fieldname": "column_break_1",
@@ -189,7 +197,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 18:00:00.000000",
+ "modified": "2026-12-13 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB e-Belge Dosyasi",

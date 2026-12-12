@@ -13,6 +13,7 @@
     "customizationid",
     "integrator_section",
     "integrator",
+    "fetch_sent_days",
     "column_break_sender",
     "efatura_sender_alias",
     "gib_efatura_aliases",
@@ -76,6 +77,14 @@
       "fieldtype": "Select",
       "label": "Entegratör",
       "description": "Kurulu entegratör uygulamalarından biri; boş: yalnız GİB dosyaları."
+    },
+    {
+      "default": "0",
+      "description": "0 dışında: entegratör her gün son bu kadar günde gönderilmiş e-Belgeleri verir ve eşleştirilir (Gönderilmiş e-Belgeleri Al ve Eşleştir). 0: kapalı.",
+      "fieldname": "fetch_sent_days",
+      "fieldtype": "Int",
+      "label": "Gönderilmiş e-Belgeleri Her Gün Al (gün)",
+      "non_negative": 1
     },
     {
       "fieldname": "column_break_sender",
@@ -204,7 +213,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-13 10:00:00.000000",
+  "modified": "2026-12-13 12:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",
