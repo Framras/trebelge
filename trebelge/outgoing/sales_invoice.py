@@ -1467,7 +1467,9 @@ def payee_banks(si: Document, mode_of_payment: str | None = None) -> list[frappe
     if not bank:
         return []
     currency = frappe.get_cached_value("Account", bank.account, "account_currency") if bank.account else None
-    return [frappe._dict(iban=bank.iban, currency=currency, bank=bank.get("bank"), branch=bank.get("branch_code"), swift=None)]
+    # The same rule as the list: a customer billed in another country gets the bank's SWIFT code.
+    swift = bank_list.swift_codes({bank.bank}).get(bank.bank) if bank.get("bank") and bank_list.with_swift(si) else None
+    return [frappe._dict(iban=bank.iban, currency=currency, bank=bank.get("bank"), branch=bank.get("branch_code"), swift=swift)]
 
 
 def _payee_accounts(si: Document, mode_of_payment: str | None) -> list[str]:

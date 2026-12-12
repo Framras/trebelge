@@ -105,7 +105,7 @@ IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **
 
 Hesabın para birimi bağlı olduğu muhasebe hesabının (**Account**) para birimidir; muhasebe hesabı ya da IBAN'ı olmayan hesap listeye girmez (kaydederken uyarılır). Her hesapla banka adı (**Bank**) ve şube (**Branch Code**) de yazılır. Müşterinin fatura adresi şirketin ülkesinden başka bir ülkedeyse her hesaba bankanın **SWIFT** kodu (Bank → SWIFT Number) hesap açıklaması olarak eklenir; döviz hesabının bankasında SWIFT yoksa hesap kaydedilirken uyarılır.
 
-Faturada **Ödeme Banka Hesabı** seçilmişse yalnız o hesap yazılır. Hiç hesap seçmemiş şirketlerde yukarıdaki sırayla tek hesap yazılmaya devam eder. Görselin listeyi nasıl gösterdiği şablona bağlıdır: GİB'in standart görseli yalnız ilk IBAN'ı gösterir; şirketin kendi şablonu bütün listeyi gösterebilir.
+Faturada **Ödeme Banka Hesabı** seçilmişse yalnız o hesap yazılır. Hiç hesap seçmemiş şirketlerde yukarıdaki sırayla tek hesap yazılmaya devam eder. Tek hesap yazıldığında da kural aynıdır: müşterinin fatura adresi başka bir ülkedeyse hesaba bankasının SWIFT kodu eklenir. Görselin listeyi nasıl gösterdiği şablona bağlıdır: GİB'in standart görseli yalnız ilk IBAN'ı gösterir; şirketin kendi şablonu bütün listeyi gösterebilir.
 
 Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulamayla gelir, adları değiştirebilir, yeni kod ekleyebilirsiniz; güncellemeler bunları korur.
 
