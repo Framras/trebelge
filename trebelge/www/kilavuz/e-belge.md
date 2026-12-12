@@ -161,6 +161,7 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
 - kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
 - istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
+- 702 (DİİB / geçici kabul) kodlu kalemlerin yanında başka kalem (vergili, 701 ya da başka bir kodla) var: KDV Genel Uygulama Tebliği (II/A-9.5) tecil-terkin kapsamına giren ve girmeyen teslimler için ayrı ayrı fatura ister. Doğruysa devam edin, değilse faturayı ayırın;
 - matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik.
 
 Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB'in kabul etmeyeceği belge gönderilmez.
