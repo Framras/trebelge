@@ -67,3 +67,24 @@ class TestFallback(UnitTestCase):
         html = visual.render(broken, root)
         self.assertIn("E-FATURA", html.upper())
         self.assertIn("standart", html)
+
+
+XPATH2_TEMPLATE = b"""<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:template match="/"><r><xsl:if test="exists(//a)">a</xsl:if><xsl:if test="empty(//b)">b</xsl:if>
+<xsl:value-of select="count(//a[not(exists(@q))])"/><xsl:text>exists(x)</xsl:text></r></xsl:template>
+</xsl:stylesheet>"""
+
+
+class TestXPath2Functions(UnitTestCase):
+    def test_exists_and_empty_run_as_their_xpath_1_equivalents(self):
+        html = visual.transform(XPATH2_TEMPLATE, etree.fromstring(b"<x><a/><a q='1'/></x>"))
+        self.assertIn("ab1exists(x)", html)  # text content is left alone
+
+    def test_gibs_standard_invoice_template_compiles_without_xpath_2(self):
+        with open(os.path.join(os.path.dirname(visual.__file__), "gib", "xslt", "fatura.xslt"), "rb") as f:
+            stylesheet = visual.xpath1(etree.fromstring(f.read(), visual.PARSER))
+        expressions = [
+            value for element in stylesheet.iter(f"{{{visual.XSL}}}*")
+            for name, value in element.attrib.items() if name in visual.XPATH_ATTRIBUTES
+        ]
+        self.assertFalse([value for value in expressions if visual.XPATH2.search(value)])

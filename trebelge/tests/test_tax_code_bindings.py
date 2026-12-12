@@ -67,7 +67,7 @@ class TestIncoming(UnitTestCase):
             patch("trebelge.tax_direction.purchase_templates", return_value=set()),
             patch.object(incoming_taxes, "codes_for", return_value={"Tevkifatlı": "603-70"}) as codes_for,
         ):
-            result = incoming_taxes._templates("FIA")
+            result = incoming_taxes._templates("ABC")
         self.assertEqual([t.withholding_code for t in result], ["603-70", None])
         self.assertNotIn("gib_withholding_code", get_all.call_args_list[0].kwargs["fields"])
         codes_for.assert_called_once_with("UBL TR Withholdingtaxcode", "Item Tax Template", ["Tevkifatlı", "KDV 20"])

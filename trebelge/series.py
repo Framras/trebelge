@@ -238,7 +238,7 @@ def fill_series(doc, method=None) -> None:
 
 @frappe.whitelist()
 def get_series_options(doctype: str, company: str) -> list[dict]:
-    """Series offered on a document: {value: prefix, label: "FIA – e-Fatura"}, defaults first."""
+    """Series offered on a document: {value: prefix, label: "ABC – e-Fatura"}, defaults first."""
     if doctype not in ALLOWED:
         return []
     frappe.has_permission(doctype, "read", throw=True)
