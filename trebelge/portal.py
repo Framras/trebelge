@@ -188,13 +188,12 @@ def _keep_ebelge(doc, number: str, signed: bytes, package: bytes) -> str:
     from trebelge import archive, sending
     from trebelge.incoming import CBC
     from trebelge.visual import PARSER
-    from trebelge.visual import pdf as render_pdf
-    from trebelge.visual import render_received
+    from trebelge.visual import received_pdf
 
     root = etree.fromstring(signed, PARSER)
     ettn = (root.findtext(f"{CBC}UUID") or "").strip()
     profile = (root.findtext(f"{CBC}ProfileID") or "").strip()
-    pdf = render_pdf(render_received(signed))
+    pdf = received_pdf(signed)
     record = sending.record_without_integrator(doc, sending.PORTAL, "e-Fatura", sending.SENT, number, ettn, profile)
     archive.keep_signed(record, doc.name, "e-Fatura", ettn, number, signed, pdf)
     _file(doc.doctype, doc.name, f"{number}.pdf", pdf)
