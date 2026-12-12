@@ -34,6 +34,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from trtaxoffices.dahilde_isleme.lines import FIELD as DIIB_FIELD
 from trtaxoffices.dahilde_isleme.lines import LINE_CODE_LENGTH, line_code
 
 EXPORT_PROFILE = "IHRACAT"
@@ -86,33 +87,48 @@ def is_diib(exemptions: dict[str, dict]) -> bool:
 
 
 def check_diib(si: Document) -> None:
-    """GİB wants the GTİP and the buyer's DİİB line code on every line of a 702 invoice."""
+    """GİB wants the GTİP and the buyer's DİİB line code on every line of a 702 invoice: refused
+    without them, as GİB refuses the invoice."""
+    problems = diib_gib_problems(si)
+    if problems:
+        frappe.throw(" ".join(problems))
+
+
+def diib_gib_problems(si: Document) -> list[str]:
+    """What GİB refuses on a 702 invoice: a line without a 12-digit GTİP or an 11-character line code."""
+    problems = []
+    rows = si.get("items") or []
     tariffs = gtip_codes(si)
-    missing = [str(item.idx) for item in si.items if not GTIP.match(tariffs.get(item.item_code) or "")]
+    missing = [str(item.idx) for item in rows if not GTIP.match(tariffs.get(item.item_code) or "")]
     if missing:
-        frappe.throw(
-            _("Kalem {0}: malın GTİP'i (Gümrük Tarife Numarası) 12 haneli olarak girilmemiş.").format(
-                ", ".join(missing)
-            )
+        problems.append(
+            _("Kalem {0}: malın GTİP'i (Gümrük Tarife Numarası) 12 haneli olarak girilmemiş.").format(", ".join(missing))
         )
-    missing = [
-        str(item.idx)
-        for item in si.items
-        if len(line_code(item)) != LINE_CODE_LENGTH
-    ]
+    missing = [str(item.idx) for item in rows if len(line_code(item)) != LINE_CODE_LENGTH]
     if missing:
-        frappe.throw(
+        problems.append(
             _("Kalem {0}: alıcının DİİB satır kodu {1} karakter olarak girilmemiş (muafiyet kodu {2}).").format(
                 ", ".join(missing), LINE_CODE_LENGTH, DIIB_CODE
             )
         )
+    return problems
+
+
+def diib_problems(doc: Document) -> list[str]:
+    """Said on save of a 702 sales document: GİB's rules, and lines naming no DİİB (TR DIIB) of the
+    customer. A missing DİİB does not stop the e-Belge (GİB does not ask for it); the user decides."""
+    problems = diib_gib_problems(doc)
+    missing = [str(item.idx) for item in doc.get("items") or [] if not item.get(DIIB_FIELD)]
+    if missing:
+        problems.append(_("Kalem {0}: satırda müşterinin DİİB'i seçilmemiş.").format(", ".join(missing)))
+    return problems
 
 
 def gtip_codes(si: Document) -> dict[str, str]:
     """Item code -> GTİP (the item's Customs Tariff Number, digits only)."""
     rows = frappe.get_all(
         "Item",
-        filters={"name": ["in", list({item.item_code for item in si.items})]},
+        filters={"name": ["in", list({item.item_code for item in si.get("items") or []})]},
         fields=["name", "customs_tariff_number"],
     )
     return {row.name: re.sub(r"\D", "", row.customs_tariff_number or "") for row in rows}

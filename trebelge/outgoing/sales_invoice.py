@@ -69,7 +69,6 @@ from trebelge.precision import amount_precision, smallest_fraction, unit_precisi
 UBL_VERSION = "2.1"
 CUSTOMIZATION_ID = "TR1.2"
 KDV = "0015"
-COMPANY_CURRENCY = "TRY"
 # GİB invoice number: 3 characters, 4-digit year, 9-digit sequence.
 INVOICE_ID = re.compile(r"^[A-Z0-9]{3}\d{4}\d{9}$")
 # IADE is not allowed on TICARIFATURA (GİB schematron).
@@ -241,11 +240,12 @@ def make_ubl_invoice(
             "note": [{"note": n} for n in ebelge_notes(si, _notes(si, line_taxes))],
         }
     )
-    if currency != COMPANY_CURRENCY:
+    target = _currency_code(company_currency(si))
+    if currency != target:
         invoice.update(
             {
                 "pricingsourcecurrencycode": currency,
-                "pricingtargetcurrencycode": COMPANY_CURRENCY,
+                "pricingtargetcurrencycode": target,
                 "pricingcalculationrate": si.conversion_rate,
                 "pricingcurrencydate": si.posting_date,
             }
@@ -317,8 +317,8 @@ def make_ubl_invoice(
         invoice.append("withholdingtaxtotal", {"taxtotal": _withholding_total(si, line_taxes)})
         # The withheld KDV is paid by the buyer to the tax office: grand total = net + KDV - withheld.
         tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes if not t.get("forgone"))
-    if invoice_type == EXPORT_REGISTERED:
-        # The KDV is shown but not collected: the payable amount (grand total) excludes it.
+    if deferred_tax(invoice_type, exemptions):
+        # The KDV is shown but not collected (also on its return): the payable amount (grand total) excludes it.
         tax_inclusive = flt(si.net_total, precision) + sum(t["tax"] for taxes in line_taxes.values() for t in taxes if not t.get("forgone"))
     document_discount = add_document_discount(invoice, si, line_total, currency)
     for field, value in (
@@ -336,6 +336,18 @@ def make_ubl_invoice(
 
 
 # Checks ------------------------------------------------------------------------------------
+
+
+def deferred_tax(invoice_type: str, exemptions: dict[str, dict]) -> bool:
+    """Is the tax calculated but not collected (ihraç kayıtlı): an IHRACKAYITLI invoice, or its return
+    (IADE) whose coded lines are all export-registered?"""
+    if invoice_type == EXPORT_REGISTERED:
+        return True
+    return (
+        invoice_type == "IADE"
+        and bool(exemptions)
+        and all(e.get("family") == EXPORT_REGISTERED for e in exemptions.values())
+    )
 
 
 def _check(
@@ -409,7 +421,10 @@ def _check(
                 ).format(tax.idx, label, types[tax.name])
             )
         negative = [rate < 0 for rate in rates[tax.name]]
-        if any(negative) and (invoice_type not in (EXPORT_REGISTERED, WITHHOLDING, WITHHOLDING_RETURN) or not all(negative)):
+        if any(negative) and (
+            not (deferred_tax(invoice_type, exemptions) or invoice_type in (WITHHOLDING, WITHHOLDING_RETURN))
+            or not all(negative)
+        ):
             frappe.throw(
                 _(
                     "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta (muafiyet kodu 701) "
@@ -449,7 +464,7 @@ def _check(
                     "(GİB Kod Listeleri → İstisna: istisna kodu ya da istisna değilse 351)."
                 ).format(item.idx)
             )
-    if invoice_type == EXPORT_REGISTERED:
+    if deferred_tax(invoice_type, exemptions):
         collected = [name for name, rate in item_rates.items() if abs(rate) > 0.000001]
         if collected:
             frappe.throw(
@@ -581,9 +596,12 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
             )
         if not rule.invoicetypecode and code not in UNBOUND_ZERO_RATE_CODES:
             frappe.throw(_("Muafiyet kodu {0} henüz e-Belgeye aktarılamıyor.").format(code))
-    if si.get("is_return") and exemptions:
-        frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
     families = {rules[e["code"]].invoicetypecode for e in exemptions.values() if rules.get(e["code"]) and rules[e["code"]].invoicetypecode}
+    if si.get("is_return") and exemptions:
+        # GİB rule 324: the export-registered codes (701-704) may stand on an IADE invoice.
+        if families != {EXPORT_REGISTERED}:
+            frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
+        families = set()
     if len(families) > 1:
         frappe.throw(
             _("Bir faturada tek fatura tipi olur; kalemlerin muafiyet kodları farklı tipler istiyor: {0}.").format(
@@ -620,6 +638,11 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
 # Lines and taxes ---------------------------------------------------------------------------
 
 
+def company_currency(doc: Document) -> str:
+    """The document's company currency (Company → Default Currency): what ERPNext books in."""
+    return frappe.get_cached_value("Company", doc.company, "default_currency")
+
+
 def _line_taxes(
     si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None, skip: set[str] = frozenset()
 ) -> dict[str, list[dict]]:
@@ -631,11 +654,11 @@ def _line_taxes(
     and the line's earlier taxes as its base."""
     items = {item.name: item for item in si.items}
     types = tax_types.row_types(si)
-    company_currency = si.currency == COMPANY_CURRENCY
+    in_company_currency = si.currency == company_currency(si)
     precision = amount_precision(si.currency)
     # Largest per-line rounding gap accepted: one smallest fraction of the currency.
     tolerance = smallest_fraction(si.currency)
-    conversion = 1.0 if company_currency else flt(si.conversion_rate) or 1.0
+    conversion = 1.0 if in_company_currency else flt(si.conversion_rate) or 1.0
     details: dict[str, dict[str, Document]] = defaultdict(dict)
     for row in si.get("item_wise_tax_details") or []:
         if row.item_row in items:
@@ -651,7 +674,7 @@ def _line_taxes(
             taxable = flt(item.net_amount, precision)
             if earlier is not None:
                 taxable = flt(taxable + sum(amounts[name].get(item_name, 0.0) for name in earlier), precision)
-            if tax.charge_type == ACTUAL or company_currency:
+            if tax.charge_type == ACTUAL or in_company_currency:
                 # As ERPNext booked it (company currency); an "Actual" row: the line's share of the amount.
                 amount = flt(flt(row.amount) / conversion, precision)
             else:
@@ -1426,21 +1449,27 @@ def _notes(si: Document, line_taxes: dict[str, list[dict]] | None = None) -> lis
     An app may supply the notes itself through the hook ``trebelge_invoice_notes``: a function
     ``(invoice, context) -> list[str]``. ``context`` holds "amount_in_words", "remarks" (or None)
     and "exemptions": item row -> (GİB code, reason) as written on the lines. The last app's
-    hook wins; empty notes are dropped.
+    hook wins; empty notes are dropped. The exemption codes' legal notes
+    (``trebelge.outgoing.exemption_notes``) follow in either case.
     """
+    from trebelge.outgoing.exemption_notes import template_notes
+
     words = amount_in_words(si)
     remarks = si.remarks if si.remarks and si.remarks != "No Remarks" else None
-    hooks = frappe.get_hooks("trebelge_invoice_notes")
-    if not hooks:
-        return [words, remarks] if remarks else [words]
     exemptions = {
         name: (tax["code"], tax["reason"])
         for name, taxes in (line_taxes or {}).items()
         for tax in taxes
         if tax.get("code")
     }
+    # The legal note of each row's exemption code (its e-Belge Notu Şablonu), after the others.
+    legal = template_notes(si, {name: code for name, (code, _reason) in exemptions.items()})
+    hooks = frappe.get_hooks("trebelge_invoice_notes")
+    if not hooks:
+        return ([words, remarks] if remarks else [words]) + legal
     context = {"amount_in_words": words, "remarks": remarks, "exemptions": exemptions}
-    return [note for note in frappe.get_attr(hooks[-1])(si, context) if note]
+    notes = [note for note in frappe.get_attr(hooks[-1])(si, context) if note]
+    return notes + [note for note in legal if note not in notes]
 
 
 EARCHIVE_PROFILE = "EARSIVFATURA"
