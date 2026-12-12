@@ -71,7 +71,10 @@ def despatch_xml(despatch_name: str, xslt: bytes | None = None) -> bytes:
     supplier = frappe.get_doc("UBL TR Party", doc.despatchsupplierparty)
     _signature(root, supplier)
     _party(_cac(root, "DespatchSupplierParty"), supplier)
-    _party(_cac(root, "DeliveryCustomerParty"), frappe.get_doc("UBL TR Party", doc.deliverycustomerparty))
+    customer = _cac(root, "DeliveryCustomerParty")
+    _party(customer, frappe.get_doc("UBL TR Party", doc.deliverycustomerparty))
+    if doc.get("deliverycustomercontact"):
+        _delivery_contact(customer, doc.deliverycustomercontact)
     _shipment(root, doc.shipment)
     for row in doc.despatchline:
         _despatch_line(root, row.despatchline)
@@ -91,9 +94,13 @@ def _shipment(parent: etree._Element, name: str) -> None:
     shipment = frappe.get_doc("UBL TR Shipment", name)
     element = _cac(parent, "Shipment")
     _cbc(element, "ID", shipment.id)
+    for tag, field in (("GrossWeightMeasure", "grossweightmeasure"), ("NetWeightMeasure", "netweightmeasure")):
+        if shipment.get(field):
+            _cbc(element, tag, _number(shipment.get(field), 3), unitCode=shipment.get(f"{field}unitcode"))
     for row in shipment.shipmentstage:
         stage = frappe.get_doc("UBL TR ShipmentStage", row.shipmentstage)
         element_stage = _cac(element, "ShipmentStage")
+        _cbc(element_stage, "TransportModeCode", stage.transportmodecode)
         if stage.transportmeans:
             means = frappe.get_doc("UBL TR TransportMeans", stage.transportmeans)
             if means.roadtransport:
@@ -113,6 +120,8 @@ def _shipment(parent: etree._Element, name: str) -> None:
 
     delivery = frappe.get_doc("UBL TR Delivery", shipment.delivery)
     element_delivery = _cac(element, "Delivery")
+    _cbc(element_delivery, "ActualDeliveryDate", _date(delivery.actualdeliverydate))
+    _cbc(element_delivery, "TrackingID", delivery.trackingid)
     if delivery.deliveryaddress:
         _address(_cac(element_delivery, "DeliveryAddress"), delivery.deliveryaddress)
     if delivery.carrierparty:
@@ -123,6 +132,31 @@ def _shipment(parent: etree._Element, name: str) -> None:
     _cbc(element_despatch, "ActualDespatchTime", _time(despatch.actualdespatchtime))
     if despatch.despatchaddress:
         _address(_cac(element_despatch, "DespatchAddress"), despatch.despatchaddress)
+    for row in shipment.get("transporthandlingunit") or []:
+        _handling_unit(element, row.transporthandlingunit)
+
+
+def _handling_unit(parent: etree._Element, name: str) -> None:
+    """TransportHandlingUnit: its trailer plates (TransportEquipment) and packages (ActualPackage),
+    in UBL 2.1's order."""
+    unit = frappe.get_doc("UBL TR TransportHandlingUnit", name)
+    element = _cac(parent, "TransportHandlingUnit")
+    for row in unit.actualpackage:
+        package = frappe.get_doc("UBL TR Package", row.package)
+        element_package = _cac(element, "ActualPackage")
+        _cbc(element_package, "ID", package.id)
+        _cbc(element_package, "Quantity", _number(package.quantity, 0))
+    for row in unit.transportequipment:
+        equipment = frappe.get_doc("UBL TR TransportEquipment", row.transportequipment)
+        _cbc(_cac(element, "TransportEquipment"), "ID", equipment.id, schemeID=equipment.schemeid)
+
+
+def _delivery_contact(parent: etree._Element, name: str) -> None:
+    contact = frappe.get_doc("UBL TR Contact", name)
+    element = _cac(parent, "DeliveryContact")
+    _cbc(element, "Name", contact.contactname)
+    _cbc(element, "Telephone", contact.telephone)
+    _cbc(element, "ElectronicMail", contact.electronicmail)
 
 
 def _carrier(parent: etree._Element, name: str) -> None:
@@ -138,6 +172,8 @@ def _despatch_line(parent: etree._Element, name: str) -> None:
     line = frappe.get_doc("UBL TR DespatchLine", name)
     element = _cac(parent, "DespatchLine")
     _cbc(element, "ID", line.id)
+    for note in line.get("note") or []:
+        _cbc(element, "Note", note.note)
     _cbc(element, "DeliveredQuantity", _number(line.deliveredquantity, 6), unitCode=line.deliveredquantityunitcode)
     _order_line_reference(element, line.orderlinereference)
     item_element(element, line.item)
