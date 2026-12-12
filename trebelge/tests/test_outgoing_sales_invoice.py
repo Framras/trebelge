@@ -1378,7 +1378,7 @@ class TestDiibExportRegistered(ExportCase):
         from trebelge.outgoing import export
 
         self.assertEqual(hooks.doc_events["Sales Invoice"]["before_submit"], "trebelge.outgoing.export.check_line_codes")
-        with self.assertRaisesRegex(frappe.ValidationError, "Kalem 2: .*Müşteri Kalemleri"):
+        with self.assertRaisesRegex(frappe.ValidationError, f"^Kalem 2: {export.GIB_702_MESSAGE}$"):
             self._diib_invoice(("12345678901", None))  # submitted by the helper
         si = self._diib_invoice()  # every line has the item's code: submitted
         self.assertEqual([row.get(LINE_CODE) for row in si.items], ["12345678901", "12345678902"])
@@ -1396,8 +1396,16 @@ class TestDiibExportRegistered(ExportCase):
         si.save()
         self.assertEqual([row.get(LINE_CODE) for row in si.items], ["12345678901", None])
 
+    def test_the_message_is_gibs(self):
+        from pathlib import Path
+
+        from trebelge.outgoing import export
+
+        schematron = (Path(frappe.get_app_path("trebelge")) / "gib" / "schematron" / "UBL-TR_Common_Schematron.xml").read_text("utf-8")
+        self.assertIn(f">{export.GIB_702_MESSAGE}<", schematron)
+
     def test_diib_needs_line_codes_and_gtip(self):
-        with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):
+        with self.assertRaisesRegex(frappe.ValidationError, "Alıcı Satır Kodu"):
             make_ubl_invoice(self._diib_invoice(("12345678901", "123")).name, INVOICE_ID, "TICARIFATURA")
         frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", None)
         with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):

@@ -46,6 +46,9 @@ GTB_TAX_OFFICE = "Ulus"
 GTIP = re.compile(r"^\d{12}$")
 DIIB_CODE = "702"
 DIIB_SCHEME = "ALICIDIBSATIRKOD"
+# GİB's own message for its 702 rule (gib/schematron/UBL-TR_Common_Schematron.xml: every line of an
+# IHRACKAYITLI 702 invoice has a 12-character GTİP and an 11-character ALICIDIBSATIRKOD), relayed as is.
+GIB_702_MESSAGE = "IHRACKAYITLI fatura tipinde 702 Muafiyet sebebi için GTİP ve Alıcı Satır Kodu bilgisi girilmelidir"
 
 
 def is_export(exemptions: dict[str, dict]) -> bool:
@@ -95,19 +98,15 @@ def check_diib(si: Document) -> None:
 
 
 def diib_gib_problems(si: Document) -> list[str]:
-    """What GİB refuses on a 702 invoice: a line without a 12-digit GTİP or an 11-character line code."""
-    problems = []
+    """GİB's 702 rule: the lines without a 12-digit GTİP or an 11-character line code, with GİB's message."""
     rows = si.get("items") or []
     tariffs = gtip_codes(si)
-    missing = [str(item.idx) for item in rows if not GTIP.match(tariffs.get(item.item_code) or "")]
-    if missing:
-        problems.append(
-            _("Kalem {0}: malın GTİP'i (Gümrük Tarife Numarası) 12 haneli olarak girilmemiş.").format(", ".join(missing))
-        )
-    missing = missing_line_codes(si)
-    if missing:
-        problems.append(line_code_message(missing))
-    return problems
+    missing = [
+        str(item.idx)
+        for item in rows
+        if not GTIP.match(tariffs.get(item.item_code) or "") or len(line_code(item)) != LINE_CODE_LENGTH
+    ]
+    return [gib_message(missing)] if missing else []
 
 
 def missing_line_codes(si: Document) -> list[str]:
@@ -115,11 +114,9 @@ def missing_line_codes(si: Document) -> list[str]:
     return [str(item.idx) for item in si.get("items") or [] if len(line_code(item)) != LINE_CODE_LENGTH]
 
 
-def line_code_message(missing: list[str]) -> str:
-    return _(
-        "Kalem {0}: alıcının {1} karakterlik DİİB satır kodu yok (muafiyet kodu {2}). Kod yalnız ürün kaydında, "
-        "Satış → Müşteri Kalemleri tablosunda bu müşteri ya da müşteri grubu için DİİB Satır Kodu olarak tanımlanır."
-    ).format(", ".join(missing), LINE_CODE_LENGTH, DIIB_CODE)
+def gib_message(lines: list[str]) -> str:
+    """GİB's message, after the lines it is about."""
+    return _("Kalem {0}: {1}").format(", ".join(lines), GIB_702_MESSAGE)
 
 
 def check_line_codes(si: Document, method: str | None = None) -> None:
@@ -131,7 +128,7 @@ def check_line_codes(si: Document, method: str | None = None) -> None:
         return
     missing = missing_line_codes(si)
     if missing:
-        frappe.throw(line_code_message(missing), title=_("DİİB Satır Kodu"))
+        frappe.throw(gib_message(missing), title=_("e-Belge"))
 
 
 def diib_problems(doc: Document) -> list[str]:
