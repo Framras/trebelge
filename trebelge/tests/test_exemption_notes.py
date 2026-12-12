@@ -47,6 +47,10 @@ class TestTemplateNotes(UnitTestCase):
             ["02.01.2026 tarih ve 2026/D1-1 sayılı DİİB (12345678901, 392690979014, Tampon): Parça"],
         )
 
+    def test_line_code_as_gib_gets_it_and_as_the_diib_prints_it(self):
+        notes = self._notes([_row("r1", 1, code="26206176013")], {"r1": "702"}, template="{{ line_code }} {{ line_code_dotted }}")
+        self.assertEqual(notes, ["26206176013 26.2.06176.013"])
+
     def test_other_dates_and_numbers_as_the_company_country_writes_them(self):
         row = _row("r1", 1)
         row.qty, row.posting = 1500, "2026-03-04"
