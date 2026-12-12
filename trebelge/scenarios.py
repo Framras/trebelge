@@ -373,6 +373,7 @@ def _checks(doc):
     yield lambda: taxfree_hint(doc, exemptions)
     yield lambda: public_hint(doc)
     yield lambda: mixed_hint(doc, exemptions)
+    yield lambda: diib_mixed_hint(doc, exemptions)
     yield lambda: tax_direction_hint(doc)
 
 
@@ -443,6 +444,24 @@ def mixed_hint(doc, exemptions) -> str | None:
             "bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın."
         ).format(rules[exemptions[exempt[0]]["code"]].invoicetypecode)
     return None
+
+
+def diib_mixed_hint(doc, exemptions) -> str | None:
+    """702 (DİİB / geçici kabul) lines next to any other line: KDV Genel Uygulama Tebliği II/A-9.5
+    wants separate invoices for the deliveries under the deferral and those outside it. A warning:
+    the user decides."""
+    from trebelge.outgoing.export import DIIB_CODE
+
+    rows = doc.get("items") or []
+    diib = [row for row in rows if (exemptions.get(row.name) or {}).get("code") == DIIB_CODE]
+    others = [row for row in rows if row not in diib]
+    if not diib or not others:
+        return None
+    return _(
+        "Kalem {0} {1} kodlu (DİİB / geçici kabul), kalem {2} değil. KDV Genel Uygulama Tebliği (II/A-9.5): "
+        "tecil-terkin kapsamına giren ve girmeyen teslimler için ayrı ayrı fatura düzenlenir. Doğruysa devam edin, "
+        "değilse faturayı ayırın."
+    ).format(", ".join(str(row.idx) for row in diib), DIIB_CODE, ", ".join(str(row.idx) for row in others))
 
 
 def printed_despatch_problem(dn) -> str | None:
