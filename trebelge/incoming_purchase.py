@@ -108,6 +108,7 @@ def purchase_invoice_from_ubl(
     keep_stated_taxes(pi)
     pi.flags.ebelge_draft = False
 
+    _note_setup(pi, ubl_invoice, company, supplier)
     incoming_diib.note(pi, diib_codes, permits)
     difference = flt(flt(pi.grand_total) - flt(inv.payableamount), amount_precision(pi.currency))
     if abs(difference) > TOTAL_TOLERANCE:
@@ -192,6 +193,15 @@ def against_earlier(earlier: frappe._dict | None, doctype: str) -> dict:
     if earlier.get("purchase_order_item"):
         fields.update({"purchase_order": earlier.purchase_order, "po_detail": earlier.purchase_order_item})
     return fields
+
+
+def _note_setup(pi: Document, ubl_invoice: str, company: str, supplier: str) -> None:
+    """The received record's setup warnings, on the draft too: the user checks its templates."""
+    from trebelge.setup_checks import received_problems
+
+    found = received_problems(ubl_invoice, company, supplier)
+    if found:
+        pi.add_comment("Comment", _("Kurulum uyarıları:") + "<br>" + "<br>".join(frappe.utils.escape_html(m) for m in found))
 
 
 def _invoice_item(line: Document, item_code: str | None, template: str | None, company: str) -> dict:
