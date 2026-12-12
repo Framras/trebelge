@@ -25,6 +25,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
 
+from trebelge import incoming_diib
 from trebelge.bindings import record_for
 from trebelge.incoming_taxes import differs, keep_stated_taxes, suggested_templates, taxes_from_ubl
 from trebelge.tax_direction import purchase_tax_category
@@ -91,9 +92,13 @@ def purchase_invoice_from_ubl(
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
             pi.conversion_rate = rate
+    # Our own DİİB (702 bought under it): the line code on the row, the DİİB when the company has one.
+    diib_codes = incoming_diib.line_codes([line.name for line in lines])
+    permits = incoming_diib.company_permits(company) if diib_codes else []
     for line in lines:
         row = _invoice_item(line, items.get(line.name), templates.get(line.name), company)
         row.update(against_earlier((earlier or {}).get(line.name), "Purchase Invoice"))
+        row.update(incoming_diib.row_values(diib_codes.get(line.name), permits))
         pi.append("items", row)
     for row in taxes:
         pi.append("taxes", row)
@@ -104,6 +109,7 @@ def purchase_invoice_from_ubl(
     pi.flags.ebelge_draft = False
 
     _note_setup(pi, ubl_invoice, company, supplier)
+    incoming_diib.note(pi, diib_codes, permits)
     difference = flt(flt(pi.grand_total) - flt(inv.payableamount), amount_precision(pi.currency))
     if abs(difference) > TOTAL_TOLERANCE:
         pi.add_comment(
@@ -212,7 +218,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         "ebelge_item_name": as_kept(item.itemname),
         "ebelge_qty": qty,
         "ebelge_uom": _unit_label(line.invoicedquantityunitcode, uom),
-        "ebelge_lots": ebelge_lots(item),
+        "ebelge_lots": ebelge_lots(item, company),
         "ebelge_item_ids": ebelge_item_ids(item),
     }
     row["ebelge_rate"] = row["rate"]
@@ -250,10 +256,10 @@ def _line_discount(line: Document) -> dict:
     return {"price_list_rate": flt(price, unit_precision())}
 
 
-def ebelge_lots(item: Document) -> str | None:
-    """The sender's lots of an e-document item, read-only on the row: "LOT-A (SKT 31-01-2027), LOT-B".
-    Creating ERPNext Batches from them is left to the user."""
-    from frappe.utils import formatdate
+def ebelge_lots(item: Document, company: str | None = None) -> str | None:
+    """The sender's lots of an e-document item, read-only on the row: "LOT-A (SKT 31-01-2027), LOT-B",
+    the date as the company's country writes it. Creating ERPNext Batches from them is left to the user."""
+    from trebelge.company_format import format_date
 
     names = [row.iteminstance for row in item.get("iteminstance") or [] if row.iteminstance]
     if not names:
@@ -271,7 +277,7 @@ def ebelge_lots(item: Document) -> str | None:
             continue
         lot = instance.lotidentification
         if instance.lotexpirydate:
-            lot += " " + _("(SKT {0})").format(formatdate(instance.lotexpirydate))
+            lot += " " + _("(SKT {0})").format(format_date(instance.lotexpirydate, company))
         lots.append(lot)
     return ", ".join(lots) or None
 
@@ -299,7 +305,7 @@ def _add_despatch_lots(pr: Document, despatch: Document, lines: list[dict], made
         item = frappe.db.get_value("UBL TR DespatchLine", summary[index].despatchline, "item")
         if item:
             ubl_item = frappe.get_doc("UBL TR Item", item)
-            row.ebelge_lots = ebelge_lots(ubl_item)
+            row.ebelge_lots = ebelge_lots(ubl_item, pr.company)
             row.ebelge_item_ids = ebelge_item_ids(ubl_item)
 
 
