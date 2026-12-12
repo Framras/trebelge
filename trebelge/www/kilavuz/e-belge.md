@@ -546,7 +546,7 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | taşıyıcı (Transporter) veya şoför (Driver) ister | İrsaliyede taşıma bilgisi yok | Şoför + plaka ya da taşıyıcı seçin |
 | TCKN (11 hane) veya pasaport numarası girilmemiş | Şoför kaydında kimlik no eksik | Driver → TCKN / Pasaport No |
 | teslim şekli (Incoterm) / GİB taşıma şekli seçilmeli | İhracat faturasında eksik | Faturada ikisini seçin |
-| GTİP … 12 haneli olarak girilmemiş | Kalemde GTİP eksik | Item → Customs Tariff Number |
+| Kalem …: IHRACKAYITLI fatura tipinde 702 Muafiyet sebebi için GTİP ve Alıcı Satır Kodu bilgisi girilmelidir (GİB'in mesajı) | Kalemde 12 haneli GTİP ya da 11 karakterlik DİİB Satır Kodu yok | GTİP: Item → Customs Tariff Number, sonra yeniden gönderin. Satır kodu: Item → Satış → Müşteri Kalemleri → DİİB Satır Kodu (müşteri ya da grubu için; Ref Code alanına müşterinin gerçek kalem kodu yazılır, e-Faturaya alıcı kalem kodu olarak gider), sonra yeniden onaylayın. Onaylanmış faturada kod eksikse: İptal → Değiştir (Amend) → Onayla |
 | tedarikçi fatura numarası … (alış iadesi) | Asıl alışta Bill No GİB biçiminde değil | Bill No'yu 16 karakterlik e-fatura numarasıyla girin |
 | Kart PIN'i kabul edilmedi | Yanlış PIN | PIN'i kontrol edin; birkaç yanlış denemede kart kilitlenir |
 | Takılı mali mühür kartı ya da token bulunamadı | Okuyucu ya da kart sunucuda görünmüyor | Kartı takın; okuyucu sürücüsünü ve `pcscd` servisini kontrol edin |
