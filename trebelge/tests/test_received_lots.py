@@ -41,7 +41,12 @@ class TestReader(UnitTestCase):
 class TestLotsOnRows(UnitTestCase):
     def lots(self, instances):
         item = frappe._dict(iteminstance=[frappe._dict(iteminstance=i["name"]) for i in instances])
-        with patch.object(incoming_purchase.frappe, "get_all", return_value=[frappe._dict(i) for i in instances]):
+        get_all = frappe.get_all
+
+        def only_instances(doctype, *args, **kwargs):  # Frappe's own reads (e.g. the date format) stay real
+            return [frappe._dict(i) for i in instances] if doctype == "UBL TR ItemInstance" else get_all(doctype, *args, **kwargs)
+
+        with patch.object(incoming_purchase.frappe, "get_all", side_effect=only_instances):
             return incoming_purchase.ebelge_lots(item)
 
     def test_two_lots_one_with_expiry_in_line_order(self):
@@ -76,10 +81,12 @@ class TestLotsOnRows(UnitTestCase):
             patch.object(incoming_purchase.frappe.db, "get_value", side_effect=lambda dt, name, f: f"ITEM-{name}"),
             patch.object(incoming_purchase.frappe, "get_doc", side_effect=lambda dt, name: name),
             patch.object(incoming_purchase, "ebelge_lots", side_effect=lambda item, company=None: f"lots of {item}"),
+            patch.object(incoming_purchase, "ebelge_item_ids", side_effect=lambda item: f"ids of {item}"),
         ):
             # Line 2 was not received: the second receipt row is the third despatch line.
             incoming_purchase._add_despatch_lots(pr, despatch, [{}, {}, {}], [0, 2])
         self.assertEqual([row.ebelge_lots for row in pr.items], ["lots of ITEM-DL0", "lots of ITEM-DL2"])
+        self.assertEqual([row.ebelge_item_ids for row in pr.items], ["ids of ITEM-DL0", "ids of ITEM-DL2"])
 
     def test_lines_that_do_not_match_the_despatch_get_none(self):
         despatch = frappe._dict(despatchline=[frappe._dict(despatchline="DL0")])
