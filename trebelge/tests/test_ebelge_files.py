@@ -212,3 +212,47 @@ class TestWorkspace(UnitTestCase):
         for doctype in (ef.ROW, ef.SETTINGS):
             self.assertIn(doctype, [s["link_to"] for s in workspace["shortcuts"]])
             self.assertIn(doctype, [i.get("link_to") for i in sidebar["items"]])
+
+
+class TestMove(UnitTestCase):
+    """``_move`` unmocked: the row's own Link to the upload's File must not block deleting it."""
+
+    def setUp(self):
+        frappe.db.savepoint("test_move")
+        url = "/private/files/_test_move_twin.xml"  # shared by both Files: one file on disk, none written here
+        holder = sorted(ef.EBELGE_DOCTYPES)[0]
+        self.upload = self._file("_test_move_upload", url, None, None)
+        self.twin = self._file("_test_move_twin", url, holder, "_test_holder")
+        self.row = frappe.get_doc({"doctype": ef.ROW, "status": ef.WAITING, "file": self.upload}).insert(
+            ignore_permissions=True, ignore_mandatory=True
+        )
+
+    def tearDown(self):
+        frappe.db.rollback(save_point="test_move")
+
+    def _file(self, name, url, doctype, docname):
+        frappe.get_doc(
+            {
+                "doctype": "File",
+                "name": name,
+                "file_name": f"{name}.xml",
+                "file_url": url,
+                "is_private": 1,
+                "content_hash": "_test_move_hash",
+                "attached_to_doctype": doctype,
+                "attached_to_name": docname,
+            }
+        ).db_insert()
+        return name
+
+    def test_upload_file_goes_and_the_row_lets_it_go(self):
+        ef._move(self.row)
+        self.assertFalse(frappe.db.exists("File", self.upload))
+        self.assertIsNone(frappe.db.get_value(ef.ROW, self.row.name, "file"))
+        self.assertTrue(frappe.db.exists("File", self.twin))  # the e-Belge record's File is untouched
+
+    def test_kept_when_no_ebelge_record_holds_the_content(self):
+        frappe.db.set_value("File", self.twin, "attached_to_doctype", None)
+        ef._move(self.row)
+        self.assertTrue(frappe.db.exists("File", self.upload))
+        self.assertEqual(frappe.db.get_value(ef.ROW, self.row.name, "file"), self.upload)
