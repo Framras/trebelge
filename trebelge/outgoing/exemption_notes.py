@@ -10,7 +10,8 @@ once. The template sees:
 - ``doc``: the invoice; ``row``: the item row; ``code``: the exemption code;
 - ``diib``: the row's DİİB (TR DIIB: ``belge_no``, ``belge_tarihi`` as the company's country writes
   dates, ``party_type``, ``party``, ``party_name``, ``tax_id``) or None; ``line_code``: the row's DİİB
-  line code;
+  line code (11 digits, as GİB gets it); ``line_code_dotted``: the same as the DİİB prints it
+  (26.2.06176.013);
 - ``diib_tanim``: the item's DİİB Tanım for the customer (Item → Customer Items);
 - ``gtip``: the item's GTİP (customs tariff number);
 - ``format_date(value)``, ``format_number(value, precision=2)``: any other date or number as the
@@ -24,6 +25,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from trebelge import company_format
+from trtaxoffices.dahilde_isleme.lines import dotted_line_code
 
 TEMPLATE = "ebelge_note_template"
 CODE_DOCTYPE = "UBL TR TaxExemptionReasonCode"
@@ -62,6 +64,7 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
             "code": code,
             "diib": diibs.get(row.get("diib")),
             "line_code": (row.get("gib_diib_line_code") or "").replace(" ", ""),
+            "line_code_dotted": dotted_line_code(row.get("gib_diib_line_code")),
             "diib_tanim": tanim.get(row.item_code),
             "gtip": gtip.get(row.item_code),
             # Other dates and numbers as the company's country writes them (trebelge.company_format).
