@@ -241,7 +241,7 @@ class TestRecordsWithoutIntegrator(UnitTestCase):
 
         with patch.object(sending.frappe, "get_doc", side_effect=capture):
             sending.record_without_integrator(
-                FakeDoc(doctype="Delivery Note", name="DN-1", company="FİA", customer="C"), sending.MATCHED, "e-İrsaliye", "Tamamlandı", "N1", "E1", "TEMELIRSALIYE"
+                FakeDoc(doctype="Delivery Note", name="DN-1", company="ABC Ltd.", customer="C"), sending.MATCHED, "e-İrsaliye", "Tamamlandı", "N1", "E1", "TEMELIRSALIYE"
             )
         values = made[0]
         self.assertEqual((values["delivery_note"], values["integrator"], values["document_type"], values["status"]), ("DN-1", "eslestir", "e-İrsaliye", "Tamamlandı"))

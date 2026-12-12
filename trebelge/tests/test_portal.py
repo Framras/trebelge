@@ -83,7 +83,7 @@ class TestGibPortal(SalesInvoiceCase):
         with patch("trebelge.outgoing.preview.invoice_profile", return_value="EARSIVFATURA"):
             with self.assertRaisesRegex(frappe.ValidationError, "e-Arşiv"):
                 portal.portal_package(si.name)
-        other = self._efatura(f"FIA{str(si.posting_date)[:4]}000000001")
+        other = self._efatura(f"ABC{str(si.posting_date)[:4]}000000001")
         with self.assertRaisesRegex(frappe.ValidationError, "zaten var"):
             self._package(other)
         self._settings("FYS")
