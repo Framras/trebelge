@@ -202,7 +202,7 @@ def _invoice_item(line: Document, item_code: str | None, template: str | None, c
         "ebelge_item_name": as_kept(item.itemname),
         "ebelge_qty": qty,
         "ebelge_uom": _unit_label(line.invoicedquantityunitcode, uom),
-        "ebelge_lots": ebelge_lots(item),
+        "ebelge_lots": ebelge_lots(item, company),
         "ebelge_item_ids": ebelge_item_ids(item),
     }
     row["ebelge_rate"] = row["rate"]
@@ -240,10 +240,10 @@ def _line_discount(line: Document) -> dict:
     return {"price_list_rate": flt(price, unit_precision())}
 
 
-def ebelge_lots(item: Document) -> str | None:
-    """The sender's lots of an e-document item, read-only on the row: "LOT-A (SKT 31-01-2027), LOT-B".
-    Creating ERPNext Batches from them is left to the user."""
-    from frappe.utils import formatdate
+def ebelge_lots(item: Document, company: str | None = None) -> str | None:
+    """The sender's lots of an e-document item, read-only on the row: "LOT-A (SKT 31-01-2027), LOT-B",
+    the date as the company's country writes it. Creating ERPNext Batches from them is left to the user."""
+    from trebelge.company_format import format_date
 
     names = [row.iteminstance for row in item.get("iteminstance") or [] if row.iteminstance]
     if not names:
@@ -261,7 +261,7 @@ def ebelge_lots(item: Document) -> str | None:
             continue
         lot = instance.lotidentification
         if instance.lotexpirydate:
-            lot += " " + _("(SKT {0})").format(formatdate(instance.lotexpirydate))
+            lot += " " + _("(SKT {0})").format(format_date(instance.lotexpirydate, company))
         lots.append(lot)
     return ", ".join(lots) or None
 
@@ -289,7 +289,7 @@ def _add_despatch_lots(pr: Document, despatch: Document, lines: list[dict], made
         item = frappe.db.get_value("UBL TR DespatchLine", summary[index].despatchline, "item")
         if item:
             ubl_item = frappe.get_doc("UBL TR Item", item)
-            row.ebelge_lots = ebelge_lots(ubl_item)
+            row.ebelge_lots = ebelge_lots(ubl_item, pr.company)
             row.ebelge_item_ids = ebelge_item_ids(ubl_item)
 
 
