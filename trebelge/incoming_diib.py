@@ -6,7 +6,7 @@
 A supplier selling to us under our DİİB writes on every line the DİİB line code as the customs
 declaration issuer's ALICIDIBSATIRKOD (``InvoiceLine/Delivery/Shipment/TransportHandlingUnit/
 CustomsDeclaration/IssuerParty``). The draft Purchase Invoice row gets that code
-(``gib_diib_line_code``, trtaxoffices). The code does not name the DİİB itself: the row's ``diib``
+(``gib_diib_line_code``, trtaxoffices), read-only there: it is the supplier's. The code does not name the DİİB itself: the row's ``diib``
 is filled only when the company has exactly one submitted DİİB; otherwise the user picks it.
 """
 
@@ -17,7 +17,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from trebelge.outgoing.export import DIIB_SCHEME
-from trtaxoffices.dahilde_isleme.lines import FIELD, LINE_CODE, LINE_CODE_LENGTH
+from trtaxoffices.dahilde_isleme.lines import FIELD, LINE_CODE, LINE_CODE_FIXED, LINE_CODE_LENGTH
 
 
 def line_codes(lines: list[str]) -> dict[str, str]:
@@ -94,7 +94,7 @@ def row_values(code: str | None, permits: list[str]) -> dict:
     """The Purchase Invoice row's DİİB fields for a received line code."""
     if not code or len(code) > LINE_CODE_LENGTH:
         return {}
-    values = {LINE_CODE: code}
+    values = {LINE_CODE: code, LINE_CODE_FIXED: 1}
     if len(permits) == 1:
         values[FIELD] = permits[0]
     return values
