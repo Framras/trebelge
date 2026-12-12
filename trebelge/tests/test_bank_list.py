@@ -123,6 +123,7 @@ class TestPayeeAccounts(UnitTestCase):
                 self.subTest(chosen=bool(si.get("ebelge_bank_account"))),
                 patch.object(bank_list, "accounts", return_value=listed) as accounts,
                 patch.object(sales_invoice, "bank_account", return_value=single) as one,
+                patch.object(bank_list, "with_swift", return_value=False),
             ):
                 self.assertEqual(
                     sales_invoice.payee_banks(si, "Havale"),
@@ -130,6 +131,31 @@ class TestPayeeAccounts(UnitTestCase):
                 )
             one.assert_called_once_with(si, "Havale")
             self.assertEqual(accounts.called, not si.get("ebelge_bank_account"))
+
+    def test_single_account_carries_its_banks_swift_for_a_customer_abroad(self):
+        """The chosen "Ödeme Banka Hesabı" (or the single fallback account) follows the list's rule."""
+        single = frappe._dict(iban="TR9", account=None, bank="Bank A", branch_code="7")
+        si = _si(ebelge_bank_account="Chosen")
+        for abroad, swift in ((True, "AAAATRIS"), (False, None)):
+            with (
+                self.subTest(abroad=abroad),
+                patch.object(sales_invoice, "bank_account", return_value=single),
+                patch.object(bank_list, "with_swift", return_value=abroad),
+                patch.object(bank_list, "swift_codes", return_value={"Bank A": "AAAATRIS"}),
+                patch.object(sales_invoice, "_financial_account", side_effect=lambda *a: a),
+            ):
+                [row] = sales_invoice.payee_banks(si, "Havale")
+                self.assertEqual(row.swift, swift)
+                note = "SWIFT: AAAATRIS" if abroad else None
+                self.assertEqual(sales_invoice._payee_accounts(si, "Havale"), [("TR9", None, "Bank A", "7", note)])
+        no_bank = frappe._dict(iban="TR9", account=None, bank=None, branch_code=None)
+        with (
+            patch.object(sales_invoice, "bank_account", return_value=no_bank),
+            patch.object(bank_list, "with_swift", return_value=True),
+            patch.object(bank_list, "swift_codes") as codes,
+        ):
+            self.assertIsNone(sales_invoice.payee_banks(si, "Havale")[0].swift)
+        codes.assert_not_called()
 
     def test_no_account_at_all(self):
         with patch.object(bank_list, "accounts", return_value=[]), patch.object(sales_invoice, "bank_account", return_value=None):
