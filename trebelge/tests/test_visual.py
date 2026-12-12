@@ -4,6 +4,8 @@
 import base64
 import os
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import UnitTestCase
 from lxml import etree
@@ -88,3 +90,60 @@ class TestXPath2Functions(UnitTestCase):
             for name, value in element.attrib.items() if name in visual.XPATH_ATTRIBUTES
         ]
         self.assertFalse([value for value in expressions if visual.XPATH2.search(value)])
+
+
+# A sender's template whose CSS the PDF library (cssutils) cannot read: "<!--" right before "@import".
+CSS_TRAP = XSL.replace(
+    b"{0}",
+    b'<xsl:output method="html"/><xsl:template match="/"><html><head><style type="text/css">'
+    b'<xsl:text disable-output-escaping="yes">&lt;!--@import url(x.css);--&gt;</xsl:text>'
+    b"</style></head><body>GONDEREN SABLONU</body></html></xsl:template>",
+)
+
+
+class TestReceivedPdf(UnitTestCase):
+    def test_a_template_that_cannot_be_a_pdf_falls_back_to_gibs_with_a_note(self):
+        xml = _with_template(CSS_TRAP)
+        try:
+            visual.pdf(visual.render_received(xml))
+        except TypeError:
+            pass
+        else:
+            self.skipTest("the PDF library reads this CSS now")
+        drawn = []
+        real_pdf = visual.pdf
+
+        def spy(html):
+            drawn.append(html)
+            return real_pdf(html)
+
+        with patch.object(visual, "pdf", side_effect=spy), patch.object(visual.frappe, "log_error") as log_error:
+            content = visual.received_pdf(xml)
+        self.assertTrue(content.startswith(b"%PDF"))
+        self.assertEqual(len(drawn), 2)
+        self.assertIn("GONDEREN SABLONU", drawn[0])
+        self.assertNotIn("GONDEREN SABLONU", drawn[1])  # GİB's standard template
+        self.assertIn("standart şablonu kullanıldı", drawn[1])  # the note on the page
+        self.assertIn("TypeError", drawn[1])
+        log_error.assert_called_once()
+
+    def test_without_an_own_template_the_failure_is_not_hidden(self):
+        with patch.object(visual, "pdf", side_effect=OSError("no wkhtmltopdf")), self.assertRaises(OSError):
+            visual.received_pdf(_with_template(None))
+
+    def test_a_document_gib_has_no_template_for_is_not_redrawn(self):
+        own = XSL.replace(b"{0}", b'<xsl:template match="/"><html><body>YANIT</body></html></xsl:template>')
+        root = etree.fromstring(
+            b'<ApplicationResponse xmlns="urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2" '
+            b'xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" '
+            b'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2">'
+            b"<cbc:ID>R1</cbc:ID></ApplicationResponse>"
+        )
+        cac, cbc = (f"{{{visual.NS[p]}}}" for p in ("cac", "cbc"))
+        reference = etree.SubElement(root, cac + "AdditionalDocumentReference")
+        etree.SubElement(reference, cbc + "DocumentType").text = "XSLT"
+        data = etree.SubElement(etree.SubElement(reference, cac + "Attachment"), cbc + "EmbeddedDocumentBinaryObject")
+        data.text = base64.b64encode(own).decode()
+        with patch.object(visual, "pdf", side_effect=TypeError("css")) as draw, self.assertRaises(TypeError):
+            visual.received_pdf(etree.tostring(root))
+        draw.assert_called_once()

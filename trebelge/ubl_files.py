@@ -61,10 +61,9 @@ def keep(
     if (pdf is not None or draw) and not _has(doctype, uuid, f"{base}.pdf"):
         try:
             if pdf is None:
-                from trebelge.visual import pdf as render_pdf
-                from trebelge.visual import render_received
+                from trebelge.visual import received_pdf
 
-                pdf = render_pdf(render_received(xml))
+                pdf = received_pdf(xml)
             _attach(doctype, uuid, f"{base}.pdf", pdf)
         except Exception:
             # The XML is kept; a PDF that cannot be made must not stop reading or sending.
