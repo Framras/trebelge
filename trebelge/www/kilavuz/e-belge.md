@@ -28,7 +28,7 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 | Şirket vergi dairesi | Company → Vergi Dairesi | İhracat faturası için zorunlu |
 | Müşteri adresi | Faturada seçili müşteri adresi | Her e-faturada zorunlu |
 | Teslimat adresi posta kodu | İrsaliyede seçili teslimat adresi → Postal Code | e-İrsaliyede GİB zorunlu |
-| Birim kodu | GİB Kod Listeleri → Birim → ERPNext Kayıtları | Her satır birimi bir koda bağlı: Adet C62, Kg KGM, Metre MTR, Saat HUR, parti/şarj 5B. UOM'daki Common Code artık okunmaz; güncelleme mevcut değerleri bir kez bağlamıştır |
+| Birim kodu | GİB Kod Listeleri → Birim Kodu → ERPNext Kayıtları | Her satır birimi bir koda bağlı: Adet C62, Kg KGM, Metre MTR, Saat HUR, parti/şarj 5B. UOM'daki Common Code artık okunmaz; güncelleme mevcut değerleri bir kez bağlamıştır |
 | Vergi numarası | Customer / Supplier → Tax ID | Belgenin alıcısı ve göndericisi için |
 | e-Fatura / e-İrsaliye işareti | Customer / Supplier → eFatura kullanıcısı, eIrsaliye kullanıcısı | Senaryoyu belirler; GİB listesinden otomatik dolar |
 | Şoför | Driver → Ad Soyad, TCKN / Pasaport No | e-İrsaliyede şoför ya da taşıyıcıdan biri gerekir |
@@ -37,9 +37,9 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 
 ### Kalem vergi şablonları ve GİB kodları
 
-KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesinde bağlanır (**GİB Kod Listeleri → İstisna / Tevkifat → ERPNext Kayıtları**). (Şablondaki eski **GİB Muafiyet Kodu** ve **GİB Tevkifat Kodu** alanları kaldırıldı; değerleri güncellemede bu tablolara aktarıldı.) Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
+KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesinde bağlanır (**GİB Kod Listeleri → Muafiyet Kodu / Tevkifat Kodu → ERPNext Kayıtları**). (Şablondaki eski **GİB Muafiyet Kodu** ve **GİB Tevkifat Kodu** alanları kaldırıldı; değerleri güncellemede bu tablolara aktarıldı.) Fatura tipi (SATIS, ISTISNA, IHRACKAYITLI, TEVKIFAT, IADE) şablonlardaki kodlardan otomatik belirlenir.
 
-- **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer. **GİB Kod Listeleri → İstisna** her kodun ilgili olduğu vergiyi (KDV, ÖTV, Konaklama Vergisi), GİB grubunu, kullanılabileceği fatura tiplerini, gerektirdiği senaryoyu ve trebelge'nin onu üretip üretemediğini gösterir.
+- **İstisna kodu**: istisna ya da özel durum kodu. Örnekler: 701 ihraç kayıtlı satış, 702 DİİB / geçici kabul kapsamında ihraç kayıtlı, 301 mal ihracatı, 351 istisna olmayan diğer. **GİB Kod Listeleri → Muafiyet Kodu** her kodun ilgili olduğu vergiyi (KDV, ÖTV, Konaklama Vergisi), GİB grubunu, kullanılabileceği fatura tiplerini, gerektirdiği senaryoyu ve trebelge'nin onu üretip üretemediğini gösterir.
 - **Tevkifat kodu**: tevkifat kodu ve oranı, ör. 603-70. Şablonda KDV satırının yanında, tevkif edilen kısmı eksi oranla geri alan bir satır bulunur (ör. +20 ve -14).
 - **GİB Vergi Kodu** (şablonun Vergiler tablosunda her satır): o hesabın GİB vergi kodu. Gönderilen faturada vergi satırı, hesabının kalemlerin şablonlarındaki koduyla yazılır: ÖTV (0071, 0073-0077, 9077) ve Konaklama Vergisi (0059) için kod girilmelidir; kodsuz hesap KDV (0015) sayılır. Tevkifat kodu (ör. 624) burada vergi tipi sayılmaz. Bir hesaba iki şablonda farklı kod verilmişse fatura gönderilmez.
 - **Yön (satış / alış)**: GİB kodları satışta ve alışta aynıdır; şablonun hangi taraf için olduğunu ERPNext'in standart bağı söyler: Kalem (ya da Kalem Grubu) → **Vergi** tablosunda her satır bir şablonu bir **Vergi Kategorisi**ne bağlar, belgenin vergi kategorisi şablonu seçer. Her vergi kategorisinde **e-Belge Yönü** seçilir: **Satış** ya da **Alış**. İade kategorisi belgesinin tarafındadır: satış iadesi kategorisi Satış, alış iadesi kategorisi Alış (belgenin iade olup olmadığı belgenin kendisindedir). Yalnız Alış kategorilerinde bağlı şablon alış şablonudur. Eski **GİB Alış Şablonu** işareti kaldırıldı: güncellemeden sonra, işaretli şablonlardan başka şablon bağlanmamış ve yönü boş kategoriler Alış yapılır (kategoriye not düşülür); diğer işaretli şablonlara, yönü sizin seçmeniz için not düşülür.
@@ -49,7 +49,7 @@ KDV oranı Item Tax Template üzerinde tutulur; şablonun GİB kodu kod listesin
 - İhraç kayıtlı şablon KDV'yi hesaplar ve tecil hesabına eksi oranla geri alır (+20 / -20); e-faturada KDV kod 701 ile görünür, ödenecek tutar KDV'siz olur.
 - Bir faturadaki tüm kalemler aynı tür kod taşımalıdır; bir fatura tek tipte olur.
 
-İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter) ve GTİP'i girilir. Satırın **DİİB** alanında müşterinin onaylanmış Dahilde İşleme İzin Belgesi seçilir: belgeler **e-Belge → Dahilde İşleme İzin Belgesi** listesinde ya da müşterinin Bağlantılar bölümünde (Dahilde İşleme) tutulur; şirketin kendi DİİB'leri Şirket kaydında. Alanlar teklif, sipariş, irsaliye ve faturada aynıdır, siparişten faturaya taşınır. Ürünün müşterinin DİİB'indeki adı **Ürün → Müşteri Kalemleri → DİİB Tanım** alanındadır.
+İhracat faturasında ayrıca faturada Teslim Şekli (Incoterm) ve GİB Taşıma Şekli seçilir. 702 kodlu satırda kalemin **DİİB Satır Kodu** (11 karakter, noktasız: DİİB'deki 12.3.45678.901 → 12345678901) ve GTİP'i girilir; ikisi eksikse GİB faturayı reddettiği için fatura gönderilmez. Satırın **DİİB** alanında müşterinin onaylanmış Dahilde İşleme İzin Belgesi seçilir: belgeler **e-Belge → Dahilde İşleme İzin Belgesi** listesinde ya da müşterinin Bağlantılar bölümünde (Dahilde İşleme) tutulur; şirketin kendi DİİB'leri Şirket kaydında. Alanlar teklif, sipariş, irsaliye ve faturada aynıdır, siparişten faturaya taşınır. Ürünün müşterinin DİİB'indeki adı **Ürün → Müşteri Kalemleri → DİİB Tanım** alanındadır.
 
 ### GİB kod listeleri
 
@@ -115,7 +115,7 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 ### Senaryo nasıl seçilir
 
-Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → ProfileID**) seçilir. Listede her senaryonun hangi belge için olduğu, iade faturasına izin verip vermediği, hangi fatura tipleriyle kullanılabildiği ve trebelge'nin onu henüz üretip üretemediği (**trebelge Üretebilir**) yazar. Bu alanları her güncelleme GİB'in kurallarından doldurur; kullanıcı değiştirmez.
+Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → Senaryo (ProfileID)**) seçilir. Listede her senaryonun hangi belge için olduğu, iade faturasına izin verip vermediği, hangi fatura tipleriyle kullanılabildiği ve trebelge'nin onu henüz üretip üretemediği (**trebelge Üretebilir**) yazar. Bu alanları her güncelleme GİB'in kurallarından doldurur; kullanıcı değiştirmez.
 
 | Durum | Senaryo |
 | --- | --- |
@@ -163,16 +163,20 @@ Satış faturası, satış siparişi ve irsaliye kaydedilirken e-Belgeyi sonrada
 - KAMU faturasında IBAN ya da ödemeyi yapacak birimin 10 haneli VKN'si yok; SGK'ya giden faturada SGK'nın istediği alanlar eksik;
 - kalemde yolcu beraberi eşya kodu (501) var ama senaryo YOLCUBERABERFATURA değil, ya da YOLCUBERABERFATURA'da yolcunun bilgileri, aracı kurum veya 501 kodu eksik;
 - istisnalı ve vergili kalemler aynı faturada: GİB'de fatura tipi tek olur; vergili kalemler bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın;
-- matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik.
+- 702 kodlu (DİİB'li ihraç kayıtlı) satırda GTİP ya da 11 karakterlik DİİB Satır Kodu eksik, ya da satırda müşterinin DİİB'i seçilmemiş (DİİB seçilmemesi gönderimi durdurmaz; GİB yalnız satır kodunu ve GTİP'i ister);
+- matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik;
+- **kurulum**: istisna kodlu bir satır varken belgede Vergi Kategorisi yok ya da kategorinin e-Belge Yönü girilmemiş; satırdaki şablon, ERPNext'in o kategori için kaleme verdiği şablon değil (elle seçilmiş ya da kalemin Item Tax tablosunda bu kategoriyle şablon yok); şablon kodunun istediği biçimde değil: ihraç kayıtlı kodda (701–704) KDV oranı ve aynı oranın eksisi iki satır yok, KDV hesaplanmayan kodda (ör. 301) KDV oranı 0 değil, vazgeçilen KDV'li kodda (308, 339) Vazgeçilen KDV Oranı boş, ya da şablonun satırlarında GİB Vergi Kodu yok.
 
-Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB'in kabul etmeyeceği belge gönderilmez.
+Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB'in kabul etmeyeceği belge gönderilmez. **Entegratöre Gönder** onayında bu uyarılar listelenir; uyarılara rağmen gönderirseniz uyarılar, gönderenin adıyla belgeye ve gönderim kaydına not edilir.
+
+**e-Belge Kurulum Kontrolü** raporu (e-Belge → Raporlar) bütün kurulumu bir kerede gösterir: Alış Vergi Kategorisi girilmemiş şirketler, e-Belge Yönü girilmemiş ama kalemlerde kullanılan vergi kategorileri, koduna uymayan şablonlar, satırlarında GİB Vergi Kodu olmayan tevkifat şablonları ve bir koda bağlı olduğu hâlde hiçbir kalemin Item Tax tablosunda olmayan şablonlar. İlk belgeyi göndermeden önce bu raporun boş olması beklenir.
 
  Belge gönderilince posta kutusu, seri ve senaryo kilitlenir; gönderim hata alırsa ya da iptal edilirse yeniden açılır.
 
 ### Özel durumlar
 
 - **İade**: ERPNext'in iade (Return) faturası IADE tipinde yazılır; iade edilen faturanın e-belge numarası gerekir. Tevkifatlı (GİB tevkifat koduna bağlı şablonlu) faturanın iadesi TEVKIFATIADE olur, alış iadesinde olduğu gibi: her satırda asıl KDV oranı, ama yalnız tahsil edilen KDV (KDV − tevkif edilen) yazılır, tevkifat ayrıca gösterilmez; ödenecek tutar net + tahsil edilen KDV'dir. Yatırım teşvikli faturada e-Arşiv'de tipi YTBTEVKIFATIADE olur. SGK'ya iade faturası gönderilemez.
-- **İhraç kayıtlı (701, 702)**: KDV hesaplanır ama tahsil edilmez; e-faturada KDV kodla görünür, ödenecek tutar KDV'sizdir.
+- **İhraç kayıtlı (701–704)**: KDV (703 / 704'te ÖTV de) hesaplanır ama tahsil edilmez; e-faturada vergi kodla görünür, ödenecek tutar vergisizdir. 703 / 704 şablonunda ÖTV de KDV gibi iki satırla (oran ve eksisi, tecil hesabına) girilir; satırlara GİB Vergi Kodu (ÖTV 0071 vb., KDV 0015) yazılır. **İadesi**: ihraç kayıtlı satışın iadesi (Sales Invoice → Return) IADE tipiyle gönderilir; satırlar aynı kodu taşır, KDV yine görünür ama ödenecek tutara girmez, iade edilen faturaya atıf (BillingReference) yazılır. İade faturasında başka muafiyet kodlu satır varsa trebelge onu henüz gönderemez.
 - **İhracat (301)**: Incoterm, GİB taşıma şekli, şirket vergi dairesi ve 12 haneli GTİP gerekir. Fatura Ticaret Bakanlığı'na (GTB) gider; GTB gümrük çıkışı tamamlanınca kabul, aksi halde ret uygulama yanıtı döner. e-Belge durumu sorgulandığında kabuldeki GTB Referans No, GÇB Tescil No ve Fiili İhracat Tarihi gönderim kaydının **İhracat (Gümrük)** bölümüne, GÇB Tescil No ile Fiili İhracat Tarihi satış faturasının e-Belge sekmesine (salt okunur) yazılır; retteki gerekçe kaydın durum açıklamasına yazılır. GTB'nin yanıtı için süre yoktur; durum sorgulanmaya devam eder.
 - **Yatırım teşvik (YTB)**: müşterinin **Yatırım Teşvik Belge No / Tarihi** (Müşteri → e-Belge) sipariş ve faturaya kendiliğinden gelir; faturada değiştirilebilir. Belge no doluysa fatura yatırım teşvik kapsamındadır: e-Fatura'da YATIRIMTESVIK senaryosu (SATIS, ISTISNA, IADE, TEVKIFAT), e-Arşiv'de YTBSATIS, YTBISTISNA, YTBIADE, YTBTEVKIFAT tipleri. GİB'in kılavuzu ve kuralları:
   - belge numarası 6 hanedir, tarihiyle birlikte e-Belgeye yazılır;
@@ -192,7 +196,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
   - sağlık ve abonelik gruplarında **Dönem Başı / Sonu**.
   Hangi grubun neyi istediği SGK e-Fatura Teknik Dokümanı'ndandır; e-Belgeye AccountingCost, ek belge referansı ve fatura dönemi olarak yazılır.
 - **Yolcu beraberi eşya (Tax Free, 501)**: Türkiye'de oturmayan yolcuya KDV hesaplanarak yapılan satış. Senaryo YOLCUBERABERFATURA, fatura tipi ISTISNA; fatura Ticaret Bakanlığı'na gider (alıcı VKN 1460415308, posta kutusu yolcuberaberpk), yolcu ayrıca alıcı olarak yazılır. Gerekenler:
-  - her kalemin kalem vergi şablonu GİB Kod Listeleri → İstisna'da **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
+  - her kalemin kalem vergi şablonu GİB Kod Listeleri → Muafiyet Kodu'nda **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
   - faturanın e-Belge sekmesindeki **Yolcu Beraberi (Tax Free)** bölümü: yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
   - TR GIB eBelge Company Settings → **Yolcu Beraberi (Tax Free)**: KDV iadesini yapan aracı kurum (vergi numarası ve varsayılan adresi olan bir Tedarikçi) ve aracı kurumun posta kutusu etiketi.
   Yolcu beraberi faturanın iadesi e-Belgeye aktarılmaz (iptal / iade aracı kurumla yapılır).
@@ -249,6 +253,27 @@ Satış faturası, alış iadesi (Debit Note) ve irsaliyenin e-Belge sekmesindek
 - **Elle** satırlar sizin notlarınızdır (ör. teslimat bilgisi). Tabloya satır ekleyin; Kaynak kendiliğinden "Elle" olur. Bu satırlar otomatik notlardan sonra, tablodaki sırayla e-Belgeye yazılır. Belge onaylandıktan (Submit) sonra da, gönderilene kadar eklenip değiştirilebilir.
 - Belge e-belge olarak gönderildikten sonra tablo değiştirilemez.
 
+**İstisna kodlarının yasal notları:** bir istisna kodunun yasal açıklaması (ör. 701'de "KDV tahsil edilmemiştir", 702'de DİİB'in tarih ve sayısı) her faturaya elle yazılmak zorunda değildir. **GİB Kod Listeleri → Muafiyet Kodu** içinde kodun kaydını açıp **e-Belge Notu Şablonu** alanına metni yazın. Bu kodu taşıyan her satır için not, otomatik satırların sonuna eklenir; aynı metin bir kez yazılır. Şablon boşsa not yazılmaz (varsayılan budur; trebelge hazır metin getirmez).
+
+Şablon Jinja'dır; şu değerler kullanılabilir:
+
+| Değer | Ne |
+| --- | --- |
+| `doc` | fatura (ör. `doc.customer_name`, `doc.posting_date`) |
+| `row` | fatura satırı (ör. `row.item_name`, `row.qty`, `row.idx`) |
+| `code` | istisna kodu |
+| `diib` | satırın DİİB'i: `diib.belge_no`, `diib.belge_tarihi` (şirketin ülkesinin tarih biçiminde), `diib.party_name`, `diib.tax_id` (satırda DİİB yoksa boş) |
+| `line_code` | satırın DİİB Satır Kodu |
+| `diib_tanim` | kalemin müşteriye göre DİİB Tanımı (Item → Customer Items) |
+| `gtip` | kalemin GTİP'i |
+| `format_date(...)`, `format_number(..., ondalık)` | başka bir tarihi ya da sayıyı şirketin ülkesinin biçiminde yazar (ör. `format_date(doc.posting_date)`, `format_number(row.qty, 0)`) |
+
+Örnek (702): `{% if diib %}{{ diib.belge_tarihi }} tarih ve {{ diib.belge_no }} sayılı DİİB kapsamında ({{ line_code }}) teslim edildiğinden KDV tahsil edilmemiştir.{% endif %}`
+
+Şablonda hata varsa kayıt sırasında not eski hâliyle kalır; gönderimde hata, kodu ve satırıyla gösterilir.
+
+**Tarih ve sayı biçimi**: notlarda ve gelen e-Belgelerden ERPNext kayıtlarına yazılan metinlerde (ör. satırdaki parti son kullanma tarihi, gelen faturanın vergi tutarları) tarih, saat ve sayılar şirketin ülkesine göre yazılır: tarih ve saat biçimi **Ülke** kaydından (Date Format, Time Format), sayı biçimi ülkenin para biriminin **Para Birimi** kaydından (Number Format). Ülke kaydında boş olan biçim Sistem Ayarları'ndan alınır. Kullanıcının kendi ayarları e-Belge metnini değiştirmez. XML'in kendisi GİB'in istediği biçimde kalır (tarih YYYY-AA-GG, ondalık nokta); PDF'te tarihlerin nasıl görüneceğini görsel şablon belirler.
+
 Notların e-Belgede nasıl göründüğünü **e-Belge → PDF Önizle** ile (satış faturası ve irsaliyede **XML Önizle** ile de) görebilirsiniz. Gönderimde otomatik notlar o anki belgeden yeniden oluşturulur.
 
 ### İmzalı e-Belgeyi yazdırma
@@ -266,6 +291,10 @@ Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok harek
 ### Parti (lot) numaraları
 
 Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
+
+### Belgelerin e-Belge kayıtları
+
+Satış ve alış faturası, alış irsaliyesi, irsaliye ve stok girişinin **Bağlantılar (Connections)** bölümünde **e-Belge** grubu, belgenin gönderim kayıtlarını (TR GIB Giden e-Belge) ve ondan yapılmış ya da ona gelen e-belgeleri (TR GIB Gelen e-Belge: alınan fatura, irsaliye, irsaliye yanıtı, iade) gösterir. Gelen bir e-belgeden yapılan alış faturası, alış irsaliyesi ve satış iadesinin başında **Kaynak e-Belge** satırı vardır: belge türü, numara, ETTN ve yanıt durumu; tıklanınca gelen kayıt açılır.
 
 ### Müşteri ve tedarikçide e-Belgeler
 
@@ -354,8 +383,11 @@ trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR k
 - **Alış faturası**: tedarikçi fatura no ve tarihi e-faturadan gelir; vade, e-faturada vade tarihi varsa odur, yoksa tedarikçinin ödeme koşulu fatura tarihinden sayılır (geç gelen fatura reddedilmez). Satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. Vergi satırları e-faturadaki vergilerden (KDV, tevkifat, diğer) oluşur; şablon tanımı gerekmez. Her satırda salt okunur **e-Belge Vergisi** gönderenin yazdığı oranı, matrahı ve vergiyi gösterir. Taslağın **vergi kategorisi** tedarikçinin vergi kategorisidir, yoksa şirket ayarlarındaki **Alış Vergi Kategorisi**. Hesap sırasıyla satıra seçilen şablondan, alış şablonlarından (yalnız Alış kategorilerinde bağlı), aynı verginin son kaydedildiği hesaptan, KDV'de o oranda en çok kullanılan hesaptan gelir; bulunamazsa kullanıcı seçer. Kaydederken e-belgeden farklı vergi tutarları uyarılır (engellenmez).
 - **Satırın kalem vergi şablonu (Ürün Vergisi)**: kalem vergi şablonunun **Vergiler** tablosunda her satıra **GİB Vergi Kodu** girilir (KDV 0015, ÖTV 0071, ÖİV 4080; tevkifat satırında tevkifat kodu, örn. 624). Aynı hesaba yazan birden çok vergi olabileceğinden kod hesaba değil şablon satırına girilir. Gelen e-faturanın her satırı, gönderenin o satırda yazdığı bütün (vergi kodu, oran) çiftlerini taşır: vergileri (örn. KDV 0015 %20 ve ÖTV 0071 %10,58) ve tevkifatı (tevkifat kodu ve KDV'nin tevkif edilen yüzdesi eksi oran olarak, örn. 624 %20 tevkifat için 624 / -20). Satıra, bütün satırları kodlu olan ve çiftleri satırınkilerle birebir aynı olan şablon önerilir; birden çok varsa kalem eşleşmişse ERPNext'in kaleme taslağın vergi kategorisi için verdiği şablon (Kalem → Vergi), o da uymuyorsa yalnız biri alış şablonuysa o önerilir; değilse kullanıcı seçer. Ürün Vergisi alanının listesinde satıra uyan şablonlar çıkar; uyan yoksa şirketin bütün şablonları. Normal vergi kodu ve oranıyla, tevkifat ise tevkifat kodu ve eksi tevkifat yüzdesiyle karşılaştırılır: 624 %20 tevkifatlı KDV %20'lik satıra, satırları 0015 / 20 ve 624 / -20 olan şablon önerilir. Satırlarına GİB vergi kodu girilmemiş şablon önerilmez.
 - **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
+- **Şirketin kendi DİİB'iyle alış (702)**: tedarikçi bize DİİB'imiz kapsamında ihraç kayıtlı satış yaptığında e-faturanın her satırındaki alıcı DİİB satır kodu (ALICIDIBSATIRKOD) taslak alış faturasının satırına **DİİB Satır Kodu** olarak yazılır. Kod DİİB'in kendisini söylemez: şirketin tek bir onaylı DİİB'i varsa satırın **DİİB** alanına o yazılır; birden çok varsa ya da hiç yoksa faturaya not düşülür ve DİİB'i kullanıcı seçer. 11 karakterden uzun kod satıra yazılmaz, notta gösterilir.
 - **Alış irsaliyesi**: gelen e-irsaliyeden, teslim alınan ve reddedilen miktarlarla.
 - **Önceki belgelerle eşleştirme**: ERPNext'te alış faturası alış irsaliyesine ya da satın alma siparişine, alış irsaliyesi siparişe karşı yapıldığı gibi, gelen e-faturanın satırı tedarikçinin açık **Alış İrsaliyesi** ya da **Satın Alma Siparişi** satırına, gelen e-irsaliyenin satırı açık sipariş satırına bağlanır (**Önceki Belge** sütunu). Bağlanan satır aynı şirketin, aynı tedarikçinin onaylı, kapanmamış belgesindendir; aynı kalem ve birimdedir; faturalanacak (e-fatura) ya da teslim alınacak (e-irsaliye) miktarı vardır. Sıra: kullanıcının seçtiği belge; e-belgenin satırda andığı sipariş satırı (sipariş no = sipariş adı, satır no = sipariş satırının sırası); e-belgenin andığı belgeler (e-faturadaki irsaliye numarasıyla tedarikçi irsaliye no'su aynı olan alış irsaliyeleri, andığı siparişler); yoksa tedarikçinin tüm açık belgeleri, önce irsaliyeler, en eskisi önce. Kalemi seçilmemiş satır, tedarikçi parça numarası satıcı kalem koduna eşit sipariş ya da irsaliye satırıyla eşleşir ve kalemini oradan alır. Eşleştirme belge gelince, tedarikçi bağlanınca ve **Önceki Belgelerle Eşleştir** düğmesiyle yapılır. Kullanıcı satırda önceki belgeyi değiştirebilir; kaydederken o belgede uygun satır aranır, yoksa uyarılır. Taslak alış faturası ve alış irsaliyesi bu satırlara karşı oluşur; onaylanınca sipariş ve irsaliyenin faturalanan, teslim alınan miktarları ERPNext'in kendi akışıyla güncellenir.
+
+- **Kurulum Uyarıları**: e-fatura okununca, taslak alış faturasının şablonlarını ve hesaplarını kendisi bulması için gerekenler denetlenir ve kaydın **Kurulum Uyarıları** alanına yazılır: satırların vergilerine (GİB vergi kodu ve oran; tevkifatta tevkifat kodu ve eksi yüzde) birebir uyan, her satırında GİB Vergi Kodu olan bir kalem vergi şablonu yok; birden çok şablon uyuyor ama hiçbiri Alış yönlü bir kategoride değil (şablonu her seferinde siz seçersiniz); tevkifat kodu hiçbir şablona bağlı değil (tevkifat satırının hesabı bulunamaz); şirkette Alış Vergi Kategorisi yok ve tedarikçinin vergi kategorisi de boş. Uyarılar faturanın işlenmesini durdurmaz; taslak alış faturasına da not olarak yazılır. Kurulumu düzelttikten sonra **Kurulumu Kontrol Et** düğmesiyle alan yenilenir.
 
 Tüm ERPNext belgeleri taslak olarak oluşur; kontrol edip onaylayan kullanıcıdır.
 
@@ -402,6 +434,8 @@ Verdiğimiz yanıtlar kendi ETTN'si ve numarasıyla giden e-Belge olarak saklan�
 
 - **İrsaliye Yanıtı**: trebelge oluşturur, entegratör imzalayıp gönderir; her entegratörde giden kaydı oluşur. Bu sürümden önce gönderilenlerin kayıtları güncellemeden sonra arka planda oluşturulur.
 - **Uygulama Yanıtı (KABUL / RED)**: trebelge oluşturur (kendi ETTN'si, Uygulama Yanıtı serisinden numara, red gerekçesi yanıtın açıklamasında), GİB kurallarına (XSD, şematron) göre denetler; entegratör imzalayıp gönderir. Entegratör uygulaması bunu henüz desteklemiyorsa yanıtı entegratör kendisi oluşturur; o yanıtın ETTN'si bilinmediği için giden kaydı oluşmaz, yanıt yalnız gelen belgede görünür (bu sürümden önce verilen KABUL / RED yanıtları da böyledir).
+
+**Giden Yanıt Durumu** raporu (e-Belge → Raporlar) yanıt verilmesi gereken gelen belgeleri geliş tarihine göre listeler: TICARIFATURA e-faturalar (KABUL / RED, 8 gün) ve e-irsaliyeler (İrsaliye Yanıtı, 7 gün). Her satırda yanıt, son tarih, yanıt kaydı ve sonucu vardır: **Gönderildi**, **Kuyrukta**, **Hata** (yeniden gönderin), **Bekliyor** (süre içinde) ya da **Süre Doldu** (yanıt verilmedi; TTK 21/2 gereği kabul edilmiş sayılır). Üstteki özet gönderilen KABUL / RED sayılarını ve diğer sonuçları sayar. **Gelen e-Belge Durumu** raporunda da her belgenin yanıtı ve yanıt son tarihi görünür. Giden e-belge listesinde durumlar renklidir (Kuyrukta turuncu, Gönderildi mavi, Tamamlandı / Kabul Edildi yeşil, Reddedildi / Hata kırmızı).
 
 Gelen belgenin görünümü gönderenin belgeye gömdüğü şablonla (XSLT) üretilir; şablon yoksa ya da uygulanamazsa GİB'in standart şablonu kullanılır (irsaliye yanıtında GİB şablonu olmadığından özet tablo). Dışarıdan gelen şablonlar dosya ve ağ erişimi kapalı olarak çalıştırılır. Her görünümde (önizleme, gelen belge) şablon hata verirse GİB'in standart şablonu kullanılır ve belgede not düşülür.
 
@@ -490,8 +524,8 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | --- | --- | --- |
 | müşteri adresi seçilmemiş | Faturada müşteri adresi yok | Müşteriye adres ekleyip faturada seçin |
 | ilçe / CitySubdivisionName boş | Adreste İlçe (County) boş | Adrese ilçeyi girin |
-| … birimi bir GİB birim koduna bağlı değil | Birim hiçbir koda bağlı değil | GİB Kod Listeleri → Birim → koda girin, ERPNext Kayıtları'na birimi ekleyin (ör. C62 → Adet) |
-| KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil | %0 KDV'li şablon bir koda bağlı değil | GİB Kod Listeleri → İstisna'da istisna kodunun (istisna değilse 351'in) ERPNext Kayıtları'na şablonu ekleyin |
+| … birimi bir GİB birim koduna bağlı değil | Birim hiçbir koda bağlı değil | GİB Kod Listeleri → Birim Kodu → koda girin, ERPNext Kayıtları'na birimi ekleyin (ör. C62 → Adet) |
+| KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil | %0 KDV'li şablon bir koda bağlı değil | GİB Kod Listeleri → Muafiyet Kodu'nda istisna kodunun (istisna değilse 351'in) ERPNext Kayıtları'na şablonu ekleyin |
 | faturasında KDV satırı yok | Faturada vergi satırı hiç yok | %0 KDV'li ve bir muafiyet koduna bağlı şablon kullanın |
 | Hatalı Posta Kodu (e-İrsaliye) | Teslimat adresinde posta kodu yok | Adrese posta kodunu girin |
 | taşıyıcı (Transporter) veya şoför (Driver) ister | İrsaliyede taşıma bilgisi yok | Şoför + plaka ya da taşıyıcı seçin |
