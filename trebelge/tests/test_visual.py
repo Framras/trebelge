@@ -92,36 +92,67 @@ class TestXPath2Functions(UnitTestCase):
         self.assertFalse([value for value in expressions if visual.XPATH2.search(value)])
 
 
-# A sender's template whose CSS the PDF library (cssutils) cannot read: "<!--" right before "@import".
+# A sender's template with "<!--" right before "@charset": the PDF library (cssutils) raised on it.
 CSS_TRAP = XSL.replace(
     b"{0}",
     b'<xsl:output method="html"/><xsl:template match="/"><html><head><style type="text/css">'
-    b'<xsl:text disable-output-escaping="yes">&lt;!--@import url(x.css);--&gt;</xsl:text>'
+    b'<xsl:text disable-output-escaping="yes">&lt;!--@charset "utf-8";p{color:#123456}--&gt;</xsl:text>'
     b"</style></head><body>GONDEREN SABLONU</body></html></xsl:template>",
 )
 
 
 class TestReceivedPdf(UnitTestCase):
-    def test_a_template_that_cannot_be_a_pdf_falls_back_to_gibs_with_a_note(self):
-        xml = _with_template(CSS_TRAP)
-        try:
-            visual.pdf(visual.render_received(xml))
-        except TypeError:
-            pass
-        else:
-            self.skipTest("the PDF library reads this CSS now")
+    def test_the_senders_design_survives_comment_markers_before_at_rules(self):
+        """"<!--@charset" made the PDF library raise (TypeError); spaced, the sender's own template is drawn."""
+        from frappe.utils import pdf as frappe_pdf
+
         drawn = []
-        real_pdf = visual.pdf
+        real_get_pdf = frappe_pdf.get_pdf
 
-        def spy(html):
+        def spy(html, *args, **kwargs):
             drawn.append(html)
-            return real_pdf(html)
+            return real_get_pdf(html, *args, **kwargs)
 
-        with patch.object(visual, "pdf", side_effect=spy), patch.object(visual.frappe, "log_error") as log_error:
-            content = visual.received_pdf(xml)
+        with patch.object(frappe_pdf, "get_pdf", side_effect=spy), patch.object(visual.frappe, "log_error") as log_error:
+            content = visual.received_pdf(_with_template(CSS_TRAP))
+        self.assertTrue(content.startswith(b"%PDF"))
+        self.assertEqual(len(drawn), 1)
+        self.assertIn("GONDEREN SABLONU", drawn[0])  # the sender's design, not GİB's
+        self.assertIn("<!-- @charset", drawn[0])
+        log_error.assert_not_called()
+
+    def test_markers_are_spaced_only_before_at_rules_in_style_blocks(self):
+        html = (
+            "<html><head><style>-->@charset 'utf-8';<!--@import url(x.css);<!-- @import url(y.css);<!--p{}</style>"
+            "<STYLE type='text/css'>-->@namespace x url(y);</STYLE></head><body><!--@kept--></body></html>"
+        )
+        self.assertEqual(
+            visual.css_markers_spaced(html),
+            "<html><head><style>--> @charset 'utf-8';<!-- @import url(x.css);<!-- @import url(y.css);<!--p{}</style>"
+            "<STYLE type='text/css'>--> @namespace x url(y);</STYLE></head><body><!--@kept--></body></html>",
+        )
+
+    def test_a_template_that_cannot_be_a_pdf_falls_back_to_gibs_with_a_note(self):
+        """Any other page the PDF library refuses: GİB's standard template, with the reason on the page."""
+        from frappe.utils import pdf as frappe_pdf
+
+        drawn = []
+        real_get_pdf = frappe_pdf.get_pdf
+
+        def refuses_the_senders(html, *args, **kwargs):
+            drawn.append(html)
+            if "GONDEREN SABLONU" in html:
+                raise TypeError("css")
+            return real_get_pdf(html, *args, **kwargs)
+
+        own = XSL.replace(b"{0}", b'<xsl:template match="/"><html><body>GONDEREN SABLONU</body></html></xsl:template>')
+        with (
+            patch.object(frappe_pdf, "get_pdf", side_effect=refuses_the_senders),
+            patch.object(visual.frappe, "log_error") as log_error,
+        ):
+            content = visual.received_pdf(_with_template(own))
         self.assertTrue(content.startswith(b"%PDF"))
         self.assertEqual(len(drawn), 2)
-        self.assertIn("GONDEREN SABLONU", drawn[0])
         self.assertNotIn("GONDEREN SABLONU", drawn[1])  # GİB's standard template
         self.assertIn("standart şablonu kullanıldı", drawn[1])  # the note on the page
         self.assertIn("TypeError", drawn[1])
