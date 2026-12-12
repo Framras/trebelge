@@ -202,6 +202,16 @@ class Integrator:
         """The integrator's own PDF of an e-document (``direction`` "IN" received, "OUT" sent), or None."""
         return None
 
+    # Sent document types ("e-Fatura", "e-Arşiv", "e-İrsaliye") ``fetch_sent`` can list.
+    sent_types: tuple[str, ...] = ()
+
+    def fetch_sent(self, document_type: str, start_date: date, end_date: date):
+        """The ``document_type`` documents the company sent from ``start_date`` to ``end_date``,
+        whatever sent them (trebelge, the integrator's portal, another system): an iterable of
+        (file name, signed UBL XML). Nothing is stored here; trebelge matches each one
+        (trebelge.sent_fetch). Runs on a worker."""
+        raise NotImplementedError
+
     # Received document types ("e-Fatura", "e-İrsaliye") ``refetch_incoming`` can list again.
     incoming_types: tuple[str, ...] = ()
 

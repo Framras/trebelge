@@ -163,7 +163,7 @@ class TestGönderilmişEşleştirme(UnitTestCase):
             assign_sent._write("Sales Invoice", "SI-1", read, b"<xml/>")
         self.assertEqual((doc.ebelge_ettn, doc.ebelge_closed, doc.efatura_scenario, doc.saved), ("AAAA-1", 1, "TEMELFATURA", True))
         self.assertEqual(doc.fatura_no, "ABC2025000000001")  # an empty number field gets the XML's
-        keep.assert_called_once_with(doc, read, b"<xml/>")
+        keep.assert_called_once_with(doc, read, b"<xml/>", None)
 
     def test_the_ebelge_is_ubl_record_sending_record_and_archive_and_the_document_gets_only_the_pdf(self):
         from trebelge import archive, sending

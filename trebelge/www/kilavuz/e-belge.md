@@ -352,6 +352,18 @@ Uygulama Yanıtı dosyaları ve bizim gönderdiğimiz yanıtlar henüz işlenmez
 
 Eşleşen ya da saklanan dosya e-Belge kaydına taşınır: kayıt aynı dosyayı tutar, yükleme klasöründeki kopyası silinir. Eşleşmeyen dosya yükleme klasöründe kalır.
 
+### Entegratör portalında kesilmiş belgeler (Gönderilmiş e-Belgeleri Al ve Eşleştir)
+
+Entegratörün kendi portalında ya da başka bir sistemle kesilmiş e-Belgeleri dosya indirmeden almak için entegratörün şirket ayarlarındaki (örn. **İzibiz Şirket Ayarları**) **Gönderilmiş e-Belgeleri Al ve Eşleştir** düğmesi kullanılır: e-Belge türü ve dönem (en çok bir yıl) seçilir. Entegratör, şirketin o dönemde gönderdiği belgeleri verir; her biri yukarıdaki dosyalar gibi işlenir:
+
+- sistemde olan (aynı dosya ya da aynı ETTN) **Zaten Var** olur, değişmez;
+- aynı numara ve müşterideki tek belgeyle eşleşen ona bağlanır, gönderime kapanır ve e-Belgesi saklanır. Gönderim kaydında entegratör **o entegratördür** (`eslestir` değil): durumu trebelge'nin gönderdikleri gibi izlenir, alıcının RED'i yakalanır;
+- eşleşmeyen **e-Belge Dosyaları** listesinde adaylarıyla sizin seçiminize kalır.
+
+Hiçbir ERPNext belgesi kendiliğinden oluşturulmaz ya da kapatılmaz. Düğme, şirketin e-Belge Şirket Ayarları'nı değiştirebilenler içindir; iş arka planda yürür, bitince bildirilir.
+
+**Her gün almak için** TR GIB eBelge Company Settings → **Gönderilmiş e-Belgeleri Her Gün Al (gün)** alanına gün sayısı yazılır (örn. 3: her gün son 3 gün). 0 (varsayılan) kapalıdır.
+
 ## Entegratörle gönderme
 
 Şirketin Entegratörü web servisle gönderiyorsa onaylı belgede **e-Belge → Entegratöre Gönder** düğmesi çıkar (onay sorulur; GİB'e giden belge iptal edilemez):
