@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"sy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Yan\u0131t Bekleyen Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"redIptal0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\u0131 \u0130ptal Bekleyen Gelenler\", \"col\": 3}}, {\"id\": \"redIptal1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\u0131 \u0130ptal Bekleyen Gidenler\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\u0130\u015flenmemi\u015f Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\u0130\u015flenmemi\u015f Gelen \u0130rsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen G\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatal\u0131 G\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\u0131z Sat\u0131\u015f Faturalar\u0131\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s6b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\u0131\", \"col\": 3}}, {\"id\": \"dosyaEslesmeyen\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E\u015fle\u015fmeyen e-Belge Dosyalar\u0131\", \"col\": 3}}, {\"id\": \"dosyaEslestir\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Dosyalar\u0131n\u0131 E\u015fle\u015ftir\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\u0130B Kod Listeleri\", \"col\": 4}}]",
+ "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"sy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Yan\\u0131t Bekleyen Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"redIptal0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\\u0131 \\u0130ptal Bekleyen Gelenler\", \"col\": 3}}, {\"id\": \"redIptal1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\\u0131 \\u0130ptal Bekleyen Gidenler\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen \\u0130rsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatal\\u0131 G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\\u0131z Sat\\u0131\\u015f Faturalar\\u0131\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s6b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden e-Belge Durumu\", \"col\": 3}}, {\"id\": \"yanitDurumu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden Yan\\u0131t Durumu\", \"col\": 3}}, {\"id\": \"kurulum\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Kurulum Kontrol\\u00fc\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\\u0131\", \"col\": 3}}, {\"id\": \"dosyaEslesmeyen\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E\\u015fle\\u015fmeyen e-Belge Dosyalar\\u0131\", \"col\": 3}}, {\"id\": \"dosyaEslestir\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Dosyalar\\u0131n\\u0131 E\\u015fle\\u015ftir\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\\u0130B Kod Listeleri\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"UBL Kay\\u0131tlar\\u0131\", \"col\": 4}}]",
  "creation": "2026-12-02 16:45:39.634651",
  "custom_blocks": [],
  "docstatus": 0,
@@ -170,9 +170,68 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "UBL Kay\u0131tlar\u0131",
+   "link_count": 5,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "UBL Faturalar\u0131",
+   "link_count": 0,
+   "link_to": "UBL TR Invoice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "UBL \u0130rsaliyeleri",
+   "link_count": 0,
+   "link_to": "UBL TR Despatch Advice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "UBL \u0130rsaliye Yan\u0131tlar\u0131",
+   "link_count": 0,
+   "link_to": "UBL TR Receipt Advice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "UBL Uygulama Yan\u0131tlar\u0131",
+   "link_count": 0,
+   "link_to": "UBL TR Application Response",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "UBL CreditNote (M\u00fcstahsil Makbuzu, gelen)",
+   "link_count": 0,
+   "link_to": "UBL TR Credit Note",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-12-12 14:00:00.000000",
+ "modified": "2026-12-12 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",
@@ -298,6 +357,18 @@
    "label": "e-Belge Dosyalar\u0131n\u0131 E\u015fle\u015ftir",
    "link_to": "UBL TR Process Files",
    "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "label": "Giden Yan\u0131t Durumu",
+   "link_to": "Giden Yanit Durumu",
+   "type": "Report"
+  },
+  {
+   "color": "Orange",
+   "label": "e-Belge Kurulum Kontrol\u00fc",
+   "link_to": "e-Belge Kurulum Kontrolu",
+   "type": "Report"
   }
  ],
  "standard": 1,

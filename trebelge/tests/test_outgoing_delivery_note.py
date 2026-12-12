@@ -295,3 +295,91 @@ class TestDespatchPreview(DeliveryNoteCase):
         self.addCleanup(frappe.set_user, "Administrator")
         with self.assertRaises(frappe.PermissionError):
             preview_delivery_note_xml(dn.name)
+
+
+class TestShipmentDetails(DeliveryNoteCase):
+    """U-F: carrier waybill, weights, packages, trailer plate, transport mode, contact, line notes."""
+
+    def test_shipment_details_are_written_and_valid(self):
+        from trebelge.bindings import bind
+
+        if not frappe.db.exists("UOM", "_Test eBelge Kg"):
+            frappe.get_doc({"doctype": "UOM", "uom_name": "_Test eBelge Kg"}).insert()
+        bind("UBL TR Unitcodes", "KGM", "UOM", ["_Test eBelge Kg"])
+        contact = frappe.get_doc(
+            {
+                "doctype": "Contact",
+                "first_name": "Ayşe",
+                "last_name": "Teslim",
+                "links": [{"link_doctype": "Customer", "link_name": self.customer.name}],
+            }
+        ).insert()
+        dn = self._delivery_note(
+            submit=False,
+            transporter=self.transporter.name,
+            lr_no=" KN-778 ",
+            lr_date=nowdate(),
+            gib_transport_mode="3",
+            gib_trailer_plate="35 dr 456",
+            contact_person=contact.name,
+            contact_display="Ayşe Teslim",
+            contact_mobile="05000000000",
+        )
+        dn.items[0].description = "<p>Kırmızı, 2 m</p>"
+        for row in dn.items:
+            row.weight_per_unit, row.weight_uom = 1.5, "_Test eBelge Kg"
+        dn.save()
+        slip = frappe.get_doc(
+            {
+                "doctype": "Packing Slip",
+                "delivery_note": dn.name,
+                "from_case_no": 1,
+                "to_case_no": 3,
+                "gross_weight_pkg": 9,
+                "gross_weight_uom": "_Test eBelge Kg",
+                "items": [
+                    {"item_code": row.item_code, "qty": row.qty, "dn_detail": row.name, "net_weight": 1.5, "weight_uom": "_Test eBelge Kg"}
+                    for row in dn.items
+                ],
+            }
+        ).insert()
+        slip.submit()
+        dn.reload()
+        dn.submit()
+        _xml, root = self._xml(dn)
+
+        shipment = root.find("cac:Shipment", NS)
+        net, gross = shipment.find("cbc:NetWeightMeasure", NS), shipment.find("cbc:GrossWeightMeasure", NS)
+        self.assertEqual((net.text, net.get("unitCode")), ("8.25", "KGM"))
+        self.assertEqual((gross.text, gross.get("unitCode")), ("9", "KGM"))
+        self.assertEqual(shipment.findtext("cac:ShipmentStage/cbc:TransportModeCode", namespaces=NS), "3")
+        self.assertEqual(shipment.findtext("cac:Delivery/cbc:TrackingID", namespaces=NS), "KN-778")
+        self.assertEqual(shipment.findtext("cac:Delivery/cbc:ActualDeliveryDate", namespaces=NS), str(dn.lr_date))
+        unit = shipment.find("cac:TransportHandlingUnit", NS)
+        self.assertEqual(
+            [(p.findtext("cbc:ID", namespaces=NS), p.findtext("cbc:Quantity", namespaces=NS)) for p in unit.findall("cac:ActualPackage", NS)],
+            [("1-3", "3")],
+        )
+        trailer = unit.find("cac:TransportEquipment/cbc:ID", NS)
+        self.assertEqual((trailer.text, trailer.get("schemeID")), ("35DR456", "DORSEPLAKA"))
+        self.assertEqual(
+            root.findtext("cac:DeliveryCustomerParty/cac:DeliveryContact/cbc:Name", namespaces=NS), "Ayşe Teslim"
+        )
+        lines = root.findall("cac:DespatchLine", NS)
+        self.assertEqual([line.findtext("cbc:Note", namespaces=NS) for line in lines], ["Kırmızı, 2 m", None])
+
+    def test_without_them_nothing_is_added(self):
+        _xml, root = self._xml(self._delivery_note(transporter=self.transporter.name))
+        for path in (
+            "cac:Shipment/cbc:GrossWeightMeasure",
+            "cac:Shipment/cac:TransportHandlingUnit",
+            "cac:Shipment/cac:Delivery/cbc:TrackingID",
+            "cac:DeliveryCustomerParty/cac:DeliveryContact",
+            "cac:DespatchLine/cbc:Note",
+        ):
+            self.assertIsNone(root.find(path, NS), path)
+
+    def test_invalid_trailer_plate_is_refused(self):
+        dn = self._delivery_note(transporter=self.transporter.name, gib_trailer_plate="35 DR 45*")
+        with self.assertRaisesRegex(frappe.ValidationError, "dorse plakası"):
+            make_ubl_despatch(dn.name, DESPATCH_ID)
