@@ -66,7 +66,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | Satırda **HKS Künye No** (fatura ve irsaliye) | HKS faturasında ve HKSIRSALIYE'de malın 19 karakterli künyesi (KUNYENO); irsaliyeden faturaya geçer | HKS belgesi durur |
 | **e-İrsaliye Senaryosu**, **e-İrsaliye Tipi** (irsaliyede) | İrsaliyenin GİB senaryosu; MATBUDAN tipi matbu irsaliyenin numarası ve tarihiyle gider | Seri → TEMELIRSALIYE; SEVK |
 | **GİB Taşıma Şekli**, **Incoterm** | İhracat faturasında zorunlu; diğerlerinde yazılmaz | İhracat faturası durur |
-| **DİİB Satır Kodu** (Ürün → Müşteri Kalemleri; yoksa satırda) | Yalnız 702 kodlu satırda yazılır; ürünün müşteri ya da grup kaydındaki kod DİİB'li satış satırına yazılır ve orada değiştirilemez | 702'li fatura durur |
+| **DİİB Satır Kodu** (Ürün → Satış → Müşteri Kalemleri) | Yalnız 702 kodlu satırda e-Belgeye yazılır; müşterinin, yoksa grubunun kodu satış satırına gelir ve orada değiştirilemez | 702'li fatura onaylanamaz |
 
 ## Vergi şablonları (Item Tax Template)
 

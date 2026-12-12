@@ -104,14 +104,34 @@ def diib_gib_problems(si: Document) -> list[str]:
         problems.append(
             _("Kalem {0}: malın GTİP'i (Gümrük Tarife Numarası) 12 haneli olarak girilmemiş.").format(", ".join(missing))
         )
-    missing = [str(item.idx) for item in rows if len(line_code(item)) != LINE_CODE_LENGTH]
+    missing = missing_line_codes(si)
     if missing:
-        problems.append(
-            _("Kalem {0}: alıcının DİİB satır kodu {1} karakter olarak girilmemiş (muafiyet kodu {2}).").format(
-                ", ".join(missing), LINE_CODE_LENGTH, DIIB_CODE
-            )
-        )
+        problems.append(line_code_message(missing))
     return problems
+
+
+def missing_line_codes(si: Document) -> list[str]:
+    """Lines without an 11-character DİİB line code (it comes only from the item's Customer Items)."""
+    return [str(item.idx) for item in si.get("items") or [] if len(line_code(item)) != LINE_CODE_LENGTH]
+
+
+def line_code_message(missing: list[str]) -> str:
+    return _(
+        "Kalem {0}: alıcının {1} karakterlik DİİB satır kodu yok (muafiyet kodu {2}). Kod yalnız ürün kaydında, "
+        "Satış → Müşteri Kalemleri tablosunda bu müşteri ya da müşteri grubu için DİİB Satır Kodu olarak tanımlanır."
+    ).format(", ".join(missing), LINE_CODE_LENGTH, DIIB_CODE)
+
+
+def check_line_codes(si: Document, method: str | None = None) -> None:
+    """before_submit: a 702 invoice going as an e-Belge is not submitted while a line lacks its
+    DİİB line code (GİB refuses it without one)."""
+    from trebelge.outgoing.sales_invoice import _exemptions
+
+    if si.get("ebelge_closed") or not is_diib(_exemptions(si, check=False)):
+        return
+    missing = missing_line_codes(si)
+    if missing:
+        frappe.throw(line_code_message(missing), title=_("DİİB Satır Kodu"))
 
 
 def diib_problems(doc: Document) -> list[str]:

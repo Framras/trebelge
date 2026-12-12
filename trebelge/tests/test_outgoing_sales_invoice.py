@@ -1024,10 +1024,10 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
                 ("_Test eBelge IHRACKAYITLI 701", "701", self._template("_Test eBelge SATIS %20", (self.vat, 20))),
             ),
         ):
-            with self.subTest(reason):
+            with self.subTest(reason), self.assertRaises(frappe.ValidationError):
+                # 702 without line codes stops already at submit; the others when the e-Belge is made.
                 si = self._export_registered(*args)
-                with self.assertRaises(frappe.ValidationError):
-                    make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
+                make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
 
         collected = self._template("_Test eBelge 701 tecilsiz", (self.vat, 20), code="701")
         si = self._fia_invoice(
@@ -1312,7 +1312,15 @@ class TestDiibExportRegistered(ExportCase):
             {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
         ]
         for item, code in zip(items, codes, strict=True):
-            item.update({"income_account": self.income, "item_tax_template": template, LINE_CODE: code})
+            item.update({"income_account": self.income, "item_tax_template": template})
+            # The line code is defined only on the item, for the customer (trtaxoffices fills the line).
+            frappe.db.delete("Item Customer Detail", {"parent": item["item_code"], "customer_name": self.customer.name})
+            if code:
+                frappe.get_doc({
+                    "doctype": "Item Customer Detail", "parenttype": "Item", "parentfield": "customer_items",
+                    "parent": item["item_code"], "idx": 99, "customer_name": self.customer.name,
+                    "ref_code": "_T", LINE_CODE: code,
+                }).db_insert()
         return self._invoice(
             items=items,
             taxes=[
@@ -1364,6 +1372,29 @@ class TestDiibExportRegistered(ExportCase):
         self.assertEqual(
             [incoming_diib.line_codes(lines).get(line) for line in lines], ["12345678901", "12345678902"]
         )
+
+    def test_a_702_invoice_without_line_codes_is_not_submitted(self):
+        from trebelge import hooks
+        from trebelge.outgoing import export
+
+        self.assertEqual(hooks.doc_events["Sales Invoice"]["before_submit"], "trebelge.outgoing.export.check_line_codes")
+        with self.assertRaisesRegex(frappe.ValidationError, "Kalem 2: .*Müşteri Kalemleri"):
+            self._diib_invoice(("12345678901", None))  # submitted by the helper
+        si = self._diib_invoice()  # every line has the item's code: submitted
+        self.assertEqual([row.get(LINE_CODE) for row in si.items], ["12345678901", "12345678902"])
+        si.items[1].set(LINE_CODE, None)
+        si.ebelge_closed = 1
+        export.check_line_codes(si)  # not going as an e-Belge
+        si.ebelge_closed = 0
+        with self.assertRaisesRegex(frappe.ValidationError, "Kalem 2"):
+            export.check_line_codes(si)
+
+    def test_the_line_code_comes_only_from_the_item(self):
+        with patch.object(frappe.model.document.Document, "submit"):  # only the save matters here
+            si = self._diib_invoice(("12345678901", None))
+        si.items[1].set(LINE_CODE, "99999999999")  # typed (or imported) on the line
+        si.save()
+        self.assertEqual([row.get(LINE_CODE) for row in si.items], ["12345678901", None])
 
     def test_diib_needs_line_codes_and_gtip(self):
         with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):
