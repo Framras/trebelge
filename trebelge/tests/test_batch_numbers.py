@@ -26,7 +26,11 @@ def batches_of(rows, entries=None, sources=None):
         if doctype == "Serial and Batch Entry":
             return entries.get(filters["parent"], [])
         if doctype == "Batch":
-            return [frappe._dict(name=n, batch_id=b, expiry_date=e) for n, b, e in rows if n in filters["name"][1]]
+            return [
+                frappe._dict(name=r[0], batch_id=r[1], expiry_date=r[2], manufacturing_date=r[3] if len(r) > 3 else None)
+                for r in rows
+                if r[0] in filters["name"][1]
+            ]
         raise AssertionError(doctype)
 
     return get_all, (lambda doctype, name, fields: sources.get((doctype, name)))
@@ -36,7 +40,7 @@ class TestBatches(UnitTestCase):
     def run_batches(self, item, entries=None, batches=(), sources=None):
         get_all, get_value = batches_of(batches, entries, sources)
         with patch.object(sales_invoice.frappe, "get_all", side_effect=get_all), patch.object(sales_invoice.frappe.db, "get_value", side_effect=get_value):
-            return sales_invoice._batches(item)
+            return [found[:2] for found in sales_invoice._batches(item)]
 
     def test_the_bundles_batches_in_picking_order_once_each(self):
         item = FakeRow(serial_and_batch_bundle="SABB-1")
@@ -73,6 +77,7 @@ class TestItem(UnitTestCase):
     def build(self, batches):
         with (
             patch.object(sales_invoice, "_batches", return_value=batches),
+            patch.object(sales_invoice, "_serials", return_value=[]),
             patch.object(sales_invoice, "_named_record", side_effect=lambda dt, name, values: name),
             patch.object(sales_invoice, "_record", side_effect=lambda dt, values: ("record", dt, tuple(sorted(values.items(), key=str)))) as record,
             patch.object(sales_invoice, "_insert", side_effect=lambda dt, values: ("insert", dt, values)) as insert,
@@ -85,11 +90,14 @@ class TestItem(UnitTestCase):
         insert.assert_not_called()
 
     def test_with_batches_the_item_is_its_own_record_with_its_lots(self):
-        result, record, _insert = self.build([("L-001", datetime.date(2027, 6, 30)), ("L-002", None)])
+        result, record, _insert = self.build([("L-001", datetime.date(2027, 6, 30), None), ("L-002", None, None)])
         self.assertEqual(result[:2], ("insert", "UBL TR Item"))
         lots = [row["iteminstance"] for row in result[2]["iteminstance"]]
         self.assertEqual([lot[1] for lot in lots], ["UBL TR ItemInstance", "UBL TR ItemInstance"])
-        self.assertEqual(dict(lots[0][2]), {"lotidentification": "L-001", "lotexpirydate": datetime.date(2027, 6, 30)})
+        self.assertEqual(
+            dict(lots[0][2]),
+            {"lotidentification": "L-001", "lotexpirydate": datetime.date(2027, 6, 30), "manufactureddate": None},
+        )
 
 
 class TestXml(UnitTestCase):
@@ -116,3 +124,22 @@ class TestXml(UnitTestCase):
 
     def test_no_instances_no_element(self):
         self.assertEqual(len(self.write([])), 0)
+
+
+class TestManufactureDateAndSerials(UnitTestCase):
+    def test_batch_manufacturing_date(self):
+        get_all, get_value = batches_of([("B1", "L-001", None, datetime.date(2026, 1, 5))])
+        with patch.object(sales_invoice.frappe, "get_all", side_effect=get_all), patch.object(sales_invoice.frappe.db, "get_value", side_effect=get_value):
+            self.assertEqual(sales_invoice._batches(FakeRow(batch_no="B1")), [("L-001", None, datetime.date(2026, 1, 5))])
+
+    def test_serials_from_the_bundle_in_order_once_each(self):
+        def get_all(doctype, filters=None, **kwargs):
+            self.assertEqual((doctype, filters["serial_no"]), ("Serial and Batch Entry", ["is", "set"]))
+            return ["SN-2", "SN-1", "SN-2"]
+
+        with patch.object(sales_invoice.frappe, "get_all", side_effect=get_all):
+            self.assertEqual(sales_invoice._serials(FakeRow(serial_and_batch_bundle="SABB-1")), ["SN-2", "SN-1"])
+
+    def test_serials_typed_on_the_row(self):
+        self.assertEqual(sales_invoice._serials(FakeRow(serial_no="SN-1\n\n SN-2 ")), ["SN-1", "SN-2"])
+        self.assertEqual(sales_invoice._serials(FakeRow()), [])

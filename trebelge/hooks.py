@@ -195,11 +195,11 @@ standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
 )}
 
 doctype_js = {
-    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js"],
+    "Sales Invoice": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/sales_invoice.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_origin.js"],
     "Delivery Note": ["public/js/xml_preview.js", "public/js/ebelge_notes.js", "public/js/delivery_note.js", "public/js/scenario_query.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/receipt_answer.js"],
-    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_answer_decision.js", "public/js/ebelge_answer_check.js"],
+    "Purchase Invoice": ["public/js/ebelge_notes.js", "public/js/receiver_alias.js", "public/js/ebelge_series.js", "public/js/ebelge_item.js", "public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/ebelge_answer_decision.js", "public/js/ebelge_answer_check.js", "public/js/ebelge_origin.js"],
     "Stock Entry": ["public/js/signed_print.js", "public/js/ebelge_send.js", "public/js/receipt_answer.js"],
-    "Purchase Receipt": ["public/js/ebelge_item.js", "public/js/ebelge_answer_check.js"],
+    "Purchase Receipt": ["public/js/ebelge_item.js", "public/js/ebelge_answer_check.js", "public/js/ebelge_origin.js"],
     "Customer": ["public/js/party.js", "public/js/scenario_query.js"],
     "Customer Group": ["public/js/customer_group.js", "public/js/scenario_query.js"],
     "TR GIB eBelge Company Settings": "public/js/scenario_query.js",

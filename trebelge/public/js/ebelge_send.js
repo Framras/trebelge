@@ -50,11 +50,31 @@ Object.keys(TREBELGE_SEND).forEach((doctype) => {
 	});
 
 	function send(frm) {
-		frappe.confirm(__("{0} entegratöre gönderilsin mi? GİB'e giden belge iptal edilemez.", [frm.doc.name]), () =>
-			frappe.xcall(TREBELGE_SEND[doctype], { [frappe.scrub(doctype)]: frm.doc.name }).then((record) => {
-				frappe.show_alert({ message: __("Kuyruğa alındı: {0}", [record]), indicator: "green" });
-				frm.reload_doc();
-			})
-		);
+		frappe
+			.xcall("trebelge.scenarios.send_warnings", { doctype, name: frm.doc.name })
+			.then((warnings) => {
+				warnings = warnings || [];
+				let message = __("{0} entegratöre gönderilsin mi? GİB'e giden belge iptal edilemez.", [frm.doc.name]);
+				if (warnings.length) {
+					message =
+						`<p>${__("e-Belge uyarıları:")}</p><ul>` +
+						warnings.map((w) => `<li>${frappe.utils.escape_html(w)}</li>`).join("") +
+						`</ul><p>${message} ${__("Uyarılara rağmen gönderirseniz bu, belgeye not edilir.")}</p>`;
+				}
+				frappe.confirm(message, () =>
+					frappe.xcall(TREBELGE_SEND[doctype], { [frappe.scrub(doctype)]: frm.doc.name }).then((record) => {
+						frappe.show_alert({ message: __("Kuyruğa alındı: {0}", [record]), indicator: "green" });
+						const logged = warnings.length
+							? frappe.xcall("trebelge.scenarios.log_sent_warnings", {
+									doctype,
+									name: frm.doc.name,
+									record,
+									messages: warnings,
+							  })
+							: Promise.resolve();
+						logged.finally(() => frm.reload_doc());
+					})
+				);
+			});
 	}
 });
