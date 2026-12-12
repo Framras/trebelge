@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
+from contextlib import nullcontext
 from unittest.mock import patch
 
 import frappe
@@ -29,19 +30,28 @@ def _get_all(doctype, filters=None, fields=None, **kwargs):
 
 
 class TestTemplateNotes(UnitTestCase):
-    def _notes(self, rows, codes):
-        doc = frappe._dict(customer="C1", items=rows)
+    def _notes(self, rows, codes, template=None):
+        doc = frappe._dict(customer="C1", company="CO", items=rows)
         with (
             patch.object(exemption_notes.frappe, "get_all", side_effect=_get_all),
             patch.object(exemption_notes.frappe.db, "table_exists", return_value=True),
+            patch.object(exemption_notes.company_format, "date_format", return_value="dd.mm.yyyy"),
+            patch.object(exemption_notes.company_format, "number_format", return_value="#.###,##"),
+            patch.object(exemption_notes, "templates", return_value={"702": template}) if template else nullcontext(),
         ):
             return exemption_notes.template_notes(doc, codes)
 
     def test_rendered_with_the_rows_diib(self):
         self.assertEqual(
             self._notes([_row("r1", 1)], {"r1": "702"}),
-            ["2026-01-02 tarih ve 2026/D1-1 sayılı DİİB (12345678901, 392690979014, Tampon): Parça"],
+            ["02.01.2026 tarih ve 2026/D1-1 sayılı DİİB (12345678901, 392690979014, Tampon): Parça"],
         )
+
+    def test_other_dates_and_numbers_as_the_company_country_writes_them(self):
+        row = _row("r1", 1)
+        row.qty, row.posting = 1500, "2026-03-04"
+        notes = self._notes([row], {"r1": "702"}, template="{{ format_date(row.posting) }} {{ format_number(row.qty, 0) }} {{ format_number(row.qty) }}")
+        self.assertEqual(notes, ["04.03.2026 1.500 1.500,00"])
 
     def test_one_note_per_row_identical_ones_once(self):
         rows = [_row("r1", 1), _row("r2", 2), _row("r3", 3, code="12345678902")]
