@@ -288,9 +288,9 @@ e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice*
 
 Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin (GİB Portal paketi ve "Eşleştir" ile eşleşenler dahil) gönderim kaydı varken belge silinemez, iptal edilebilir; gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
 
-### Parti (lot) numaraları
+### Parti (lot) ve seri numaraları
 
-Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
+Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID), partinin **son kullanma tarihi** ve **üretim tarihi** (Batch → Manufacturing Date; varsa), satırın Serial and Batch Bundle'ındaki sırayla. Seri numaralı kalemlerde her seri no ayrıca yazılır (`ItemInstance/SerialID`), aynı sırayla ve bir kez. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz ve serisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti ve seri numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
 
 ### Belgelerin e-Belge kayıtları
 
