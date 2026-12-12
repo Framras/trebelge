@@ -90,6 +90,26 @@ def render_received(xml: bytes) -> str:
     return render(embedded_xslt(root), root)
 
 
+def received_pdf(xml: bytes) -> bytes:
+    """PDF of an e-document drawn with its own template (``render_received``). When that HTML cannot
+    be made a PDF (e.g. CSS the PDF library cannot read), GİB's standard template is drawn instead,
+    with a note saying so on the page, and the failure goes to the Error Log."""
+    root = etree.fromstring(xml, PARSER)
+    xslt = embedded_xslt(root)
+    html = render(xslt, root)
+    try:
+        return pdf(html)
+    except Exception as e:
+        if not xslt or etree.QName(root).localname not in GIB_KIND:
+            raise  # nothing else to draw it with
+        number = root.findtext("cbc:ID", namespaces=NS) or root.findtext("cbc:UUID", namespaces=NS) or ""
+        frappe.log_error(title=_("e-Belge şablonu PDF'e dönüştürülemedi: {0}").format(number))
+        note = _(
+            "Belgenin kendi şablonu PDF'e dönüştürülemedi ({0}); GİB'in standart şablonu kullanıldı. Ayrıntı Hata Günlüğünde."
+        ).format(f"{type(e).__name__}: {e}")
+        return pdf(_with_note(render(None, root), note))
+
+
 def summary(root) -> str:
     """A plain view of a document without a template (ReceiptAdvice, ApplicationResponse): header and lines."""
     esc = frappe.utils.escape_html
