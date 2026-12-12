@@ -25,7 +25,7 @@
       "reqd": 1
     },
     {
-      "description": "GİB belge numarasının ilk 3 karakteri (büyük harf veya rakam), ör. FIA.",
+      "description": "GİB belge numarasının ilk 3 karakteri (büyük harf veya rakam), ör. ABC.",
       "fieldname": "prefix",
       "fieldtype": "Data",
       "in_list_view": 1,

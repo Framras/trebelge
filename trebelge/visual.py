@@ -12,6 +12,7 @@ every file and network access denied.
 from __future__ import annotations
 
 import base64
+import re
 
 import frappe
 from frappe import _
@@ -27,9 +28,28 @@ PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False
 GIB_KIND = {"Invoice": "invoice", "DespatchAdvice": "despatch"}
 
 
+XSL = "http://www.w3.org/1999/XSL/Transform"
+# Attributes of XSL elements that hold XPath expressions.
+XPATH_ATTRIBUTES = ("test", "select", "match", "use", "count", "from", "value")
+# XPath 2.0 functions with an exact XPath 1.0 equivalent on node sets. lxml (libxslt) runs XSLT 1.0
+# only, and GİB's own fatura.xslt calls exists() on IHRACKAYITLI 702 invoices.
+XPATH2 = re.compile(r"(?<![\w:.-])(exists|empty)\s*\(")
+XPATH1 = {"exists": "boolean(", "empty": "not("}
+
+
+def xpath1(stylesheet):
+    """``stylesheet`` (parsed) with exists() / empty() in its XPath expressions as boolean() / not()."""
+    for element in stylesheet.iter(f"{{{XSL}}}*"):
+        for attribute in XPATH_ATTRIBUTES:
+            value = element.get(attribute)
+            if value and XPATH2.search(value):
+                element.set(attribute, XPATH2.sub(lambda m: XPATH1[m.group(1)], value))
+    return stylesheet
+
+
 def transform(xslt: bytes, root) -> str:
     """Apply ``xslt`` to the parsed document ``root`` with all file and network access denied."""
-    stylesheet = etree.XSLT(etree.fromstring(xslt, PARSER), access_control=ACCESS)
+    stylesheet = etree.XSLT(xpath1(etree.fromstring(xslt, PARSER)), access_control=ACCESS)
     return str(stylesheet(root))
 
 

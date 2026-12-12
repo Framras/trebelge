@@ -30,7 +30,7 @@ FIELDS = {
 def _get_all(doctype, filters=None, fields=None, **kwargs):
     if doctype == "UBL TR PartyIdentification":
         assert filters["schemeid"] == export.DIIB_SCHEME
-        return [frappe._dict(parent="P1", id=" 26206176013 ")] if "P1" in filters["parent"][1] else []
+        return [frappe._dict(parent="P1", id=" 12345678901 ")] if "P1" in filters["parent"][1] else []
     names = filters.get("parent", filters.get("name"))[1]
     key = "parent" if "parent" in filters else "name"
     rows = TABLES.get(doctype) or LINKS[doctype]
@@ -40,7 +40,7 @@ def _get_all(doctype, filters=None, fields=None, **kwargs):
 class TestReceivedLineCodes(UnitTestCase):
     def test_codes_by_line(self):
         with patch.object(incoming_diib.frappe, "get_all", side_effect=_get_all):
-            self.assertEqual(incoming_diib.line_codes(["L1", "L2", "L3"]), {"L1": "26206176013"})
+            self.assertEqual(incoming_diib.line_codes(["L1", "L2", "L3"]), {"L1": "12345678901"})
 
     def test_no_lines_no_query(self):
         with patch.object(incoming_diib.frappe, "get_all") as get_all:
@@ -48,19 +48,19 @@ class TestReceivedLineCodes(UnitTestCase):
         get_all.assert_not_called()
 
     def test_row_values(self):
-        self.assertEqual(incoming_diib.row_values("26206176013", ["DIIB-1"]), {"gib_diib_line_code": "26206176013", "diib": "DIIB-1"})
-        self.assertEqual(incoming_diib.row_values("26206176013", ["DIIB-1", "DIIB-2"]), {"gib_diib_line_code": "26206176013"})
-        self.assertEqual(incoming_diib.row_values("26206176013", []), {"gib_diib_line_code": "26206176013"})
-        self.assertEqual(incoming_diib.row_values("26.2.06176.013", ["DIIB-1"]), {})
+        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1"]), {"gib_diib_line_code": "12345678901", "diib": "DIIB-1"})
+        self.assertEqual(incoming_diib.row_values("12345678901", ["DIIB-1", "DIIB-2"]), {"gib_diib_line_code": "12345678901"})
+        self.assertEqual(incoming_diib.row_values("12345678901", []), {"gib_diib_line_code": "12345678901"})
+        self.assertEqual(incoming_diib.row_values("12.3.45678.901", ["DIIB-1"]), {})
         self.assertEqual(incoming_diib.row_values(None, ["DIIB-1"]), {})
 
     def test_notes(self):
         cases = (
             ({}, [], 0),
-            ({"L1": "26206176013"}, ["DIIB-1"], 0),
-            ({"L1": "26206176013"}, [], 1),
-            ({"L1": "26206176013"}, ["DIIB-1", "DIIB-2"], 1),
-            ({"L1": "26.2.06176.013"}, ["DIIB-1"], 1),
+            ({"L1": "12345678901"}, ["DIIB-1"], 0),
+            ({"L1": "12345678901"}, [], 1),
+            ({"L1": "12345678901"}, ["DIIB-1", "DIIB-2"], 1),
+            ({"L1": "12.3.45678.901"}, ["DIIB-1"], 1),
         )
         for codes, permits, comments in cases:
             pi = frappe._dict(company="Co", add_comment=lambda *a: calls.append(a))
