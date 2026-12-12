@@ -177,6 +177,14 @@ Satış faturasıyla aynıdır; farkları:
 | `transporter` (Supplier) | Taşıyıcı |
 | Driver → `full_name`, `nationality_id` | Şoför |
 | `vehicle_no` | Plaka |
+| **GİB Taşıma Şekli** (`gib_transport_mode`) | `ShipmentStage/TransportModeCode` |
+| **Dorse Plakası** (`gib_trailer_plate`) | `TransportHandlingUnit/TransportEquipment/ID` (`DORSEPLAKA`) |
+| `lr_no`, `lr_date` (taşıyıcının taşıma belgesi) | `Delivery/TrackingID`, `Delivery/ActualDeliveryDate` |
+| `total_net_weight`, satırların ağırlık birimi (birimler aynıysa ve GİB birim koduna bağlıysa) | `Shipment/NetWeightMeasure` |
+| Onaylı Packing Slip'lerin brüt ağırlıkları toplamı (aynı koşulla) | `Shipment/GrossWeightMeasure` |
+| Her onaylı Packing Slip: koli no aralığı, koli sayısı | `TransportHandlingUnit/ActualPackage` (`ID`, `Quantity`) |
+| `contact_person` → `contact_display`, `contact_mobile`, `contact_email` | `DeliveryCustomerParty/DeliveryContact` |
+| Satır `description`, kalem adından farklıysa | Satır `Note` |
 | `qty`, UOM → Common Code | Miktar, birim |
 | Kalem kodları, marka, barkod, menşe, GTİP | Satış faturasındaki gibi (`Item`) |
 | Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |

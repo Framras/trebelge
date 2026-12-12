@@ -238,6 +238,29 @@
    "modified": "2026-12-13 14:00:00.000000",
    "module": "Trebelge",
    "name": "Delivery Note-idis_shipment_no"
+  },
+  {
+   "description": "e-İrsaliyede GİB'e bildirilen taşıma şekli (ShipmentStage/TransportModeCode). Boşsa yazılmaz.",
+   "dt": "Delivery Note",
+   "fieldname": "gib_transport_mode",
+   "fieldtype": "Link",
+   "insert_after": "vehicle_no",
+   "label": "GİB Taşıma Şekli",
+   "modified": "2026-12-12 19:00:00.000000",
+   "module": "Trebelge",
+   "name": "Delivery Note-gib_transport_mode",
+   "options": "UBL TR TransportModeCode"
+  },
+  {
+   "description": "e-İrsaliyede dorse plakası (TransportEquipment, DORSEPLAKA). Boşsa yazılmaz.",
+   "dt": "Delivery Note",
+   "fieldname": "gib_trailer_plate",
+   "fieldtype": "Data",
+   "insert_after": "gib_transport_mode",
+   "label": "Dorse Plakası",
+   "modified": "2026-12-12 19:00:00.000000",
+   "module": "Trebelge",
+   "name": "Delivery Note-gib_trailer_plate"
   }
  ],
  "custom_perms": [],
