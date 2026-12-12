@@ -287,6 +287,10 @@ Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok harek
 
 Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID) ve partinin **son kullanma tarihi** (varsa), satırın Serial and Batch Bundle'ındaki sırayla. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
 
+### Belgelerin e-Belge kayıtları
+
+Satış ve alış faturası, alış irsaliyesi, irsaliye ve stok girişinin **Bağlantılar (Connections)** bölümünde **e-Belge** grubu, belgenin gönderim kayıtlarını (TR GIB Giden e-Belge) ve ondan yapılmış ya da ona gelen e-belgeleri (TR GIB Gelen e-Belge: alınan fatura, irsaliye, irsaliye yanıtı, iade) gösterir. Gelen bir e-belgeden yapılan alış faturası, alış irsaliyesi ve satış iadesinin başında **Kaynak e-Belge** satırı vardır: belge türü, numara, ETTN ve yanıt durumu; tıklanınca gelen kayıt açılır.
+
 ### Müşteri ve tedarikçide e-Belgeler
 
 Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o müşteri ya da tedarikçiye bağlı e-Belge kayıtlarını sayısıyla gösterir; tıklayınca liste bu müşteri ya da tedarikçiye süzülmüş açılır. trebelge burada müşteriye ya da tedarikçiye gönderilen (**TR GIB Giden e-Belge**) ve ondan gelen (**TR GIB Gelen e-Belge**) kayıtları gösterir. Kayıtlar yalnız müşteri ya da tedarikçi alanı dolu olduğunda görünür. Kaydı okuma yetkiniz olmayan türler gösterilmez.
