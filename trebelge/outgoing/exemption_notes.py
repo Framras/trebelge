@@ -102,8 +102,6 @@ def _diib_tanim(doc: Document, rows: list) -> dict[str, str]:
 
 
 def _gtip(doc: Document, rows: list) -> dict[str, str]:
-    from types import SimpleNamespace
-
     from trebelge.outgoing.export import gtip_codes
 
-    return gtip_codes(SimpleNamespace(items=rows)) if rows else {}
+    return gtip_codes(frappe._dict(items=rows)) if rows else {}  # gtip_codes reads .get("items")

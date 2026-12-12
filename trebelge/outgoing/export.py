@@ -112,7 +112,7 @@ def gtip_codes(si: Document) -> dict[str, str]:
     """Item code -> GTİP (the item's Customs Tariff Number, digits only)."""
     rows = frappe.get_all(
         "Item",
-        filters={"name": ["in", list({item.item_code for item in si.items})]},
+        filters={"name": ["in", list({item.item_code for item in si.get("items") or []})]},
         fields=["name", "customs_tariff_number"],
     )
     return {row.name: re.sub(r"\D", "", row.customs_tariff_number or "") for row in rows}
