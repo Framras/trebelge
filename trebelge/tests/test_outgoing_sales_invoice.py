@@ -1236,6 +1236,21 @@ class TestDiibExportRegistered(ExportCase):
         module = frappe.db.get_value("Custom Field", {"dt": "Sales Invoice Item", "fieldname": LINE_CODE}, "module")
         self.assertEqual(frappe.db.get_value("Module Def", module, "app_name"), "trtaxoffices")
 
+    def test_received_diib_line_codes(self):
+        """Read back as a received e-Fatura, each line gives its ALICIDIBSATIRKOD (our own DİİB)."""
+        from trebelge import incoming, incoming_diib
+        from trebelge.outgoing.invoice_xml import invoice_xml
+
+        xml = invoice_xml(make_ubl_invoice(self._diib_invoice().name, INVOICE_ID, "TICARIFATURA"))
+        uuid = etree.fromstring(xml).findtext(f"{{{NS_CBC}}}UUID")
+        xml = xml.replace(uuid.encode(), b"0b5c6a9e-4d1f-4f53-9a51-7d2c3e4f5a6b")
+        with patch.object(incoming, "_keep_files"):
+            name = incoming.read_invoice(xml, draw_pdf=False)
+        lines = [row.invoiceline for row in frappe.get_doc("UBL TR Invoice", name).invoicelinesummary]
+        self.assertEqual(
+            [incoming_diib.line_codes(lines).get(line) for line in lines], ["12345678901", "12345678902"]
+        )
+
     def test_diib_needs_line_codes_and_gtip(self):
         with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):
             make_ubl_invoice(self._diib_invoice(("12345678901", "123")).name, INVOICE_ID, "TICARIFATURA")

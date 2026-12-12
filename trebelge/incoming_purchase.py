@@ -25,6 +25,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate
 
+from trebelge import incoming_diib
 from trebelge.bindings import record_for
 from trebelge.incoming_taxes import differs, keep_stated_taxes, suggested_templates, taxes_from_ubl
 from trebelge.tax_direction import purchase_tax_category
@@ -91,9 +92,13 @@ def purchase_invoice_from_ubl(
         rate = flt(inv.get("pricingcalculationrate"))
         if rate:
             pi.conversion_rate = rate
+    # Our own DİİB (702 bought under it): the line code on the row, the DİİB when the company has one.
+    diib_codes = incoming_diib.line_codes([line.name for line in lines])
+    permits = incoming_diib.company_permits(company) if diib_codes else []
     for line in lines:
         row = _invoice_item(line, items.get(line.name), templates.get(line.name), company)
         row.update(against_earlier((earlier or {}).get(line.name), "Purchase Invoice"))
+        row.update(incoming_diib.row_values(diib_codes.get(line.name), permits))
         pi.append("items", row)
     for row in taxes:
         pi.append("taxes", row)
@@ -103,6 +108,7 @@ def purchase_invoice_from_ubl(
     keep_stated_taxes(pi)
     pi.flags.ebelge_draft = False
 
+    incoming_diib.note(pi, diib_codes, permits)
     difference = flt(flt(pi.grand_total) - flt(inv.payableamount), amount_precision(pi.currency))
     if abs(difference) > TOTAL_TOLERANCE:
         pi.add_comment(
