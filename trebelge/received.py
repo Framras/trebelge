@@ -1038,10 +1038,9 @@ def record_pdf_url(doc: Document, xml: bytes | None = None) -> str | None:
         return url
     pdf = _integrator_pdf(doc)
     if not pdf and doc.document_type != RECEIPT:  # no drawing of an İrsaliye Yanıtı: the integrator's only
-        from trebelge.visual import pdf as render_pdf
-        from trebelge.visual import render_received
+        from trebelge.visual import received_pdf
 
-        pdf = render_pdf(render_received(xml or received_xml(doc.name)))
+        pdf = received_pdf(xml or received_xml(doc.name))
     if not pdf:
         return None
     from trebelge.files import attach
@@ -1142,10 +1141,9 @@ def fetch_missing_pdfs(names: list[str] | None = None, limit: int = PDF_BATCH) -
             pdf = _integrator_pdf(row, raise_error=True)
             xml = received_xml(row.name)
             if not pdf and row.document_type != RECEIPT:
-                from trebelge.visual import pdf as render_pdf
-                from trebelge.visual import render_received
+                from trebelge.visual import received_pdf
 
-                pdf = render_pdf(render_received(xml))
+                pdf = received_pdf(xml)
             if not pdf:
                 continue
             from trebelge.files import attach
