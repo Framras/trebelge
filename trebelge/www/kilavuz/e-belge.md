@@ -247,6 +247,8 @@ Satış faturası, alış iadesi (Debit Note) ve irsaliyenin e-Belge sekmesindek
 - **Elle** satırlar sizin notlarınızdır (ör. teslimat bilgisi). Tabloya satır ekleyin; Kaynak kendiliğinden "Elle" olur. Bu satırlar otomatik notlardan sonra, tablodaki sırayla e-Belgeye yazılır. Belge onaylandıktan (Submit) sonra da, gönderilene kadar eklenip değiştirilebilir.
 - Belge e-belge olarak gönderildikten sonra tablo değiştirilemez.
 
+**Tarih ve sayı biçimi**: notlarda ve gelen e-Belgelerden ERPNext kayıtlarına yazılan metinlerde (ör. satırdaki parti son kullanma tarihi, gelen faturanın vergi tutarları) tarih, saat ve sayılar şirketin ülkesine göre yazılır: tarih ve saat biçimi **Ülke** kaydından (Date Format, Time Format), sayı biçimi ülkenin para biriminin **Para Birimi** kaydından (Number Format). Ülke kaydında boş olan biçim Sistem Ayarları'ndan alınır. Kullanıcının kendi ayarları e-Belge metnini değiştirmez. XML'in kendisi GİB'in istediği biçimde kalır (tarih YYYY-AA-GG, ondalık nokta); PDF'te tarihlerin nasıl görüneceğini görsel şablon belirler.
+
 Notların e-Belgede nasıl göründüğünü **e-Belge → PDF Önizle** ile (satış faturası ve irsaliyede **XML Önizle** ile de) görebilirsiniz. Gönderimde otomatik notlar o anki belgeden yeniden oluşturulur.
 
 ### İmzalı e-Belgeyi yazdırma
