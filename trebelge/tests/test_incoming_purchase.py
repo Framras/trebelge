@@ -251,7 +251,11 @@ class TestPurchaseInvoiceFromEFatura(ItemTaxTemplateCase):
         self.assertEqual(pi.items[1].expense_account, self.expense)
         self.assertEqual([t.account_head for t in pi.taxes], [self.input_vat])
         self.assertEqual((flt(pi.net_total), flt(pi.total_taxes_and_charges), flt(pi.grand_total)), (370.5, 74.1, 444.6))
-        self.assertFalse(frappe.get_all("Comment", filters={"reference_name": pi.name, "comment_type": "Comment"}))
+        # No total-difference warning (a setup warning depends on the site's setup, not on this invoice).
+        comments = frappe.get_all(
+            "Comment", filters={"reference_name": pi.name, "comment_type": "Comment"}, pluck="content"
+        )
+        self.assertFalse([c for c in comments if "genel toplam" in (c or "")])
 
     def _late(self, ubl: str, days: int = 60) -> str:
         """The received invoice dated ``days`` ago (it arrives late)."""

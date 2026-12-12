@@ -97,6 +97,10 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 | **SWIFT Number** | Bank | Yurt dışındaki müşterinin faturasında hesabın açıklamasına yazılır | SWIFT yazılmaz |
 | **Common Code** | UOM | Birimin GİB kodu. Yanlış kod alıcıda yanlış birim gösterir | O birimi kullanan belge gönderilemez |
 | **MERSİS No**, **Ticaret Sicil No**, **Website** | Company | Gönderilen bütün e-belgelerde görünür | Yazılmaz |
+| **Fax** | Company | Şirketin iletişim bilgisinde faks olarak yazılır | Yazılmaz |
+| **MERSİS No** | Customer | Müşterinin taraf bilgisinde yazılır | Yazılmaz |
+| **Customer Naming By** | Selling Settings | "Customer Name" dışındaki seçimde müşterinin kodu, faturada müşteri no (`MUSTERINO`) olarak yazılır | Ad ile adlandırmada müşteri no yazılmaz |
+| **State** | Address | Adresin bölgesi (`Region`) | Yazılmaz |
 | **Varsayılan gider hesabı** | Company | Gelen faturada kalemi eşleşmeyen satırlar buraya yazılır | Eşleşmeyen satırı olan faturadan **taslak oluşturulamaz** |
 | **Customs Tariff Number (GTİP)** | Item | İhracat faturasında 12 hane zorunlu | İhracat faturası durur |
 | **Supplier Items** | Item | Gelen faturada kalemi tedarikçinin koduyla ya da adıyla bulur. **Yanlış eşleşme sonraki faturalarda tekrarlanır**; düzeltmek için satırı buradan düzeltin | Kalemi siz seçersiniz |

@@ -56,6 +56,17 @@ frappe.ui.form.on("TR GIB Gelen e-Belge", {
 				frappe.xcall("trebelge.received.new_supplier_values", { name: frm.doc.name }).then(open_new_supplier)
 			).addClass("btn-primary");
 		}
+		if (frm.doc.document_type === "e-Fatura" && frm.doc.ubl_invoice && !is_return && frm.perm[0]?.write) {
+			frm.add_custom_button(__("Kurulumu Kontrol Et"), () =>
+				frappe.xcall("trebelge.received.check_setup", { name: frm.doc.name }).then((found) => {
+					frappe.show_alert({
+						message: found ? __("Kurulumda eksikler var.") : __("Kurulum tamam."),
+						indicator: found ? "orange" : "green",
+					});
+					frm.reload_doc();
+				})
+			);
+		}
 		const open_to_match = frm.doc.document_type === "e-İrsaliye" ? !frm.doc.purchase_receipt : !frm.doc.purchase_invoice && !is_return;
 		if (frm.doc.supplier && open_to_match && frm.perm[0]?.write) {
 			frm.add_custom_button(__("Önceki Belgelerle Eşleştir"), () => {

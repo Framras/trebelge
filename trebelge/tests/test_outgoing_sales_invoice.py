@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, flt, nowdate
+from frappe.utils import add_days, flt, getdate, nowdate
 from lxml import etree
 from trtaxoffices.dahilde_isleme.lines import LINE_CODE
 
@@ -359,13 +359,14 @@ class TestInvoiceXml(SalesInvoiceCase):
         bank = self._bank_account("Şekil", of_mode)
         other = self._mode("Döviz Havale", "42", account=bank.account)
         self.assertEqual(self._payment_means(other), [("42", of_mode)])
-        # Different modes: one each; the same code and account are written once.
+        # Different modes: one each; each schedule row keeps its own due date, so the same code and
+        # account on two rows are two PaymentMeans.
         again = self._mode("Havale 2", "42")
         cash = self._mode("Nakit", "10", type="Cash")
         uncoded = self._mode("Kodsuz", None)
         self.assertEqual(
             self._payment_means(transfer, other, again, cash, uncoded),
-            [("42", default), ("42", of_mode), ("10", None)],
+            [("42", default), ("42", of_mode), ("42", default), ("10", None)],
         )
         self.assertEqual(self._payment_means(uncoded), [])
         # The customer's own account comes first, unless it is disabled.
@@ -374,6 +375,30 @@ class TestInvoiceXml(SalesInvoiceCase):
         self.assertEqual(self._payment_means(other), [("42", of_customer)])
         customers.db_set("disabled", 1)
         self.assertEqual(self._payment_means(other), [("42", of_mode)])
+
+    def test_schedule_due_dates_notes_and_terms_template(self):
+        transfer = self._mode("Havale Vade", "42")
+        first, second = add_days(nowdate(), 30), add_days(nowdate(), 60)
+        schedule = [
+            {"due_date": first, "invoice_portion": 50, "mode_of_payment": transfer, "description": "Peşinat"},
+            {"due_date": second, "invoice_portion": 50, "mode_of_payment": transfer},
+        ]
+        si = self._invoice(payment_schedule=schedule, due_date=second)
+        template = frappe.get_doc({"doctype": "Payment Terms Template", "template_name": "_Test 30-60 Vade", "terms": []})
+        template.flags.ignore_mandatory = True
+        template.db_insert()
+        si.db_set("payment_terms_template", template.name)
+        root = etree.fromstring(self._validated(si, INVOICE_ID, "TICARIFATURA"))
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        self.assertEqual(
+            [
+                (e.findtext("cbc:PaymentDueDate", namespaces=ns), e.findtext("cbc:InstructionNote", namespaces=ns))
+                for e in root.findall("cac:PaymentMeans", ns)
+            ],
+            [(str(getdate(first)), "Peşinat"), (str(getdate(second)), None)],
+        )
+        self.assertEqual(root.findtext("cac:PaymentTerms/cbc:Note", namespaces=ns), "_Test 30-60 Vade")
+        self.assertEqual(root.findtext("cac:PaymentTerms/cbc:PaymentDueDate", namespaces=ns), str(getdate(second)))
 
     def test_references_the_sent_despatches_of_its_delivery_notes(self):
         si = self._invoice()
@@ -901,6 +926,95 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         lines = root.findall("cac:InvoiceLine/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory", ns)
         self.assertEqual([c.findtext("cbc:TaxExemptionReasonCode", namespaces=ns) for c in lines], ["701", "701"])
 
+    def _export_registered_with_otv(self, code: str, otv_code: str):
+        """703 / 704: ÖTV and KDV both calculated and taken back on deferral accounts."""
+        title = f"_Test eBelge IHRACKAYITLI {code} ÖTV"
+        name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
+        otv = _leaf_account(self.company, "Liability", "Tax", "_Test eBelge ÖTV")
+        otv_deferral = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı ÖTV")
+        deferral = _leaf_account(self.company, "Asset", "Tax", "_Test eBelge İhraç Kayıtlı KDV")
+        if not name:
+            name = frappe.get_doc(
+                {
+                    "doctype": "Item Tax Template",
+                    "title": title,
+                    "company": self.company,
+                    "taxes": [
+                        {"tax_type": otv, "tax_rate": 10, "gib_tax_code": otv_code},
+                        {"tax_type": otv_deferral, "tax_rate": -10, "gib_tax_code": otv_code},
+                        {"tax_type": self.vat, "tax_rate": 20, "gib_tax_code": "0015"},
+                        {"tax_type": deferral, "tax_rate": -20, "gib_tax_code": "0015"},
+                    ],
+                }
+            ).insert().name
+            bind("UBL TR TaxExemptionReasonCode", code, "Item Tax Template", [name])
+        return self._fia_invoice(
+            name,
+            {"charge_type": "On Net Total", "account_head": otv, "description": "ÖTV", "rate": 0},
+            {"charge_type": "On Net Total", "account_head": otv_deferral, "description": "İhraç kayıtlı ÖTV", "rate": 0},
+            {"charge_type": "On Net Total", "account_head": self.vat, "description": "KDV", "rate": 0},
+            {"charge_type": "On Net Total", "account_head": deferral, "description": "İhraç kayıtlı KDV", "rate": 0},
+        )
+
+    def test_export_registered_with_otv(self):
+        """703 / 704 (ÖTV 8/2): both taxes shown with the code, neither collected; valid for GİB."""
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        for code, otv_code in (("703", "0071"), ("704", "0071")):
+            with self.subTest(code):
+                si = self._export_registered_with_otv(code, otv_code)
+                self.assertEqual((flt(si.total_taxes_and_charges), flt(si.grand_total)), (0, 370.5))
+                root = self._validated_xml(si)
+                self.assertEqual(root.findtext("cbc:InvoiceTypeCode", namespaces=ns), "IHRACKAYITLI")
+                self.assertEqual(root.findtext("cac:LegalMonetaryTotal/cbc:PayableAmount", namespaces=ns), "370.50")
+                subtotals = {
+                    sub.findtext("cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode", namespaces=ns): (
+                        sub.findtext("cbc:TaxAmount", namespaces=ns),
+                        sub.findtext("cac:TaxCategory/cbc:TaxExemptionReasonCode", namespaces=ns),
+                    )
+                    for sub in root.findall("cac:TaxTotal/cac:TaxSubtotal", ns)
+                }
+                self.assertEqual(subtotals, {otv_code: ("37.05", code), "0015": ("74.10", code)})
+
+    def test_export_registered_return(self):
+        """IADE with 701 lines (GİB rule 324): KDV shown with the code, not collected, against the sale."""
+        from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+        from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
+
+        si = self._export_registered("_Test eBelge IHRACKAYITLI 701", "701")
+        credit = make_return_doc("Sales Invoice", si.name)
+        credit.insert()
+        credit.submit()
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(credit.name, RETURN_ID, "TEMELFATURA", INVOICE_ID))
+        self.assertEqual(invoice.invoicetypecode, "IADE")
+        self.assertEqual(
+            (flt(invoice.taxexclusiveamount), flt(invoice.taxinclusiveamount), flt(invoice.payableamount)),
+            (370.5, 444.6, 370.5),
+        )
+        xml = invoice_xml(invoice.name)
+        errors, _expected = validate_unsigned(xml, "TEMELFATURA")
+        self.assertEqual(errors, [], xml.decode())
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        root = etree.fromstring(xml)
+        self.assertEqual(root.findtext("cac:TaxTotal/cbc:TaxAmount", namespaces=ns), "74.10")
+        self.assertEqual(
+            root.findtext("cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:TaxExemptionReasonCode", namespaces=ns), "701"
+        )
+        self.assertEqual(
+            root.findtext("cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID", namespaces=ns), INVOICE_ID
+        )
+
+    def test_return_with_other_exemption_codes_stays_refused(self):
+        from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+        exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
+        si = self._fia_invoice(exempt, self._kdv())
+        credit = make_return_doc("Sales Invoice", si.name)
+        credit.insert()
+        credit.submit()
+        with self.assertRaisesRegex(frappe.ValidationError, "iade faturaları henüz"):
+            make_ubl_invoice(credit.name, RETURN_ID, "TEMELFATURA", INVOICE_ID)
+
     def test_export_registered_refusals(self):
         for reason, args in (
             ("negative KDV without an export-registered code", ("_Test eBelge IHRACKAYITLI kodsuz", None)),
@@ -1235,6 +1349,21 @@ class TestDiibExportRegistered(ExportCase):
     def test_line_code_field_comes_from_trtaxoffices(self):
         module = frappe.db.get_value("Custom Field", {"dt": "Sales Invoice Item", "fieldname": LINE_CODE}, "module")
         self.assertEqual(frappe.db.get_value("Module Def", module, "app_name"), "trtaxoffices")
+
+    def test_received_diib_line_codes(self):
+        """Read back as a received e-Fatura, each line gives its ALICIDIBSATIRKOD (our own DİİB)."""
+        from trebelge import incoming, incoming_diib
+        from trebelge.outgoing.invoice_xml import invoice_xml
+
+        xml = invoice_xml(make_ubl_invoice(self._diib_invoice().name, INVOICE_ID, "TICARIFATURA"))
+        uuid = etree.fromstring(xml).findtext(f"{{{NS_CBC}}}UUID")
+        xml = xml.replace(uuid.encode(), b"0b5c6a9e-4d1f-4f53-9a51-7d2c3e4f5a6b")
+        with patch.object(incoming, "_keep_files"):
+            name = incoming.read_invoice(xml, draw_pdf=False)
+        lines = [row.invoiceline for row in frappe.get_doc("UBL TR Invoice", name).invoicelinesummary]
+        self.assertEqual(
+            [incoming_diib.line_codes(lines).get(line) for line in lines], ["12345678901", "12345678902"]
+        )
 
     def test_diib_needs_line_codes_and_gtip(self):
         with self.assertRaisesRegex(frappe.ValidationError, "DİİB satır kodu"):

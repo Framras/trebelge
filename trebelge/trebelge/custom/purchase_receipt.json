@@ -1,0 +1,29 @@
+{
+ "custom_fields": [],
+ "custom_perms": [],
+ "doctype": "Purchase Receipt",
+ "links": [
+  {
+   "creation": "2026-12-12 17:00:00.000000",
+   "custom": 1,
+   "docstatus": 0,
+   "group": "e-Belge",
+   "hidden": 0,
+   "idx": 101,
+   "is_child_table": 0,
+   "link_doctype": "TR GIB Gelen e-Belge",
+   "link_fieldname": "purchase_receipt",
+   "modified": "2026-12-12 17:00:00.000000",
+   "modified_by": "Administrator",
+   "name": "trebelge-purchase-receipt-gelen",
+   "owner": "Administrator",
+   "parent": "Purchase Receipt",
+   "parent_doctype": null,
+   "parentfield": "links",
+   "parenttype": "DocType",
+   "table_fieldname": null
+  }
+ ],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

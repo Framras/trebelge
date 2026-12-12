@@ -10,14 +10,14 @@ from trebelge.tests.test_outgoing_sales_invoice import SalesInvoiceCase
 
 
 class TestSeriesHelpers(UnitTestCase):
-    ROW = frappe._dict(document_type="e-Fatura", prefix="FIA", start_counter=250, template=None, is_default=1)
+    ROW = frappe._dict(document_type="e-Fatura", prefix="ABC", start_counter=250, template=None, is_default=1)
 
     def test_placeholder_uses_prefix_year_and_start_counter(self):
-        self.assertEqual(series.placeholder(self.ROW, "2027-01-02"), "FIA2027000000250")
+        self.assertEqual(series.placeholder(self.ROW, "2027-01-02"), "ABC2027000000250")
 
     def test_counter_below_start(self):
-        self.assertTrue(series.counter_below_start(self.ROW, "FIA2027000000003"))
-        self.assertFalse(series.counter_below_start(self.ROW, "FIA2027000000250"))
+        self.assertTrue(series.counter_below_start(self.ROW, "ABC2027000000003"))
+        self.assertFalse(series.counter_below_start(self.ROW, "ABC2027000000250"))
         self.assertFalse(series.counter_below_start(self.ROW, None))
 
 
@@ -25,33 +25,33 @@ class TestLastNumber(UnitTestCase):
     """The integrator's last number is the series' counter (Son e-Belge No)."""
 
     def test_number_key(self):
-        self.assertEqual(series.number_key("FIA2027000000250"), (2027, 250))
+        self.assertEqual(series.number_key("ABC2027000000250"), (2027, 250))
         self.assertIsNone(series.number_key("-"))
         self.assertIsNone(series.number_key(None))
 
     def test_only_a_later_number_is_kept(self):
         from unittest.mock import patch
 
-        rows = [frappe._dict(name="r1", last_number="FIA2027000000250")]
+        rows = [frappe._dict(name="r1", last_number="ABC2027000000250")]
         with patch.object(series.frappe, "get_all", return_value=rows), patch.object(series.frappe.db, "set_value") as set_value:
-            series.record_number("Co", "e-Fatura", "FIA2027000000249")
+            series.record_number("Co", "e-Fatura", "ABC2027000000249")
             set_value.assert_not_called()
-            series.record_number("Co", "e-Fatura", "FIA2027000000251")
-            self.assertEqual(set_value.call_args.args[2]["last_number"], "FIA2027000000251")
-            series.record_number("Co", "e-Fatura", "FIA2028000000001")  # a new year is later
-            self.assertEqual(set_value.call_args.args[2]["last_number"], "FIA2028000000001")
+            series.record_number("Co", "e-Fatura", "ABC2027000000251")
+            self.assertEqual(set_value.call_args.args[2]["last_number"], "ABC2027000000251")
+            series.record_number("Co", "e-Fatura", "ABC2028000000001")  # a new year is later
+            self.assertEqual(set_value.call_args.args[2]["last_number"], "ABC2028000000001")
 
     def test_next_number_continues_from_the_last_number(self):
         from unittest.mock import patch
 
         from trebelge import portal
 
-        row = frappe._dict(prefix="FIA", start_counter=1, last_number="FIA2027000000250")
+        row = frappe._dict(prefix="ABC", start_counter=1, last_number="ABC2027000000250")
         with patch.object(portal, "_counters", return_value={2027: 12}):
-            self.assertEqual(portal.next_number("Co", row, 2027), "FIA2027000000251")
-            self.assertEqual(portal.next_number("Co", row, 2028), "FIA2028000000001")
+            self.assertEqual(portal.next_number("Co", row, 2027), "ABC2027000000251")
+            self.assertEqual(portal.next_number("Co", row, 2028), "ABC2028000000001")
         with patch.object(portal, "_counters", return_value={2027: 300}):
-            self.assertEqual(portal.next_number("Co", row, 2027), "FIA2027000000301")
+            self.assertEqual(portal.next_number("Co", row, 2027), "ABC2027000000301")
 
 
 class TestPreviewHasNoNumber(UnitTestCase):
@@ -119,14 +119,14 @@ class TestCompanySeries(SalesInvoiceCase):
         with self.assertRaisesRegex(frappe.ValidationError, "3 karakter"):
             self._settings(("e-Fatura", "fi", 1))
         with self.assertRaisesRegex(frappe.ValidationError, "iki kez"):
-            self._settings(("e-Fatura", "FIA", 1), ("e-Arşiv", "FIA", 1))
+            self._settings(("e-Fatura", "ABC", 1), ("e-Arşiv", "ABC", 1))
         with self.assertRaisesRegex(frappe.ValidationError, "yalnız bir varsayılan"):
-            self._settings(("e-Fatura", "FIA", 1), ("e-Fatura", "FIB", 1))
-        settings = self._settings(("e-Fatura", "fia", 0), ("e-Fatura", "FIB", 0))
-        self.assertEqual([(r.prefix, r.is_default) for r in settings.series], [("FIA", 1), ("FIB", 0)])
+            self._settings(("e-Fatura", "ABC", 1), ("e-Fatura", "FIB", 1))
+        settings = self._settings(("e-Fatura", "abc", 0), ("e-Fatura", "FIB", 0))
+        self.assertEqual([(r.prefix, r.is_default) for r in settings.series], [("ABC", 1), ("FIB", 0)])
 
     def test_document_gets_the_default_of_its_kind_or_a_valid_choice(self):
-        self._settings(("e-Fatura", "FIA", 1), ("e-Arşiv", "FAR", 1), ("e-Arşiv", "FAS", 0), ("e-İrsaliye", "FIR", 1))
+        self._settings(("e-Fatura", "ABC", 1), ("e-Arşiv", "FAR", 1), ("e-Arşiv", "FAS", 0), ("e-İrsaliye", "FIR", 1))
         si = self._invoice()  # the test customer is not an e-Fatura user: e-Arşiv
         self.assertEqual(si.ebelge_series, "FAR")
         self.assertEqual(series.document_series(si).prefix, "FAR")
@@ -137,7 +137,7 @@ class TestCompanySeries(SalesInvoiceCase):
         with self.assertRaisesRegex(frappe.ValidationError, "tanımlı değil"):
             si.save()
         self.assertEqual(
-            [o["value"] for o in series.get_series_options("Sales Invoice", self.company)], ["FIA", "FAR", "FAS"]
+            [o["value"] for o in series.get_series_options("Sales Invoice", self.company)], ["ABC", "FAR", "FAS"]
         )
 
     def test_without_series_nothing_is_refused(self):
