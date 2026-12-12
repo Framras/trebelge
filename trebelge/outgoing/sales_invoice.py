@@ -1426,21 +1426,27 @@ def _notes(si: Document, line_taxes: dict[str, list[dict]] | None = None) -> lis
     An app may supply the notes itself through the hook ``trebelge_invoice_notes``: a function
     ``(invoice, context) -> list[str]``. ``context`` holds "amount_in_words", "remarks" (or None)
     and "exemptions": item row -> (GİB code, reason) as written on the lines. The last app's
-    hook wins; empty notes are dropped.
+    hook wins; empty notes are dropped. The exemption codes' legal notes
+    (``trebelge.outgoing.exemption_notes``) follow in either case.
     """
+    from trebelge.outgoing.exemption_notes import template_notes
+
     words = amount_in_words(si)
     remarks = si.remarks if si.remarks and si.remarks != "No Remarks" else None
-    hooks = frappe.get_hooks("trebelge_invoice_notes")
-    if not hooks:
-        return [words, remarks] if remarks else [words]
     exemptions = {
         name: (tax["code"], tax["reason"])
         for name, taxes in (line_taxes or {}).items()
         for tax in taxes
         if tax.get("code")
     }
+    # The legal note of each row's exemption code (its e-Belge Notu Şablonu), after the others.
+    legal = template_notes(si, {name: code for name, (code, _reason) in exemptions.items()})
+    hooks = frappe.get_hooks("trebelge_invoice_notes")
+    if not hooks:
+        return ([words, remarks] if remarks else [words]) + legal
     context = {"amount_in_words": words, "remarks": remarks, "exemptions": exemptions}
-    return [note for note in frappe.get_attr(hooks[-1])(si, context) if note]
+    notes = [note for note in frappe.get_attr(hooks[-1])(si, context) if note]
+    return notes + [note for note in legal if note not in notes]
 
 
 EARCHIVE_PROFILE = "EARSIVFATURA"
