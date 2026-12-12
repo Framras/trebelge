@@ -71,8 +71,10 @@ class TestUpload(UnitTestCase):
         ):
             lines = ef.extract_files(files, "U1")
         self.assertIn("4 dosya: 1 işlenecek, 1 yeniden denenecek, 1 zaten var, 1 tekrar.", lines[0])
-        queue.assert_called_once_with("new.xml", b"C", "Home/e-Belge Yüklemeleri/U1", "U1")
-        set_value.assert_called_once_with(ef.ROW, "ROW-B", {"status": ef.WAITING, "reason": None, "upload": "U1"})
+        queue.assert_called_once_with("new.xml", b"C", "Home/e-Belge Yüklemeleri/U1", "U1", None)
+        set_value.assert_called_once_with(
+            ef.ROW, "ROW-B", {"status": ef.WAITING, "reason": None, "upload": "U1", "integrator": None}
+        )
         self.assertIn("kept.xml: zaten var", "\n".join(lines))
 
     def test_a_hash_on_an_ebelge_record_wins_over_an_upload(self):
