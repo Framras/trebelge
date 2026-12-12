@@ -256,6 +256,8 @@ doc_events = {
     "Sales Order": {"validate": "trebelge.scenarios.warn"},
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
+        # A 702 invoice is not submitted without its DİİB line codes (from the item's Customer Items).
+        "before_submit": "trebelge.outgoing.export.check_line_codes",
         "before_cancel": "trebelge.sending.block_cancel",
         # Deleting the invoice keeps its e-Belge files; a received return's record is unlinked.
         "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
