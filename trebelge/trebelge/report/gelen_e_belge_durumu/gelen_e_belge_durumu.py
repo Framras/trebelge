@@ -67,7 +67,7 @@ def _records(filters) -> list:
     fields = [
         "name", "company", "document_type", "invoice_type_code", "profile_id", "invoice_number", "issue_date",
         "despatch_date", "received_on", "sender_vkn", "supplier_name", "supplier", "customer", "payable_amount",
-        "currency", "status", "erp_status", "result", "answer", "answer_error", "error", "ubl_invoice",
+        "currency", "status", "erp_status", "result", "answer", "answer_state", "answer_deadline", "answer_error", "error", "ubl_invoice",
         "ubl_despatch", "ubl_receipt", "integrator", *ERP_LINKS,
     ]
     return frappe.get_all(DOCTYPE, filters=conditions, fields=fields, order_by="issue_date desc", limit_page_length=0)
@@ -211,6 +211,8 @@ def _row(record, field, erp_name, lines, erp, parties) -> dict:
         "party": party,
         "status": record.status,
         "erp_status": record.erp_status,
+        "answer": record.answer or record.answer_state,
+        "answer_deadline": record.answer_deadline,
         "ubl_value": ubl_value,
         "currency": record.currency,
         "line_count": cint(lines.get("lines")),
@@ -237,6 +239,8 @@ def _columns() -> list[dict]:
         {"fieldname": "sender_name", "label": _("Gönderen"), "fieldtype": "Data", "width": 180},
         {"fieldname": "party", "label": _("Taraf"), "fieldtype": "Data", "width": 110},
         {"fieldname": "status", "label": _("e-Belge Durumu"), "fieldtype": "Data", "width": 110},
+        {"fieldname": "answer", "label": _("Yanıt"), "fieldtype": "Data", "width": 100},
+        {"fieldname": "answer_deadline", "label": _("Yanıt Son Tarihi"), "fieldtype": "Datetime", "width": 140},
         {"fieldname": "line_count", "label": _("Satır"), "fieldtype": "Int", "width": 55},
         {"fieldname": "ubl_value", "label": _("e-Belge Tutar/Miktar"), "fieldtype": "Float", "precision": 2, "width": 125},
         {"fieldname": "currency", "label": _("Para Birimi"), "fieldtype": "Link", "options": "Currency", "width": 70},
