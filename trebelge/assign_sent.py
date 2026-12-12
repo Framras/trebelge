@@ -235,16 +235,18 @@ def candidates(read: dict, company: str) -> list[dict]:
     return found[:MAX_CANDIDATES]
 
 
-def assign(read: dict, xml: bytes, doctype: str, name: str) -> None:
-    """Match the sent e-document to ``doctype``/``name`` (see the module)."""
-    _write(doctype, name, read, xml)
+def assign(read: dict, xml: bytes, doctype: str, name: str, integrator: str | None = None) -> None:
+    """Match the sent e-document to ``doctype``/``name`` (see the module). ``integrator``: the id of
+    the integrator the XML was fetched from; its sending record names it (not ``eslestir``), so its
+    status is followed like that of one trebelge sent."""
+    _write(doctype, name, read, xml, integrator)
 
 
 def _number_field(doctype: str) -> str | None:
     return next((k.number_field for kinds in SENT_KINDS.values() for k in kinds if k.doctype == doctype), None)
 
 
-def _write(doctype: str, name: str, read: dict, xml: bytes) -> None:
+def _write(doctype: str, name: str, read: dict, xml: bytes, integrator: str | None = None) -> None:
     from trebelge.sent import is_sent
 
     doc = frappe.get_doc(doctype, name)
@@ -262,11 +264,11 @@ def _write(doctype: str, name: str, read: dict, xml: bytes) -> None:
     elif doc.doctype == "Delivery Note" and kind == "e-İrsaliye":
         doc.set(DESPATCH_SCENARIO, read["profile"])
     doc.save()
-    _keep_ebelge(doc, read, xml)
+    _keep_ebelge(doc, read, xml, integrator)
     doc.add_comment("Info", _("Başka sistemden gönderilmiş e-belge eşleştirildi: {0}, ETTN {1}.").format(read["number"], read["ettn"]))
 
 
-def _keep_ebelge(doc, read: dict, xml: bytes) -> None:
+def _keep_ebelge(doc, read: dict, xml: bytes, integrator: str | None = None) -> None:
     """The e-Belge of a matched document: UBL record, sending record and archive copy with XML and
     PDF; only the PDF on the document."""
     from trebelge import archive, sending
@@ -283,7 +285,7 @@ def _keep_ebelge(doc, read: dict, xml: bytes) -> None:
         read_invoice(xml)
     pdf = render_pdf(render_received(xml))
     record = sending.record_without_integrator(
-        doc, sending.MATCHED, document_type, "Tamamlandı", read["number"], read["ettn"], read["profile"]
+        doc, integrator or sending.MATCHED, document_type, "Tamamlandı", read["number"], read["ettn"], read["profile"]
     )
     archive.keep_copy(record, doc.name, document_type, read["ettn"], read["number"], xml, pdf)
     attach(doc.doctype, doc.name, f"{read['number']}.pdf", pdf)

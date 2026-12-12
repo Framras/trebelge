@@ -74,7 +74,8 @@ PLACEHOLDER_TAX_IDS = ("11111111111", "2222222222", "5555555555")
 
 def record_without_integrator(source, kind: str, document_type: str, status: str, number: str, ettn: str, profile: str):
     """The sending record of ``source`` (Sales Invoice, Purchase Invoice return, Delivery Note, Stock
-    Entry) when no integrator sends it (``kind``: PORTAL or MATCHED). Its archive copies hold the
+    Entry) when no integrator sends it (``kind``: PORTAL or MATCHED; for a sent e-Belge fetched from
+    an integrator, that integrator's id, trebelge.sent_fetch). Its archive copies hold the
     e-Belge's XML and PDF."""
     return frappe.get_doc(
         {

@@ -131,6 +131,8 @@ scheduler_events = {
         "trebelge.rejections.remind",
         # Answers given outside ERPNext (the integrator's portal): asked on the background runner
         "trebelge.answer_check.queue_all",
+        # Sent e-Belge from the integrator, only where "Gönderilmiş e-Belgeleri Her Gün Al" is set (trebelge.sent_fetch)
+        "trebelge.sent_fetch.daily",
     ],
     # 	"all": [
     # 		"trebelge.tasks.all"
