@@ -8,10 +8,13 @@ Every invoice row carrying a code with a template gives one note; identical word
 once. The template sees:
 
 - ``doc``: the invoice; ``row``: the item row; ``code``: the exemption code;
-- ``diib``: the row's DİİB (TR DIIB: ``belge_no``, ``belge_tarihi``, ``party_type``, ``party``,
-  ``party_name``, ``tax_id``) or None; ``line_code``: the row's DİİB line code;
+- ``diib``: the row's DİİB (TR DIIB: ``belge_no``, ``belge_tarihi`` as the company's country writes
+  dates, ``party_type``, ``party``, ``party_name``, ``tax_id``) or None; ``line_code``: the row's DİİB
+  line code;
 - ``diib_tanim``: the item's DİİB Tanım for the customer (Item → Customer Items);
-- ``gtip``: the item's GTİP (customs tariff number).
+- ``gtip``: the item's GTİP (customs tariff number);
+- ``format_date(value)``, ``format_number(value, precision=2)``: any other date or number as the
+  company's country writes it (trebelge.company_format).
 """
 
 from __future__ import annotations
@@ -19,6 +22,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 from frappe.model.document import Document
+
+from trebelge import company_format
 
 TEMPLATE = "ebelge_note_template"
 CODE_DOCTYPE = "UBL TR TaxExemptionReasonCode"
@@ -44,7 +49,8 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
     if not found:
         return []
     rows = [row for row in doc.get("items") or [] if codes.get(row.name) in found]
-    diibs = _diibs(rows)
+    company = doc.get("company")
+    diibs = _diibs(rows, company)
     tanim = _diib_tanim(doc, rows)
     gtip = _gtip(doc, rows)
     notes: list[str] = []
@@ -58,6 +64,9 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
             "line_code": (row.get("gib_diib_line_code") or "").replace(" ", ""),
             "diib_tanim": tanim.get(row.item_code),
             "gtip": gtip.get(row.item_code),
+            # Other dates and numbers as the company's country writes them (trebelge.company_format).
+            "format_date": lambda value: company_format.format_date(value, company),
+            "format_number": lambda value, precision=2: company_format.format_number(value, company, precision),
         }
         try:
             note = frappe.render_template(found[code], context).strip()
@@ -71,11 +80,12 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
     return notes
 
 
-def _diibs(rows: list) -> dict[str, frappe._dict]:
+def _diibs(rows: list, company: str | None = None) -> dict[str, frappe._dict]:
+    """The rows' DİİBs, their date (belge_tarihi) as the company's country writes it."""
     names = sorted({row.get("diib") for row in rows if row.get("diib")})
     if not names or not frappe.db.table_exists("TR DIIB"):
         return {}
-    return {
+    diibs = {
         row.name: row
         for row in frappe.get_all(
             "TR DIIB",
@@ -83,6 +93,9 @@ def _diibs(rows: list) -> dict[str, frappe._dict]:
             fields=["name", "belge_no", "belge_tarihi", "party_type", "party", "party_name", "tax_id"],
         )
     }
+    for diib in diibs.values():
+        diib.belge_tarihi = company_format.format_date(diib.belge_tarihi, company)
+    return diibs
 
 
 def _diib_tanim(doc: Document, rows: list) -> dict[str, str]:
