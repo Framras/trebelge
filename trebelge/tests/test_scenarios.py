@@ -153,6 +153,16 @@ class TestWarnings(UnitTestCase):
         self.assertIn("matbu irsaliyenin numarası", message)
         self.assertEqual(frappe.local.message_log, [])  # each problem shown once, in the warning
 
+    def test_diib_lines_next_to_other_lines_are_warned(self):
+        rows = [frappe._dict(name="a", idx=1), frappe._dict(name="b", idx=2), frappe._dict(name="c", idx=3)]
+        si = _invoice(items=rows)
+        hint = scenarios.diib_mixed_hint(si, {"a": {"code": "702"}, "b": {"code": "701"}})
+        self.assertIn("Kalem 1 702", hint)
+        self.assertIn("kalem 2, 3 değil", hint)
+        self.assertIn("II/A-9.5", hint)
+        self.assertIsNone(scenarios.diib_mixed_hint(si, {n: {"code": "702"} for n in "abc"}))  # all DİİB
+        self.assertIsNone(scenarios.diib_mixed_hint(si, {"a": {"code": "701"}}))  # no DİİB
+
     def test_mixed_and_export_hints(self):
         si = _invoice(items=[frappe._dict(name="a"), frappe._dict(name="b")])
         self.assertIn("istisnalı ve vergili", scenarios.mixed_hint(si, {"a": {"code": "201"}}))
