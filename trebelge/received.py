@@ -1215,3 +1215,31 @@ def connect_supplier(doc, method=None) -> None:
         match_items(received)
         match_documents(received)
         received.save(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def receipt_answer(doctype: str, name: str) -> dict | None:
+    """The customer's İrsaliye Yanıtı to the newest e-İrsaliye of a Delivery Note or Stock Entry:
+    its result and, per line, the received, short, rejected and oversupplied quantities with the
+    reason. None when no answer has come."""
+    from trebelge.sending import LINK_FIELDS
+
+    if doctype not in ("Delivery Note", "Stock Entry"):
+        frappe.throw(_("{0} bir irsaliye belgesi değil.").format(doctype))
+    frappe.get_doc(doctype, name).check_permission("read")
+    sent = frappe.get_all(
+        SENT,
+        filters={LINK_FIELDS[doctype]: name, "document_type": EIRSALIYE, "receipt": ["is", "set"]},
+        fields=["name", "receipt", "receipt_result"],
+        order_by="creation desc",
+        limit=1,
+    )
+    if not sent:
+        return None
+    lines = frappe.get_all(
+        "TR GIB Gelen e-Belge Yanit Satiri",
+        filters={"parent": sent[0].receipt, "parenttype": DOCTYPE, "parentfield": "receipt_lines"},
+        fields=["line_id", "item_name", "unit", "received_qty", "short_qty", "rejected_qty", "oversupply_qty", "reject_reason"],
+        order_by="idx",
+    )
+    return {"receipt": sent[0].receipt, "result": sent[0].receipt_result, "lines": lines}

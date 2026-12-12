@@ -302,6 +302,8 @@ Customer ve Supplier formunun **Connections** sekmesinde **e-Belge** grubu, o m�
 
 Satış faturası, alış faturası, alış irsaliyesi ve irsaliyenin **Connections** sekmesinde de **e-Belge** grubu vardır: belge için gönderilen e-Belge kaydı (**TR GIB Giden e-Belge**) ile belgenin oluşturulduğu ya da bağlandığı gelen e-Belge (**TR GIB Gelen e-Belge**: alış faturasında gelen e-Fatura, alış irsaliyesinde gelen e-İrsaliye, satış iadesinde müşterinin iade faturası, irsaliyede müşterinin İrsaliye Yanıtı). Tıklayınca kayıt açılır.
 
+**Müşterinin İrsaliye Yanıtı irsaliyede:** gönderdiğimiz e-İrsaliyeye müşterinin İrsaliye Yanıtı gelince, onaylı irsaliyenin (Delivery Note, sıcak satışta Stock Entry) formunda **İrsaliye Yanıtı** bölümü görünür: sonuç (Tam Kabul, Kısmi Kabul, Red), yanıt kaydının bağlantısı ve her satır için kabul, eksik, red ve fazla miktarlar, birim ve red nedeni.
+
 ## Görsel şablonlar
 
 Her serinin şablonu **TR GIB eBelge Company Settings → Seriler** tablosunda seçilir; boş bırakılırsa GİB'in standart şablonu kullanılır (`trebelge/gib/xslt/fatura.xslt`, `irsaliye.xslt`). Şablonlar **e-Belge Şablonları** listesindedir: belge türünü ve XSLT dosyasını girip kaydı onaylayın (Submit), sonra seride seçin. Bir serinin kullandığı şablon iptal edilemez. Bir şablon en çok 1 MB, içindeki her görsel en çok 60 KB olabilir.
