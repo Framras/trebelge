@@ -1333,21 +1333,19 @@ class TestDiibExportRegistered(ExportCase):
             {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
             {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
         ]
-        # The customer's DİİB defines each line: its code and Tanım hold for the items it lists
-        # (trtaxoffices fills the invoice line from the DİİB chosen on it).
+        # The customer's DİİB has its own lines (code and Tanım, bound to no Item); each invoice line
+        # chooses one (trtaxoffices fills the code and Tanım from it).
         permit = frappe.get_doc({
             "doctype": "TR DIIB", "belge_no": f"2026/D1-{frappe.generate_hash(length=5)}", "belge_tarihi": nowdate(),
             "party_type": "Customer", "party": self.customer.name,
+            "lines": [{"line_code": code, "tanim": f"Tanım {idx}"} for idx, code in enumerate(codes, start=1) if code],
         }).insert()
         permit.submit()
-        for idx, (item, code) in enumerate(zip(items, codes, strict=True), start=1):
-            if code:
-                frappe.get_doc({
-                    "doctype": "TR DIIB Line", "diib": permit.name, "line_code": code, "tanim": f"Tanım {idx}",
-                    "items": [{"item": item["item_code"]}],
-                }).insert()
-        for item in items:
-            item.update({"income_account": self.income, "item_tax_template": template, "diib": permit.name})
+        by_code = {line.line_code: line.name for line in permit.lines}
+        for item, code in zip(items, codes, strict=True):
+            item.update({
+                "income_account": self.income, "item_tax_template": template, "diib": permit.name, "diib_line": by_code.get(code),
+            })
         return self._invoice(
             items=items,
             taxes=[
@@ -1418,7 +1416,8 @@ class TestDiibExportRegistered(ExportCase):
             export.check_line_codes(si)
 
     def test_the_line_code_comes_only_from_the_diib(self):
-        with patch.object(frappe.model.document.Document, "submit"):  # only the save matters here
+        # only the invoice's save matters here; its DİİB is still submitted
+        with patch.object(type(frappe.new_doc("Sales Invoice")), "submit"):
             si = self._diib_invoice(("12345678901", None))
         si.items[1].set(LINE_CODE, "99999999999")  # typed (or imported) on the line
         si.save()
