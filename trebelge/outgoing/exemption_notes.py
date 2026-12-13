@@ -12,7 +12,7 @@ once. The template sees:
   dates, ``party_type``, ``party``, ``party_name``, ``tax_id``) or None; ``line_code``: the row's DİİB
   line code (11 digits, as GİB gets it); ``line_code_dotted``: the same as the DİİB prints it
   (26.2.06176.013);
-- ``diib_tanim``: the row's DİİB Tanım, from its DİİB's line for the item (TR DIIB → DİİB Satırları);
+- ``diib_tanim``: the row's DİİB Tanım, from the DİİB line chosen on it (TR DIIB → Satırlar);
 - ``gtip``: the item's GTİP (customs tariff number);
 - ``format_date(value)``, ``format_number(value, precision=2)``: any other date or number as the
   company's country writes it (trebelge.company_format).
