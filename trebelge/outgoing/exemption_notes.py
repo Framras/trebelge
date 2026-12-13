@@ -12,7 +12,7 @@ once. The template sees:
   dates, ``party_type``, ``party``, ``party_name``, ``tax_id``) or None; ``line_code``: the row's DİİB
   line code (11 digits, as GİB gets it); ``line_code_dotted``: the same as the DİİB prints it
   (26.2.06176.013);
-- ``diib_tanim``: the item's DİİB Tanım for the customer (Item → Customer Items);
+- ``diib_tanim``: the row's DİİB Tanım, from its DİİB's line for the item (TR DIIB → DİİB Satırları);
 - ``gtip``: the item's GTİP (customs tariff number);
 - ``format_date(value)``, ``format_number(value, precision=2)``: any other date or number as the
   company's country writes it (trebelge.company_format).
@@ -53,7 +53,6 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
     rows = [row for row in doc.get("items") or [] if codes.get(row.name) in found]
     company = doc.get("company")
     diibs = _diibs(rows, company)
-    tanim = _diib_tanim(doc, rows)
     gtip = _gtip(doc, rows)
     notes: list[str] = []
     for row in rows:
@@ -65,7 +64,7 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
             "diib": diibs.get(row.get("diib")),
             "line_code": (row.get("gib_diib_line_code") or "").replace(" ", ""),
             "line_code_dotted": dotted_line_code(row.get("gib_diib_line_code")),
-            "diib_tanim": tanim.get(row.item_code),
+            "diib_tanim": row.get("diib_tanim") or "",
             "gtip": gtip.get(row.item_code),
             # Other dates and numbers as the company's country writes them (trebelge.company_format).
             "format_date": lambda value: company_format.format_date(value, company),
@@ -99,22 +98,6 @@ def _diibs(rows: list, company: str | None = None) -> dict[str, frappe._dict]:
     for diib in diibs.values():
         diib.belge_tarihi = company_format.format_date(diib.belge_tarihi, company)
     return diibs
-
-
-def _diib_tanim(doc: Document, rows: list) -> dict[str, str]:
-    customer = doc.get("customer")
-    items = sorted({row.item_code for row in rows if row.get("item_code")})
-    if not customer or not items or not frappe.get_meta("Item Customer Detail").has_field("diib_tanim"):
-        return {}
-    return {
-        row.parent: row.diib_tanim
-        for row in frappe.get_all(
-            "Item Customer Detail",
-            filters={"parenttype": "Item", "parent": ["in", items], "customer_name": customer},
-            fields=["parent", "diib_tanim"],
-        )
-        if row.diib_tanim
-    }
 
 
 def _gtip(doc: Document, rows: list) -> dict[str, str]:

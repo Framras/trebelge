@@ -1333,16 +1333,21 @@ class TestDiibExportRegistered(ExportCase):
             {"item_code": "_Test eBelge Kalem 1", "qty": 3, "uom": "_Test eBelge Adet", "rate": 90},
             {"item_code": "_Test eBelge Kalem 2", "qty": 2, "uom": "_Test eBelge Adet", "rate": 50.25},
         ]
-        for item, code in zip(items, codes, strict=True):
-            item.update({"income_account": self.income, "item_tax_template": template})
-            # The line code is defined only on the item, for the customer (trtaxoffices fills the line).
-            frappe.db.delete("Item Customer Detail", {"parent": item["item_code"], "customer_name": self.customer.name})
+        # The customer's DİİB defines each line: its code and Tanım hold for the items it lists
+        # (trtaxoffices fills the invoice line from the DİİB chosen on it).
+        permit = frappe.get_doc({
+            "doctype": "TR DIIB", "belge_no": f"2026/D1-{frappe.generate_hash(length=5)}", "belge_tarihi": nowdate(),
+            "party_type": "Customer", "party": self.customer.name,
+        }).insert()
+        permit.submit()
+        for idx, (item, code) in enumerate(zip(items, codes, strict=True), start=1):
             if code:
                 frappe.get_doc({
-                    "doctype": "Item Customer Detail", "parenttype": "Item", "parentfield": "customer_items",
-                    "parent": item["item_code"], "idx": 99, "customer_name": self.customer.name,
-                    "ref_code": "_T", LINE_CODE: code,
-                }).db_insert()
+                    "doctype": "TR DIIB Line", "diib": permit.name, "line_code": code, "tanim": f"Tanım {idx}",
+                    "items": [{"item": item["item_code"]}],
+                }).insert()
+        for item in items:
+            item.update({"income_account": self.income, "item_tax_template": template, "diib": permit.name})
         return self._invoice(
             items=items,
             taxes=[
@@ -1402,8 +1407,9 @@ class TestDiibExportRegistered(ExportCase):
         self.assertEqual(hooks.doc_events["Sales Invoice"]["before_submit"], "trebelge.outgoing.export.check_line_codes")
         with self.assertRaisesRegex(frappe.ValidationError, f"^Kalem 2: {export.GIB_702_MESSAGE}$"):
             self._diib_invoice(("12345678901", None))  # submitted by the helper
-        si = self._diib_invoice()  # every line has the item's code: submitted
+        si = self._diib_invoice()  # every line has its DİİB code: submitted
         self.assertEqual([row.get(LINE_CODE) for row in si.items], ["12345678901", "12345678902"])
+        self.assertEqual([row.diib_tanim for row in si.items], ["Tanım 1", "Tanım 2"])
         si.items[1].set(LINE_CODE, None)
         si.ebelge_closed = 1
         export.check_line_codes(si)  # not going as an e-Belge
@@ -1411,7 +1417,7 @@ class TestDiibExportRegistered(ExportCase):
         with self.assertRaisesRegex(frappe.ValidationError, "Kalem 2"):
             export.check_line_codes(si)
 
-    def test_the_line_code_comes_only_from_the_item(self):
+    def test_the_line_code_comes_only_from_the_diib(self):
         with patch.object(frappe.model.document.Document, "submit"):  # only the save matters here
             si = self._diib_invoice(("12345678901", None))
         si.items[1].set(LINE_CODE, "99999999999")  # typed (or imported) on the line
@@ -1427,8 +1433,10 @@ class TestDiibExportRegistered(ExportCase):
         self.assertIn(f">{export.GIB_702_MESSAGE}<", schematron)
 
     def test_diib_needs_line_codes_and_gtip(self):
+        si = self._diib_invoice()
+        frappe.db.set_value(si.items[1].doctype, si.items[1].name, LINE_CODE, "123")  # not as the DİİB gives it
         with self.assertRaisesRegex(frappe.ValidationError, "Alıcı Satır Kodu"):
-            make_ubl_invoice(self._diib_invoice(("12345678901", "123")).name, INVOICE_ID, "TICARIFATURA")
+            make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
         frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", None)
         with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):
             make_ubl_invoice(self._diib_invoice().name, INVOICE_ID, "TICARIFATURA")
