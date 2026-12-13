@@ -17,7 +17,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Cariler",
-   "link_count": 4,
+   "link_count": 6,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -58,6 +58,26 @@
    "label": "Dahilde \u0130\u015fleme \u0130zin Belgesi",
    "link_count": 0,
    "link_to": "TR DIIB",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "D\u0130\u0130B Sat\u0131rlar\u0131",
+   "link_count": 0,
+   "link_to": "TR DIIB Line",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "NACE Faaliyet Kodlar\u0131",
+   "link_count": 0,
+   "link_to": "TR NACE",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -231,7 +251,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-12 18:00:00.000000",
+ "modified": "2026-12-13 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",

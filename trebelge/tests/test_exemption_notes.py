@@ -13,8 +13,8 @@ REAL_GET_ALL = frappe.get_all
 TEMPLATE = "{{ diib.belge_tarihi }} tarih ve {{ diib.belge_no }} sayılı DİİB ({{ line_code }}, {{ gtip }}, {{ diib_tanim }}): {{ row.item_name }}"
 
 
-def _row(name, idx, item="I1", diib="D1", code="12345678901", item_name="Parça"):
-    return frappe._dict(name=name, idx=idx, item_code=item, diib=diib, gib_diib_line_code=code, item_name=item_name)
+def _row(name, idx, item="I1", diib="D1", code="12345678901", item_name="Parça", tanim="Tampon"):
+    return frappe._dict(name=name, idx=idx, item_code=item, diib=diib, gib_diib_line_code=code, diib_tanim=tanim, item_name=item_name)
 
 
 def _get_all(doctype, filters=None, fields=None, **kwargs):
@@ -22,8 +22,6 @@ def _get_all(doctype, filters=None, fields=None, **kwargs):
         return [frappe._dict(name="702", ebelge_note_template=TEMPLATE), frappe._dict(name="701", ebelge_note_template=" ")]
     if doctype == "TR DIIB":
         return [frappe._dict(name="D1", belge_no="2026/D1-1", belge_tarihi="2026-01-02", party_name="Alıcı", tax_id="1")]
-    if doctype == "Item Customer Detail":
-        return [frappe._dict(parent="I1", diib_tanim="Tampon")]
     if doctype == "Item":
         return [frappe._dict(name="I1", customs_tariff_number="3926.90.97.90.14"), frappe._dict(name="I2", customs_tariff_number=None)]
     return REAL_GET_ALL(doctype, filters=filters, fields=fields, **kwargs)  # metadata
