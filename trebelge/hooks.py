@@ -188,7 +188,8 @@ _CODE_LIST_SYNC = [
 ]
 # A new install has the GİB code lists (official names, transport modes) before its first migrate.
 after_install = _CODE_LIST_SYNC
-after_migrate = _CODE_LIST_SYNC
+# A field order saved by Customize Form must not pull the e-Belge fields out of their tab (trebelge.layout).
+after_migrate = _CODE_LIST_SYNC + ["trebelge.layout.keep_ebelge_fields_in_tab"]
 # Code lists offer only codes neither the user ("Devre Dışı") nor GİB ("Standart Dışı") closed.
 standard_queries = {doctype: "trebelge.codelists.search" for doctype in (
     "UBL TR ProfileID", "UBL TR InvoiceTypeCode", "UBL TR Paymentmeanscode", "UBL TR TaxExemptionReasonCode",
