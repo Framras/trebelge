@@ -1,0 +1,23 @@
+[project]
+name = "trebelge"
+authors = [
+    { name = "Framras AS-Izmir", email = "bilgi@framras.com.tr" }
+]
+description = "TR Revenue Administration eBelge integration of e-invoice, e-waybill, etc for ErpNext"
+requires-python = ">=3.14"
+readme = "README.md"
+dynamic = ["version"]
+dependencies = [
+    "saxonche~=13.1",
+    "python-pkcs11~=0.10",
+    "asn1crypto~=1.5",
+    # "erpnext" intentionally omitted: installed and managed by bench.
+]
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"
+erpnext = ">=16.0.0,<17.0.0"
