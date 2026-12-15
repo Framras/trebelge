@@ -113,6 +113,14 @@ Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulam
 
 Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
 
+### Onaylarken GİB denetimi
+
+Satış faturası, alış iadesi ve irsaliye onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa belge **onaylanmaz**: GİB'in mesajı "GİB doğrulama hataları" başlığıyla gösterilir, belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
+
+- Denetim, şirketin o belge türünü trebelge ile gönderdiği durumda yapılır.
+- Denetlenmeyenler: **e-Belge Gönderimine Kapalı** belgeler, açılış faturaları, müşterinin kestiği (gelen e-Belgesi bağlı) iadeler, iade irsaliyeleri ve Stok Hareketi (sevk e-İrsaliyesi gönderilirken denetlenir).
+- XML eksik veri yüzünden hiç oluşturulamıyorsa (ör. adreste ilçe yok) şematron çalışamaz: "GİB doğrulaması yapılamadı" uyarısı nedeni gösterir, belge onaylanır; e-Belge göndermek için eksik yine tamamlanmalıdır.
+
 ### Senaryo nasıl seçilir
 
 Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → Senaryo (ProfileID)**) seçilir. Listede her senaryonun hangi belge için olduğu, iade faturasına izin verip vermediği, hangi fatura tipleriyle kullanılabildiği ve trebelge'nin onu henüz üretip üretemediği (**trebelge Üretebilir**) yazar. Bu alanları her güncelleme GİB'in kurallarından doldurur; kullanıcı değiştirmez.
