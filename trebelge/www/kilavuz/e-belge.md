@@ -90,7 +90,7 @@ Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'
 
 IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **Bank Account** kayıtlarından, şu sırayla ilk bulunandan gelir (devre dışı ya da IBAN'ı boş hesaplar atlanır):
 
-1. Faturanın e-Belge sekmesindeki **Ödeme Banka Hesabı**
+1. Faturanın **e-Belge Bilgileri** bölümündeki **Ödeme Banka Hesabı**
 2. Müşteri kartındaki **Company Bank Account**
 3. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
 4. Şirketin **Is Default** işaretli Bank Account'u: e-Belgenin varsayılan ödeme IBAN'ı. Bağlı muhasebe hesabının (Account) para birimi biliniyor ve şirketin para biriminden farklıysa kullanılmaz; para birimi bilinmiyorsa kullanılır.
@@ -113,6 +113,19 @@ Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulam
 
 Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
 
+### Alanlar nerede
+
+- **e-Belge Bilgileri** bölümü (Diğer Bilgiler sekmesinde; Stok Hareketi'nde **Taşıma (e-İrsaliye)**): onaydan önce doldurulan alanlar; senaryo, seri, posta kutusu, GİB taşıma şekli, **e-Belge Gönderimine Kapalı** vb.
+- **e-Belge** sekmesi: e-Belge durumu, numarası, ETTN ve notlar. Yalnız belge onaylandıktan sonra görünür.
+
+### Onaylarken GİB denetimi
+
+Satış faturası, alış iadesi, irsaliye ve e-İrsaliye olarak gidecek Stok Hareketi onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa ya da XML eksik veri yüzünden oluşturulamıyorsa (ör. adreste ilçe yok) belge **onaylanmaz**: neden gösterilir (şematron hatasında GİB'in kendi mesajı), belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
+
+- Denetim, şirketin o belge türünü trebelge ile gönderdiği durumda yapılır.
+- Stok Hareketi, **Şoför** ya da **Araç Plakası** girilmişse denetlenir (bu alanlar yalnız e-İrsaliye içindir).
+- Denetlenmeyenler: **e-Belge Gönderimine Kapalı** belgeler, açılış faturaları, müşterinin kestiği (gelen e-Belgesi bağlı) iadeler ve iade irsaliyeleri.
+
 ### Senaryo nasıl seçilir
 
 Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → Senaryo (ProfileID)**) seçilir. Listede her senaryonun hangi belge için olduğu, iade faturasına izin verip vermediği, hangi fatura tipleriyle kullanılabildiği ve trebelge'nin onu henüz üretip üretemediği (**trebelge Üretebilir**) yazar. Bu alanları her güncelleme GİB'in kurallarından doldurur; kullanıcı değiştirmez.
@@ -132,7 +145,7 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → Senaryo (ProfileID
 | Kalemde yolcu beraberi eşya kodu (501) | Senaryo boşsa YOLCUBERABERFATURA önerilir; değiştirilebilir. Başka senaryoda kaydederken uyarılır |
 | İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
-Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
+Faturadaki **e-Fatura Senaryosu** (**e-Belge Bilgileri** bölümü) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
 
 1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA, faturada Yatırım Teşvik Belge No varsa YATIRIMTESVIK, e-Belge Fatura Tipi SARJ / SARJANLIK ise ENERJI, TEKNOLOJIDESTEK ise EARSIVFATURA
 2. Müşteri → e-Belge → **e-Fatura Senaryosu**
@@ -198,7 +211,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
   Hangi grubun neyi istediği SGK e-Fatura Teknik Dokümanı'ndandır; e-Belgeye AccountingCost, ek belge referansı ve fatura dönemi olarak yazılır.
 - **Yolcu beraberi eşya (Tax Free, 501)**: Türkiye'de oturmayan yolcuya KDV hesaplanarak yapılan satış. Senaryo YOLCUBERABERFATURA, fatura tipi ISTISNA; fatura Ticaret Bakanlığı'na gider (alıcı VKN 1460415308, posta kutusu yolcuberaberpk), yolcu ayrıca alıcı olarak yazılır. Gerekenler:
   - her kalemin kalem vergi şablonu GİB Kod Listeleri → Muafiyet Kodu'nda **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
-  - faturanın e-Belge sekmesindeki **Yolcu Beraberi (Tax Free)** bölümü: yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
+  - faturanın **Yolcu Beraberi (Tax Free)** bölümü (Diğer Bilgiler sekmesi): yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
   - TR GIB eBelge Company Settings → **Yolcu Beraberi (Tax Free)**: KDV iadesini yapan aracı kurum (vergi numarası ve varsayılan adresi olan bir Tedarikçi) ve aracı kurumun posta kutusu etiketi.
   Yolcu beraberi faturanın iadesi e-Belgeye aktarılmaz (iptal / iade aracı kurumla yapılır).
 - **Tevkifat**: şablondaki tevkifat koduyla TEVKIFAT tipinde yazılır; tevkif edilen KDV ayrı gösterilir, ödenecek tutar ondan arındırılır.
