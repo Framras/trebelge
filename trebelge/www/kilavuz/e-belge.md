@@ -90,7 +90,7 @@ Faturanın ödeme planındaki her **Mode of Payment** için e-Fatura / e-Arşiv'
 
 IBAN, türü (Type) **Bank** olan ödeme şekillerinde yazılır ve şirketin **Bank Account** kayıtlarından, şu sırayla ilk bulunandan gelir (devre dışı ya da IBAN'ı boş hesaplar atlanır):
 
-1. Faturanın e-Belge sekmesindeki **Ödeme Banka Hesabı**
+1. Faturanın **e-Belge Bilgileri** bölümündeki **Ödeme Banka Hesabı**
 2. Müşteri kartındaki **Company Bank Account**
 3. Mode of Payment'ta şirket için seçili hesaba bağlı Bank Account
 4. Şirketin **Is Default** işaretli Bank Account'u: e-Belgenin varsayılan ödeme IBAN'ı. Bağlı muhasebe hesabının (Account) para birimi biliniyor ve şirketin para biriminden farklıysa kullanılmaz; para birimi bilinmiyorsa kullanılır.
@@ -113,6 +113,19 @@ Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulam
 
 Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
 
+### Alanlar nerede
+
+- **e-Belge Bilgileri** bölümü (Diğer Bilgiler sekmesinde; Stok Hareketi'nde **Taşıma (e-İrsaliye)**): onaydan önce doldurulan alanlar; senaryo, seri, posta kutusu, GİB taşıma şekli, **e-Belge Gönderimine Kapalı** vb.
+- **e-Belge** sekmesi: e-Belge durumu, numarası, ETTN ve notlar. Yalnız belge onaylandıktan sonra görünür.
+
+### Onaylarken GİB denetimi
+
+Satış faturası, alış iadesi, irsaliye ve e-İrsaliye olarak gidecek Stok Hareketi onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa ya da XML eksik veri yüzünden oluşturulamıyorsa (ör. adreste ilçe yok) belge **onaylanmaz**: neden gösterilir (şematron hatasında GİB'in kendi mesajı), belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
+
+- Denetim, şirketin o belge türünü trebelge ile gönderdiği durumda yapılır.
+- Stok Hareketi, **Şoför** ya da **Araç Plakası** girilmişse denetlenir (bu alanlar yalnız e-İrsaliye içindir).
+- Denetlenmeyenler: **e-Belge Gönderimine Kapalı** belgeler, açılış faturaları, müşterinin kestiği (gelen e-Belgesi bağlı) iadeler ve iade irsaliyeleri.
+
 ### Senaryo nasıl seçilir
 
 Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → Senaryo (ProfileID)**) seçilir. Listede her senaryonun hangi belge için olduğu, iade faturasına izin verip vermediği, hangi fatura tipleriyle kullanılabildiği ve trebelge'nin onu henüz üretip üretemediği (**trebelge Üretebilir**) yazar. Bu alanları her güncelleme GİB'in kurallarından doldurur; kullanıcı değiştirmez.
@@ -132,7 +145,7 @@ Senaryo GİB'in senaryo listesinden (**GİB Kod Listeleri → Senaryo (ProfileID
 | Kalemde yolcu beraberi eşya kodu (501) | Senaryo boşsa YOLCUBERABERFATURA önerilir; değiştirilebilir. Başka senaryoda kaydederken uyarılır |
 | İrsaliye | İrsaliyedeki **e-İrsaliye Senaryosu**, boşsa serinin senaryosu, o da boşsa TEMELIRSALIYE |
 
-Faturadaki **e-Fatura Senaryosu** (e-Belge sekmesi) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
+Faturadaki **e-Fatura Senaryosu** (**e-Belge Bilgileri** bölümü) şu sırayla ilk dolu olandan gelir, faturada değiştirilebilir:
 
 1. Kalemlerden birinde mal ihracatı kodu (301) varsa IHRACAT, yolcu beraberi eşya kodu (501) varsa YOLCUBERABERFATURA, faturada Yatırım Teşvik Belge No varsa YATIRIMTESVIK, e-Belge Fatura Tipi SARJ / SARJANLIK ise ENERJI, TEKNOLOJIDESTEK ise EARSIVFATURA
 2. Müşteri → e-Belge → **e-Fatura Senaryosu**
@@ -198,7 +211,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
   Hangi grubun neyi istediği SGK e-Fatura Teknik Dokümanı'ndandır; e-Belgeye AccountingCost, ek belge referansı ve fatura dönemi olarak yazılır.
 - **Yolcu beraberi eşya (Tax Free, 501)**: Türkiye'de oturmayan yolcuya KDV hesaplanarak yapılan satış. Senaryo YOLCUBERABERFATURA, fatura tipi ISTISNA; fatura Ticaret Bakanlığı'na gider (alıcı VKN 1460415308, posta kutusu yolcuberaberpk), yolcu ayrıca alıcı olarak yazılır. Gerekenler:
   - her kalemin kalem vergi şablonu GİB Kod Listeleri → Muafiyet Kodu'nda **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
-  - faturanın e-Belge sekmesindeki **Yolcu Beraberi (Tax Free)** bölümü: yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
+  - faturanın **Yolcu Beraberi (Tax Free)** bölümü (Diğer Bilgiler sekmesi): yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
   - TR GIB eBelge Company Settings → **Yolcu Beraberi (Tax Free)**: KDV iadesini yapan aracı kurum (vergi numarası ve varsayılan adresi olan bir Tedarikçi) ve aracı kurumun posta kutusu etiketi.
   Yolcu beraberi faturanın iadesi e-Belgeye aktarılmaz (iptal / iade aracı kurumla yapılır).
 - **Tevkifat**: şablondaki tevkifat koduyla TEVKIFAT tipinde yazılır; tevkif edilen KDV ayrı gösterilir, ödenecek tutar ondan arındırılır.
@@ -221,7 +234,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
       return {**values, "district": address.get("custom_mahalle"), "buildingnumber": address.get("custom_kapi_no")}
   ```
 - **e-Arşiv gönderim şekli**: alıcının e-postası veya cep telefonu varsa ELEKTRONIK, yoksa KAGIT yazılır (kağıt çıktı imzalanıp teslim edilir). E-posta şu sırayla alınır: fatura adresinin e-postası (faturadaki adres, yoksa carinin varsayılan fatura adresi), carinin varsayılan e-postası, faturadaki kişinin e-postası.
-- **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, iade belgesinde tedarikçi adresi gerekir. Tevkifat ya kalem vergi şablonundaki tevkifat koduyla ya da gelen e-faturadan oluşturulan alışta tutar olarak girilmiş olabilir; ikincisinde tevkifat kodu ve oranı asıl alışın **e-Belge Vergisi** satırından alınır ve bütün kalemlere uygulanır. Tutar olarak girilmiş ama e-faturadan gelmemiş tevkifat (oranı bilinmeyen) ya da birden çok tevkifat kodu içeren alışın iadesi gönderilemez.
+- **Alış iadesi**: alış faturasından yapılan iade (Debit Note) tedarikçiye IADE (tevkifatlıysa TEVKIFATIADE) faturası olarak yazılır. Asıl alışta tedarikçinin fatura numarası (Bill No, GİB biçiminde 16 karakter) ve tarihi, tedarikçi adresi gerekir. Adres iade belgesinden değil tedarikçi kartından okunur: karta atanmış birincil adres, yoksa varsayılan fatura adresi, o da yoksa belgedeki adres; belge onaylandıktan sonra kartta değişen adres e-Belgeye yansır. Tevkifat ya kalem vergi şablonundaki tevkifat koduyla ya da gelen e-faturadan oluşturulan alışta tutar olarak girilmiş olabilir; ikincisinde tevkifat kodu ve oranı asıl alışın **e-Belge Vergisi** satırından alınır ve bütün kalemlere uygulanır. Tutar olarak girilmiş ama e-faturadan gelmemiş tevkifat (oranı bilinmeyen) ya da birden çok tevkifat kodu içeren alışın iadesi gönderilemez.
 
 ### e-İrsaliye
 
@@ -395,7 +408,7 @@ Gönderilen her e-belge **TR GIB e-Belge Arsivi** listesinde XML'i, PDF'i ve gö
 trebelge gelen e-fatura, e-irsaliye ve irsaliye yanıtı XML'ini okuyup UBL TR kayıtlarına yazar. Entegratör uygulaması bunlardan taslak ERPNext belgeleri oluşturur:
 
 - **Kalem eşleştirme**: satır yalnız kod ya da ad birebir tutuyorsa ERPNext kalemine bağlanır (kalemin tedarikçi parça numarası = gönderenin kodu, ya da gönderenin yazdığı alıcı kodu = ERPNext kalem kodu, ya da tedarikçinin kalem adı daha önce o kaleme eşleştirilmiş). Alış faturası kaydedilince tedarikçinin kalem adı, seçilen kalemin **Supplier Items** tablosuna (**Supplier Part Name**) yazılır; aynı ad birden çok kalemde varsa kalemi kullanıcı seçer. Diğer satırlarda kalemi kullanıcı seçer; her satırda salt okunur **e-Belge Kalemi**, **e-Belge Miktarı**, **e-Belge Birimi** ve **e-Belge Birim Fiyatı** gönderenin yazdığını gösterir. Kalem seçilince e-belgedeki fiyat ve miktar geri yazılır; kaydederken e-belgeden farklı satırlar uyarılır (engellenmez).
-- **Tedarikçi**: gönderen yalnız vergi numarasıyla (VKN/TCKN) eşleşir. Numarası hiçbir tedarikçide yoksa yeni tedarikçinin bilgileri (unvan, vergi no, vergi dairesi, adres, iletişim) e-belgeden gelir. Vergi dairesi GİB koduyla ya da adıyla aranır; bulunamazsa kullanıcı seçer.
+- **Tedarikçi**: gönderen yalnız vergi numarasıyla (VKN/TCKN) eşleşir. Numarası hiçbir tedarikçide yoksa yeni tedarikçinin bilgileri (unvan, vergi no, vergi dairesi) e-belgeden gelir. Yeni tedarikçi kaydedilince, adresi yoksa, gönderenin en son e-belgesindeki adres varsayılan fatura adresi (Address) olarak açılır; telefon ve e-posta bu adrese yazılır, kişi (Contact) açılmaz. Ülke kodu yazılmamışsa Türkiye alınır. Vergi dairesi GİB koduyla ya da adıyla aranır; bulunamazsa kullanıcı seçer.
 - **Alış faturası**: tedarikçi fatura no ve tarihi e-faturadan gelir; vade, e-faturada vade tarihi varsa odur, yoksa tedarikçinin ödeme koşulu fatura tarihinden sayılır (geç gelen fatura reddedilmez). Satır, kalemin **Item Supplier** parça numarası faturadaki satıcı kalem koduna eşitse o kaleme bağlanır; eşleşmeyen satır açıklama satırı olarak şirketin varsayılan gider hesabına yazılır. Vergi satırları e-faturadaki vergilerden (KDV, tevkifat, diğer) oluşur; şablon tanımı gerekmez. Her satırda salt okunur **e-Belge Vergisi** gönderenin yazdığı oranı, matrahı ve vergiyi gösterir. Taslağın **vergi kategorisi** tedarikçinin vergi kategorisidir, yoksa şirket ayarlarındaki **Alış Vergi Kategorisi**. Hesap sırasıyla satıra seçilen şablondan, alış şablonlarından (yalnız Alış kategorilerinde bağlı), aynı verginin son kaydedildiği hesaptan, KDV'de o oranda en çok kullanılan hesaptan gelir; bulunamazsa kullanıcı seçer. Kaydederken e-belgeden farklı vergi tutarları uyarılır (engellenmez).
 - **Satırın kalem vergi şablonu (Ürün Vergisi)**: kalem vergi şablonunun **Vergiler** tablosunda her satıra **GİB Vergi Kodu** girilir (KDV 0015, ÖTV 0071, ÖİV 4080; tevkifat satırında tevkifat kodu, örn. 624). Aynı hesaba yazan birden çok vergi olabileceğinden kod hesaba değil şablon satırına girilir. Gelen e-faturanın her satırı, gönderenin o satırda yazdığı bütün (vergi kodu, oran) çiftlerini taşır: vergileri (örn. KDV 0015 %20 ve ÖTV 0071 %10,58) ve tevkifatı (tevkifat kodu ve KDV'nin tevkif edilen yüzdesi eksi oran olarak, örn. 624 %20 tevkifat için 624 / -20). Satıra, bütün satırları kodlu olan ve çiftleri satırınkilerle birebir aynı olan şablon önerilir; birden çok varsa kalem eşleşmişse ERPNext'in kaleme taslağın vergi kategorisi için verdiği şablon (Kalem → Vergi), o da uymuyorsa yalnız biri alış şablonuysa o önerilir; değilse kullanıcı seçer. Ürün Vergisi alanının listesinde satıra uyan şablonlar çıkar; uyan yoksa şirketin bütün şablonları. Normal vergi kodu ve oranıyla, tevkifat ise tevkifat kodu ve eksi tevkifat yüzdesiyle karşılaştırılır: 624 %20 tevkifatlı KDV %20'lik satıra, satırları 0015 / 20 ve 624 / -20 olan şablon önerilir. Satırlarına GİB vergi kodu girilmemiş şablon önerilmez.
 - **Satış iadesi** (gelen IADE / TEVKIFATIADE): müşterinin iade faturası, iade ettiği faturaya karşı taslak satış iadesi olur. Satırlar sırayla eşleştirilir: alıcı kalem kodu = kalem kodu; satıcı kalem kodu = müşterinin kalem kodu (Item → Customer Items); satıcı kalem kodu = kalem kodu; kalem adı.
