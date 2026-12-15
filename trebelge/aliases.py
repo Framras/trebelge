@@ -256,9 +256,19 @@ def receiver_alias(doc, chosen: str | None = None) -> str | None:
     )
 
 
+def _billing_address(doc) -> str | None:
+    """The address the document's e-Belge carries: a supplier's comes from its card (party.supplier_address)."""
+    written = doc.get(ADDRESS_FIELDS[doc.doctype])
+    if doc.doctype == "Purchase Invoice" and doc.get("supplier"):
+        from trebelge.party import supplier_address
+
+        return supplier_address(doc.supplier, written)
+    return written
+
+
 def _own_alias(aliases: list[dict], doc) -> str | None:
     """The mailbox of the document's billing address, else the default one."""
-    address = doc.get(ADDRESS_FIELDS[doc.doctype])
+    address = _billing_address(doc)
     of_address = next((row.alias for row in aliases if address and row.address == address), None)
     return of_address or next((row.alias for row in aliases if cint(row.is_default)), None)
 
@@ -314,7 +324,7 @@ def mailbox_problem(doc) -> tuple[str, bool] | None:
             "Carinin formunda <b>GİB Listesinde Ara</b> ile posta kutularını alın."
         ).format(party, document_type)
         return message, False
-    address = doc.get(ADDRESS_FIELDS[doc.doctype])
+    address = _billing_address(doc)
     if len(aliases) == 1 or (address and any(row.address == address for row in aliases)):
         return None
     default = next((row.alias for row in aliases if cint(row.is_default)), None)

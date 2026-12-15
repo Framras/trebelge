@@ -122,10 +122,11 @@ def representative_party(si: Document) -> str:
     from frappe.contacts.doctype.address.address import get_default_address
 
     from trebelge.outgoing.sales_invoice import _address, _insert
+    from trebelge.party import supplier_address
 
     chosen = intermediary(si.company)
     supplier = chosen[INTERMEDIARY]
-    address = get_default_address("Supplier", supplier)
+    address = supplier_address(supplier) or get_default_address("Supplier", supplier)
     if not address:
         frappe.throw(_("Tax Free aracı kurumu {0} için adres yok.").format(supplier), title=_("Yolcu Beraberi Fatura"))
     tax_id = (frappe.db.get_value("Supplier", supplier, "tax_id") or "").strip()

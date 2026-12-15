@@ -1179,7 +1179,7 @@ def _pdf_name(doc: Document) -> str:
 @frappe.whitelist()
 def new_supplier_values(name: str) -> dict:
     """Values for a new Supplier from a received e-Fatura's or e-İrsaliye's sender. Saves nothing."""
-    from trebelge.incoming_supplier import supplier_values
+    from trebelge.incoming_supplier import sender_party, supplier_values
 
     doc = frappe.get_doc(DOCTYPE, name)
     doc.check_permission("read")
@@ -1188,11 +1188,7 @@ def new_supplier_values(name: str) -> dict:
         frappe.throw(_("Belgede gönderenin VKN/TCKN'si yok."))
     if doc.document_type == RECEIPT:
         frappe.throw(_("İrsaliye yanıtını gönderen müşteridir."))
-    if doc.ubl_despatch:
-        party = frappe.db.get_value("UBL TR Despatch Advice", doc.ubl_despatch, "despatchsupplierparty")
-    else:
-        party = frappe.db.get_value("UBL TR Invoice", doc.ubl_invoice, "accountingsupplierparty") if doc.ubl_invoice else None
-    return supplier_values(party, doc.sender_vkn, doc.supplier_name)
+    return supplier_values(sender_party(doc), doc.sender_vkn, doc.supplier_name)
 
 
 def connect_supplier(doc, method=None) -> None:
