@@ -1,26 +1,16 @@
-import json
-from pathlib import Path
-
 import frappe
 from frappe.tests import IntegrationTestCase
 
-CUSTOM = Path(frappe.get_app_path("trebelge")) / "trebelge" / "custom"
-DOCTYPES = ("Sales Invoice", "Purchase Invoice", "Delivery Note", "Stock Entry")
+from trebelge import layout
 
 
 class TestEbelgeTab(IntegrationTestCase):
-    def test_every_ebelge_field_is_on_the_ebelge_tab(self):
-    	"""trebelge's fields sit on their own "e-Belge" tab, not among the document's own fields."""
-    	for doctype in DOCTYPES:
-    		ours = {
-    			f["fieldname"]
-    			for f in json.loads((CUSTOM / f"{frappe.scrub(doctype)}.json").read_text())["custom_fields"]
-    		}
+    def test_every_ebelge_field_is_in_our_own_section_or_tab(self):
+    	"""trebelge's fields sit in "e-Belge Bilgileri" (filled in before submit) or on the "e-Belge" tab (shown after
+    	it), not among the document's own fields."""
+    	info = layout.info_blocks()
+    	for doctype, block in layout.tab_blocks().items():
     		with self.subTest(doctype=doctype):
-    			self.assertIn("ebelge_tab", ours)
-    			tab = None
-    			for df in frappe.get_meta(doctype).fields:
-    				if df.fieldtype == "Tab Break":
-    					tab = df.fieldname
-    				elif df.fieldname in ours:
-    					self.assertEqual(tab, "ebelge_tab", df.fieldname)
+    			fields = [(df.fieldname, df.fieldtype) for df in frappe.get_meta(doctype).fields]
+    			self.assertEqual(layout.outside_tab(fields, block), [])
+    			self.assertEqual(layout.outside_info(fields, *info.get(doctype, ([], None))), [])
