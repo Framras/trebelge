@@ -249,8 +249,12 @@ doc_events = {
     "Supplier": {
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
-        # Saving a supplier connects the e-Fatura received from its tax number.
-        "on_update": ["trebelge.aliases.lookup_on_tax_id", "trebelge.received.connect_supplier"],
+        # A new supplier gets its address from the e-Belge received from its tax number; saving connects them.
+        "on_update": [
+            "trebelge.aliases.lookup_on_tax_id",
+            "trebelge.incoming_supplier.create_address",
+            "trebelge.received.connect_supplier",
+        ],
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     # The order's lines become the invoice's: exemption codes trebelge cannot send are said early.
@@ -263,7 +267,8 @@ doc_events = {
         # Deleting the invoice keeps its e-Belge files; a received return's record is unlinked.
         "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
         # "ERPNext İşlemi" of a received return invoice follows its Sales Invoice return.
-        "on_submit": "trebelge.received.on_submit",
+        # An e-Belge GİB's XSD or schematron refuses: the invoice is not submitted.
+        "on_submit": ["trebelge.submit_check.check", "trebelge.received.on_submit"],
         "on_cancel": "trebelge.received.on_cancel",
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
@@ -290,7 +295,8 @@ doc_events = {
         "before_cancel": "trebelge.sending.block_cancel",
         "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
         # "ERPNext İşlemi" of the received e-Fatura follows its Purchase Invoice.
-        "on_submit": "trebelge.received.on_submit",
+        # A return whose e-Belge GİB's XSD or schematron refuses is not submitted.
+        "on_submit": ["trebelge.submit_check.check", "trebelge.received.on_submit"],
         "on_cancel": "trebelge.received.on_cancel",
         # A Purchase Invoice entered by hand is linked to the received e-Fatura by its bill_no.
         "on_update": ["trebelge.supplier_item_names.remember", "trebelge.received.link_by_number"],
@@ -325,6 +331,8 @@ doc_events = {
     },
     "Delivery Note": {
         "onload": "trebelge.sent.onload",
+        # An e-İrsaliye GİB's XSD or schematron refuses: the delivery note is not submitted.
+        "on_submit": "trebelge.submit_check.check",
         "before_cancel": "trebelge.sending.block_cancel",
         "on_trash": "trebelge.kept_attachments.keep",
         "validate": [
@@ -351,6 +359,8 @@ doc_events = {
         # A document at GİB is not cancelled here (trebelge.sending).
         "before_cancel": "trebelge.sending.block_cancel",
         "validate": "trebelge.closed.validate",
+        # A transfer that goes as an e-İrsaliye GİB's XSD or schematron refuses is not submitted.
+        "on_submit": "trebelge.submit_check.check",
         "before_update_after_submit": "trebelge.closed.validate",
         "on_trash": "trebelge.kept_attachments.keep",
     },

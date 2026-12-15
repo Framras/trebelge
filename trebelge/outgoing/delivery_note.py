@@ -354,9 +354,11 @@ def delivery_contact(source: Document) -> str | None:
 def _carrier_party(transporter: str) -> str:
     from frappe.contacts.doctype.address.address import get_default_address
 
+    from trebelge.party import supplier_address
+
     supplier = frappe.get_cached_doc("Supplier", transporter)
     label = _("Taşıyıcı {0}").format(transporter)
-    address = supplier.get("supplier_primary_address") or get_default_address("Supplier", transporter)
+    address = supplier_address(transporter) or get_default_address("Supplier", transporter)
     if not address:
         frappe.throw(_("{0}: adresi yok; GİB taşıyıcı adresini ister.").format(label))
     return _party(

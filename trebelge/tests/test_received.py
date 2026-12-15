@@ -136,6 +136,8 @@ class TestSupplier(ReceivedCase):
         values = received.new_supplier_values(doc.name)
         self.assertEqual(values["tax_id"], SENDER)
         self.assertTrue(values["supplier_name"])
+        # they would make a Contact, or be lost when the form is refreshed; create_address writes them
+        self.assertFalse({"mobile_no", "email_id", "address_line1", "city"} & set(values))
 
         supplier = frappe.get_all("Supplier", pluck="name", limit=1)[0]
         saved = frappe._dict(name=supplier, tax_id=SENDER, disabled=0, flags=frappe._dict(in_insert=True))
