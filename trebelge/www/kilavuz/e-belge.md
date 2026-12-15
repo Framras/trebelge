@@ -115,11 +115,11 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 ### Onaylarken GİB denetimi
 
-Satış faturası, alış iadesi ve irsaliye onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa belge **onaylanmaz**: GİB'in mesajı "GİB doğrulama hataları" başlığıyla gösterilir, belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
+Satış faturası, alış iadesi, irsaliye ve e-İrsaliye olarak gidecek Stok Hareketi onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa ya da XML eksik veri yüzünden oluşturulamıyorsa (ör. adreste ilçe yok) belge **onaylanmaz**: neden gösterilir (şematron hatasında GİB'in kendi mesajı), belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
 
 - Denetim, şirketin o belge türünü trebelge ile gönderdiği durumda yapılır.
-- Denetlenmeyenler: **e-Belge Gönderimine Kapalı** belgeler, açılış faturaları, müşterinin kestiği (gelen e-Belgesi bağlı) iadeler, iade irsaliyeleri ve Stok Hareketi (sevk e-İrsaliyesi gönderilirken denetlenir).
-- XML eksik veri yüzünden hiç oluşturulamıyorsa (ör. adreste ilçe yok) şematron çalışamaz: "GİB doğrulaması yapılamadı" uyarısı nedeni gösterir, belge onaylanır; e-Belge göndermek için eksik yine tamamlanmalıdır.
+- Stok Hareketi, **Şoför** ya da **Araç Plakası** girilmişse denetlenir (bu alanlar yalnız e-İrsaliye içindir).
+- Denetlenmeyenler: **e-Belge Gönderimine Kapalı** belgeler, açılış faturaları, müşterinin kestiği (gelen e-Belgesi bağlı) iadeler ve iade irsaliyeleri.
 
 ### Senaryo nasıl seçilir
 
