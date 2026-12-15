@@ -355,6 +355,8 @@ doc_events = {
         # A document at GİB is not cancelled here (trebelge.sending).
         "before_cancel": "trebelge.sending.block_cancel",
         "validate": "trebelge.closed.validate",
+        # A transfer that goes as an e-İrsaliye GİB's XSD or schematron refuses is not submitted.
+        "on_submit": "trebelge.submit_check.check",
         "before_update_after_submit": "trebelge.closed.validate",
         "on_trash": "trebelge.kept_attachments.keep",
     },

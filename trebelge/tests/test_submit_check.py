@@ -27,8 +27,7 @@ class TestSubmitCheck(UnitTestCase):
             patch.object(submit_check, "_unsigned_xml", side_effect=build, return_value=(b"<x/>", "TICARIFATURA")),
             patch("trebelge.outgoing.invoice_xml.validate_unsigned", return_value=(list(findings), [])) as self.validate,
             patch.object(submit_check.frappe, "log_error") as self.log_error,
-            patch.object(submit_check.frappe, "clear_last_message"),
-            patch.object(submit_check, "_not_checked") as warning,
+            patch.object(submit_check.frappe, "msgprint") as warning,
         ):
             submit_check.check(doc)
         return warning
@@ -46,10 +45,9 @@ class TestSubmitCheck(UnitTestCase):
         self.submit(document(), [Finding("/", "hata")], sent_here=False).assert_not_called()
         self.validate.assert_not_called()
 
-    def test_an_xml_that_cannot_be_built_is_a_warning(self) -> None:
-        warning = self.submit(document(), build=frappe.ValidationError("adresinde eksik alan: County"))
-        warning.assert_called_once_with("adresinde eksik alan: County")
-        self.log_error.assert_not_called()
+    def test_an_xml_that_cannot_be_built_refuses_the_submit(self) -> None:
+        with self.assertRaisesRegex(frappe.ValidationError, "eksik alan: County"):
+            self.submit(document(), build=frappe.ValidationError("adresinde eksik alan: County"))
 
     def test_a_fault_of_the_check_does_not_stop_the_submit(self) -> None:
         self.submit(document(), build=KeyError("x")).assert_called_once()
@@ -76,6 +74,9 @@ class TestSubmitCheck(UnitTestCase):
             (document("Purchase Invoice", is_return=1), True),
             (document("Delivery Note"), True),
             (document("Delivery Note", is_return=1), False),
+            (document("Stock Entry"), False),
+            (document("Stock Entry", vehicle_no="35ABC123"), True),
+            (document("Stock Entry", driver="DRV-1"), True),
         ):
             with self.subTest(doc=doc):
                 self.assertEqual(self.sent_here(doc), expected)
@@ -83,6 +84,6 @@ class TestSubmitCheck(UnitTestCase):
         self.assertFalse(self.sent_here(document(is_return=1), received=True))  # the customer's own return invoice
 
     def test_hooked_on_submit(self) -> None:
-        for doctype in ("Sales Invoice", "Purchase Invoice", "Delivery Note"):
+        for doctype in ("Sales Invoice", "Purchase Invoice", "Delivery Note", "Stock Entry"):
             events = hooks.doc_events[doctype]["on_submit"]
             self.assertIn(CHECK, [events] if isinstance(events, str) else events)
