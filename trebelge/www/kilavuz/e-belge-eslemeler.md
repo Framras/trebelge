@@ -166,7 +166,7 @@ Satış faturasıyla aynıdır; farkları:
 
 | Alış İadesi | e-Fatura |
 | --- | --- |
-| Supplier `tax_id`, `supplier_name`, `vergi_dairesi`, `supplier_address` | Alıcı |
+| Supplier `tax_id`, `supplier_name`, `vergi_dairesi`, `supplier_primary_address` (yoksa varsayılan fatura adresi, o da yoksa belgedeki `supplier_address`) | Alıcı |
 | Asıl alış faturasının `bill_no` ve `bill_date` alanları | `BillingReference` |
 | Item → Supplier Items → `supplier_part_no` (tedarikçinin kodu) | Alıcı kalem kodu |
 | Sipariş, irsaliye, ödeme ve teslimat alanları | Yazılmaz |

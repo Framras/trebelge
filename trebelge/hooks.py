@@ -249,8 +249,12 @@ doc_events = {
     "Supplier": {
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
-        # Saving a supplier connects the e-Fatura received from its tax number.
-        "on_update": ["trebelge.aliases.lookup_on_tax_id", "trebelge.received.connect_supplier"],
+        # A new supplier gets its address from the e-Belge received from its tax number; saving connects them.
+        "on_update": [
+            "trebelge.aliases.lookup_on_tax_id",
+            "trebelge.incoming_supplier.create_address",
+            "trebelge.received.connect_supplier",
+        ],
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     # The order's lines become the invoice's: exemption codes trebelge cannot send are said early.

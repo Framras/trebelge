@@ -45,3 +45,25 @@ def check_company_numbers(doc, method=None) -> None:
     doc.ticaret_sicil_no = (doc.get("ticaret_sicil_no") or "").strip()
     if doc.mersis_no and not re.fullmatch(r"[0-9]{16}", doc.mersis_no):
         frappe.throw(_("MERSİS No 16 haneli olmalı."))
+
+
+def supplier_address(supplier: str, written: str | None = None) -> str | None:
+    """The Address an e-Belge to ``supplier`` carries: the one assigned on its card, else its default billing
+    address, else ``written`` (the document's own). The card comes first because a submitted document keeps its
+    address link while the supplier may have moved."""
+    assigned = frappe.db.get_value("Supplier", supplier, "supplier_primary_address")
+    if assigned and not frappe.db.get_value("Address", assigned, "disabled"):
+        return assigned
+    default = frappe.get_all(
+        "Address",
+        filters=[
+            ["Dynamic Link", "link_doctype", "=", "Supplier"],
+            ["Dynamic Link", "link_name", "=", supplier],
+            ["is_primary_address", "=", 1],
+            ["disabled", "=", 0],
+        ],
+        pluck="name",
+        order_by="`tabAddress`.modified desc",
+        limit=1,
+    )
+    return default[0] if default else written

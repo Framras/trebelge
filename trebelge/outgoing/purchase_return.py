@@ -53,6 +53,7 @@ from trebelge.outgoing.sales_invoice import (
     _withholdings,
     add_sending_type,
 )
+from trebelge.party import supplier_address
 from trebelge.precision import amount_precision, smallest_fraction
 
 RETURN = "IADE"
@@ -312,12 +313,13 @@ def _collected_only(
 def _supplier_as_customer(pi: Document) -> str:
     """The supplier, as the buyer of the return invoice."""
     supplier = frappe.get_cached_doc("Supplier", pi.supplier)
-    if not pi.supplier_address:
-        frappe.throw(_("{0} iadesinde tedarikçi adresi seçilmemiş.").format(pi.name))
+    address = supplier_address(pi.supplier, pi.supplier_address)
+    if not address:
+        frappe.throw(_("{0} tedarikçisinin adresi yok; tedarikçi kartında adres seçin.").format(pi.supplier))
     return _party(
         tax_id=supplier.tax_id,
         name=pi.supplier_name or supplier.supplier_name,
-        address=pi.supplier_address,
+        address=address,
         tax_office=supplier.get("vergi_dairesi"),
         telephone=pi.get("contact_mobile"),
         email=pi.get("contact_email"),
