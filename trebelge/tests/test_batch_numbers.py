@@ -100,6 +100,47 @@ class TestItem(UnitTestCase):
         )
 
 
+class TestSendLotsChoice(UnitTestCase):
+    """Sales Invoice "Lot Numarasını Gönder"."""
+
+    def lots_and_serials(self, **values):
+        """What the line's item carries, from a document with ``values``."""
+        doc = frappe._dict({"doctype": "Sales Invoice", "currency": "TRY", "flags": frappe._dict(ebelge_currency_code="TRY"), **values})
+        row = FakeRow(idx=1, qty=1, amount=10, item_code="K1", item_name="Kalem", description="Kalem")
+        found = {"buyers": None, "manufacturers": None, "brand": None, "origin": None, "barcodes": [], "gtip": None}
+        with (
+            patch("trebelge.outgoing.item_ids.identification", return_value=found),
+            patch.object(sales_invoice, "_batches", return_value=[("L-001", None, None)]),
+            patch.object(sales_invoice, "_serials", return_value=["SN-1"]),
+            patch.object(sales_invoice, "_named_record", side_effect=lambda dt, name, values: name),
+            patch.object(sales_invoice, "_record", side_effect=lambda dt, values: values),
+            patch.object(sales_invoice, "_insert", side_effect=lambda dt, values: values),
+            patch.object(sales_invoice, "_price", return_value=(10, 10, None)),
+            patch.object(sales_invoice, "_unit_code", return_value="C62"),
+            patch.object(sales_invoice, "_supplier_part_no", return_value=None),
+            patch.object(sales_invoice.frappe, "get_doc", side_effect=lambda values: self.line.append(values) or frappe._dict(insert=lambda **k: frappe._dict(name="L"))),
+        ):
+            self.line = []
+            sales_invoice._invoice_line(doc, row, [])
+        instances = [i["iteminstance"] for i in self.line[0]["item"]["iteminstance"]]
+        return [i["lotidentification"] for i in instances if "lotidentification" in i], [i["serialid"] for i in instances if "serialid" in i]
+
+    def test_lots_are_sent_when_chosen(self):
+        self.assertEqual(self.lots_and_serials(ebelge_send_lots=1), (["L-001"], ["SN-1"]))
+
+    def test_lots_are_left_out_when_not_chosen_serials_stay(self):
+        self.assertEqual(self.lots_and_serials(ebelge_send_lots=0), ([], ["SN-1"]))
+
+    def test_a_purchase_return_has_no_choice_and_sends_them(self):
+        self.assertEqual(self.lots_and_serials(doctype="Purchase Invoice"), (["L-001"], ["SN-1"]))
+
+    def test_the_choice_is_on_by_default_and_fixed_once_sent(self):
+        from trebelge.sent import FIELDS
+
+        self.assertEqual(frappe.new_doc("Sales Invoice").ebelge_send_lots, 1)
+        self.assertIn("ebelge_send_lots", FIELDS)
+
+
 class TestXml(UnitTestCase):
     def write(self, instances):
         item = frappe._dict(iteminstance=[frappe._dict(iteminstance=str(i)) for i in range(len(instances))])

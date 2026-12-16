@@ -880,6 +880,8 @@ def _invoice_line(
                 instances=energy.line_instances(si, si.flags.get("ebelge_sent_type")),
                 buyer_code=_supplier_part_no(si, item),
                 gtip=not si.flags.get("ebelge_gtip_in_delivery"),
+                # Only a Sales Invoice has the choice.
+                send_lots=si.doctype != "Sales Invoice" or bool(si.get("ebelge_send_lots")),
             ),
             "invoicedquantity": abs(flt(item.qty)),
             "invoicedquantityunitcode": _unit_code(item),
@@ -998,6 +1000,7 @@ def _item(
     instances: list[str] | tuple = (),
     buyer_code: str | None = None,
     gtip: bool = True,
+    send_lots: bool = True,
 ) -> str:
     """The goods, identified as trebelge.outgoing.item_ids says (our item code, the buyer's and the
     manufacturer's codes, barcodes, brand, country of origin, GTİP); on an investment incentive
@@ -1006,7 +1009,8 @@ def _item(
     HKS künye number);
     ``instances``: more UBL TR ItemInstance (a charging unit's serial number);
     ``buyer_code``: the buyer's code when the row has none (a purchase return: the supplier's part
-    number); ``gtip``: False when the line writes GTİP elsewhere (IHRACAT, DİİB: in its Delivery)."""
+    number); ``gtip``: False when the line writes GTİP elsewhere (IHRACAT, DİİB: in its Delivery);
+    ``send_lots``: False when the user leaves the batches out (Sales Invoice "Lot Numarasını Gönder")."""
     from trebelge.outgoing import item_ids
 
     found = item_ids.identification(item, buyer_code=buyer_code, gtip=gtip and not investment_incentive)
@@ -1033,7 +1037,7 @@ def _item(
             "UBL TR ItemInstance",
             {"lotidentification": batch_id, "lotexpirydate": expiry, "manufactureddate": manufactured},
         )
-        for batch_id, expiry, manufactured in _batches(item)
+        for batch_id, expiry, manufactured in (_batches(item) if send_lots else ())
     ] + [_record("UBL TR ItemInstance", {"serialid": serial}) for serial in _serials(item)]
     extra, machines = ytb.item_values(item) if investment_incentive else ({}, [])
     machines = [*machines, *instances]
