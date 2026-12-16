@@ -4,7 +4,7 @@
 """Tax-free invoices (YOLCUBERABERFATURA, trebelge.outgoing.taxfree): GİB Gümrük İşlemleri Kılavuzu
 1.8 and its sample YOLCUBERABER.xml. Reads the code lists the migrate sync filled; writes nothing."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import UnitTestCase
@@ -24,8 +24,10 @@ TOURIST = {
 }
 
 
-def _intermediary(found=()):
-    return patch.object(taxfree, "intermediary_problems", return_value=list(found))
+def _intermediary(**values):
+    """The company's tax free intermediary; its supplier has a valid number."""
+    chosen = {taxfree.INTERMEDIARY: "S", taxfree.INTERMEDIARY_ALIAS: "urn:mail:a", **values}
+    return patch.object(taxfree, "intermediary", return_value=frappe._dict(chosen))
 
 
 class TestRules(UnitTestCase):
@@ -69,15 +71,25 @@ class TestScenario(UnitTestCase):
 class TestProblems(UnitTestCase):
     def test_complete_invoice(self):
         si = _invoice(items=[frappe._dict(name="a")], **TOURIST)
-        with _intermediary():
+        with _intermediary(), patch.object(taxfree.frappe, "db", new_callable=MagicMock) as db:
+            db.get_value.side_effect = lambda doctype, *_args, **_kwargs: "1234567890" if doctype == "Supplier" else "gb"
             self.assertEqual(taxfree.problems(si, {"a": {"code": "501"}}), [])
 
     def test_missing_tourist_details_line_code_and_return(self):
         si = _invoice(items=[frappe._dict(name="a"), frappe._dict(name="b")], **dict(TOURIST, taxfree_passport_no=None), is_return=1)
-        with _intermediary(["aracı kurum yok"]):
+        with _intermediary(**{taxfree.INTERMEDIARY: None}):
             found = " ".join(taxfree.problems(si, {"a": {"code": "501"}, "b": {"code": "351"}}))
-        for part in ("Pasaport No", "501", "iadesi", "aracı kurum yok"):
+        for part in ("Pasaport No", "501", "iadesi", "aracı kurumu seçilmemiş"):
             self.assertIn(part, found)
+
+    def test_what_gib_refuses_itself_is_only_said(self):
+        si = _invoice(items=[frappe._dict(name="a")], **dict(TOURIST, taxfree_passport_no=None, taxfree_nationality=None))
+        codes = {"a": {"code": "501"}}
+        with _intermediary(**{taxfree.INTERMEDIARY: None}):
+            self.assertEqual(len(taxfree.problems(si, codes)), 2)
+            taxfree.check(si, codes)  # refuses nothing
+            with self.assertRaisesRegex(frappe.ValidationError, "Yolcunun Adı"):
+                taxfree.check(frappe._dict(si, taxfree_first_name=None), codes)
 
     def test_nationality_is_the_iso_code(self):
         self.assertEqual(taxfree.nationality_code("United Kingdom"), "GB")

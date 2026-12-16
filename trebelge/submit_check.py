@@ -13,7 +13,11 @@ that sends that document type through trebelge. Not checked, because trebelge se
 document closed to sending (``trebelge.closed``), and a return whose e-Belge was received from the other party.
 
 When the XML cannot be built (an address part is missing, ...) the e-Belge cannot pass the check either: the
-reason refuses the submit. Only a fault of the check itself does not: it is logged and said.
+reason refuses the submit. So does an error while it is built, with what it was in the Error Log: nothing
+would have checked the document. Only a fault in finding out whether trebelge sends it does not.
+
+What GİB checks is not checked again by trebelge: the builders leave a missing value out and GİB's message
+says it. The save warnings (``trebelge.scenarios.warn``) are only said; they refuse nothing.
 """
 
 from __future__ import annotations
@@ -36,9 +40,8 @@ def check(doc, method=None) -> None:
     try:
         if not is_sent_here(doc):
             return
-        xml, profile = _unsigned_xml(doc)
     except frappe.ValidationError:
-        raise  # data the e-Belge needs is missing or wrong: said by the builder
+        raise
     except Exception:
         # A fault of ours, not of the document: the submit does not wait for its correction.
         trace = frappe.get_traceback()
@@ -46,6 +49,17 @@ def check(doc, method=None) -> None:
         frappe.log_error(title=f"{TITLE}: {doc.name}", message=trace)
         frappe.msgprint(_("Ayrıntı Error Log kaydında."), title=_(TITLE), indicator="orange")
         return
+    try:
+        xml, profile = _unsigned_xml(doc)
+    except frappe.ValidationError:
+        raise  # data the e-Belge needs is missing or wrong: said by the builder
+    except Exception as e:
+        # Deferred: the log entry outlives the rollback of the refused submit.
+        frappe.log_error(title=f"{TITLE}: {doc.name}", message=frappe.get_traceback(), defer_insert=True)
+        frappe.throw(
+            _("{0}: e-Belge oluşturulamadı ({1}). Ayrıntı Error Log kaydında.").format(doc.name, f"{type(e).__name__}: {e}"),
+            title=_(TITLE),
+        )
     frappe.db.rollback(save_point=SAVEPOINT)  # the UBL records built for the check are not kept
     sending._check(xml, profile)
 
