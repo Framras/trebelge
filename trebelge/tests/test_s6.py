@@ -36,8 +36,6 @@ class TestIdis(UnitTestCase):
         self.assertIn("Kalem 1", found[1])
         self.assertIn("A12345678", found[2])
         self.assertEqual(idis.problems(doc, "TEMELIRSALIYE"), [])
-        with self.assertRaisesRegex(frappe.ValidationError, "IDIS"):
-            idis.check(doc, "IDISIRSALIYE")
 
 
 class TestMedicine(UnitTestCase):

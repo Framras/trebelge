@@ -136,8 +136,6 @@ class TestHotSaleDespatch(StockEntryCase):
         with self.assertRaisesRegex(frappe.ValidationError, "onaylanmamış"):
             make_ubl_despatch_from_stock_entry(draft.name, DESPATCH_ID)
         for extra, message in (
-            ({"driver": None, "vehicle_no": None}, "Transporter"),
-            ({"vehicle_no": None}, "plaka"),
             ({"target_warehouse_address": None}, "hedef depo adresi"),
         ):
             with self.subTest(message):

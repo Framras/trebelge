@@ -120,7 +120,7 @@ Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İ
 
 ### Onaylarken GİB denetimi
 
-Satış faturası, alış iadesi, irsaliye ve e-İrsaliye olarak gidecek Stok Hareketi onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa ya da XML eksik veri yüzünden oluşturulamıyorsa (ör. adreste ilçe yok) belge **onaylanmaz**: neden gösterilir (şematron hatasında GİB'in kendi mesajı), belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
+Satış faturası, alış iadesi, irsaliye ve e-İrsaliye olarak gidecek Stok Hareketi onaylanırken e-Belgesinin XML'i oluşturulur ve GİB'in XSD ve şematron kurallarıyla denetlenir. Hata varsa ya da XML eksik veri ya da bir program hatası yüzünden oluşturulamıyorsa (ör. adreste ilçe yok; program hatasının ayrıntısı Error Log'dadır) belge **onaylanmaz**: neden gösterilir (şematron hatasında GİB'in kendi mesajı), belge taslak kalır, muhasebe ve stok kaydı oluşmaz. Hatayı düzeltip yeniden onaylayın.
 
 - Denetim, şirketin o belge türünü trebelge ile gönderdiği durumda yapılır.
 - Stok Hareketi, **Şoför** ya da **Araç Plakası** girilmişse denetlenir (bu alanlar yalnız e-İrsaliye içindir).
@@ -305,7 +305,7 @@ Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok harek
 
 ### Parti (lot) ve seri numaraları
 
-Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID), partinin **son kullanma tarihi** ve **üretim tarihi** (Batch → Manufacturing Date; varsa), satırın Serial and Batch Bundle'ındaki sırayla. Seri numaralı kalemlerde her seri no ayrıca yazılır (`ItemInstance/SerialID`), aynı sırayla ve bir kez. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz ve serisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti ve seri numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
+Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID), partinin **son kullanma tarihi** ve **üretim tarihi** (Batch → Manufacturing Date; varsa), satırın Serial and Batch Bundle'ındaki sırayla. Seri numaralı kalemlerde her seri no ayrıca yazılır (`ItemInstance/SerialID`), aynı sırayla ve bir kez. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz ve serisiz satırlarda bu bilgi yazılmaz. Satış faturasında **e-Belge Bilgileri → Lot Numarasını Gönder** işareti kaldırılırsa o faturanın partileri (tarihleriyle) yazılmaz; seri numaraları yazılmaya devam eder. İşaret başlangıçta vardır ve belge gönderilene kadar, onaydan sonra da değiştirilebilir. GİB'in standart görseli parti ve seri numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
 
 ### Belgelerin e-Belge kayıtları
 
@@ -557,9 +557,9 @@ GİB bir e-Faturayı ya da e-İrsaliyeyi alıcının **tek bir** posta kutusuna 
 | KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil | %0 KDV'li şablon bir koda bağlı değil | GİB Kod Listeleri → Muafiyet Kodu'nda istisna kodunun (istisna değilse 351'in) ERPNext Kayıtları'na şablonu ekleyin |
 | faturasında KDV satırı yok | Faturada vergi satırı hiç yok | %0 KDV'li ve bir muafiyet koduna bağlı şablon kullanın |
 | Hatalı Posta Kodu (e-İrsaliye) | Teslimat adresinde posta kodu yok | Adrese posta kodunu girin |
-| taşıyıcı (Transporter) veya şoför (Driver) ister | İrsaliyede taşıma bilgisi yok | Şoför + plaka ya da taşıyıcı seçin |
+| … DriverPerson veya … CarrierParty alanlarından en az birini içermelidir (GİB'in mesajı) | İrsaliyede taşıma bilgisi yok | Şoför + plaka ya da taşıyıcı seçin |
 | TCKN (11 hane) veya pasaport numarası girilmemiş | Şoför kaydında kimlik no eksik | Driver → TCKN / Pasaport No |
-| teslim şekli (Incoterm) / GİB taşıma şekli seçilmeli | İhracat faturasında eksik | Faturada ikisini seçin |
+| … IHRACAT iken … DeliveryTerms / TransportModeCode … (GİB'in mesajı) | İhracat faturasında eksik | Faturada ikisini seçin |
 | Kalem …: IHRACKAYITLI fatura tipinde 702 Muafiyet sebebi için GTİP ve Alıcı Satır Kodu bilgisi girilmelidir (GİB'in mesajı) | Kalemde 12 haneli GTİP ya da 11 karakterlik DİİB Satır Kodu yok | GTİP: Item → Customs Tariff Number, sonra yeniden gönderin. Satır kodu: satırda DİİB'i ve **DİİB Satırı**nı seçin (satır DİİB'de yoksa DİİB → Satırlar tablosuna ekleyip Güncelle), sonra yeniden onaylayın. Onaylanmış faturada kod eksikse: İptal → Değiştir (Amend) → Onayla |
 | tedarikçi fatura numarası … (alış iadesi) | Asıl alışta Bill No GİB biçiminde değil | Bill No'yu 16 karakterlik e-fatura numarasıyla girin |
 | Kart PIN'i kabul edilmedi | Yanlış PIN | PIN'i kontrol edin; birkaç yanlış denemede kart kilitlenir |

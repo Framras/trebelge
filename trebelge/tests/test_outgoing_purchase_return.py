@@ -28,7 +28,7 @@ class PurchaseReturnCase(ItemTaxTemplateCase):
                     "doctype": "Supplier",
                     "supplier_name": name,
                     "supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}),
-                    "tax_id": "1288331521",
+                    "tax_id": "1288331525",
                     "is_efatura_user": 1,
                 }
             ).insert()
@@ -103,7 +103,7 @@ class TestPurchaseReturnInvoice(PurchaseReturnCase):
         )
         self.assertEqual(
             root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=NS),
-            "1288331521",
+            "1288331525",
         )
         subtotal = root.find("cac:TaxTotal/cac:TaxSubtotal", NS)
         self.assertEqual(

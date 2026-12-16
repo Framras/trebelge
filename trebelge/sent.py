@@ -22,6 +22,7 @@ FIELDS = (
     "efatura_alias",
     "eirsaliye_alias",
     "ebelge_series",
+    "ebelge_send_lots",
     "efatura_scenario",
     "eirsaliye_scenario",
     "eirsaliye_type",
