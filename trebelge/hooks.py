@@ -212,6 +212,14 @@ doctype_js = {
     "UBL TR Paymentmeanscode": "public/js/code_list_bindings.js",
     "UBL TR TaxExemptionReasonCode": "public/js/code_list_bindings.js",
     "UBL TR Withholdingtaxcode": "public/js/code_list_bindings.js",
+    # "Ağaç Görünümü": the document's XML as a tree (trebelge.ubl_tree.document_tree).
+    "TR GIB Gelen e-Belge": "public/js/ebelge_tree.js",
+    "TR GIB Giden e-Belge": "public/js/ebelge_tree.js",
+    "UBL TR Invoice": "public/js/ebelge_tree.js",
+    "UBL TR Despatch Advice": "public/js/ebelge_tree.js",
+    "UBL TR Receipt Advice": "public/js/ebelge_tree.js",
+    "UBL TR Credit Note": "public/js/ebelge_tree.js",
+    "UBL TR Application Response": "public/js/ebelge_tree.js",
 }
 
 # "e-Belge Gönderimine Kapat / Aç" on the lists of the documents sent as e-documents (trebelge.closed).
