@@ -139,6 +139,9 @@ class TestEnergy(UnitTestCase):
                                                      "charge_end": "2026-12-01 07:00:00"}), "SARJ"))
         for text in ("Araç Plakası", "ESU Rapor ID", "başlangıçtan önce"):
             self.assertIn(text, found)
+        with self.assertRaisesRegex(frappe.ValidationError, "başlangıçtan önce"):  # GİB does not compare them
+            energy.check(_invoice(**{**self.COMPLETE, "charge_end": "2026-12-01 07:00:00"}), "SARJ")
+        energy.check(_invoice(), "SARJ")  # what is missing GİB refuses itself
         self.assertIn("Seri No", " ".join(energy.problems(_invoice(**{**self.COMPLETE, "esu_serial_no": ""}), "SARJANLIK")))
 
 

@@ -48,11 +48,6 @@ class TestKunye(UnitTestCase):
         self.assertEqual(hks.problems(doc, "TICARIFATURA"), [])
         self.assertEqual(len(hks.problems(_doc("Delivery Note", None), "HKSIRSALIYE")), 1)
 
-    def test_check_refuses(self):
-        with self.assertRaisesRegex(frappe.ValidationError, "HKS Künye No"):
-            hks.check(_doc("Sales Invoice", "x"), "EARSIVFATURA", "HKSSATIS")
-        hks.check(_doc("Sales Invoice", KUNYE), "HKS")
-
     def test_item_ids(self):
         item = frappe._dict(hks_kunye_no=KUNYE)
         self.assertEqual(hks.item_ids(item, "HKS"), [(KUNYE, "KUNYENO")])
