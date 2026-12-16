@@ -261,7 +261,7 @@ def make_ubl_invoice(
     if not (invoice.get("startdate") or invoice.get("enddate")) and si.get("from_date") and si.get("to_date"):
         # The period the invoice covers (ERPNext: From Date / To Date, e.g. a subscription's).
         invoice.startdate, invoice.enddate = si.from_date, si.to_date
-    if si.flags.ebelge_ytb:
+    if si.flags.ebelge_ytb and (si.get("ytb_no") or "").strip():
         invoice.append("contractdocumentreference", {"documentreference": ytb.contract_reference(si)})
     # Export lines carry the delivery address themselves.
     delivery_address = None if is_export else _delivery_address(si)
@@ -479,8 +479,6 @@ def _check(
     special_base.check(si, exemptions)
     energy.check(si, sent_type)
     technology.check(si, sent_type)
-    hks.check(si, profile_id, sent_type)
-    idis.check(si, profile_id)
     medicine.check(si, profile_id)
     ytb.check(si, profile_id, sent_type, exemptions, item_rate_sets)
     return sent_type

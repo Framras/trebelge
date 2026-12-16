@@ -39,14 +39,31 @@ TOURIST_FIELDS = {
 }
 
 
+# GİB's schematron asks for these itself (as for the intermediary and its alias): said on save, not refused here.
+GIB_FIELDS = ("taxfree_nationality", "taxfree_passport_no")
+
+
 def problems(si: Document, exemptions: dict[str, dict]) -> list[str]:
     """What GİB needs for a tax-free invoice and is missing (empty: it can be sent)."""
-    found = []
-    missing = [_(label) for field, label in TOURIST_FIELDS.items() if not si.get(field)]
-    if missing:
-        found.append(_("Yolcu beraberi faturada yolcunun bilgileri eksik: {0}.").format(", ".join(missing)))
+    found = _missing_fields(si, GIB_FIELDS)
     if si.get("taxfree_nationality") and not nationality_code(si.taxfree_nationality):
         found.append(_("Ülke {0} için iki harfli ISO kodu (Kod) yok.").format(si.taxfree_nationality))
+    chosen = intermediary(si.company)
+    if not chosen.get(INTERMEDIARY):
+        found.append(_("{0} için Tax Free aracı kurumu seçilmemiş (e-Belge Şirket Ayarları).").format(si.company))
+    elif not (chosen.get(INTERMEDIARY_ALIAS) or "").strip():
+        found.append(_("Tax Free aracı kurumunun posta kutusu etiketi girilmemiş (e-Belge Şirket Ayarları)."))
+    return found + own_problems(si, exemptions)
+
+
+def _missing_fields(si: Document, fields) -> list[str]:
+    missing = [_(TOURIST_FIELDS[field]) for field in fields if not si.get(field)]
+    return [_("Yolcu beraberi faturada yolcunun bilgileri eksik: {0}.").format(", ".join(missing))] if missing else []
+
+
+def own_problems(si: Document, exemptions: dict[str, dict]) -> list[str]:
+    """Those GİB's schematron does not refuse, or not in words a user understands."""
+    found = _missing_fields(si, [field for field in TOURIST_FIELDS if field not in GIB_FIELDS])
     if not si.get("customer_address"):
         found.append(_("Yolcu beraberi faturada yolcunun adresi (müşteri adresi) seçilmeli."))
     if any((exemptions.get(item.name) or {}).get("code") != CODE for item in si.get("items") or []):
@@ -55,12 +72,14 @@ def problems(si: Document, exemptions: dict[str, dict]) -> list[str]:
         )
     if si.get("is_return"):
         found.append(_("Yolcu beraberi faturanın iadesi e-Belgeye aktarılamaz; GİB'de satış iptal / iade bildirimi aracı kurumla yapılır."))
-    found += intermediary_problems(si.company)
+    supplier = intermediary(si.company).get(INTERMEDIARY)
+    if supplier and not TAX_ID.match((frappe.db.get_value("Supplier", supplier, "tax_id") or "").strip()):
+        found.append(_("Tax Free aracı kurumu {0}: vergi numarası 10 ya da 11 hane olmalı.").format(supplier))
     return found
 
 
 def check(si: Document, exemptions: dict[str, dict]) -> None:
-    found = problems(si, exemptions)
+    found = own_problems(si, exemptions)
     if found:
         frappe.throw("<br>".join(found), title=_("Yolcu Beraberi Fatura"))
 
@@ -72,21 +91,10 @@ def intermediary(company: str) -> frappe._dict:
     return values or frappe._dict()
 
 
-def intermediary_problems(company: str) -> list[str]:
-    chosen = intermediary(company)
-    if not chosen.get(INTERMEDIARY):
-        return [_("{0} için Tax Free aracı kurumu seçilmemiş (e-Belge Şirket Ayarları).").format(company)]
-    found = []
-    tax_id = (frappe.db.get_value("Supplier", chosen[INTERMEDIARY], "tax_id") or "").strip()
-    if not TAX_ID.match(tax_id):
-        found.append(_("Tax Free aracı kurumu {0}: vergi numarası 10 ya da 11 hane olmalı.").format(chosen[INTERMEDIARY]))
-    if not (chosen.get(INTERMEDIARY_ALIAS) or "").strip():
-        found.append(_("Tax Free aracı kurumunun posta kutusu etiketi girilmemiş (e-Belge Şirket Ayarları)."))
-    return found
-
-
-def nationality_code(country: str) -> str | None:
+def nationality_code(country: str | None) -> str | None:
     """ISO 3166-1 alpha-2 code of an ERPNext Country (its Code), as GİB's NationalityID wants it."""
+    if not country:
+        return None
     code = (frappe.db.get_value("Country", country, "code") or "").strip().upper()
     return code if len(code) == 2 and code.isalpha() else None
 
@@ -95,16 +103,15 @@ def buyer_party(si: Document) -> str:
     """The tourist as BuyerCustomerParty (PARTYTYPE = TAXFREE), with name, nationality and passport."""
     from trebelge.outgoing.sales_invoice import _address, _insert
 
-    passport = _insert(
-        "UBL TR DocumentReference", {"id": si.taxfree_passport_no.strip(), "issuedate": str(si.taxfree_passport_date)}
-    )
+    number = (si.get("taxfree_passport_no") or "").strip()
+    passport = number and _insert("UBL TR DocumentReference", {"id": number, "issuedate": str(si.taxfree_passport_date)})
     person = _insert(
         "UBL TR Person",
         {
             "firstname": si.taxfree_first_name.strip(),
             "familyname": si.taxfree_family_name.strip(),
             "nationalityid": nationality_code(si.taxfree_nationality),
-            "documentreference": passport,
+            "documentreference": passport or None,
         },
     )
     return _insert(
@@ -117,26 +124,30 @@ def buyer_party(si: Document) -> str:
     )
 
 
-def representative_party(si: Document) -> str:
-    """The intermediary institution as TaxRepresentativeParty (ARACIKURUMVKN, ARACIKURUMETIKET)."""
+def representative_party(si: Document) -> str | None:
+    """The intermediary institution as TaxRepresentativeParty (ARACIKURUMVKN, ARACIKURUMETIKET);
+    None when the company has chosen none, which GİB refuses."""
     from frappe.contacts.doctype.address.address import get_default_address
 
     from trebelge.outgoing.sales_invoice import _address, _insert
     from trebelge.party import supplier_address
 
     chosen = intermediary(si.company)
-    supplier = chosen[INTERMEDIARY]
+    supplier = chosen.get(INTERMEDIARY)
+    if not supplier:
+        return None
     address = supplier_address(supplier) or get_default_address("Supplier", supplier)
     if not address:
         frappe.throw(_("Tax Free aracı kurumu {0} için adres yok.").format(supplier), title=_("Yolcu Beraberi Fatura"))
     tax_id = (frappe.db.get_value("Supplier", supplier, "tax_id") or "").strip()
+    alias = (chosen.get(INTERMEDIARY_ALIAS) or "").strip()
     return _insert(
         "UBL TR Party",
         {
             "postaladdress": _address(address, _("Aracı kurum {0}").format(supplier)),
             "partyidentification": [
                 {"id": tax_id, "schemeid": "ARACIKURUMVKN"},
-                {"id": chosen[INTERMEDIARY_ALIAS].strip(), "schemeid": "ARACIKURUMETIKET"},
+                *([{"id": alias, "schemeid": "ARACIKURUMETIKET"}] if alias else []),
             ],
         },
     )

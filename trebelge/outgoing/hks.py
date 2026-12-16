@@ -49,12 +49,6 @@ def problems(doc: Document, profile: str | None, invoice_type: str | None = None
     ]
 
 
-def check(doc: Document, profile: str | None, invoice_type: str | None = None) -> None:
-    found = problems(doc, profile, invoice_type)
-    if found:
-        frappe.throw("<br>".join(found), title=_("Hal Kayıt Sistemi (HKS)"))
-
-
 def item_ids(item, profile: str | None, invoice_type: str | None = None) -> list[tuple[str, str]]:
     """(künye number, KUNYENO) of an HKS line."""
     if not applies(profile, invoice_type) or not kunye(item):

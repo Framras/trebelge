@@ -32,7 +32,7 @@ class DeliveryNoteCase(SalesInvoiceCase):
                     "supplier_name": name,
                     "supplier_group": frappe.db.get_value("Supplier Group", {"is_group": 0}),
                     "is_transporter": 1,
-                    "tax_id": "1111111111",
+                    "tax_id": "1111111114",
                 }
             ).insert()
             _address("_Test eBelge Nakliyat", "Supplier", name)
@@ -40,6 +40,22 @@ class DeliveryNoteCase(SalesInvoiceCase):
         self.driver = frappe.get_doc(
             {"doctype": "Driver", "full_name": "Ahmet Can Yılmaz", "nationality_id": "10000000146"}
         ).insert()
+
+    def _unnamed_customer(self) -> str:
+        """The customer with GİB's number for unnamed buyers; it has no check digits, which other apps may refuse."""
+        existing = frappe.db.get_value("Customer", {"tax_id": "11111111111"})
+        if existing:
+            return existing
+        customer = frappe.get_doc(
+            {
+                "doctype": "Customer",
+                "customer_name": "Muhtelif Müşteriler",
+                "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
+                "territory": frappe.db.get_value("Territory", {"is_group": 0}),
+            }
+        ).insert()
+        customer.db_set("tax_id", "11111111111")
+        return customer.name
 
     def _delivery_note(self, submit: bool = True, **extra) -> frappe.model.document.Document:
         dn = frappe.get_doc(
@@ -75,7 +91,7 @@ class TestDespatchAdvice(DeliveryNoteCase):
         self.assertEqual(root.findtext("cbc:ProfileID", namespaces=NS), "TEMELIRSALIYE")
         self.assertEqual(root.findtext("cbc:DespatchAdviceTypeCode", namespaces=NS), "SEVK")
         carrier = root.find("cac:Shipment/cac:Delivery/cac:CarrierParty", NS)
-        self.assertEqual(carrier.findtext("cac:PartyIdentification/cbc:ID", namespaces=NS), "1111111111")
+        self.assertEqual(carrier.findtext("cac:PartyIdentification/cbc:ID", namespaces=NS), "1111111114")
         self.assertIsNone(root.find(".//cac:DriverPerson", NS))
         lines = root.findall("cac:DespatchLine", NS)
         self.assertEqual([line.findtext("cbc:DeliveredQuantity", namespaces=NS) for line in lines], ["3", "2.5"])
@@ -97,9 +113,13 @@ class TestDespatchAdvice(DeliveryNoteCase):
         )
 
     def test_scenario_not_produced_yet_is_refused(self):
+        from trebelge.scenarios import PROFILE_DOCTYPE
+
         dn = self._delivery_note(transporter=self.transporter.name, eirsaliye_scenario="HKSIRSALIYE")
+        frappe.db.set_value(PROFILE_DOCTYPE, "HKSIRSALIYE", "trebelge_supported", 0)
         with self.assertRaisesRegex(frappe.ValidationError, "henüz"):
             make_ubl_despatch(dn.name, DESPATCH_ID)
+        frappe.db.set_value(PROFILE_DOCTYPE, "HKSIRSALIYE", "trebelge_supported", 1)
 
     def test_order_line_is_the_sales_orders_row_and_its_customers_order(self):
         from erpnext.selling.doctype.sales_order.sales_order import make_delivery_note
@@ -196,13 +216,10 @@ class TestDespatchAdvice(DeliveryNoteCase):
         _xml, root = self._xml(self._delivery_note(transporter=self.transporter.name), xslt=xslt)
         self.assertEqual(root.findtext("cac:AdditionalDocumentReference/cbc:DocumentType", namespaces=NS), "XSLT")
 
-    def test_transport_rules(self):
+    def test_driver_identity(self):
         for extra, reason in (
-            ({}, "neither carrier nor driver"),
-            ({"driver": "DRIVER"}, "driver without plate"),
             ({"driver": "DRIVER", "vehicle_no": "35ABC123", "_id": ""}, "driver without TCKN/passport"),
             ({"driver": "DRIVER", "vehicle_no": "35ABC123", "_id": "123"}, "malformed TCKN"),
-            ({"driver": "DRIVER", "vehicle_no": "35 ABC/123"}, "invalid plate"),
         ):
             with self.subTest(reason):
                 identity = extra.pop("_id", "10000000146")
@@ -223,38 +240,14 @@ class TestDespatchAdvice(DeliveryNoteCase):
             make_ubl_despatch(dn.name, "IRS1999000000001")  # number from another year
 
     def test_unnamed_buyer_needs_a_contact(self):
-        customer = frappe.db.get_value("Customer", {"tax_id": "11111111111"}) or (
-            frappe.get_doc(
-                {
-                    "doctype": "Customer",
-                    "customer_name": "Muhtelif Müşteriler",
-                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
-                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
-                    "tax_id": "11111111111",
-                }
-            )
-            .insert()
-            .name
-        )
+        customer = self._unnamed_customer()
         address = _address("_Test eBelge Muhtelif", "Customer", customer)
         dn = self._delivery_note(transporter=self.transporter.name, customer=customer, customer_address=address)
         with self.assertRaisesRegex(frappe.ValidationError, "5555555555"):
             make_ubl_despatch(dn.name, DESPATCH_ID)
 
     def test_unnamed_buyer_takes_the_contact_name(self):
-        customer = frappe.db.get_value("Customer", {"tax_id": "11111111111"}) or (
-            frappe.get_doc(
-                {
-                    "doctype": "Customer",
-                    "customer_name": "Muhtelif Müşteriler",
-                    "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
-                    "territory": frappe.db.get_value("Territory", {"is_group": 0}),
-                    "tax_id": "11111111111",
-                }
-            )
-            .insert()
-            .name
-        )
+        customer = self._unnamed_customer()
         contact = frappe.get_doc(
             {
                 "doctype": "Contact",
@@ -378,8 +371,3 @@ class TestShipmentDetails(DeliveryNoteCase):
             "cac:DespatchLine/cbc:Note",
         ):
             self.assertIsNone(root.find(path, NS), path)
-
-    def test_invalid_trailer_plate_is_refused(self):
-        dn = self._delivery_note(transporter=self.transporter.name, gib_trailer_plate="35 DR 45*")
-        with self.assertRaisesRegex(frappe.ValidationError, "dorse plakası"):
-            make_ubl_despatch(dn.name, DESPATCH_ID)

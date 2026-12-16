@@ -60,6 +60,8 @@ class TestProblems(UnitTestCase):
 
     def test_found(self):
         self.assertIn("6 haneli", self._problems([_line()], ytb_no="12345"))
+        own = ytb.own_problems(_invoice(items=[_line(kind=None)], ytb_no="12345", ytb_date="2025-01-01"), "YATIRIMTESVIK", "SATIS", {})
+        self.assertEqual(own, [])  # these two GİB refuses itself
         self.assertIn("tarihi", self._problems([_line()], ytb_date=None))
         self.assertIn("Harcama Tipi seçilmeli", self._problems([_line(kind=None)]))
         self.assertIn("339 kodunu ister", self._problems([_line(kind="02")]))

@@ -72,6 +72,11 @@ class SalesInvoiceCase(IntegrationTestCase):
     def setUpClass(cls):
         super().setUpClass()
         ignore_other_apps_mandatory_fields(cls)
+        # The tests submit documents on purpose that GİB would refuse: whether the site's company sends
+        # e-Belge does not matter here. The check on submit has its own tests.
+        sends = patch("trebelge.submit_check.is_sent_here", return_value=False)
+        sends.start()
+        cls.addClassCleanup(sends.stop)
         # The site's own company bank accounts would be written as the IBAN or the bank list: the tests
         # start without them (the class rolls back, the site keeps them).
         frappe.db.set_value(
@@ -124,7 +129,7 @@ class SalesInvoiceCase(IntegrationTestCase):
                 "customer_name": "_Test eBelge Müşteri A.Ş.",
                 "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
                 "territory": frappe.db.get_value("Territory", {"is_group": 0}),
-                "tax_id": "9876543210",
+                "tax_id": "9876543217",
             }
         ).insert()
         self.customer_address = _address("_Test eBelge Müşteri", "Customer", self.customer.name)
@@ -224,7 +229,7 @@ class TestSalesInvoiceMapping(SalesInvoiceCase):
 
         customer = frappe.get_doc("UBL TR Party", invoice.accountingcustomerparty)
         self.assertEqual(
-            [(p.id, p.schemeid) for p in customer.partyidentification], [("9876543210", "VKN")]
+            [(p.id, p.schemeid) for p in customer.partyidentification], [("9876543217", "VKN")]
         )
         address = frappe.get_doc("UBL TR Address", customer.postaladdress)
         self.assertEqual((address.cityname, address.citysubdivisionname, address.country), ("İzmir", "Konak", "TR"))
@@ -1155,12 +1160,13 @@ class TestUnnamedBuyers(SalesInvoiceCase):
                     "customer_name": name,
                     "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
                     "territory": frappe.db.get_value("Territory", {"is_group": 0}),
-                    "tax_id": tax_id,
                 }
             )
             .insert()
             .name
         )
+        # GİB's numbers for unnamed buyers have no check digits, which other apps may refuse.
+        frappe.db.set_value("Customer", customer, "tax_id", tax_id)
         contact = frappe.get_doc(
             {
                 "doctype": "Contact",
@@ -1300,15 +1306,6 @@ class TestExport(ExportCase):
         )
 
     def test_export_refusals(self):
-        for reason, extra in (
-            ("no Incoterm", {"incoterm": None}),
-            ("no transport mode", {"gib_transport_mode": None}),
-        ):
-            with self.subTest(reason):
-                si = self._export_invoice(**extra)
-                with self.assertRaises(frappe.ValidationError):
-                    make_ubl_invoice(si.name, INVOICE_ID, "IHRACAT")
-
         frappe.db.set_value("Item", "_Test eBelge Kalem 2", "customs_tariff_number", None)
         si = self._export_invoice()
         with self.assertRaisesRegex(frappe.ValidationError, "GTİP"):
@@ -1376,7 +1373,7 @@ class TestDiibExportRegistered(ExportCase):
         # A domestic buyer: no Ministry, no export buyer.
         self.assertEqual(
             root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=ns),
-            "9876543210",
+            "9876543217",
         )
 
     def test_line_code_field_comes_from_trtaxoffices(self):
@@ -1399,21 +1396,16 @@ class TestDiibExportRegistered(ExportCase):
         )
 
     def test_a_702_invoice_without_line_codes_is_not_submitted(self):
-        from trebelge import hooks
+        from trebelge import submit_check
         from trebelge.outgoing import export
 
-        self.assertEqual(hooks.doc_events["Sales Invoice"]["before_submit"], "trebelge.outgoing.export.check_line_codes")
-        with self.assertRaisesRegex(frappe.ValidationError, f"^Kalem 2: {export.GIB_702_MESSAGE}$"):
-            self._diib_invoice(("12345678901", None))  # submitted by the helper
+        si = self._diib_invoice(("12345678901", None))  # this class does not check on submit
+        with patch.object(submit_check, "is_sent_here", return_value=True):
+            with self.assertRaisesRegex(frappe.ValidationError, f"^Kalem 2: {export.GIB_702_MESSAGE}$"):
+                submit_check.check(si)
         si = self._diib_invoice()  # every line has its DİİB code: submitted
         self.assertEqual([row.get(LINE_CODE) for row in si.items], ["12345678901", "12345678902"])
         self.assertEqual([row.diib_tanim for row in si.items], ["Tanım 1", "Tanım 2"])
-        si.items[1].set(LINE_CODE, None)
-        si.ebelge_closed = 1
-        export.check_line_codes(si)  # not going as an e-Belge
-        si.ebelge_closed = 0
-        with self.assertRaisesRegex(frappe.ValidationError, "Kalem 2"):
-            export.check_line_codes(si)
 
     def test_the_line_code_comes_only_from_the_diib(self):
         # only the invoice's save matters here; its DİİB is still submitted
