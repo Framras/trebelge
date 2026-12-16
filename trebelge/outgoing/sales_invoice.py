@@ -54,6 +54,7 @@ import frappe
 from frappe import _
 from frappe.model import no_value_fields, table_fields
 from frappe.model.document import Document
+from pypika.terms import ExistsCriterion
 from frappe.utils import cint, flt, get_time
 
 from trebelge.bindings import code_for, codes_for
@@ -1057,8 +1058,6 @@ def _item(
         return _insert("UBL TR Item", {**values, **extra, "iteminstance": [{"iteminstance": i} for i in machines + lots]})
     if not lots:
         return _record("UBL TR Item", values)
-    # Its own record: _record matches items without their child tables, so a shared one would
-    # carry another line's batches.
     return _insert("UBL TR Item", {**values, "iteminstance": [{"iteminstance": lot} for lot in lots]})
 
 
@@ -1659,8 +1658,20 @@ def company_language(company: str) -> str:
 
 
 def _record(doctype: str, values: dict) -> str:
-    """Name of an identical record of a DocType without child tables, created if missing."""
-    return frappe.db.get_value(doctype, _same_values(doctype, values), "name") or _insert(doctype, values)
+    """Name of an identical record, created if missing. ``values`` has no child tables; a record with rows
+    in one (another line's lots or künye numbers) is not identical and is not shared."""
+    query = frappe.qb.get_query(doctype, filters=_same_values(doctype, values), fields=["name"], limit=1)
+    record = frappe.qb.DocType(doctype)
+    for field in frappe.get_meta(doctype).get_table_fields():
+        child = frappe.qb.DocType(field.options)
+        rows = (
+            frappe.qb.from_(child)
+            .select(child.name)
+            .where((child.parent == record.name) & (child.parenttype == doctype) & (child.parentfield == field.fieldname))
+        )
+        query = query.where(ExistsCriterion(rows).negate())
+    found = query.run(pluck="name")
+    return found[0] if found else _insert(doctype, values)
 
 
 def _same_values(doctype: str, values: dict) -> dict:
