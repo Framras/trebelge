@@ -19,11 +19,11 @@ def document(doctype: str = "Sales Invoice", **values) -> frappe._dict:
 
 
 class TestSubmitCheck(UnitTestCase):
-    def submit(self, doc, findings=(), build=None, sent_here: bool = True) -> MagicMock:
+    def submit(self, doc, findings=(), build=None, sent_here: bool | Exception = True) -> MagicMock:
         """Run the check with these GİB findings; returns the mocked warning."""
         with (
             patch.object(submit_check.frappe, "db", new_callable=MagicMock) as self.db,
-            patch.object(submit_check, "is_sent_here", return_value=sent_here),
+            patch.object(submit_check, "is_sent_here", side_effect=[sent_here]),
             patch.object(submit_check, "_unsigned_xml", side_effect=build, return_value=(b"<x/>", "TICARIFATURA")),
             patch("trebelge.outgoing.invoice_xml.validate_unsigned", return_value=(list(findings), [])) as self.validate,
             patch.object(submit_check.frappe, "log_error") as self.log_error,
@@ -49,8 +49,14 @@ class TestSubmitCheck(UnitTestCase):
         with self.assertRaisesRegex(frappe.ValidationError, "eksik alan: County"):
             self.submit(document(), build=frappe.ValidationError("adresinde eksik alan: County"))
 
-    def test_a_fault_of_the_check_does_not_stop_the_submit(self) -> None:
-        self.submit(document(), build=KeyError("x")).assert_called_once()
+    def test_an_error_while_building_refuses_the_submit(self) -> None:
+        with self.assertRaisesRegex(frappe.ValidationError, "oluşturulamadı.*KeyError"):
+            self.submit(document(), build=KeyError("x"))
+        self.log_error.assert_called_once()
+        self.assertTrue(self.log_error.call_args.kwargs["defer_insert"])  # the refused submit is rolled back
+
+    def test_a_fault_in_finding_out_whether_it_is_sent_does_not_stop_the_submit(self) -> None:
+        self.submit(document(), sent_here=KeyError("x")).assert_called_once()
         self.log_error.assert_called_once()
 
     def sent_here(self, doc, sends: bool = True, received: bool = False) -> bool:
