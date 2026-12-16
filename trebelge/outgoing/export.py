@@ -56,9 +56,7 @@ def is_export(exemptions: dict[str, dict]) -> bool:
 
 
 def check(si: Document, exemptions: dict[str, dict]) -> None:
-    """Everything GİB needs for an IHRACAT invoice is there."""
-    from trebelge.codelists import gib_code_lists
-
+    """What GİB's schematron does not refuse on an IHRACAT invoice by itself."""
     if any((exemptions.get(item.name) or {}).get("code") != EXPORT_CODE for item in si.items):
         frappe.throw(
             _("İhracat faturasında her kalemin kalem vergi şablonu muafiyet kodu {0} (mal ihracatı) taşımalı.").format(
@@ -67,14 +65,6 @@ def check(si: Document, exemptions: dict[str, dict]) -> None:
         )
     if si.is_return:
         frappe.throw(_("İhracat iadesi e-belgeye aktarılamıyor."))
-    if not si.get("incoterm"):
-        frappe.throw(_("{0}: ihracat faturasında teslim şekli (Incoterm) seçilmeli.").format(si.name))
-    if si.incoterm not in gib_code_lists().get("DeliveryTermCodeList", []):
-        frappe.throw(_("{0}: teslim şekli {1} GİB listesinde yok.").format(si.name, si.incoterm))
-    if not si.get("gib_transport_mode"):
-        frappe.throw(_("{0}: ihracat faturasında GİB taşıma şekli seçilmeli.").format(si.name))
-    if not frappe.get_cached_value("Company", si.company, "vergi_dairesi"):
-        frappe.throw(_("{0} şirketinin vergi dairesi girilmemiş; ihracat faturası ister.").format(si.company))
     tariffs = gtip_codes(si)
     missing = [str(item.idx) for item in si.items if not GTIP.match(tariffs.get(item.item_code) or "")]
     if missing:
@@ -109,26 +99,9 @@ def diib_gib_problems(si: Document) -> list[str]:
     return [gib_message(missing)] if missing else []
 
 
-def missing_line_codes(si: Document) -> list[str]:
-    """Lines without an 11-character DİİB line code (it comes only from the item's Customer Items)."""
-    return [str(item.idx) for item in si.get("items") or [] if len(line_code(item)) != LINE_CODE_LENGTH]
-
-
 def gib_message(lines: list[str]) -> str:
     """GİB's message, after the lines it is about."""
     return _("Kalem {0}: {1}").format(", ".join(lines), GIB_702_MESSAGE)
-
-
-def check_line_codes(si: Document, method: str | None = None) -> None:
-    """before_submit: a 702 invoice going as an e-Belge is not submitted while a line lacks its
-    DİİB line code (GİB refuses it without one)."""
-    from trebelge.outgoing.sales_invoice import _exemptions
-
-    if si.get("ebelge_closed") or not is_diib(_exemptions(si, check=False)):
-        return
-    missing = missing_line_codes(si)
-    if missing:
-        frappe.throw(gib_message(missing), title=_("e-Belge"))
 
 
 def diib_problems(doc: Document) -> list[str]:
@@ -256,14 +229,16 @@ def line_delivery(si: Document, item: Document, gtip: str, dates: dict | None = 
             "goodsitem": [{"goodsitem": _insert("UBL TR GoodsItem", {"requiredcustomsid": gtip})}],
             "shipmentstage": [
                 {"shipmentstage": _insert("UBL TR ShipmentStage", {"transportmodecode": si.gib_transport_mode})}
-            ],
+            ]
+            if si.get("gib_transport_mode")
+            else [],
         },
     )
     return _insert(
         "UBL TR Delivery",
         {
             "deliveryaddress": _address(address, _("Teslim adresi")),
-            "deliveryterms": [{"deliveryterms": _record("UBL TR DeliveryTerms", {"id": si.incoterm})}],
+            "deliveryterms": [{"deliveryterms": _record("UBL TR DeliveryTerms", {"id": si.incoterm})}] if si.get("incoterm") else [],
             "shipment": shipment,
             **(dates or {}),
         },

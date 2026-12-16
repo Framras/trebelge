@@ -6,7 +6,7 @@
 Scope: the scenario chosen for the Delivery Note (TEMELIRSALIYE today; trebelge.scenarios), type
 SEVK or MATBUDAN (for a printed delivery note), for submitted Delivery Notes that are not returns.
 
-Transport (GİB: a carrier or a driver is required, both may be given):
+Transport (GİB's schematron wants a carrier or a driver, both may be given, and a valid plate with a driver):
 - Transporter (a Supplier, so it has a VKN) -> ``Shipment/Delivery/CarrierParty``;
 - Driver -> ``Shipment/ShipmentStage/DriverPerson`` with the driver's TCKN or passport number
   (Driver "TCKN / Pasaport No"); a driver needs the Delivery Note's Vehicle No as the plate
@@ -58,7 +58,6 @@ from trebelge.scenarios import (
 UNNAMED_PERSON = "11111111111"
 # GİB: Turkish plate = province code 01-81, letters, digits.
 TURKISH_PLATE = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])[A-Z]+[0-9]+$")
-FOREIGN_PLATE = re.compile(r"^[A-Z0-9_-]+$")
 TCKN = re.compile(r"^[1-9]\d{10}$")
 PASSPORT = re.compile(r"^[A-Z0-9]{5,20}$")
 
@@ -202,8 +201,6 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
     problem = printed_despatch_problem(dn)
     if problem:
         frappe.throw(problem)
-    hks.check(dn, profile_id)
-    idis.check(dn, profile_id)
     check_number(dn, despatch_id)
     tax_id = (frappe.db.get_value("Customer", dn.customer, "tax_id") or "").strip()
     if tax_id == UNNAMED_PERSON and not dn.get("contact_person"):
@@ -214,7 +211,6 @@ def _check(dn: Document, despatch_id: str, profile_id: str) -> None:
                 "(5555555555) e-İrsaliyesi olarak gönderilir (GİB e-İrsaliye Kılavuzu 8, 15.37)."
             ).format(dn.name)
         )
-    check_transport(dn)
 
 
 def check_number(source: Document, despatch_id: str) -> None:
@@ -224,15 +220,6 @@ def check_number(source: Document, despatch_id: str) -> None:
                 despatch_id
             )
         )
-
-
-def check_transport(source: Document) -> None:
-    if not source.get("transporter") and not source.get("driver"):
-        frappe.throw(
-            _("{0}: GİB e-İrsaliyede taşıyıcı (Transporter) veya şoför (Driver) ister.").format(source.name)
-        )
-    if source.get("driver") and not source.get("vehicle_no"):
-        frappe.throw(_("{0}: şoför girilen irsaliyede araç plakası (Vehicle No) zorunlu.").format(source.name))
 
 
 # Shipment ----------------------------------------------------------------------------------
@@ -325,8 +312,6 @@ def _handling_unit(source: Document) -> str | None:
     plate = re.sub(r"[\s-]", "", source.get("gib_trailer_plate") or "").upper()
     equipment = []
     if plate:
-        if not (TURKISH_PLATE.match(plate) or FOREIGN_PLATE.match(plate)):
-            frappe.throw(_("{0}: dorse plakası {1} geçersiz.").format(source.name, source.gib_trailer_plate))
         equipment.append(_record("UBL TR TransportEquipment", {"id": plate, "schemeid": "DORSEPLAKA"}))
     if not packages and not equipment:
         return None
@@ -385,12 +370,9 @@ def _shipment_stage(dn: Document) -> str:
     person = _record("UBL TR Person", {"firstname": first, "familyname": family, "nationalityid": identity})
 
     plate = re.sub(r"[\s-]", "", dn.vehicle_no or "").upper()
-    if TURKISH_PLATE.match(plate):
-        scheme = "PLAKA"
-    elif FOREIGN_PLATE.match(plate):
-        scheme = "YABANCIPLAKA"
-    else:
-        frappe.throw(_("{0}: plaka {1} geçersiz.").format(dn.name, dn.vehicle_no))
+    if not plate:
+        return _insert("UBL TR ShipmentStage", {"driverperson": [{"person": person}]})
+    scheme = "PLAKA" if TURKISH_PLATE.match(plate) else "YABANCIPLAKA"
     if not frappe.db.exists("UBL TR RoadTransport", plate):
         _insert("UBL TR RoadTransport", {"licenseplateid": plate, "schemeid": scheme})
     means = _record("UBL TR TransportMeans", {"roadtransport": plate})

@@ -53,7 +53,7 @@ def problems(si: Document, invoice_type: str | None) -> list[str]:
     start, end = si.get("charge_start"), si.get("charge_end")
     if not start or not end:
         found.append(_("{0} faturasında Şarj Başlangıcı ve Bitişi (tarih ve saat) girilmeli.").format(invoice_type))
-    elif get_datetime(end) < get_datetime(start):
+    elif _ends_before_start(si):
         found.append(_("Şarj Bitişi başlangıçtan önce olamaz."))
     if invoice_type in rule["report_types"]:
         if not GUID.match((si.get("esu_report_id") or "").strip()):
@@ -65,15 +65,20 @@ def problems(si: Document, invoice_type: str | None) -> list[str]:
     return found
 
 
+def _ends_before_start(si: Document) -> bool:
+    start, end = si.get("charge_start"), si.get("charge_end")
+    return bool(start and end and get_datetime(end) < get_datetime(start))
+
+
 def check(si: Document, invoice_type: str | None) -> None:
-    found = problems(si, invoice_type)
-    if found:
-        frappe.throw("<br>".join(found), title=_("Elektrikli Araç Şarjı"))
+    """Only what GİB's schematron does not refuse itself: it does not compare the two times."""
+    if applies(invoice_type) and _ends_before_start(si):
+        frappe.throw(_("Şarj Bitişi başlangıçtan önce olamaz."), title=_("Elektrikli Araç Şarjı"))
 
 
 def identifications(si: Document, invoice_type: str | None) -> list[dict]:
     """The buyer's vehicle plate (rule 289)."""
-    return [{"id": plate(si), "schemeid": rules()["plate_scheme"]}] if applies(invoice_type) else []
+    return [{"id": plate(si), "schemeid": rules()["plate_scheme"]}] if applies(invoice_type) and plate(si) else []
 
 
 def add_fields(invoice: Document, si: Document, invoice_type: str | None) -> None:
@@ -81,10 +86,12 @@ def add_fields(invoice: Document, si: Document, invoice_type: str | None) -> Non
 
     if not applies(invoice_type):
         return
-    start, end = get_datetime(si.charge_start), get_datetime(si.charge_end)
-    invoice.startdate, invoice.starttime = start.date(), start.strftime("%H:%M:%S")
-    invoice.enddate, invoice.endtime = end.date(), end.strftime("%H:%M:%S")
-    if invoice_type in rules()["report_types"]:
+    # get_datetime makes "now" of an empty value: a missing time is left out, for GİB to refuse.
+    if si.get("charge_start") and si.get("charge_end"):
+        start, end = get_datetime(si.charge_start), get_datetime(si.charge_end)
+        invoice.startdate, invoice.starttime = start.date(), start.strftime("%H:%M:%S")
+        invoice.enddate, invoice.endtime = end.date(), end.strftime("%H:%M:%S")
+    if invoice_type in rules()["report_types"] and (si.get("esu_report_id") or "").strip() and si.get("esu_report_date"):
         reference = _insert(
             "UBL TR DocumentReference",
             {"id": si.esu_report_id.strip(), "idschemeid": rules()["report_scheme"], "issuedate": str(si.esu_report_date)},
@@ -96,6 +103,6 @@ def line_instances(si: Document, invoice_type: str | None) -> list[str]:
     """SARJANLIK: the charging unit's serial number on every line (rule 509)."""
     from trebelge.outgoing.sales_invoice import _record
 
-    if not applies(invoice_type) or invoice_type not in rules()["serial_types"]:
+    if not applies(invoice_type) or invoice_type not in rules()["serial_types"] or not (si.get("esu_serial_no") or "").strip():
         return []
     return [_record("UBL TR ItemInstance", {"serialid": si.esu_serial_no.strip()})]

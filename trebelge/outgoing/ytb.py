@@ -60,9 +60,22 @@ def problems(si: Document, profile: str, invoice_type: str, exemptions: dict[str
     if not applies(si, profile):
         return []
     found = []
+    # GİB's schematron refuses these two itself: said on save, not refused here.
     number = (si.get("ytb_no") or "").strip()
     if not CERTIFICATE.match(number):
         found.append(_("Yatırım teşvik faturasında 6 haneli Yatırım Teşvik Belge No gerekir (bulunan: {0}).").format(number or "-"))
+    expense_types = rules()["expense_types"]
+    for item in si.get("items") or []:
+        if item.get("ytb_expense_type") not in expense_types:
+            found.append(_("Kalem {0}: YTB Harcama Tipi seçilmeli ({1}).").format(item.idx, ", ".join(expense_types)))
+    return found + own_problems(si, profile, invoice_type, exemptions)
+
+
+def own_problems(si: Document, profile: str, invoice_type: str, exemptions: dict[str, dict]) -> list[str]:
+    """Those GİB's schematron does not refuse, or not in words a user understands."""
+    if not applies(si, profile):
+        return []
+    found = []
     if not si.get("ytb_date"):
         found.append(_("Yatırım teşvik faturasında belgenin tarihi gerekir."))
     expense_types = rules()["expense_types"]
@@ -73,7 +86,6 @@ def problems(si: Document, profile: str, invoice_type: str, exemptions: dict[str
         code = (exemptions.get(item.name) or {}).get("code")
         rule = expense_types.get(kind)
         if not rule:
-            found.append(_("Kalem {0}: YTB Harcama Tipi seçilmeli ({1}).").format(item.idx, ", ".join(expense_types)))
             continue
         if exempt_type and rule.get("exemption") != code:
             found.append(
@@ -102,7 +114,7 @@ def taxed_line_problems(si: Document, invoice_type: str, item_rates: dict[str, s
 
 
 def check(si: Document, profile: str, invoice_type: str, exemptions: dict[str, dict], item_rates: dict[str, set]) -> None:
-    found = problems(si, profile, invoice_type, exemptions)
+    found = own_problems(si, profile, invoice_type, exemptions)
     if applies(si, profile):
         found += taxed_line_problems(si, invoice_type, item_rates, exemptions)
     if found:

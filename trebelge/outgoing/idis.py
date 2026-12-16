@@ -58,12 +58,6 @@ def problems(doc: Document, profile: str | None) -> list[str]:
     return result
 
 
-def check(doc: Document, profile: str | None) -> None:
-    found = problems(doc, profile)
-    if found:
-        frappe.throw("<br>".join(found), title=_("İnşaat Demiri İzleme Sistemi (IDIS)"))
-
-
 def supplier_identifications(doc, profile: str | None) -> list[dict]:
     """The seller's SEVKIYATNO PartyIdentification on an IDIS document."""
     if not applies(profile) or not shipment_no(doc):

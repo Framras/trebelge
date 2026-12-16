@@ -27,7 +27,6 @@ from trebelge.outgoing.delivery_note import (
     DESPATCH_PROFILE,
     add_lines,
     check_number,
-    check_transport,
     new_despatch,
     shipment,
 )
@@ -83,4 +82,3 @@ def _check(se: Document, despatch_id: str) -> None:
     if not se.target_warehouse_address:
         frappe.throw(_("{0}: hedef depo adresi (teslimat adresi) seçilmemiş.").format(se.name))
     check_number(se, despatch_id)
-    check_transport(se)
