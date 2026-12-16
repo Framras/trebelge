@@ -239,19 +239,9 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "UBL Belge A\u011fac\u0131",
-   "link_count": 0,
-   "link_to": "UBL TR Node",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
   }
  ],
- "modified": "2026-12-16 23:50:00.000000",
+ "modified": "2026-12-17 00:30:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",
