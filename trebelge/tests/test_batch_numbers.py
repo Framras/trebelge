@@ -4,7 +4,7 @@ import datetime
 from unittest.mock import patch
 
 import frappe
-from frappe.tests import UnitTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 from lxml import etree
 
 from trebelge.outgoing import invoice_xml, sales_invoice
@@ -139,6 +139,17 @@ class TestSendLotsChoice(UnitTestCase):
 
         self.assertEqual(frappe.new_doc("Sales Invoice").ebelge_send_lots, 1)
         self.assertIn("ebelge_send_lots", FIELDS)
+
+
+class TestSharedRecords(IntegrationTestCase):
+    def test_a_record_with_rows_is_not_shared(self):
+        """A line without lots must not take the record, and so the lots, of an older line of the same item."""
+        values = {"itemname": "_Test eBelge Paylaşılan Kalem"}
+        lot = sales_invoice._record("UBL TR ItemInstance", {"lotidentification": "_Test Lot 1"})
+        with_lot = sales_invoice._insert("UBL TR Item", {**values, "iteminstance": [{"iteminstance": lot}]})
+        plain = sales_invoice._record("UBL TR Item", values)
+        self.assertNotEqual(plain, with_lot)
+        self.assertEqual(sales_invoice._record("UBL TR Item", values), plain)  # still shared
 
 
 class TestXml(UnitTestCase):
