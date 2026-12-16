@@ -305,7 +305,7 @@ Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok harek
 
 ### Parti (lot) ve seri numaraları
 
-Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID), partinin **son kullanma tarihi** ve **üretim tarihi** (Batch → Manufacturing Date; varsa), satırın Serial and Batch Bundle'ındaki sırayla. Seri numaralı kalemlerde her seri no ayrıca yazılır (`ItemInstance/SerialID`), aynı sırayla ve bir kez. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz ve serisiz satırlarda bu bilgi yazılmaz. GİB'in standart görseli parti ve seri numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
+Partili (Batch) kalemlerde satırın partileri e-Fatura, e-Arşiv ve e-İrsaliye'ye yazılır: her parti için **Parti No** (Batch ID), partinin **son kullanma tarihi** ve **üretim tarihi** (Batch → Manufacturing Date; varsa), satırın Serial and Batch Bundle'ındaki sırayla. Seri numaralı kalemlerde her seri no ayrıca yazılır (`ItemInstance/SerialID`), aynı sırayla ve bir kez. İrsaliyeden yapılan ve stok hareket ettirmeyen faturada partiler irsaliye satırından, iadelerde iade satırının kendisinden alınır. Partisiz ve serisiz satırlarda bu bilgi yazılmaz. Satış faturasında **e-Belge Bilgileri → Lot Numarasını Gönder** işareti kaldırılırsa o faturanın partileri (tarihleriyle) yazılmaz; seri numaraları yazılmaya devam eder. İşaret başlangıçta vardır ve belge gönderilene kadar, onaydan sonra da değiştirilebilir. GİB'in standart görseli parti ve seri numarasını göstermez; göstermek için serinin kendi görsel şablonunu kullanın.
 
 ### Belgelerin e-Belge kayıtları
 
