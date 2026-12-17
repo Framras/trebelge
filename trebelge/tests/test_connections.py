@@ -30,8 +30,8 @@ class TestConnections(UnitTestCase):
 
 	def test_another_app_adds_to_the_same_group_once(self):
 		data = connections.customer_dashboard({"transactions": []})
-		connections.add_items(data, ["Izibiz E-Belge", "TR GIB Giden e-Belge"])
+		connections.add_items(data, ["Izibiz Company Settings", "TR GIB Giden e-Belge"])
 		self.assertEqual(
 			data["transactions"],
-			[{"label": "e-Belge", "items": ["TR GIB Giden e-Belge", "TR GIB Gelen e-Belge", "Izibiz E-Belge"]}],
+			[{"label": "e-Belge", "items": ["TR GIB Giden e-Belge", "TR GIB Gelen e-Belge", "Izibiz Company Settings"]}],
 		)
