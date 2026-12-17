@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"sy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Yan\\u0131t Bekleyen Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"redIptal0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\\u0131 \\u0130ptal Bekleyen Gelenler\", \"col\": 3}}, {\"id\": \"redIptal1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonras\\u0131 \\u0130ptal Bekleyen Gidenler\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"\\u0130\\u015flenmemi\\u015f Gelen \\u0130rsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatal\\u0131 G\\u00f6nderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numaras\\u0131z Sat\\u0131\\u015f Faturalar\\u0131\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s6b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden e-Belge Durumu\", \"col\": 3}}, {\"id\": \"yanitDurumu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden Yan\\u0131t Durumu\", \"col\": 3}}, {\"id\": \"kurulum\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Kurulum Kontrol\\u00fc\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarlar\\u0131\", \"col\": 3}}, {\"id\": \"dosyaEslesmeyen\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E\\u015fle\\u015fmeyen e-Belge Dosyalar\\u0131\", \"col\": 3}}, {\"id\": \"dosyaEslestir\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Dosyalar\\u0131n\\u0131 E\\u015fle\\u015ftir\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"G\\u0130B Kod Listeleri\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"UBL Kay\\u0131tlar\\u0131\", \"col\": 4}}]",
+ "content": "[{\"id\": \"hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>e-Belge</b></span>\", \"col\": 12}}, {\"id\": \"sy\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Yanıt Bekleyen Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"redIptal0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonrası İptal Bekleyen Gelenler\", \"col\": 3}}, {\"id\": \"redIptal1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Red Sonrası İptal Bekleyen Gidenler\", \"col\": 3}}, {\"id\": \"redGiden\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Reddedilen Giden e-Belgeler\", \"col\": 3}}, {\"id\": \"redIrsaliye\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Reddedilen Faturaların İrsaliyeleri\", \"col\": 3}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"İşlenmemiş Gelen Faturalar\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"İşlenmemiş Gelen İrsaliyeler\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Okunamayan Gelen e-Belgeler\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kuyrukta Bekleyen Gönderimler\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hatalı Gönderimler\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Numarasız Satış Faturaları\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gelen e-Belge Durumu\", \"col\": 3}}, {\"id\": \"s6b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden e-Belge Durumu\", \"col\": 3}}, {\"id\": \"yanitDurumu\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Giden Yanıt Durumu\", \"col\": 3}}, {\"id\": \"kurulum\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Kurulum Kontrolü\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Ayarları\", \"col\": 3}}, {\"id\": \"dosyaEslesmeyen\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Eşleşmeyen e-Belge Dosyaları\", \"col\": 3}}, {\"id\": \"dosyaEslestir\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"e-Belge Dosyalarını Eşleştir\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Cariler\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"GİB Kod Listeleri\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"UBL Kayıtları\", \"col\": 4}}]",
  "creation": "2026-12-02 16:45:39.634651",
  "custom_blocks": [],
  "docstatus": 0,
@@ -25,7 +25,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "M\u00fc\u015fteri",
+   "label": "Müşteri",
    "link_count": 0,
    "link_to": "Customer",
    "link_type": "DocType",
@@ -35,7 +35,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Tedarik\u00e7i",
+   "label": "Tedarikçi",
    "link_count": 0,
    "link_to": "Supplier",
    "link_type": "DocType",
@@ -55,7 +55,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Dahilde \u0130\u015fleme \u0130zin Belgesi",
+   "label": "Dahilde İşleme İzin Belgesi",
    "link_count": 0,
    "link_to": "TR DIIB",
    "link_type": "DocType",
@@ -65,7 +65,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "NACE Faaliyet Kodlar\u0131",
+   "label": "NACE Faaliyet Kodları",
    "link_count": 0,
    "link_to": "TR NACE",
    "link_type": "DocType",
@@ -75,7 +75,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "G\u0130B Kod Listeleri",
+   "label": "GİB Kod Listeleri",
    "link_count": 9,
    "link_type": "DocType",
    "onboard": 0,
@@ -104,7 +104,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Vergi T\u00fcr\u00fc",
+   "label": "Vergi Türü",
    "link_count": 0,
    "link_to": "UBL TR TaxTypeCode",
    "link_type": "DocType",
@@ -144,7 +144,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "Ta\u015f\u0131ma \u015eekli",
+   "label": "Taşıma Şekli",
    "link_count": 0,
    "link_to": "UBL TR TransportModeCode",
    "link_type": "DocType",
@@ -154,7 +154,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "\u00d6deme \u015eekli",
+   "label": "Ödeme Şekli",
    "link_count": 0,
    "link_to": "UBL TR Paymentmeanscode",
    "link_type": "DocType",
@@ -174,7 +174,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "\u00dclke",
+   "label": "Ülke",
    "link_count": 0,
    "link_to": "UBL TR Country",
    "link_type": "DocType",
@@ -184,7 +184,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UBL Kay\u0131tlar\u0131",
+   "label": "UBL Kayıtları",
    "link_count": 5,
    "link_type": "DocType",
    "onboard": 0,
@@ -193,7 +193,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UBL Faturalar\u0131",
+   "label": "UBL Faturaları",
    "link_count": 0,
    "link_to": "UBL TR Invoice",
    "link_type": "DocType",
@@ -203,7 +203,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UBL \u0130rsaliyeleri",
+   "label": "UBL İrsaliyeleri",
    "link_count": 0,
    "link_to": "UBL TR Despatch Advice",
    "link_type": "DocType",
@@ -213,7 +213,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UBL \u0130rsaliye Yan\u0131tlar\u0131",
+   "label": "UBL İrsaliye Yanıtları",
    "link_count": 0,
    "link_to": "UBL TR Receipt Advice",
    "link_type": "DocType",
@@ -223,7 +223,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UBL Uygulama Yan\u0131tlar\u0131",
+   "label": "UBL Uygulama Yanıtları",
    "link_count": 0,
    "link_to": "UBL TR Application Response",
    "link_type": "DocType",
@@ -233,7 +233,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UBL CreditNote (M\u00fcstahsil Makbuzu, gelen)",
+   "label": "UBL CreditNote (Müstahsil Makbuzu, gelen)",
    "link_count": 0,
    "link_to": "UBL TR Credit Note",
    "link_type": "DocType",
@@ -255,44 +255,44 @@
   {
    "color": "Red",
    "doc_view": "List",
-   "format": "{} yan\u0131t bekliyor",
-   "label": "Yan\u0131t Bekleyen Gelen e-Belgeler",
+   "format": "{} yanıt bekliyor",
+   "label": "Yanıt Bekleyen Gelen e-Belgeler",
    "link_to": "TR GIB Gelen e-Belge",
-   "stats_filter": "{\"answer_state\": \"Yan\u0131t Bekliyor\"}",
+   "stats_filter": "{\"answer_state\": \"Yanıt Bekliyor\"}",
    "type": "DocType"
   },
   {
    "color": "Orange",
    "doc_view": "List",
-   "format": "{} i\u015flenmemi\u015f",
-   "label": "\u0130\u015flenmemi\u015f Gelen Faturalar",
+   "format": "{} işlenmemiş",
+   "label": "İşlenmemiş Gelen Faturalar",
    "link_to": "TR GIB Gelen e-Belge",
-   "stats_filter": "{\"document_type\": \"e-Fatura\", \"erp_status\": \"\u0130\u015flenmedi\"}",
+   "stats_filter": "{\"document_type\": \"e-Fatura\", \"erp_status\": \"İşlenmedi\"}",
    "type": "DocType"
   },
   {
    "color": "Orange",
    "doc_view": "List",
-   "format": "{} i\u015flenmemi\u015f",
-   "label": "\u0130\u015flenmemi\u015f Gelen \u0130rsaliyeler",
+   "format": "{} işlenmemiş",
+   "label": "İşlenmemiş Gelen İrsaliyeler",
    "link_to": "TR GIB Gelen e-Belge",
-   "stats_filter": "{\"document_type\": \"e-\u0130rsaliye\", \"erp_status\": \"\u0130\u015flenmedi\"}",
+   "stats_filter": "{\"document_type\": \"e-İrsaliye\", \"erp_status\": \"İşlenmedi\"}",
    "type": "DocType"
   },
   {
    "color": "Red",
    "doc_view": "List",
-   "format": "{} okunamad\u0131",
+   "format": "{} okunamadı",
    "label": "Okunamayan Gelen e-Belgeler",
    "link_to": "TR GIB Gelen e-Belge",
-   "stats_filter": "{\"status\": \"Okunamad\u0131\"}",
+   "stats_filter": "{\"status\": \"Okunamadı\"}",
    "type": "DocType"
   },
   {
    "color": "Yellow",
    "doc_view": "List",
    "format": "{} kuyrukta",
-   "label": "Kuyrukta Bekleyen G\u00f6nderimler",
+   "label": "Kuyrukta Bekleyen Gönderimler",
    "link_to": "TR GIB Giden e-Belge",
    "stats_filter": "{\"status\": \"Kuyrukta\"}",
    "type": "DocType"
@@ -300,8 +300,8 @@
   {
    "color": "Red",
    "doc_view": "List",
-   "format": "{} hatal\u0131",
-   "label": "Hatal\u0131 G\u00f6nderimler",
+   "format": "{} hatalı",
+   "label": "Hatalı Gönderimler",
    "link_to": "TR GIB Giden e-Belge",
    "stats_filter": "{\"status\": [\"in\", [\"Hata\", \"Reddedildi\"]]}",
    "type": "DocType"
@@ -309,8 +309,8 @@
   {
    "color": "Orange",
    "doc_view": "List",
-   "format": "{} numaras\u0131z",
-   "label": "Numaras\u0131z Sat\u0131\u015f Faturalar\u0131",
+   "format": "{} numarasız",
+   "label": "Numarasız Satış Faturaları",
    "link_to": "Sales Invoice",
    "stats_filter": "{\"docstatus\": 1, \"fatura_no\": [\"is\", \"not set\"]}",
    "type": "DocType"
@@ -330,54 +330,69 @@
   {
    "color": "Grey",
    "doc_view": "List",
-   "label": "e-Belge Ayarlar\u0131",
+   "label": "e-Belge Ayarları",
    "link_to": "TR GIB eBelge Company Settings",
    "type": "DocType"
   },
   {
    "color": "Red",
    "doc_view": "List",
-   "format": "{} yan\u0131t bekliyor",
-   "label": "Red Sonras\u0131 \u0130ptal Bekleyen Gelenler",
+   "format": "{} yanıt bekliyor",
+   "label": "Red Sonrası İptal Bekleyen Gelenler",
    "link_to": "TR GIB Gelen e-Belge",
-   "stats_filter": "{\"rejection_action\": [\"in\", [\"\u0130ptal Edilemedi\", \"Taslak\"]]}",
+   "stats_filter": "{\"rejection_action\": [\"in\", [\"İptal Edilemedi\", \"Taslak\"]]}",
    "type": "DocType"
   },
   {
    "color": "Red",
    "doc_view": "List",
-   "format": "{} yan\u0131t bekliyor",
-   "label": "Red Sonras\u0131 \u0130ptal Bekleyen Gidenler",
+   "format": "{} yanıt bekliyor",
+   "label": "Red Sonrası İptal Bekleyen Gidenler",
    "link_to": "TR GIB Giden e-Belge",
-   "stats_filter": "{\"rejection_action\": [\"in\", [\"\u0130ptal Edilemedi\", \"Taslak\"]]}",
+   "stats_filter": "{\"rejection_action\": [\"in\", [\"İptal Edilemedi\", \"Taslak\"]]}",
    "type": "DocType"
   },
   {
    "color": "Orange",
    "doc_view": "List",
-   "format": "{} e\u015fle\u015fmedi",
-   "label": "E\u015fle\u015fmeyen e-Belge Dosyalar\u0131",
+   "format": "{} eşleşmedi",
+   "label": "Eşleşmeyen e-Belge Dosyaları",
    "link_to": "TR GIB e-Belge Dosyasi",
-   "stats_filter": "{\"status\": \"E\u015fle\u015fmedi\"}",
+   "stats_filter": "{\"status\": \"Eşleşmedi\"}",
    "type": "DocType"
   },
   {
    "color": "Grey",
    "doc_view": "",
-   "label": "e-Belge Dosyalar\u0131n\u0131 E\u015fle\u015ftir",
+   "label": "e-Belge Dosyalarını Eşleştir",
    "link_to": "UBL TR Process Files",
    "type": "DocType"
   },
   {
    "color": "Blue",
-   "label": "Giden Yan\u0131t Durumu",
+   "label": "Giden Yanıt Durumu",
    "link_to": "Giden Yanit Durumu",
    "type": "Report"
   },
   {
    "color": "Orange",
-   "label": "e-Belge Kurulum Kontrol\u00fc",
+   "label": "e-Belge Kurulum Kontrolü",
    "link_to": "e-Belge Kurulum Kontrolu",
+   "type": "Report"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "format": "{} reddedildi",
+   "label": "Reddedilen Giden e-Belgeler",
+   "link_to": "TR GIB Giden e-Belge",
+   "stats_filter": "{\"status\": \"Reddedildi\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Red",
+   "label": "Reddedilen Faturaların İrsaliyeleri",
+   "link_to": "Reddedilen Faturaların İrsaliyeleri",
    "type": "Report"
   }
  ],

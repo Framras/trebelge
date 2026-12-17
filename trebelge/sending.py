@@ -441,8 +441,10 @@ def refresh_status(record: str) -> str:
     doc.check_permission("read")
     if doc.document_type in ANSWER_TYPES:
         sent_answers.check_permission(doc)
-    else:
-        source_of(doc).check_permission("submit")
+    elif source := linked_source(doc):
+        frappe.has_permission(source[0], "submit", doc=source[1], throw=True)
+    else:  # its document was deleted (trebelge.deleting): the record's own right
+        doc.check_permission("write")
     if doc.status not in (SENT, COMPLETED) or doc.integrator in NO_STATUS:
         frappe.throw(_("{0} durumundaki e-belge sorgulanmaz.").format(_(doc.status)), title=_("e-Belge"))
     frappe.enqueue("trebelge.sending.refresh", record=record, enqueue_after_commit=True)
@@ -585,7 +587,8 @@ def keep_signed_copy(record: str) -> None:
     if not xml:
         return
     pdf = integrator.document_pdf(doc.document_type, doc.ettn, "OUT") or _render(xml)
-    name = archive.keep_signed(doc, source_of(doc).name, doc.document_type, doc.ettn, doc.invoice_number, xml, pdf)
+    source = linked_source(doc)
+    name = archive.keep_signed(doc, source[1] if source else "", doc.document_type, doc.ettn, doc.invoice_number, xml, pdf)
     frappe.db.set_value(RECORD, doc.name, "signed_copy", name, update_modified=False)
 
 
@@ -635,6 +638,15 @@ def run_update_hooks(record) -> None:
 
 
 # Helpers ----------------------------------------------------------------------------------------
+
+
+def linked_source(doc) -> tuple[str, str] | None:
+    """(DocType, name) of the document a record sends, or None when it was deleted and the record
+    kept (trebelge.deleting): the record still follows the e-Belge at GİB."""
+    for doctype, link in LINK_FIELDS.items():
+        if doc.get(link):
+            return doctype, doc.get(link)
+    return None
 
 
 def source_of(doc):
@@ -761,9 +773,10 @@ def _attach_pdf(doc, integrator: Integrator) -> None:
     try:
         pdf = integrator.document_pdf(doc.document_type, doc.ettn, "OUT")
         if pdf:
-            source = source_of(doc)
             _attach(RECORD, doc.name, file_name, pdf)
-            _attach(source.doctype, source.name, file_name, pdf)
+            source = linked_source(doc)
+            if source:
+                _attach(*source, file_name, pdf)
     except Exception:
         frappe.log_error(title=_("e-Belge PDF eklenemedi: {0}").format(doc.name))
 

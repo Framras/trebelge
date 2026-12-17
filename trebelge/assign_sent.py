@@ -238,8 +238,15 @@ def candidates(read: dict, company: str) -> list[dict]:
 def assign(read: dict, xml: bytes, doctype: str, name: str, integrator: str | None = None) -> None:
     """Match the sent e-document to ``doctype``/``name`` (see the module). ``integrator``: the id of
     the integrator the XML was fetched from; its sending record names it (not ``eslestir``), so its
-    status is followed like that of one trebelge sent."""
-    _write(doctype, name, read, xml, integrator)
+    status is followed like that of one trebelge sent. An e-Belge already kept whose document was
+    deleted is linked to this one instead (trebelge.deleting.relink): nothing is kept twice."""
+    from trebelge.deleting import unlinked_record, relink
+
+    record = unlinked_record(read["ettn"])
+    if record:
+        relink(record, doctype, name)
+    else:
+        _write(doctype, name, read, xml, integrator)
 
 
 def _number_field(doctype: str) -> str | None:
@@ -247,25 +254,31 @@ def _number_field(doctype: str) -> str | None:
 
 
 def _write(doctype: str, name: str, read: dict, xml: bytes, integrator: str | None = None) -> None:
-    from trebelge.sent import is_sent
-
     doc = frappe.get_doc(doctype, name)
-    doc.check_permission("write")
-    if is_sent(doc):
-        frappe.throw(_("{0} bu sistemden gönderilmiş.").format(name))
-    doc.set(ETTN, read["ettn"])
-    doc.set(CLOSED, 1)
-    field = _number_field(doctype)
-    if field and doc.meta.has_field(field) and not (doc.get(field) or "").strip():
-        doc.set(field, read["number"])
-    kind = frappe.db.get_value("UBL TR ProfileID", read["profile"], "document_kind") if read.get("profile") else None
-    if doc.doctype == "Sales Invoice" and kind == "e-Fatura" and not doc.get("is_return"):
-        doc.set(SCENARIO, read["profile"])
-    elif doc.doctype == "Delivery Note" and kind == "e-İrsaliye":
-        doc.set(DESPATCH_SCENARIO, read["profile"])
-    doc.save()
+    mark(doc, read["number"], read["ettn"], read.get("profile"))
     _keep_ebelge(doc, read, xml, integrator)
     doc.add_comment("Info", _("Başka sistemden gönderilmiş e-belge eşleştirildi: {0}, ETTN {1}.").format(read["number"], read["ettn"]))
+
+
+def mark(doc, number: str | None, ettn: str, profile: str | None) -> None:
+    """The document holds the e-Belge sent for it: its ETTN (so it counts as sent), closed for sending,
+    the scenario it was issued with, its number when the number field is empty. Saved."""
+    from trebelge.sent import is_sent
+
+    doc.check_permission("write")
+    if is_sent(doc):
+        frappe.throw(_("{0} bu sistemden gönderilmiş.").format(doc.name))
+    doc.set(ETTN, ettn)
+    doc.set(CLOSED, 1)
+    field = _number_field(doc.doctype)
+    if field and number and doc.meta.has_field(field) and not (doc.get(field) or "").strip():
+        doc.set(field, number)
+    kind = frappe.db.get_value("UBL TR ProfileID", profile, "document_kind") if profile else None
+    if doc.doctype == "Sales Invoice" and kind == "e-Fatura" and not doc.get("is_return"):
+        doc.set(SCENARIO, profile)
+    elif doc.doctype == "Delivery Note" and kind == "e-İrsaliye":
+        doc.set(DESPATCH_SCENARIO, profile)
+    doc.save()
 
 
 def _keep_ebelge(doc, read: dict, xml: bytes, integrator: str | None = None) -> None:
