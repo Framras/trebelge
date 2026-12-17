@@ -902,9 +902,15 @@ def on_cancel(doc, method=None) -> None:
 
 
 def on_trash(doc, method=None) -> None:
-    field = LINKS[doc.doctype]
-    for name in frappe.get_all(DOCTYPE, filters={field: doc.name}, pluck="name"):
-        frappe.db.set_value(DOCTYPE, name, {field: None, "erp_status": NOT_PROCESSED})
+    """The received records linking the deleted document are unlinked and kept; the one made into it
+    is "İşlenmedi" again. Each can be linked to a document again (by number, or made from it)."""
+    fields = [df.fieldname for df in frappe.get_meta(DOCTYPE).get_link_fields() if df.options == doc.doctype]
+    for field in fields:
+        values = {field: None}
+        if LINKS.get(doc.doctype) == field:
+            values["erp_status"] = NOT_PROCESSED
+        for name in frappe.get_all(DOCTYPE, filters={field: doc.name}, pluck="name"):
+            frappe.db.set_value(DOCTYPE, name, values)
 
 
 def _set_erp_status(doc, status: str) -> None:

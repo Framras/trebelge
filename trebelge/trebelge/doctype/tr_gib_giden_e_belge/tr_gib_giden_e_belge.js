@@ -42,3 +42,39 @@ frappe.ui.form.on("TR GIB Giden e-Belge", {
 		);
 	},
 });
+
+// An e-Belge whose ERPNext document was deleted (trebelge.deleting): "Belgeye Bağla" links it to the
+// document that holds it now (submitted, the record's company and party).
+frappe.ui.form.on("TR GIB Giden e-Belge", {
+	refresh(frm) {
+		const documents = { "e-Fatura": ["Sales Invoice", "Purchase Invoice"], "e-Arşiv": ["Sales Invoice", "Purchase Invoice"], "e-İrsaliye": ["Delivery Note", "Stock Entry"] }[frm.doc.document_type];
+		const linked = ["sales_invoice", "purchase_invoice", "delivery_note", "stock_entry"].some((field) => frm.doc[field]);
+		if (frm.is_new() || linked || !documents || !frm.perm[0]?.write) return;
+		frm.add_custom_button(__("Belgeye Bağla"), () => {
+			const dialog = new frappe.ui.Dialog({
+				title: __("e-Belgeyi Belgeye Bağla"),
+				fields: [
+					{ fieldname: "doctype", fieldtype: "Select", label: __("Belge Türü"), options: documents, default: documents[0], reqd: 1,
+						onchange: () => dialog.set_value("name", "") },
+					{ fieldname: "name", fieldtype: "Dynamic Link", label: __("Belge"), options: "doctype", reqd: 1,
+						get_query: () => {
+							const doctype = dialog.get_value("doctype");
+							const filters = { company: frm.doc.company, docstatus: 1, ebelge_ettn: ["is", "not set"] };
+							if (doctype === "Purchase Invoice") filters.is_return = 1;
+							const party = { "Sales Invoice": "customer", "Delivery Note": "customer", "Purchase Invoice": "supplier" }[doctype];
+							if (party && frm.doc[party]) filters[party] = frm.doc[party];
+							return { filters };
+						} },
+				],
+				primary_action_label: __("Bağla"),
+				primary_action: ({ doctype, name }) =>
+					frappe.xcall("trebelge.deleting.relink", { record: frm.doc.name, doctype, name }).then((message) => {
+						dialog.hide();
+						frappe.show_alert({ message, indicator: "green" }, 10);
+						frm.reload_doc();
+					}),
+			});
+			dialog.show();
+		});
+	},
+});

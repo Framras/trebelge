@@ -10,8 +10,9 @@ which Frappe calls before it removes the attachments, and moves them out of the 
 folder named after it (File list, "Silinen Belge Ekleri"). The files stay where they are on disk.
 
 When the delete fails (a linked record refuses it), the transaction is rolled back and the files
-stay attached. e-Belge records linked to the document are not touched here: Frappe refuses to
-delete a document they link to, and izibiz_erpnext unlinks its received e-documents itself.
+stay attached. e-Belge records linked to the document are not touched here: they are unlinked and
+kept by trebelge.deleting (sending records, a System Manager's delete only) and trebelge.received
+(received records); an integrator app unlinks its own.
 """
 
 from __future__ import annotations
