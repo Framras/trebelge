@@ -12,7 +12,7 @@ frappe.ui.form.on("Delivery Note", {
 				frappe
 					.xcall("trebelge.outgoing.preview.preview_delivery_note_xml", { delivery_note: frm.doc.name })
 					.then((r) => trebelge.show_xml_preview(r)),
-			__("e-İrsaliye")
+			__("e-Belge")
 		);
 	},
 });
