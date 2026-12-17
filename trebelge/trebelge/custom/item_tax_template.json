@@ -1,13 +1,24 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Item Tax Template",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "taxes",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Item Tax Template-ebelge_tab"
+  },
+  {
    "creation": "2026-12-11 18:00:00.000000",
    "description": "Yatırım teşvik istisnasında (308, 339) KDV alınmaz; e-Belgeye bu oranla hesaplanan vazgeçilen KDV, fatura tutarına eklenmeden yazılır (GİB kılavuzu). Şablonun kendi KDV oranı %0 kalır.",
    "doctype": "Custom Field",
    "dt": "Item Tax Template",
    "fieldname": "ytb_forgone_rate",
    "fieldtype": "Percent",
-   "insert_after": "company",
+   "insert_after": "ebelge_tab",
    "label": "Vazgeçilen KDV Oranı",
    "modified": "2026-12-13 10:00:00.000000",
    "module": "Trebelge",
