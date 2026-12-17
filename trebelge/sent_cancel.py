@@ -10,7 +10,7 @@ it on its own: a rejected invoice's sent delivery note waits for this (trebelge.
 Nothing of the e-Belge is changed: the sending record, its state and its archive stay.
 
 Delivery Note, Stock Entry and Purchase Invoice (return). The Sales Invoice has the same in fiaerp
-(fiaerp.sent_invoice_cancel).
+(fiaerp.sent_invoice_cancel); for the Delivery Note this warning is the one kept (user, 18 December 2026).
 """
 
 from __future__ import annotations

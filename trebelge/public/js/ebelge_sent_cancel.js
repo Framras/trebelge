@@ -13,13 +13,18 @@
 						return;
 					}
 					frappe.validated = false;
+					// A delivery note or stock entry moved goods: cancelling it puts them back in ERPNext's stock,
+					// while the e-İrsaliye still shows them shipped.
+					const stock = ["Delivery Note", "Stock Entry"].includes(frm.doctype)
+						? " " + __("Mallar ERPNext'te stoğa geri döner; e-İrsaliye ise onları sevk edilmiş göstermeye devam eder.")
+						: "";
 					frappe.warn(
 						__("e-Belgesi gönderilmiş belge"),
 						__(
 							"{0} e-Belge olarak gönderildi ({1}). Bu işlem yalnızca ERPNext'teki belgeyi iptal eder; " +
-								"entegratördeki ve GİB'deki e-Belge iptal OLMAZ. Yine de iptal edilsin mi?",
+								"entegratördeki ve GİB'deki e-Belge iptal OLMAZ.",
 							[frappe.utils.escape_html(frm.doc.name).bold(), frappe.utils.escape_html(sent.invoice_number || sent.name)]
-						),
+						) + stock + " " + __("Yine de iptal edilsin mi?"),
 						() =>
 							frappe.call({
 								method: "trebelge.sent_cancel.cancel_sent",
