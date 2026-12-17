@@ -144,6 +144,8 @@ def cancel(doctype: str, name: str, record, why: str) -> bool:
         _note(doc, record, message)
         _set(record, DRAFT, message)
         return False
+    # An open one (a retry): the cancel's own on_cancel (``resolve``) closes it and handles what follows.
+    reopened = record.get("rejection_action") in OPEN
     frappe.db.savepoint(SAVEPOINT)
     try:
         doc.flags.ignore_permissions = True
@@ -161,7 +163,17 @@ def cancel(doctype: str, name: str, record, why: str) -> bool:
     doc.add_comment("Info", message)
     record.add_comment("Info", message)
     _set(record, CANCELLED)
+    if not reopened:
+        _after_invoice(doctype, name, record, why)
     return True
+
+
+def _after_invoice(doctype: str, name: str, record, why: str) -> None:
+    """A rejected Sales Invoice is cancelled: its delivery notes follow (trebelge.rejected_delivery)."""
+    if doctype == "Sales Invoice" and record.doctype == SENT:
+        from trebelge.rejected_delivery import handle
+
+        handle(name, record, why)
 
 
 def _set(record, action: str | None, note: str | None = None) -> None:
@@ -233,9 +245,12 @@ def resolve(doc, method=None) -> None:
     for record_doctype, record in _records_of(doc.doctype, doc.name):
         action = CANCELLED if method == "on_cancel" else None
         frappe.db.set_value(record_doctype, record, {"rejection_action": action, "rejection_note": None}, update_modified=False)
-        frappe.get_doc(record_doctype, record).add_comment(
+        kept = frappe.get_doc(record_doctype, record)
+        kept.add_comment(
             "Info", _("{0} {1} {2}; red işlemi tamamlandı.").format(_(doc.doctype), doc.name, _("iptal edildi") if action else _("silindi"))
         )
+        if action:  # cancelled by hand after the rejection: its delivery notes follow too
+            _after_invoice(doc.doctype, doc.name, kept, _("Alıcı e-Belgeyi reddetti ({0}).").format(kept.invoice_number or kept.name))
 
 
 @frappe.whitelist(methods=["POST"])

@@ -16,7 +16,8 @@ many, sent or received, from another system or an integrator's portal.
 2. **Each file** (``process``, ``trebelge.background`` work "match_files": one file per commit, at
    most 30 s a run). The direction comes from the parties' tax ids: the sender is one of our
    companies → sent; the receiver is → received; neither → skipped. The ETTN says whether the
-   e-Belge is already kept ("Zaten Var").
+   e-Belge is already kept ("Zaten Var"); a sent one kept whose document was deleted is matched
+   again, and its record linked to the document found (trebelge.deleting.relink).
    - Sent e-Fatura / e-Arşiv / e-İrsaliye: matched by number and party tax id (trebelge.assign_sent);
      exactly one document → "Eşleştirildi"; none or several → "Eşleşmedi" with its reason and the
      candidate documents of the same party (number, date, amount); the user picks one
@@ -273,8 +274,11 @@ def process(name: str) -> None:
     if not direction:
         _set(row, SKIPPED, _("Gönderen de alıcı da bu sistemdeki bir şirket değil."))
         return
+    from trebelge.deleting import unlinked_record
+
     kept = _kept(read["ettn"])
-    if kept:
+    # Kept, but its document was deleted: matched again, to the document that holds it now.
+    if kept and not (direction == SENT and unlinked_record(read["ettn"])):
         _set(row, ALREADY, _("Bu ETTN ile e-Belge zaten kayıtlı."), kept)
         return
     if direction == SENT:
