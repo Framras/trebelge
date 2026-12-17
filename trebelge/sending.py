@@ -468,6 +468,7 @@ def refresh(record: str) -> str:
     )
     doc.update({field: value for field, value in _details(doc, status).items() if value and doc.meta.has_field(field)})
     doc.save(ignore_permissions=True)
+    _keep_buyer_response(doc, status.response_xml)
     if status.signed and doc.document_type == EARSIV:
         _queue_signed(doc)
     _attach_pdf(doc, integrator)
@@ -482,6 +483,10 @@ def _details(doc, status) -> dict:
     from trebelge.outgoing import export
 
     details = {}
+    reason = buyer_reason(status.response_xml)
+    # (An export invoice: GTB's answer is read below.)
+    if reason and status.status == "Reddedildi" and doc.profile_id != export.EXPORT_PROFILE and reason not in (status.description or ""):
+        details["status_description"] = " — ".join(filter(None, (status.description, _("Alıcı: {0}").format(reason))))
     if doc.profile_id == export.EXPORT_PROFILE:
         answer = export.answer_details(status.response_xml)
         if answer.get("note") and not status.description and answer.get("answer") == "RED":
@@ -491,6 +496,49 @@ def _details(doc, status) -> dict:
     if details.get("fiili_ihracat_tarihi"):
         details["fiili_ihracat_tarihi"] = export.export_date(details["fiili_ihracat_tarihi"])
     return details
+
+
+def buyer_reason(xml: bytes | None) -> str | None:
+    """The reason the buyer wrote in their Uygulama Yanıtı (its notes and the response's description)."""
+    from lxml import etree
+
+    from trebelge.incoming import APPLICATION_RESPONSE_TAG, CAC, CBC
+
+    if not xml:
+        return None
+    try:
+        root = etree.fromstring(xml, parser=etree.XMLParser(resolve_entities=False, no_network=True))
+    except etree.XMLSyntaxError:
+        return None
+    if root.tag != APPLICATION_RESPONSE_TAG:
+        return None
+    ns = {"cbc": CBC[1:-1], "cac": CAC[1:-1]}
+    texts = [n.text for n in root.iterfind("cac:DocumentResponse/cac:Response/cbc:Description", ns)]
+    texts += [n.text for n in root.iterfind("cbc:Note", ns)]
+    found = []
+    for text in texts:
+        text = (text or "").strip()
+        if text and text not in found:
+            found.append(text)
+    return " ".join(found) or None
+
+
+def _keep_buyer_response(doc, xml: bytes | None) -> None:
+    """The buyer's Uygulama Yanıtı (KABUL / RED) to our document, kept once as a received e-Belge linked
+    to the sending record (trebelge.received.store_application_response). A failure is logged; it is
+    tried again on the next status check."""
+    from trebelge.received import store_application_response
+
+    if not xml or doc.status not in ("Kabul Edildi", "Reddedildi") or doc.get("buyer_response"):
+        return
+    try:
+        kept = store_application_response(doc.company, doc.integrator, xml, doc.name)
+    except Exception:
+        frappe.log_error(title=_("Alıcının uygulama yanıtı saklanamadı: {0}").format(doc.name))
+        return
+    if kept:
+        doc.buyer_response = kept.name
+        doc.add_comment("Info", _("Alıcının uygulama yanıtı ({0}) gelen e-Belge olarak saklandı: {1}").format(_(doc.status), kept.name))
 
 
 def _queue_signed(doc) -> None:

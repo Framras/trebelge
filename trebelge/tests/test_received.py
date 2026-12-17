@@ -248,6 +248,16 @@ class TestFetch(ReceivedCase):
             received.fetch_now(self.company)
 
 
+def _only(name: str):
+    """frappe.get_all that lists only ``name`` of the received records (everything else as it is)."""
+    get_all = frappe.get_all
+
+    def found(doctype, *args, **kwargs):
+        return [name] if doctype == received.DOCTYPE else get_all(doctype, *args, **kwargs)
+
+    return found
+
+
 class TestReread(ReceivedCase):
     """A UBL record stored by an older reader is read again from its received record's XML, in place."""
 
@@ -291,8 +301,14 @@ class TestReread(ReceivedCase):
         from trebelge.reread import reread_all_received
 
         doc = self._store()
-        with patch("trebelge.reread.build_in_memory", side_effect=ValueError("bozuk")):
+        # Only this record (not every received record on the site), and nothing committed.
+        with (
+            patch("trebelge.reread.build_in_memory", side_effect=ValueError("bozuk")),
+            patch("trebelge.reread.frappe.get_all", side_effect=_only(doc.name)),
+            patch("trebelge.reread.frappe.db.commit"),
+        ):
             counts = reread_all_received()
+        self.assertEqual(counts["records"], 1)
         self.assertGreaterEqual(counts["failed"], 1)
         self.assertEqual(frappe.db.get_value(received.DOCTYPE, doc.name, "ubl_invoice"), doc.ubl_invoice)
 
