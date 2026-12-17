@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLTaxScheme import TRUBLTaxScheme
 
 
@@ -29,7 +29,7 @@ class TRUBLTaxCategory(TRUBLCommonElement):
             from trebelge.codelists import warn_on_read
             warn_on_read('TaxExemptionReasonCode', frappedata['taxexemptionreasoncode'])
         # ['TaxScheme'] = ('cac', 'taxscheme', 'Zorunlu(1)')
-        taxscheme_: Element = element.find('./' + cacnamespace + 'TaxScheme')
+        taxscheme_: Element = required_element(element, cacnamespace, 'TaxScheme')
         tmp: dict = TRUBLTaxScheme().process_elementasdict(taxscheme_, cbcnamespace, cacnamespace)
         if tmp != {}:
             try:

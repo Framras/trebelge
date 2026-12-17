@@ -3,7 +3,7 @@ from xml.etree.ElementTree import Element
 import frappe
 from frappe.model.document import Document
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAddress import TRUBLAddress
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLContact import TRUBLContact
 from trebelge.TRUBLCommonElementsStrategy.TRUBLLocation import TRUBLLocation
 from trebelge.TRUBLCommonElementsStrategy.TRUBLPartyLegalEntity import TRUBLPartyLegalEntity
@@ -17,7 +17,7 @@ class TRUBLParty(TRUBLCommonElement):
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         frappedoc = dict()
         # ['PostalAddress'] = ('cac', Address(), 'Zorunlu (1)', 'postaladdress')
-        postaladdress_: Element = element.find('./' + cacnamespace + 'PostalAddress')
+        postaladdress_: Element = required_element(element, cacnamespace, 'PostalAddress')
         tmp: Document = TRUBLAddress().process_element(postaladdress_, cbcnamespace, cacnamespace)
         if tmp is not None:
             frappedoc['postaladdress'] = tmp.name

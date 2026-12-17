@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 import frappe
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time, required_text, required_element
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
 from trebelge.TRUBLCommonElementsStrategy.TRUBLOrderReference import TRUBLOrderReference
@@ -34,12 +34,12 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
         if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             receiptadvice_ = frappe.new_doc(self._frappeDoctype)
             receiptadvice_.uuid = self._uuid
-            receiptadvice_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
-            receiptadvice_.customizationid = self.root.find('./' + self._cbc_ns + 'CustomizationID').text
-            receiptadvice_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
-            receiptadvice_.id = self.root.find('./' + self._cbc_ns + 'ID').text
-            receiptadvice_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
-            receiptadvice_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
+            receiptadvice_.ublversionid = required_text(self.root, self._cbc_ns, 'UBLVersionID')
+            receiptadvice_.customizationid = required_text(self.root, self._cbc_ns, 'CustomizationID')
+            receiptadvice_.profileid = required_text(self.root, self._cbc_ns, 'ProfileID')
+            receiptadvice_.id = required_text(self.root, self._cbc_ns, 'ID')
+            receiptadvice_.copyindicator = required_text(self.root, self._cbc_ns, 'CopyIndicator')
+            receiptadvice_.issuedate = required_text(self.root, self._cbc_ns, 'IssueDate')
             receiptadvice_.receiptadvicetypecode = self.root.findtext('./' + self._cbc_ns + 'ReceiptAdviceTypeCode')
             receiptadvice_.linecountnumeric = self.root.findtext('./' + self._cbc_ns + 'LineCountNumeric')
             if self.rebuild:
@@ -84,7 +84,7 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
 
     def build_despatchdocumentreference(self) -> None:
         # ['DespatchDocumentReference'] = ('cac', DocumentReference(), 'Zorunlu (1)', 'despatchdocumentreference')
-        despatchdocumentreference_: Element = self.root.find('./' + self._cac_ns + 'DespatchDocumentReference')
+        despatchdocumentreference_: Element = required_element(self.root, self._cac_ns, 'DespatchDocumentReference')
         self._product.despatchdocumentreference = TRUBLDocumentReference().process_element(despatchdocumentreference_,
                                                                                            self._cbc_ns,
                                                                                            self._cac_ns).name
@@ -112,9 +112,9 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
 
     def build_despatchsupplierparty(self) -> None:
         # ['DespatchSupplierParty'] = ('cac', SupplierParty(), 'Zorunlu (1)', 'despatchsupplierparty')
-        despatchsupplierparty_: Element = self.root.find('./' + self._cac_ns + 'DespatchSupplierParty')
+        despatchsupplierparty_: Element = required_element(self.root, self._cac_ns, 'DespatchSupplierParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = despatchsupplierparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(despatchsupplierparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.despatchsupplierparty = party.name
 
@@ -123,9 +123,9 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
 
     def build_deliverycustomerparty(self) -> None:
         # ['DeliveryCustomerParty'] = ('cac', CustomerParty(), 'Zorunlu (1)', 'deliverycustomerparty')
-        deliverycustomerparty_: Element = self.root.find('./' + self._cac_ns + 'DeliveryCustomerParty')
+        deliverycustomerparty_: Element = required_element(self.root, self._cac_ns, 'DeliveryCustomerParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = deliverycustomerparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(deliverycustomerparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.deliverycustomerparty = party.name
 
@@ -134,7 +134,7 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
         buyercustomerparty_: Element = self.root.find('./' + self._cac_ns + 'BuyerCustomerParty')
         if buyercustomerparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = buyercustomerparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(buyercustomerparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.buyercustomerparty = party.name
 
@@ -143,7 +143,7 @@ class TRUBLReceiptAdviceBuilder(TRUBLBuilder):
         sellersupplierparty_: Element = self.root.find('./' + self._cac_ns + 'SellerSupplierParty')
         if sellersupplierparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = sellersupplierparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(sellersupplierparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.sellersupplierparty = party.name
 

@@ -1,4 +1,8 @@
 {
- "source": "Codes GİB withdrew from its lists (UBL-TR_Codelist.xml, UBL-TR Kod Listeleri). trebelge.codelists.sync_standard_disabled marks them Standart Dışı on every site; a code removed from here is cleared. Kept by us; the user's Devre Dışı is never changed.",
- "codes": {}
+ "source": "Codes GİB withdrew from its lists (UBL-TR_Codelist.xml, UBL-TR Kod Listeleri), kept so that older documents can still be read (TRL: the lira's code before UBL-TR 1.2, 2015). trebelge.codelists.sync_standard_disabled adds the missing ones and marks them Standart Dışı on every site; a code removed from here is cleared. Kept by us; the user's Devre Dışı is never changed.",
+ "codes": {
+  "UBL TR CurrencyCode": [
+   "TRL"
+  ]
+ }
 }
