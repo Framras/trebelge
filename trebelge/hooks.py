@@ -270,8 +270,9 @@ doc_events = {
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
         "before_cancel": "trebelge.sending.block_cancel",
-        # Deleting the invoice keeps its e-Belge files; a received return's record is unlinked.
-        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+        # Deleting the invoice keeps its e-Belge files and records: a System Manager's delete unlinks
+        # its sending records (trebelge.deleting), a received return's record is unlinked.
+        "on_trash": ["trebelge.deleting.on_trash", "trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
         # "ERPNext İşlemi" of a received return invoice follows its Sales Invoice return.
         # An e-Belge GİB's XSD or schematron refuses: the invoice is not submitted.
         "on_submit": ["trebelge.submit_check.check", "trebelge.received.on_submit"],
@@ -299,7 +300,7 @@ doc_events = {
     "Purchase Invoice": {
         "onload": "trebelge.sent.onload",
         "before_cancel": "trebelge.sending.block_cancel",
-        "on_trash": ["trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
+        "on_trash": ["trebelge.deleting.on_trash", "trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
         # "ERPNext İşlemi" of the received e-Fatura follows its Purchase Invoice.
         # A return whose e-Belge GİB's XSD or schematron refuses is not submitted.
         "on_submit": ["trebelge.submit_check.check", "trebelge.received.on_submit"],
@@ -340,7 +341,7 @@ doc_events = {
         # An e-İrsaliye GİB's XSD or schematron refuses: the delivery note is not submitted.
         "on_submit": "trebelge.submit_check.check",
         "before_cancel": "trebelge.sending.block_cancel",
-        "on_trash": "trebelge.kept_attachments.keep",
+        "on_trash": ["trebelge.deleting.on_trash", "trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
         "validate": [
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.aliases.alert_mailbox",
@@ -368,7 +369,7 @@ doc_events = {
         # A transfer that goes as an e-İrsaliye GİB's XSD or schematron refuses is not submitted.
         "on_submit": "trebelge.submit_check.check",
         "before_update_after_submit": "trebelge.closed.validate",
-        "on_trash": "trebelge.kept_attachments.keep",
+        "on_trash": ["trebelge.deleting.on_trash", "trebelge.kept_attachments.keep", "trebelge.received.on_trash"],
     },
     # "e-Belge Durumu" on the document follows its newest sending record (trebelge.ebelge_status).
     # A rejected e-Belge's ERPNext document is cancelled, both directions (trebelge.rejections).
