@@ -1,6 +1,17 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Bank Account",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "mask",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Bank Account-ebelge_tab"
+  },
+  {
    "creation": "2026-12-12 12:00:00.000000",
    "default": "0",
    "depends_on": "eval:doc.is_company_account",
@@ -9,7 +20,7 @@
    "dt": "Bank Account",
    "fieldname": "ebelge_bank_list",
    "fieldtype": "Check",
-   "insert_after": "is_company_account",
+   "insert_after": "ebelge_tab",
    "label": "e-Belge Banka Listesinde",
    "modified": "2026-12-12 12:00:00.000000",
    "modified_by": "Administrator",

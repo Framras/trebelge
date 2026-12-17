@@ -1,13 +1,24 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Party Account",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "advance_account",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Party Account-ebelge_tab"
+  },
+  {
    "depends_on": "eval:doc.parenttype === \"Customer Group\"",
    "description": "Kendi senaryosu boş olan müşteriler için (GİB senaryosu).",
    "doctype": "Custom Field",
    "dt": "Party Account",
    "fieldname": "efatura_scenario",
    "fieldtype": "Link",
-   "insert_after": "advance_account",
+   "insert_after": "ebelge_tab",
    "label": "e-Fatura Senaryosu",
    "module": "Trebelge",
    "name": "Party Account-efatura_scenario",

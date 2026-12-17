@@ -5,7 +5,7 @@
    "dt": "Delivery Note",
    "fieldname": "ebelge_info_section",
    "fieldtype": "Section Break",
-   "insert_after": "utm_content",
+   "insert_after": "ebelge_notes",
    "label": "e-Belge Bilgileri",
    "module": "Trebelge",
    "name": "Delivery Note-ebelge_info_section"
@@ -18,8 +18,7 @@
    "insert_after": "instructions",
    "label": "e-Belge",
    "module": "Trebelge",
-   "name": "Delivery Note-ebelge_tab",
-   "depends_on": "eval:doc.docstatus > 0"
+   "name": "Delivery Note-ebelge_tab"
   },
   {
    "_assign": null,
@@ -255,7 +254,7 @@
    "dt": "Delivery Note",
    "fieldname": "gib_transport_mode",
    "fieldtype": "Link",
-   "insert_after": "vehicle_no",
+   "insert_after": "ebelge_closed",
    "label": "GİB Taşıma Şekli",
    "modified": "2026-12-12 19:00:00.000000",
    "module": "Trebelge",

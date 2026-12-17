@@ -1,6 +1,17 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Sales Order",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "proforma_html",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Sales Order-ebelge_tab"
+  },
+  {
    "allow_on_submit": 0,
    "creation": "2026-12-11 18:00:00.000000",
    "description": "Yatırım Teşvik Belgesi numarası (6 hane). Doluysa fatura yatırım teşvik kapsamında düzenlenir: e-Fatura'da YATIRIMTESVIK senaryosu, e-Arşiv'de YTB fatura tipleri.",
@@ -10,7 +21,7 @@
    "fetch_if_empty": 1,
    "fieldname": "ytb_no",
    "fieldtype": "Data",
-   "insert_after": "po_date",
+   "insert_after": "ebelge_tab",
    "label": "Yatırım Teşvik Belge No",
    "modified": "2026-12-11 18:00:00.000000",
    "module": "Trebelge",
