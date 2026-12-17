@@ -13,7 +13,7 @@ CUSTOM = Path(__file__).resolve().parents[1] / "trebelge" / "custom"
 
 
 def record(name="R2", **links):
-    doc = frappe._dict({"doctype": "Izibiz E-Belge", "name": name, "status": "Tamamlandı", **links})
+    doc = frappe._dict({"doctype": "TR GIB Giden e-Belge", "name": name, "status": "Tamamlandı", **links})
     doc.meta = MagicMock(has_field=lambda field: field in links)
     return doc
 
@@ -23,6 +23,8 @@ class TestFollow(UnitTestCase):
         with (
             patch.object(ebelge_status.frappe, "get_all", return_value=[newest]),
             patch.object(ebelge_status, "set_status") as set_status,
+            # The customs copy has its own tests; with get_all patched, loading a meta would fail.
+            patch.object(ebelge_status, "set_customs"),
         ):
             ebelge_status.follow(doc)
         return set_status
