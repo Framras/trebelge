@@ -52,6 +52,7 @@ class TestSyncStandardDisabled(UnitTestCase):
         table = FakeTable(rows)
         with (
             patch.object(codelists, "withdrawn_codes", return_value=withdrawn),
+            patch.object(codelists, "_add_withdrawn"),
             patch.object(codelists.frappe, "get_all", side_effect=table.get_all),
             patch.object(codelists.frappe.qb, "update", side_effect=lambda t: Query(t._table_name.removeprefix("tab"))),
         ):
@@ -142,7 +143,15 @@ class TestSearchAndShipping(UnitTestCase):
             self.assertTrue(fields["standard_disabled"]["read_only"], doctype)
 
     def test_withdrawn_codes_are_not_in_gib_current_lists(self):
-        current = {code for codes in codelists.gib_code_lists().values() for code in codes}
+        # Per DocType: TRL, the lira's withdrawn code, is also a current unit code.
+        lists = codelists.gib_code_lists()
         for doctype, codes in codelists.withdrawn_codes().items():
             self.assertIn(doctype, codelists.CODE_LIST_DOCTYPES)
+            current = {
+                code
+                for list_name, (list_doctype, _field) in codelists.GIB_CODE_LISTS.items()
+                if list_doctype == doctype
+                for code in lists.get(list_name, [])
+            }
+            self.assertTrue(current, doctype)
             self.assertFalse(codes & current, doctype)
