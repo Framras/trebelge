@@ -3,7 +3,7 @@ from xml.etree.ElementTree import Element
 import frappe
 from frappe.model.document import Document
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAllowanceCharge import TRUBLAllowanceCharge
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLItem import TRUBLItem
 from trebelge.TRUBLCommonElementsStrategy.TRUBLLineReference import TRUBLLineReference
 from trebelge.TRUBLCommonElementsStrategy.TRUBLOrderLineReference import TRUBLOrderLineReference
@@ -53,7 +53,7 @@ class TRUBLInvoiceLine(TRUBLCommonElement):
             frappedoc['freeofchargeindicator'] = 1 if freeofcharge_.text.strip().lower() in ('true', '1') else 0
         # ['Item'] = ('cac', 'Item', 'Zorunlu (1)')
         # Mal/hizmet hakkında bilgiler buraya girilir.
-        item_: Element = element.find('./' + cacnamespace + 'Item')
+        item_: Element = required_element(element, cacnamespace, 'Item')
         tmp = TRUBLItem().process_element(item_, cbcnamespace, cacnamespace)
         if tmp is not None:
             frappedoc['item'] = tmp.name

@@ -2,7 +2,7 @@ from xml.etree.ElementTree import Element
 
 import frappe
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLCountry import TRUBLCountry
 
 
@@ -22,7 +22,7 @@ class TRUBLAddress(TRUBLCommonElement):
             if cityname_.text is not None:
                 frappedoc['cityname'] = cityname_.text.strip()
         # ['Country'] = ('cac', Country(), 'Zorunlu(1)')
-        country_: Element = element.find('./' + cacnamespace + 'Country')
+        country_: Element = required_element(element, cacnamespace, 'Country')
         tmp = TRUBLCountry().process_element(country_, cbcnamespace, cacnamespace)
         if tmp is not None:
             frappedoc['country'] = tmp.name

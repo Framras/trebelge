@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 import frappe
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time, required_text, required_element
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentResponse import TRUBLDocumentResponse
 from trebelge.TRUBLCommonElementsStrategy.TRUBLParty import TRUBLParty
@@ -31,11 +31,11 @@ class TRUBLApplicationResponseBuilder(TRUBLBuilder):
         if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             applicationresponse_ = frappe.new_doc(self._frappeDoctype)
             applicationresponse_.uuid = self._uuid
-            applicationresponse_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
-            applicationresponse_.customizationid = self.root.find('./' + self._cbc_ns + 'CustomizationID').text
-            applicationresponse_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
-            applicationresponse_.id = self.root.find('./' + self._cbc_ns + 'ID').text
-            applicationresponse_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
+            applicationresponse_.ublversionid = required_text(self.root, self._cbc_ns, 'UBLVersionID')
+            applicationresponse_.customizationid = required_text(self.root, self._cbc_ns, 'CustomizationID')
+            applicationresponse_.profileid = required_text(self.root, self._cbc_ns, 'ProfileID')
+            applicationresponse_.id = required_text(self.root, self._cbc_ns, 'ID')
+            applicationresponse_.issuedate = required_text(self.root, self._cbc_ns, 'IssueDate')
             if self.rebuild:
                 self._product = applicationresponse_
                 return
@@ -160,21 +160,21 @@ class TRUBLApplicationResponseBuilder(TRUBLBuilder):
 
     def build_senderparty(self) -> None:
         # ['SenderParty'] = ('cac', Party(), 'Zorunlu (1)', 'senderparty')
-        senderparty_: Element = self.root.find('./' + self._cac_ns + 'SenderParty')
+        senderparty_: Element = required_element(self.root, self._cac_ns, 'SenderParty')
         self._product.senderparty = TRUBLParty().process_element(senderparty_,
                                                                  self._cbc_ns,
                                                                  self._cac_ns).name
 
     def build_receiverparty(self) -> None:
         # ['ReceiverParty'] = ('cac', Party(), 'Zorunlu (1)', 'receiverparty')
-        receiverparty_: Element = self.root.find('./' + self._cac_ns + 'ReceiverParty')
+        receiverparty_: Element = required_element(self.root, self._cac_ns, 'ReceiverParty')
         self._product.receiverparty = TRUBLParty().process_element(receiverparty_,
                                                                    self._cbc_ns,
                                                                    self._cac_ns).name
 
     def build_documentresponse(self) -> None:
         # ['DocumentResponse'] = ('cac', DocumentResponse(), 'Zorunlu (1)', 'documentresponse')
-        documentresponse_: Element = self.root.find('./' + self._cac_ns + 'DocumentResponse')
+        documentresponse_: Element = required_element(self.root, self._cac_ns, 'DocumentResponse')
         tmp = TRUBLDocumentResponse().process_element(documentresponse_,
                                                       self._cbc_ns,
                                                       self._cac_ns)

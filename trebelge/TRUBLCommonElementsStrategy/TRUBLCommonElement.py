@@ -11,6 +11,24 @@ def clock_time(text: str | None) -> datetime:
     return datetime.strptime((text or "").strip()[:8], "%H:%M:%S")
 
 
+def required_element(element: Element, namespace: str, tag: str) -> Element:
+    """A child element the document must have; reading stops with a message naming it when the
+    document does not have it (an older or broken document)."""
+    found = element.find('./' + namespace + tag)
+    if found is None:
+        prefix = 'cbc' if 'CommonBasicComponents' in namespace else 'cac'
+        parent = element.tag.rsplit('}', 1)[-1]
+        frappe.throw(
+            frappe._("Belge okunamadı: {0} içinde zorunlu {1} elemanı yok.").format(parent, f"{prefix}:{tag}")
+        )
+    return found
+
+
+def required_text(element: Element, namespace: str, tag: str) -> str | None:
+    """The text of a child element the document must have (``required_element``)."""
+    return required_element(element, namespace, tag).text
+
+
 class TRUBLCommonElement(ABC):
     """
     The Strategy interface declares operations common to all supported versions

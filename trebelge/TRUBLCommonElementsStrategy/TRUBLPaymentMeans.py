@@ -2,7 +2,7 @@ from xml.etree.ElementTree import Element
 
 import frappe
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_text
 from trebelge.TRUBLCommonElementsStrategy.TRUBLFinancialAccount import TRUBLFinancialAccount
 
 
@@ -11,7 +11,7 @@ class TRUBLPaymentMeans(TRUBLCommonElement):
 
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['PaymentMeansCode'] = ('cbc', '', 'Zorunlu(1)')
-        paymentmeanscode = element.find('./' + cbcnamespace + 'PaymentMeansCode').text
+        paymentmeanscode = required_text(element, cbcnamespace, 'PaymentMeansCode')
         if paymentmeanscode is None:
             return None
         paymentmeanscode = paymentmeanscode.strip()

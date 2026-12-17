@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
 from trebelge.TRUBLCommonElementsStrategy.TRUBLLineResponse import TRUBLLineResponse
 from trebelge.TRUBLCommonElementsStrategy.TRUBLResponse import TRUBLResponse
@@ -12,10 +12,10 @@ class TRUBLDocumentResponse(TRUBLCommonElement):
 
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['Response'] = ('cac', 'Response', 'Zorunlu(1)')
-        response_: Element = element.find('./' + cacnamespace + 'Response')
+        response_: Element = required_element(element, cacnamespace, 'Response')
         response = TRUBLResponse().process_element(response_, cbcnamespace, cacnamespace)
         # ['DocumentReference'] = ('cac', 'DocumentReference', 'Zorunlu(1)')
-        documentreference_: Element = element.find('./' + cacnamespace + 'DocumentReference')
+        documentreference_: Element = required_element(element, cacnamespace, 'DocumentReference')
         documentreference = TRUBLDocumentReference().process_element(documentreference_, cbcnamespace, cacnamespace)
         frappedoc: dict = dict(response=response.name,
                                documentreference=documentreference.name)
