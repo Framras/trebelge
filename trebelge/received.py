@@ -150,6 +150,58 @@ def store_receipt(company: str, integrator: str, xml: bytes | str, listed: dict[
     return doc
 
 
+APPLICATION_RESPONSE = "Uygulama Yanıtı"
+RESPONSE_RESULTS = {"KABUL": "Kabul", "RED": "Red"}
+
+
+def store_application_response(company: str, integrator: str, xml: bytes, sent: str) -> Document | None:
+    """Keep the buyer's Uygulama Yanıtı (KABUL / RED) to our sent document ``sent`` as a received
+    e-Belge of its own, with its XML, linked both ways with the sending record (user, 18 December 2026:
+    a rejected e-Belge and the rejection both stay; only the ERPNext document is cancelled). Once."""
+    from lxml import etree
+
+    from trebelge.files import attach
+    from trebelge.incoming import APPLICATION_RESPONSE_TAG, CAC, CBC
+
+    root = etree.fromstring(xml, parser=etree.XMLParser(resolve_entities=False, no_network=True))
+    if root.tag != APPLICATION_RESPONSE_TAG:
+        return None
+    ns = {"cbc": CBC[1:-1], "cac": CAC[1:-1]}
+    uuid = (root.findtext("cbc:UUID", namespaces=ns) or "").strip().upper()
+    if not uuid:
+        return None
+    if frappe.db.exists(DOCTYPE, uuid):
+        doc = frappe.get_doc(DOCTYPE, uuid)
+    else:
+        record = frappe.db.get_value(
+            SENT, sent, ["ettn", "invoice_number", *(f for f in ("sales_invoice", "purchase_invoice", "delivery_note", "stock_entry", "customer") if frappe.get_meta(SENT).has_field(f))], as_dict=True
+        )
+        code = (root.findtext("cac:DocumentResponse/cac:Response/cbc:ResponseCode", namespaces=ns) or "").strip().upper()
+        meta = frappe.get_meta(DOCTYPE)
+        doc = frappe.get_doc(
+            {
+                "doctype": DOCTYPE,
+                "document_type": APPLICATION_RESPONSE,
+                "company": company,
+                "integrator": integrator,
+                "uuid": uuid,
+                "invoice_number": (root.findtext("cbc:ID", namespaces=ns) or "").strip() or None,
+                "issue_date": _date(root.findtext("cbc:IssueDate", namespaces=ns)),
+                "sender_vkn": (root.findtext("cac:SenderParty/cac:PartyIdentification/cbc:ID", namespaces=ns) or "").strip() or None,
+                "referenced_ettn": record.ettn,
+                "referenced_number": record.invoice_number,
+                "sent_record": sent,
+                "result": RESPONSE_RESULTS.get(code),
+                "received_on": now_datetime(),
+                "status": "Alındı",
+                **{f: v for f, v in record.items() if f not in ("ettn", "invoice_number") and v and meta.has_field(f)},
+            }
+        ).insert(ignore_permissions=True)
+        attach(DOCTYPE, doc.name, f"{doc.invoice_number or doc.uuid}.xml", xml)
+    frappe.db.set_value(SENT, sent, "buyer_response", doc.name, update_modified=False)
+    return doc
+
+
 # Reading ------------------------------------------------------------------------------------------
 # The XML is kept on the record; a document that could not be read is read again once the cause is
 # fixed (read_again), with the same steps as when it was received.
