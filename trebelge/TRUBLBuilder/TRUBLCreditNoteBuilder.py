@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 import frappe
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, clock_time, required_text, required_element
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAllowanceCharge import TRUBLAllowanceCharge
 from trebelge.TRUBLCommonElementsStrategy.TRUBLBillingReference import TRUBLBillingReference
@@ -42,19 +42,19 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             creditnote_ = frappe.new_doc(self._frappeDoctype)
             creditnote_.uuid = self._uuid
-            creditnote_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
-            creditnote_.customizationid = self.root.find('./' + self._cbc_ns + 'CustomizationID').text
-            creditnote_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
+            creditnote_.ublversionid = required_text(self.root, self._cbc_ns, 'UBLVersionID')
+            creditnote_.customizationid = required_text(self.root, self._cbc_ns, 'CustomizationID')
+            creditnote_.profileid = required_text(self.root, self._cbc_ns, 'ProfileID')
             profileexecutionid_: Element = self.root.find('./' + self._cbc_ns + 'ProfileExecutionID')
             if profileexecutionid_ is not None:
                 creditnote_.profileexecutioniid = profileexecutionid_.text  # the field keeps its misspelt name
-            creditnote_.id = self.root.find('./' + self._cbc_ns + 'ID').text
-            creditnote_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
-            creditnote_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
+            creditnote_.id = required_text(self.root, self._cbc_ns, 'ID')
+            creditnote_.copyindicator = required_text(self.root, self._cbc_ns, 'CopyIndicator')
+            creditnote_.issuedate = required_text(self.root, self._cbc_ns, 'IssueDate')
             taxpointdate_ = self.root.find('./' + self._cbc_ns + 'TaxPointDate')
             if taxpointdate_ is not None:
                 creditnote_.taxpointdate = taxpointdate_.text
-            creditnote_.creditnotetypecode = self.root.find('./' + self._cbc_ns + 'CreditNoteTypeCode').text
+            creditnote_.creditnotetypecode = required_text(self.root, self._cbc_ns, 'CreditNoteTypeCode')
             documentcurrencycode_: Element = self.root.find('./' + self._cbc_ns + 'DocumentCurrencyCode')
             if documentcurrencycode_ is not None:
                 creditnote_.documentcurrencycode = documentcurrencycode_.text
@@ -77,7 +77,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
             accountingcost_: Element = self.root.find('./' + self._cbc_ns + 'AccountingCost')
             if accountingcost_ is not None:
                 creditnote_.accountingcost = accountingcost_.text
-            creditnote_.linecountnumeric = self.root.find('./' + self._cbc_ns + 'LineCountNumeric').text
+            creditnote_.linecountnumeric = required_text(self.root, self._cbc_ns, 'LineCountNumeric')
             buyerreference_: Element = self.root.find('./' + self._cbc_ns + 'BuyerReference')
             if buyerreference_ is not None:
                 creditnote_.buyerreference = buyerreference_.text
@@ -233,17 +233,17 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
 
     def build_accountingsupplierparty(self) -> None:
         # ['AccountingSupplierParty'] = ('cac', SupplierParty(), 'Zorunlu (1)', 'accountingsupplierparty')
-        accountingsupplierparty_: Element = self.root.find('./' + self._cac_ns + 'AccountingSupplierParty')
+        accountingsupplierparty_: Element = required_element(self.root, self._cac_ns, 'AccountingSupplierParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = accountingsupplierparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(accountingsupplierparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.accountingsupplierparty = party.name
 
     def build_accountingcustomerparty(self) -> None:
         # ['AccountingCustomerParty'] = ('cac', CustomerParty(), 'Zorunlu (1)', 'accountingcustomerparty')
-        accountingcustomerparty_: Element = self.root.find('./' + self._cac_ns + 'AccountingCustomerParty')
+        accountingcustomerparty_: Element = required_element(self.root, self._cac_ns, 'AccountingCustomerParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = accountingcustomerparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(accountingcustomerparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.accountingcustomerparty = party.name
 
@@ -252,7 +252,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         payeeparty_: Element = self.root.find('./' + self._cac_ns + 'PayeeParty')
         if payeeparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = payeeparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(payeeparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.payeeparty = party.name
 
@@ -261,7 +261,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         buyercustomerparty_: Element = self.root.find('./' + self._cac_ns + 'BuyerCustomerParty')
         if buyercustomerparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = buyercustomerparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(buyercustomerparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.buyercustomerparty = party.name
 
@@ -270,7 +270,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
         sellersupplierparty_: Element = self.root.find('./' + self._cac_ns + 'SellerSupplierParty')
         if sellersupplierparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = sellersupplierparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(sellersupplierparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.sellersupplierparty = party.name
 
@@ -415,7 +415,7 @@ class TRUBLCreditNoteBuilder(TRUBLBuilder):
 
     def build_legalmonetarytotal(self) -> None:
         # ['LegalMonetaryTotal'] = ('cac', MonetaryTotal(), 'Zorunlu (1)', 'legalmonetarytotal')
-        legalmonetarytotal_: Element = self.root.find('./' + self._cac_ns + 'LegalMonetaryTotal')
+        legalmonetarytotal_: Element = required_element(self.root, self._cac_ns, 'LegalMonetaryTotal')
         tmp = TRUBLLegalMonetaryTotal().process_elementasdict(legalmonetarytotal_, self._cbc_ns, self._cac_ns)
         # ['LineExtensionAmount'] = ('cbc', 'lineextensionamount', 'Zorunlu(1)')
         self._product.lineextensionamount = tmp['lineextensionamount']

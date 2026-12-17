@@ -5,7 +5,7 @@
    "dt": "Purchase Invoice",
    "fieldname": "ebelge_info_section",
    "fieldtype": "Section Break",
-   "insert_after": "hold_comment",
+   "insert_after": "ebelge_notes",
    "label": "e-Belge Bilgileri",
    "module": "Trebelge",
    "name": "Purchase Invoice-ebelge_info_section"
@@ -18,8 +18,7 @@
    "insert_after": "remarks",
    "label": "e-Belge",
    "module": "Trebelge",
-   "name": "Purchase Invoice-ebelge_tab",
-   "depends_on": "eval:doc.docstatus > 0"
+   "name": "Purchase Invoice-ebelge_tab"
   },
   {
    "_assign": null,

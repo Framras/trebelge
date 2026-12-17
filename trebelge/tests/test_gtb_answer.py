@@ -87,3 +87,18 @@ class TestPolling(UnitTestCase):
         with patch.object(frappe, "get_all", return_value=rows), patch.object(sending, "refresh") as refresh:
             sending.check_open()
         self.assertEqual([c.args[0] for c in refresh.call_args_list], ["E", "T"])
+
+
+class TestBuyerResponse(UnitTestCase):
+    """Any profile: the buyer's reason of a RED comes from their Uygulama Yanıtı."""
+
+    def test_reason_of_a_commercial_red(self):
+        xml = _answer("RED", profile="TICARIFATURA", ids=(), note="Fiyat hatalı")
+        self.assertEqual(sending.buyer_reason(xml), "Fiyat hatalı")
+        self.assertIsNone(sending.buyer_reason(b"not xml"))
+        doc = frappe._dict(profile_id="TICARIFATURA")
+        details = sending._details(doc, Status("Reddedildi", description="Alıcı reddetti", response_xml=xml))
+        self.assertIn("Fiyat hatalı", details["status_description"])
+        self.assertIn("Alıcı reddetti", details["status_description"])
+        # already in the integrator's text: not repeated
+        self.assertNotIn("status_description", sending._details(doc, Status("Reddedildi", description="Fiyat hatalı", response_xml=xml)))

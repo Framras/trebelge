@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_text
 from trebelge.TRUBLCommonElementsStrategy.TRUBLParty import TRUBLParty
 
 
@@ -10,7 +10,7 @@ class TRUBLCustomsDeclaration(TRUBLCommonElement):
 
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['ID'] = ('cbc', '', 'Zorunlu(1)')
-        id_ = element.find('./' + cbcnamespace + 'ID').text
+        id_ = required_text(element, cbcnamespace, 'ID')
         if id_ is None:
             return None
         frappedoc: dict = {'id': id_}

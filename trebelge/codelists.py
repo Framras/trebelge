@@ -322,10 +322,12 @@ def withdrawn_codes() -> dict[str, set[str]]:
 
 def sync_standard_disabled() -> None:
     """Set "Standart Dışı" on withdrawn codes and clear it on the others (after_migrate).
+    A withdrawn code the site does not have is added, so that older documents using it can be read.
     "Devre Dışı" is the user's and is not touched."""
     withdrawn = withdrawn_codes()
     for doctype in CODE_LIST_DOCTYPES:
         codes = withdrawn.get(doctype, set())
+        _add_withdrawn(doctype, codes)
         flagged = set(frappe.get_all(doctype, filters={"standard_disabled": 1}, pluck="name"))
         table = frappe.qb.DocType(doctype)
         stored = set(frappe.get_all(doctype, filters={"name": ["in", sorted(codes)]}, pluck="name")) if codes else set()
@@ -333,6 +335,21 @@ def sync_standard_disabled() -> None:
             frappe.qb.update(table).set(table.standard_disabled, 1).where(table.name.isin(mark)).run()
         if clear := sorted(flagged - codes):
             frappe.qb.update(table).set(table.standard_disabled, 0).where(table.name.isin(clear)).run()
+
+
+def _add_withdrawn(doctype: str, codes: set[str]) -> None:
+    """Insert the withdrawn codes a site does not have, already marked Standart Dışı."""
+    meta = frappe.get_meta(doctype)
+    autoname = meta.autoname or ""
+    if not codes or not autoname.startswith("field:"):
+        return
+    # Bound to nothing: an empty Link would otherwise take the site default (TRL the default Currency TRY).
+    links = {df.fieldname: "" for df in meta.fields if df.fieldtype == "Link"}
+    stored = set(frappe.get_all(doctype, filters={"name": ["in", sorted(codes)]}, pluck="name"))
+    for code in sorted(codes - stored):
+        frappe.get_doc(
+            {"doctype": doctype, **links, autoname.removeprefix("field:"): code, "standard_disabled": 1}
+        ).insert(ignore_permissions=True)
 
 
 @frappe.whitelist()
