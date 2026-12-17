@@ -1,12 +1,23 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Item Tax Template Detail",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "not_applicable",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Item Tax Template Detail-ebelge_tab"
+  },
+  {
    "description": "Bu satırın GİB vergi kodu (KDV 0015, ÖTV 0071, Konaklama Vergisi 0059, tevkifatta tevkifat kodu, örn. 624). Kodlar satışta ve alışta aynıdır; yön, şablonun Kalem → Vergi tablosunda bağlı olduğu Vergi Kategorisi'nin e-Belge Yönü'ndedir. Satışta: faturanın vergi satırı, hesabının bu koduyla e-Belgeye yazılır (kodsuz hesap KDV sayılır; ÖTV ve Konaklama Vergisi için kod gerekir). Alışta: gelen e-faturanın satırına, satırdaki bütün vergi kodu ve oran çiftlerini karşılayan şablon önerilir; tevkifat satırına tevkifat kodu ve KDV'nin tevkif edilen yüzdesi eksi oran olarak girilir (624 %20 için -20).",
    "dt": "Item Tax Template Detail",
    "fieldname": "gib_tax_code",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "insert_after": "tax_rate",
+   "insert_after": "ebelge_tab",
    "label": "GİB Vergi Kodu",
    "modified": "2026-12-13 10:00:00.000000",
    "module": "Trebelge",

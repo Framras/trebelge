@@ -8,8 +8,7 @@
    "insert_after": "is_return",
    "label": "e-Belge",
    "module": "Trebelge",
-   "name": "Stock Entry-ebelge_tab",
-   "depends_on": "eval:doc.docstatus > 0"
+   "name": "Stock Entry-ebelge_tab"
   },
   {
    "collapsible": 1,
@@ -17,7 +16,7 @@
    "dt": "Stock Entry",
    "fieldname": "transport_section",
    "fieldtype": "Section Break",
-   "insert_after": "is_additional_transfer_entry",
+   "insert_after": "ebelge_ettn",
    "label": "Taşıma (e-İrsaliye)",
    "module": "Trebelge",
    "name": "Stock Entry-transport_section"
