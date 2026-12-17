@@ -1,6 +1,28 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice Item",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "page_break",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Sales Invoice Item-ebelge_tab"
+  },
+  {
+   "doctype": "Custom Field",
+   "dt": "Sales Invoice Item",
+   "fieldname": "uts_tab",
+   "fieldtype": "Tab Break",
+   "label": "ÜTS",
+   "insert_after": "idis_label_nos",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Sales Invoice Item-uts_tab"
+  },
+  {
    "allow_on_submit": 1,
    "creation": "2026-12-11 18:00:00.000000",
    "description": "Yatırım teşvik harcama tipi: 01 Makine ve teçhizat, yazılım ve gayrimaddi hak; 02 İnşaat işleri; 03 Arsa / arazi satışı; 04 Diğer harcamalar.",
@@ -10,7 +32,7 @@
    "fetch_if_empty": 1,
    "fieldname": "ytb_expense_type",
    "fieldtype": "Select",
-   "insert_after": "diib_tanim",
+   "insert_after": "ebelge_tab",
    "label": "YTB Harcama Tipi",
    "modified": "2026-12-13 16:00:00.000000",
    "module": "Trebelge",
@@ -136,7 +158,7 @@
    "fetch_if_empty": 1,
    "fieldname": "gib_tracking_kind",
    "fieldtype": "Select",
-   "insert_after": "hks_kunye_no",
+   "insert_after": "uts_tab",
    "label": "İTS / ÜTS Ürünü",
    "modified": "2026-12-13 14:00:00.000000",
    "module": "Trebelge",
@@ -166,7 +188,7 @@
    "dt": "Sales Invoice Item",
    "fieldname": "idis_label_nos",
    "fieldtype": "Small Text",
-   "insert_after": "gib_tracking_ids",
+   "insert_after": "hks_kunye_no",
    "label": "IDIS Etiket No",
    "modified": "2026-12-13 14:00:00.000000",
    "module": "Trebelge",

@@ -5,7 +5,7 @@
    "dt": "Sales Invoice",
    "fieldname": "ebelge_info_section",
    "fieldtype": "Section Break",
-   "insert_after": "utm_content",
+   "insert_after": "fiili_ihracat_tarihi",
    "label": "e-Belge Bilgileri",
    "module": "Trebelge",
    "name": "Sales Invoice-ebelge_info_section"
@@ -18,8 +18,7 @@
    "insert_after": "is_discounted",
    "label": "e-Belge",
    "module": "Trebelge",
-   "name": "Sales Invoice-ebelge_tab",
-   "depends_on": "eval:doc.docstatus > 0"
+   "name": "Sales Invoice-ebelge_tab"
   },
   {
    "_assign": null,

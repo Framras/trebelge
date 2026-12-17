@@ -1,11 +1,22 @@
 {
  "custom_fields": [
   {
+   "doctype": "Custom Field",
+   "dt": "Driver",
+   "fieldname": "ebelge_tab",
+   "fieldtype": "Tab Break",
+   "label": "e-Belge",
+   "insert_after": "driving_license_category",
+   "module": "Trebelge",
+   "is_system_generated": 0,
+   "name": "Driver-ebelge_tab"
+  },
+  {
    "description": "Türk vatandaşı için 11 haneli TCKN, yabancı şoför için pasaport numarası. e-İrsaliyede şoför bilgisi (GİB DriverPerson/NationalityID).",
    "dt": "Driver",
    "fieldname": "nationality_id",
    "fieldtype": "Data",
-   "insert_after": "full_name",
+   "insert_after": "ebelge_tab",
    "label": "TCKN / Pasaport No",
    "module": "Trebelge",
    "name": "Driver-nationality_id"
