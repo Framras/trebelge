@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 
 
 class TRUBLLegalMonetaryTotal(TRUBLCommonElement):
@@ -11,13 +11,13 @@ class TRUBLLegalMonetaryTotal(TRUBLCommonElement):
 
     def process_elementasdict(self, element: Element, cbcnamespace: str, cacnamespace: str) -> dict:
         # ['LineExtensionAmount'] = ('cbc', 'lineextensionamount', 'Zorunlu(1)')
-        lineextensionamount_: Element = element.find('./' + cbcnamespace + 'LineExtensionAmount')
+        lineextensionamount_: Element = required_element(element, cbcnamespace, 'LineExtensionAmount')
         # ['TaxExclusiveAmount'] = ('cbc', 'taxexclusiveamount', 'Zorunlu(1)')
-        taxexclusiveamount_: Element = element.find('./' + cbcnamespace + 'TaxExclusiveAmount')
+        taxexclusiveamount_: Element = required_element(element, cbcnamespace, 'TaxExclusiveAmount')
         # ['TaxInclusiveAmount'] = ('cbc', 'taxinclusiveamount', 'Zorunlu(1)')
-        taxinclusiveamount_: Element = element.find('./' + cbcnamespace + 'TaxInclusiveAmount')
+        taxinclusiveamount_: Element = required_element(element, cbcnamespace, 'TaxInclusiveAmount')
         # ['PayableAmount'] = ('cbc', 'payableamount', 'Zorunlu(1)')
-        payableamount_: Element = element.find('./' + cbcnamespace + 'PayableAmount')
+        payableamount_: Element = required_element(element, cbcnamespace, 'PayableAmount')
         frappedata = dict(lineextensionamount=lineextensionamount_.text.strip(),
                           lineextensionamountcurrencyid=lineextensionamount_.attrib.get('currencyID'),
                           taxexclusiveamount=taxexclusiveamount_.text.strip(),

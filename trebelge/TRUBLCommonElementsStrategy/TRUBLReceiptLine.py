@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
 from trebelge.TRUBLCommonElementsStrategy.TRUBLItem import TRUBLItem
 from trebelge.TRUBLCommonElementsStrategy.TRUBLLineReference import TRUBLLineReference
@@ -40,7 +40,7 @@ class TRUBLReceiptLine(TRUBLCommonElement):
                     frappedoc[elementtag_.lower()] = field_.text
                     frappedoc[elementtag_.lower() + 'unitcode'] = field_.attrib.get('unitCode')
         # ['Item'] = ('cac', 'Item', 'Zorunlu (1)')
-        item_: Element = element.find('./' + cacnamespace + 'Item')
+        item_: Element = required_element(element, cacnamespace, 'Item')
         tmp = TRUBLItem().process_element(item_, cbcnamespace, cacnamespace)
         if tmp is None:
             return None
