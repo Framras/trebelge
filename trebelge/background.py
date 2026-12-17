@@ -6,6 +6,10 @@ at most BUDGET_SECONDS, one record per commit, and remembers where it stopped; t
 goes on from there. So migrate never waits, a worker restart waits at most BUDGET_SECONDS, and new
 documents are read in between (the read lock is held one record at a time). A record that fails is
 logged and skipped. All work here can run again safely.
+
+Another app (an integrator app) adds its own work through the hook ``trebelge_background_works``:
+``{"<work>": "<dotted path of its step>"}``; a step takes the cursor and returns the next one, or None
+when it is done. trebelge's own work runs first.
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ SAVEPOINT = "trebelge_background_record"
 
 def add(work: str) -> None:
     """Record work as pending; it starts on a worker within a minute of the update ending."""
-    if work not in WORKS:
+    if work not in works():
         frappe.throw(f"Unknown trebelge background work: {work}")
     pending = pending_work()
     pending.setdefault(work, "")
@@ -51,7 +55,7 @@ def _clock() -> float:
 def run() -> None:
     """Work through the pending work in order for at most BUDGET_SECONDS."""
     deadline = _clock() + BUDGET_SECONDS
-    for work, step in WORKS.items():
+    for work, step in works().items():
         while work in (pending := pending_work()):
             if _clock() >= deadline:
                 return
@@ -180,3 +184,12 @@ WORKS = {
     "export_customs": _export_customs,
     "match_files": _match_files,
 }
+
+
+def works() -> dict:
+    """trebelge's work, then the work other apps add (hook ``trebelge_background_works``)."""
+    found = dict(WORKS)
+    for work, paths in frappe.get_hooks("trebelge_background_works").items():
+        path = paths[-1] if isinstance(paths, list) else paths
+        found.setdefault(work, frappe.get_attr(path))
+    return found
