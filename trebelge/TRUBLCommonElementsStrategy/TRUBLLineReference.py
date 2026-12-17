@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_text
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
 
 
@@ -10,7 +10,7 @@ class TRUBLLineReference(TRUBLCommonElement):
 
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['LineID'] = ('cbc', '', 'Zorunlu (1)')
-        lineid_ = element.find('./' + cbcnamespace + 'LineID').text
+        lineid_ = required_text(element, cbcnamespace, 'LineID')
         if lineid_ is None:
             return None
         frappedoc: dict = dict(lineid=lineid_)

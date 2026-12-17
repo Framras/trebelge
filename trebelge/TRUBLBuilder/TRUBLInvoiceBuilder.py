@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 import frappe
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time, required_text, required_element
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLAllowanceCharge import TRUBLAllowanceCharge
 from trebelge.TRUBLCommonElementsStrategy.TRUBLBillingReference import TRUBLBillingReference
@@ -42,17 +42,17 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             invoice_ = frappe.new_doc(self._frappeDoctype)
             invoice_.uuid = self._uuid
-            invoice_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
-            invoice_.customizationid = self.root.find('./' + self._cbc_ns + 'CustomizationID').text
-            invoice_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
-            invoice_.id = self.root.find('./' + self._cbc_ns + 'ID').text
-            invoice_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
-            invoice_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
-            invoice_.invoicetypecode = self.root.find('./' + self._cbc_ns + 'InvoiceTypeCode').text
+            invoice_.ublversionid = required_text(self.root, self._cbc_ns, 'UBLVersionID')
+            invoice_.customizationid = required_text(self.root, self._cbc_ns, 'CustomizationID')
+            invoice_.profileid = required_text(self.root, self._cbc_ns, 'ProfileID')
+            invoice_.id = required_text(self.root, self._cbc_ns, 'ID')
+            invoice_.copyindicator = required_text(self.root, self._cbc_ns, 'CopyIndicator')
+            invoice_.issuedate = required_text(self.root, self._cbc_ns, 'IssueDate')
+            invoice_.invoicetypecode = required_text(self.root, self._cbc_ns, 'InvoiceTypeCode')
             from trebelge.codelists import warn_on_read
             warn_on_read("ProfileID", invoice_.profileid)
             warn_on_read("InvoiceTypeCode", invoice_.invoicetypecode)
-            invoice_.documentcurrencycode = self.root.find('./' + self._cbc_ns + 'DocumentCurrencyCode').text
+            invoice_.documentcurrencycode = required_text(self.root, self._cbc_ns, 'DocumentCurrencyCode')
             taxcurrencycode_: Element = self.root.find('./' + self._cbc_ns + 'TaxCurrencyCode')
             if taxcurrencycode_ is not None:
                 invoice_.taxcurrencycode = taxcurrencycode_.text
@@ -69,7 +69,7 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
             accountingcost_: Element = self.root.find('./' + self._cbc_ns + 'AccountingCost')
             if accountingcost_ is not None:
                 invoice_.accountingcost = accountingcost_.text
-            invoice_.linecountnumeric = self.root.find('./' + self._cbc_ns + 'LineCountNumeric').text
+            invoice_.linecountnumeric = required_text(self.root, self._cbc_ns, 'LineCountNumeric')
             if self.rebuild:
                 self._product = invoice_
                 return
@@ -193,9 +193,9 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
 
     def build_accountingsupplierparty(self) -> None:
         # ['AccountingSupplierParty'] = ('cac', SupplierParty(), 'Zorunlu (1)', 'accountingsupplierparty')
-        accountingsupplierparty_: Element = self.root.find('./' + self._cac_ns + 'AccountingSupplierParty')
+        accountingsupplierparty_: Element = required_element(self.root, self._cac_ns, 'AccountingSupplierParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = accountingsupplierparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(accountingsupplierparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.accountingsupplierparty = party.name
 
@@ -205,9 +205,9 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
 
     def build_accountingcustomerparty(self) -> None:
         # ['AccountingCustomerParty'] = ('cac', CustomerParty(), 'Zorunlu (1)', 'accountingcustomerparty')
-        accountingcustomerparty_: Element = self.root.find('./' + self._cac_ns + 'AccountingCustomerParty')
+        accountingcustomerparty_: Element = required_element(self.root, self._cac_ns, 'AccountingCustomerParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = accountingcustomerparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(accountingcustomerparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.accountingcustomerparty = party.name
 
@@ -220,7 +220,7 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         buyercustomerparty_: Element = self.root.find('./' + self._cac_ns + 'BuyerCustomerParty')
         if buyercustomerparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = buyercustomerparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(buyercustomerparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.buyercustomerparty = party.name
 
@@ -229,7 +229,7 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
         sellersupplierparty_: Element = self.root.find('./' + self._cac_ns + 'SellerSupplierParty')
         if sellersupplierparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = sellersupplierparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(sellersupplierparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.sellersupplierparty = party.name
 
@@ -374,7 +374,7 @@ class TRUBLInvoiceBuilder(TRUBLBuilder):
 
     def build_legalmonetarytotal(self) -> None:
         # ['LegalMonetaryTotal'] = ('cac', MonetaryTotal(), 'Zorunlu (1)', 'legalmonetarytotal')
-        legalmonetarytotal_: Element = self.root.find('./' + self._cac_ns + 'LegalMonetaryTotal')
+        legalmonetarytotal_: Element = required_element(self.root, self._cac_ns, 'LegalMonetaryTotal')
         tmp = TRUBLLegalMonetaryTotal().process_elementasdict(legalmonetarytotal_, self._cbc_ns, self._cac_ns)
         # ['LineExtensionAmount'] = ('cbc', 'lineextensionamount', 'Zorunlu(1)')
         self._product.lineextensionamount = tmp['lineextensionamount']

@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 import frappe
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import clock_time, required_text, required_element
 from trebelge.TRUBLBuilder.TRUBLBuilder import TRUBLBuilder
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDespatchLine import TRUBLDespatchLine
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
@@ -34,13 +34,13 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         if self.rebuild or not frappe.db.exists(self._frappeDoctype, {'uuid': self._uuid}):
             despatchadvice_ = frappe.new_doc(self._frappeDoctype)
             despatchadvice_.uuid = self._uuid
-            despatchadvice_.ublversionid = self.root.find('./' + self._cbc_ns + 'UBLVersionID').text
-            despatchadvice_.customizationid = self.root.find('./' + self._cbc_ns + 'CustomizationID').text
-            despatchadvice_.profileid = self.root.find('./' + self._cbc_ns + 'ProfileID').text
-            despatchadvice_.id = self.root.find('./' + self._cbc_ns + 'ID').text
-            despatchadvice_.copyindicator = self.root.find('./' + self._cbc_ns + 'CopyIndicator').text
-            despatchadvice_.issuedate = self.root.find('./' + self._cbc_ns + 'IssueDate').text
-            despatchadvice_.despatchadvicetypecode = self.root.find('./' + self._cbc_ns + 'DespatchAdviceTypeCode').text
+            despatchadvice_.ublversionid = required_text(self.root, self._cbc_ns, 'UBLVersionID')
+            despatchadvice_.customizationid = required_text(self.root, self._cbc_ns, 'CustomizationID')
+            despatchadvice_.profileid = required_text(self.root, self._cbc_ns, 'ProfileID')
+            despatchadvice_.id = required_text(self.root, self._cbc_ns, 'ID')
+            despatchadvice_.copyindicator = required_text(self.root, self._cbc_ns, 'CopyIndicator')
+            despatchadvice_.issuedate = required_text(self.root, self._cbc_ns, 'IssueDate')
+            despatchadvice_.despatchadvicetypecode = required_text(self.root, self._cbc_ns, 'DespatchAdviceTypeCode')
             # Optional in the XSD; GİB's own despatch samples leave it out.
             despatchadvice_.linecountnumeric = self.root.findtext('./' + self._cbc_ns + 'LineCountNumeric') or len(
                 self.root.findall('./' + self._cac_ns + 'DespatchLine'))
@@ -118,9 +118,9 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
 
     def build_despatchsupplierparty(self) -> None:
         # ['DespatchSupplierParty'] = ('cac', SupplierParty(), 'Zorunlu (1)', 'despatchsupplierparty')
-        despatchsupplierparty_: Element = self.root.find('./' + self._cac_ns + 'DespatchSupplierParty')
+        despatchsupplierparty_: Element = required_element(self.root, self._cac_ns, 'DespatchSupplierParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = despatchsupplierparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(despatchsupplierparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.despatchsupplierparty = party.name
 
@@ -130,9 +130,9 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
 
     def build_deliverycustomerparty(self) -> None:
         # ['DeliveryCustomerParty'] = ('cac', CustomerParty(), 'Zorunlu (1)', 'deliverycustomerparty')
-        deliverycustomerparty_: Element = self.root.find('./' + self._cac_ns + 'DeliveryCustomerParty')
+        deliverycustomerparty_: Element = required_element(self.root, self._cac_ns, 'DeliveryCustomerParty')
         # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-        party_: Element = deliverycustomerparty_.find('./' + self._cac_ns + 'Party')
+        party_: Element = required_element(deliverycustomerparty_, self._cac_ns, 'Party')
         party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
         self._product.deliverycustomerparty = party.name
 
@@ -141,7 +141,7 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         buyercustomerparty_: Element = self.root.find('./' + self._cac_ns + 'BuyerCustomerParty')
         if buyercustomerparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = buyercustomerparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(buyercustomerparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.buyercustomerparty = party.name
 
@@ -150,7 +150,7 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         sellersupplierparty_: Element = self.root.find('./' + self._cac_ns + 'SellerSupplierParty')
         if sellersupplierparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = sellersupplierparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(sellersupplierparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.sellersupplierparty = party.name
 
@@ -159,7 +159,7 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
         originatorcustomerparty_: Element = self.root.find('./' + self._cac_ns + 'OriginatorCustomerParty')
         if originatorcustomerparty_ is not None:
             # ['Party'] = ('cac', 'Party()', 'Zorunlu(1)', 'party')
-            party_: Element = originatorcustomerparty_.find('./' + self._cac_ns + 'Party')
+            party_: Element = required_element(originatorcustomerparty_, self._cac_ns, 'Party')
             party = TRUBLParty().process_element(party_, self._cbc_ns, self._cac_ns)
             self._product.originatorcustomerparty = party.name
 
@@ -173,7 +173,7 @@ class TRUBLDespatchAdviceBuilder(TRUBLBuilder):
 
     def build_shipment(self) -> None:
         # ['Shipment'] = ('cac', Shipment(), 'Zorunlu (1)', 'shipment')
-        shipment_: Element = self.root.find('./' + self._cac_ns + 'Shipment')
+        shipment_: Element = required_element(self.root, self._cac_ns, 'Shipment')
         shipment = TRUBLShipment().process_element(shipment_, self._cbc_ns, self._cac_ns)
         if shipment is not None:
             self._product.shipment = shipment.name

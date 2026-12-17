@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import Element
 
 from frappe.model.document import Document
-from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement
+from trebelge.TRUBLCommonElementsStrategy.TRUBLCommonElement import TRUBLCommonElement, required_text, required_element
 from trebelge.TRUBLCommonElementsStrategy.TRUBLDocumentReference import TRUBLDocumentReference
 from trebelge.TRUBLCommonElementsStrategy.TRUBLItem import TRUBLItem
 from trebelge.TRUBLCommonElementsStrategy.TRUBLOrderLineReference import TRUBLOrderLineReference
@@ -14,21 +14,21 @@ class TRUBLDespatchLine(TRUBLCommonElement):
     def process_element(self, element: Element, cbcnamespace: str, cacnamespace: str) -> Document:
         # ['ID'] = ('cbc', 'id', 'Zorunlu(1)')
         # İrsaliye kalemi numarası girilir.
-        id_ = element.find('./' + cbcnamespace + 'ID').text
+        id_ = required_text(element, cbcnamespace, 'ID')
         if id_ is None:
             return None
         frappedoc: dict = {'id': id_}
         # ['OrderLineReference'] = ('cac', 'OrderLineReference', 'Zorunlu(1)')
         # İlgili sipariş dokümanı kalemine referans
         # girilir.
-        orderlinereference_: Element = element.find('./' + cacnamespace + 'OrderLineReference')
+        orderlinereference_: Element = required_element(element, cacnamespace, 'OrderLineReference')
         tmp = TRUBLOrderLineReference().process_element(orderlinereference_, cbcnamespace, cacnamespace)
         if tmp is None:
             return None
         frappedoc['orderlinereference'] = tmp.name
         # ['Item'] = ('cac', 'Item', 'Zorunlu(1)')
         # Mal bilgisi girilir.
-        item_: Element = element.find('./' + cacnamespace + 'Item')
+        item_: Element = required_element(element, cacnamespace, 'Item')
         tmp = TRUBLItem().process_element(item_, cbcnamespace, cacnamespace)
         if tmp is None:
             return None
