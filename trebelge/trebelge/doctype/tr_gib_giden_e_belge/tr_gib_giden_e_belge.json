@@ -31,6 +31,7 @@
   "receiver_alias",
   "receipt",
   "receipt_result",
+  "buyer_response",
   "sent_at",
   "attempted_at",
   "checked_at",
@@ -218,6 +219,14 @@
    "depends_on": "eval:doc.document_type=='e-İrsaliye'"
   },
   {
+   "fieldname": "buyer_response",
+   "fieldtype": "Link",
+   "label": "Gelen Uygulama Yanıtı",
+   "options": "TR GIB Gelen e-Belge",
+   "read_only": 1,
+   "depends_on": "eval:doc.buyer_response"
+  },
+  {
    "fieldname": "sent_at",
    "fieldtype": "Datetime",
    "label": "Gönderim Zamanı",
@@ -316,7 +325,7 @@
    "link_fieldname": "record_name"
   }
  ],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-18 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "TR GIB Giden e-Belge",
