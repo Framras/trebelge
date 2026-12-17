@@ -29,13 +29,13 @@ class TestSignedCopy(UnitTestCase):
 
     def test_the_newest_signed_copy_of_a_live_record_linking_the_document(self):
         copies = [
-            {"name": "A3", "record_doctype": "Izibiz E-Belge", "record_name": "R3"},  # cancelled
-            {"name": "A2", "record_doctype": "Izibiz E-Belge", "record_name": "R2"},  # another document of that name
+            {"name": "A3", "record_doctype": "TR GIB Giden e-Belge", "record_name": "R3"},  # cancelled
+            {"name": "A2", "record_doctype": "TR GIB Giden e-Belge", "record_name": "R2"},  # another document of that name
             {"name": "A1", "record_doctype": "TR GIB Giden e-Belge", "record_name": "R1"},
         ]
         records = {
-            ("Izibiz E-Belge", "R3"): ("SI-1", "İptal Edildi"),
-            ("Izibiz E-Belge", "R2"): ("OTHER", "Tamamlandı"),
+            ("TR GIB Giden e-Belge", "R3"): ("SI-1", "İptal Edildi"),
+            ("TR GIB Giden e-Belge", "R2"): ("OTHER", "Tamamlandı"),
             ("TR GIB Giden e-Belge", "R1"): ("SI-1", "Gönderildi"),
         }
         found, get_all = self.find(copies, records)
