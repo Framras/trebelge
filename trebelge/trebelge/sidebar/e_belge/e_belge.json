@@ -271,7 +271,7 @@
    "show_arrow": 0,
    "type": "Link",
    "label": "Reddedilen Faturaların İrsaliyeleri",
-   "link_to": "Reddedilen Faturaların İrsaliyeleri",
+   "link_to": "Reddedilen Faturalarin Irsaliyeleri",
    "link_type": "Report"
   },
   {
@@ -1762,7 +1762,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-18 02:00:00.000000",
+ "modified": "2026-12-18 02:30:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
  "name": "e-Belge",

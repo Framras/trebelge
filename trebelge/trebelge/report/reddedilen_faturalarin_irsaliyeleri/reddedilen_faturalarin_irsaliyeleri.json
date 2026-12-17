@@ -9,20 +9,30 @@
  "idx": 0,
  "is_standard": "Yes",
  "letter_head": "",
- "modified": "2026-12-17 23:00:00.000000",
+ "modified": "2026-12-18 02:30:00.000000",
  "modified_by": "Administrator",
  "module": "Trebelge",
- "name": "Reddedilen Faturaların İrsaliyeleri",
+ "name": "Reddedilen Faturalarin Irsaliyeleri",
  "owner": "Administrator",
  "prepared_report": 0,
  "ref_doctype": "TR GIB Giden e-Belge",
- "report_name": "Reddedilen Faturaların İrsaliyeleri",
+ "report_name": "Reddedilen Faturalarin Irsaliyeleri",
  "report_type": "Script Report",
  "roles": [
-  {"role": "System Manager"},
-  {"role": "Accounts Manager"},
-  {"role": "Accounts User"},
-  {"role": "Stock Manager"},
-  {"role": "Stock User"}
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Stock User"
+  }
  ]
 }

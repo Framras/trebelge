@@ -42,6 +42,9 @@ AT_GIB = (SENT, COMPLETED, "Kabul Edildi", "Reddedildi")
 STATUS_INTERVAL_MINUTES = 25
 STATUS_BATCH = 100
 SIGNED_COPY_DAYS = 30
+# A commercial invoice already answered whose Uygulama Yanıtı could not be kept yet is asked about again
+# (``check_open``) for this many days after it was sent (live, 18.12.2026: the first fetches failed).
+BUYER_RESPONSE_DAYS = 90
 SIGNED_COPY_BATCH = 50
 SAVEPOINT = "trebelge_sending"
 COMMERCIAL = "TICARIFATURA"  # the buyer may still accept or reject it once it is delivered
@@ -432,6 +435,34 @@ def check_open() -> None:
             refresh(row.name)
         except Exception:
             frappe.log_error(title=_("e-Belge durum sorgusu: {0}").format(row.name))
+    for name in frappe.get_all(
+        RECORD,
+        filters={
+            "status": ["in", ("Kabul Edildi", "Reddedildi")],
+            "profile_id": COMMERCIAL,
+            "buyer_response": ["is", "not set"],
+            "integrator": ["not in", NO_STATUS],
+            "document_type": ["not in", ANSWER_TYPES],
+            "sent_at": [">", add_days(now_datetime(), -BUYER_RESPONSE_DAYS)],
+        },
+        or_filters=[["checked_at", "<", cutoff], ["checked_at", "is", "not set"]],
+        order_by="checked_at asc",
+        limit=STATUS_BATCH,
+        pluck="name",
+    ):
+        try:
+            keep_buyer_response(name)
+        except Exception:
+            frappe.log_error(title=_("Alıcının uygulama yanıtı sorgulanamadı: {0}").format(name))
+
+
+def keep_buyer_response(record: str) -> None:
+    """An answered commercial invoice without its kept Uygulama Yanıtı: ask the integrator for it again.
+    Only the answer is fetched and kept; the record's status does not change here."""
+    doc = frappe.get_doc(RECORD, record)
+    frappe.db.set_value(RECORD, record, "checked_at", now_datetime(), update_modified=False)
+    status = _load(doc.integrator, doc.company).invoice_status(doc.document_type, doc.profile_id, doc.ettn)
+    _keep_buyer_response(doc, status.response_xml)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -526,7 +557,7 @@ def buyer_reason(xml: bytes | None) -> str | None:
 def _keep_buyer_response(doc, xml: bytes | None) -> None:
     """The buyer's Uygulama Yanıtı (KABUL / RED) to our document, kept once as a received e-Belge linked
     to the sending record (trebelge.received.store_application_response). A failure is logged; it is
-    tried again on the next status check."""
+    tried again by ``check_open`` (``keep_buyer_response``) while the answer is missing."""
     from trebelge.received import store_application_response
 
     if not xml or doc.status not in ("Kabul Edildi", "Reddedildi") or doc.get("buyer_response"):
