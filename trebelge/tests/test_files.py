@@ -23,7 +23,7 @@ class TestAttach(UnitTestCase):
 	def test_a_name_frappe_changed_is_set_back(self):
 		file = saved_as("GVN2026000043160d72e57.pdf")
 		with patch.object(frappe, "get_doc", return_value=file) as get_doc:
-			result = files.attach("Izibiz Gelen E-Fatura", "GEF-1", "GVN2026000043160.pdf", b"%PDF")
+			result = files.attach("TR GIB Gelen e-Belge", "GEF-1", "GVN2026000043160.pdf", b"%PDF")
 		self.assertEqual(get_doc.call_args.args[0]["file_name"], "GVN2026000043160.pdf")
 		self.assertEqual(get_doc.call_args.args[0]["is_private"], 1)
 		result.db_set.assert_called_once_with("file_name", "GVN2026000043160.pdf", update_modified=False)
