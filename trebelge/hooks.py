@@ -408,5 +408,13 @@ for _doctype in ("Sales Invoice", "Purchase Invoice", "Purchase Receipt", "Deliv
         _current = _current if isinstance(_current, list) else [_current]
         _method = "trebelge.rejections.onload" if _event == "onload" else "trebelge.rejections.resolve"
         _events[_event] = [_method, *_current] if _first else [*_current, _method]
+        # A rejected invoice's delivery note sent as e-İrsaliye: its ToDo closes once it is cancelled or deleted.
+        if _doctype == "Delivery Note" and _event in ("on_cancel", "on_trash"):
+            _events[_event].append("trebelge.rejected_delivery.close_todos")
     _scripts = doctype_js.get(_doctype) or []
     doctype_js[_doctype] = [*(_scripts if isinstance(_scripts, list) else [_scripts]), "public/js/ebelge_rejection.js"]
+
+# A System Manager cancels a sent document by hand, after a warning (trebelge.sent_cancel).
+for _doctype in ("Delivery Note", "Stock Entry", "Purchase Invoice"):
+    _scripts = doctype_js.get(_doctype) or []
+    doctype_js[_doctype] = [*(_scripts if isinstance(_scripts, list) else [_scripts]), "public/js/ebelge_sent_cancel.js"]
