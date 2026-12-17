@@ -214,8 +214,14 @@ def fill_series(doc, method=None) -> None:
         return
     if not doc.meta.has_field(FIELD) or not doc.get("company"):
         return
-    rows = [row for row in company_series(doc.company) if row.document_type in ALLOWED[doc.doctype]]
+    every = company_series(doc.company)
+    rows = [row for row in every if row.document_type in ALLOWED[doc.doctype]]
     chosen = doc.get(FIELD)
+    # A new document made from another (an invoice from a delivery note) brings that document's series,
+    # of another kind: the default of its own kind is taken instead.
+    if chosen and doc.is_new() and chosen not in {row.prefix for row in rows} and chosen in {row.prefix for row in every}:
+        doc.set(FIELD, None)
+        chosen = None
     if chosen:
         if chosen not in {row.prefix for row in rows}:
             frappe.throw(
