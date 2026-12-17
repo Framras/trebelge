@@ -28,7 +28,7 @@
 						const query = new URLSearchParams({ doctype, name: frm.doc.name }).toString();
 						window.open(frappe.urllib.get_full_url(`/api/method/trebelge.series.preview_pdf?${query}`));
 					},
-					doctype === "Delivery Note" ? __("e-İrsaliye") : __("e-Belge")
+					__("e-Belge")
 				);
 			}
 		},
