@@ -5,6 +5,7 @@
 ways with the sending record (user, 18 December 2026)."""
 
 import uuid
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -35,6 +36,7 @@ class TestBuyerResponse(IntegrationTestCase):
                 "status": status,
                 "invoice_number": "DGR2026000000098",
                 "ettn": str(uuid.uuid4()).upper(),
+                "sent_at": frappe.utils.now_datetime(),
             }
         )
         record.name = record.ettn
@@ -61,3 +63,19 @@ class TestBuyerResponse(IntegrationTestCase):
         answer = str(uuid.uuid4()).upper()
         sending._keep_buyer_response(record, _response("KABUL", answer))
         self.assertFalse(frappe.db.exists(received.DOCTYPE, answer))
+
+    def test_the_status_check_fetches_a_missing_answer_again(self):
+        # Live, 18.12.2026: the first fetches failed after the record turned "Reddedildi", which the
+        # status check no longer asks about; the answer is asked for again until it is kept.
+        record = self._record("Reddedildi")
+        answer = str(uuid.uuid4()).upper()
+        integrator = MagicMock()
+        integrator.invoice_status.return_value = MagicMock(response_xml=_response("RED", answer))
+        with patch.object(sending, "_load", return_value=integrator):
+            sending.check_open()
+            self.assertEqual(frappe.db.get_value(sending.RECORD, record.name, "buyer_response"), answer)
+            self.assertEqual(frappe.db.get_value(sending.RECORD, record.name, "status"), "Reddedildi")
+            frappe.db.set_value(sending.RECORD, record.name, "checked_at", None)
+            sending.check_open()  # kept: not asked again
+        mine = [c for c in integrator.invoice_status.call_args_list if record.ettn in c.args]
+        self.assertEqual(len(mine), 1)
