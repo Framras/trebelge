@@ -3,10 +3,10 @@
 
 """Is the setup behind each exemption code in place? Warnings only: the user decides.
 
-Sales documents (on save, and listed in the send confirmation), for every row whose Item Tax
-Template is bound to an exemption code (GİB Kod Listeleri → İstisna → ERPNext Kayıtları):
+Sales documents (on save, and listed in the send confirmation), when the Tax Category is bound to an
+exemption code (GİB Kod Listeleri → İstisna → ERPNext Kayıtları), for every row:
 
-1. the document has a Tax Category, and that category states its side (e-Belge Yönü);
+1. the category states its side (e-Belge Yönü);
 2. ERPNext gives the row's item that template for the category (Item / Item Group → Item Tax),
    so the template is not one typed by hand on the row only;
 3. the template has the shape its code asks for (the code list's own rules): an
@@ -50,14 +50,9 @@ def sales_problems(doc, exemptions: dict[str, dict]) -> list[str]:
         return []
     problems = []
     category = doc.get("tax_category")
-    if not category:
-        problems.append(
-            _("Belgede Vergi Kategorisi yok: istisna kodlu kalemlerin şablonunu ERPNext kategoriye göre seçemez.")
-        )
-    elif not frappe.get_cached_value("Tax Category", category, DIRECTION):
+    if not frappe.get_cached_value("Tax Category", category, DIRECTION):
         problems.append(_("Vergi Kategorisi {0} için e-Belge Yönü girilmemiş (Satış / Alış).").format(category))
-    if category:
-        problems += _not_erpnext_choice(doc, rows, category)
+    problems += _not_erpnext_choice(doc, rows, category)
     problems += [problem for _template, problem in template_shapes({row.item_tax_template: exemptions[row.name]["code"] for row in rows})]
     return problems
 

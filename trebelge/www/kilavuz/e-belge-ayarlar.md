@@ -74,7 +74,7 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 
 | Ayar | Değiştirince ne olur | Boşsa |
 | --- | --- | --- |
-| **GİB Muafiyet Kodu** | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
+| **GİB Muafiyet Kodu** (Vergi Kategorisi'ne bağlanır) | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
 | **GİB Tevkifat Kodu** | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
 | **Vazgeçilen KDV Oranı** | Yatırım teşvik istisnasında (308, 339) e-Belgeye bu oranla vazgeçilen KDV yazılır, fatura tutarına eklenmez; şablonun KDV oranı %0 kalır | 308 / 339 kodlu yatırım teşvik faturası gönderilemez |
 | **Özel Matrah KDV Oranı** | Özel matrah kodlu (801-812) şablonda e-Belgeye kalemin Özel Matrah'ı üzerinden bu oranla KDV yazılır, ödenecek tutara eklenmez; şablonun KDV oranı %0 kalır | Özel matrahlı fatura gönderilemez |

@@ -81,11 +81,6 @@ class TestSalesProblems(UnitTestCase):
     def test_all_in_place(self):
         self.assertEqual(self._problems(_sales_doc()), [])
 
-    def test_no_tax_category(self):
-        problems = self._problems(_sales_doc(category=None))
-        self.assertEqual(len(problems), 1)
-        self.assertIn("Vergi Kategorisi", problems[0])
-
     def test_category_without_direction(self):
         self.assertIn("e-Belge Yönü", self._problems(_sales_doc(), direction=None)[0])
 
@@ -160,7 +155,11 @@ class TestSetupReport(UnitTestCase):
 
         def get_all(doctype, filters=None, fields=None, pluck=None, **kwargs):
             if doctype == "Item Tax":
-                return ["Kategori"] if pluck == "tax_category" else ["T301 ok"]
+                if pluck == "tax_category":
+                    return ["Kategori"]
+                return [] if "tax_category" in filters else ["T301 ok"]
+            if doctype == "Tax Category":
+                return ["Boş Kategori"]
             if doctype == "Item Tax Template":
                 return ["T301 ok", "T624"]
             if doctype == "Item Tax Template Detail":
@@ -168,7 +167,7 @@ class TestSetupReport(UnitTestCase):
             return REAL_GET_ALL(doctype, filters=filters, fields=fields, pluck=pluck, **kwargs)
 
         def codes_for(code_list, doctype, names):
-            return {"T301 ok": "301"} if code_list == setup_checks.EXEMPTION else {"T624": "624-20"}
+            return {"Boş Kategori": "301"} if code_list == setup_checks.EXEMPTION else {"T624": "624-20"}
 
         with (
             patch.object(report.frappe, "get_all", side_effect=get_all),
@@ -176,6 +175,7 @@ class TestSetupReport(UnitTestCase):
             patch.object(report.frappe.db, "get_value", return_value=None),
             patch.object(report.frappe, "get_cached_value", return_value=None),
             patch.object(report, "codes_for", side_effect=codes_for),
+            patch.object(report, "exemption_templates", return_value={"Eski şablon": "302"}),
             patch.object(setup_checks, "template_shapes", return_value=[]),
         ):
             rows = report.findings("Co")
@@ -184,6 +184,8 @@ class TestSetupReport(UnitTestCase):
             [
                 ("TR GIB eBelge Company Settings", "Co"),
                 ("Tax Category", "Kategori"),
+                ("UBL TR TaxExemptionReasonCode", "302"),
+                ("Tax Category", "Boş Kategori"),
                 ("Item Tax Template", "T624"),
                 ("Item Tax Template", "T624"),
             ],
