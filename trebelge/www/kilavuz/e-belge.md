@@ -76,7 +76,7 @@ Her kodun iki işareti vardır:
 | Şablon (XSLT) | Serinin görsel şablonu (en fazla 1 MB, görseller 60 KB); boşsa GİB'in standart şablonu |
 | Varsayılan | Her türde bir seri; ilk satır kendiliğinden varsayılan olur |
 
-Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşsa belgenin türünün (müşteri e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv; irsaliyede e-İrsaliye) varsayılan serisi kullanılır; yalnız o türlerin serileri seçilebilir, belge gönderilene kadar değiştirilebilir.
+Satış faturası, alış iadesi ve irsaliyedeki **e-Belge Serisi** alanı boşsa belgenin türünün (müşteri e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv; irsaliyede e-İrsaliye) varsayılan serisi kullanılır; yalnız o türlerin serileri seçilebilir, belge gönderilene kadar değiştirilebilir. Seri başka belgeye kopyalanmaz: irsaliyeden kalem alınan fatura kendi serisini korur, yeni belge (iade dahil) türünün varsayılan serisini alır.
 
 **e-Belge → PDF Önizle** (irsaliyede **e-İrsaliye → PDF Önizle**): belge, gönderilecek XML'iyle ve serisinin şablonuyla PDF olarak açılır. Hiçbir şey kaydedilmez ya da gönderilmez; numara serinin öneki, yıl ve başlangıç sayacıdır; sayfanın üstünde ortalı olarak şirketin e-Belge ayarlarındaki **Taslak Afiş Mesajı** yazar (varsayılan "ÖNİZLEME"; boşsa yazı çıkmaz).
 

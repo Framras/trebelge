@@ -209,7 +209,8 @@ def series_problem(doc) -> str | None:
 def fill_series(doc, method=None) -> None:
     """validate on Sales Invoice, Purchase Invoice (returns) and Delivery Note: a chosen series must
     be one of the company's series of the document's kind; empty takes the default when the
-    company has one. Nothing is refused when the company has no series yet."""
+    company has one. A series of another kind on a draft came from the document its items were taken
+    from and is put right. Nothing is refused when the company has no series yet."""
     if doc.doctype not in ALLOWED or (doc.doctype == "Purchase Invoice" and not doc.get("is_return")):
         return
     if not doc.meta.has_field(FIELD) or not doc.get("company"):
@@ -217,11 +218,14 @@ def fill_series(doc, method=None) -> None:
     every = company_series(doc.company)
     rows = [row for row in every if row.document_type in ALLOWED[doc.doctype]]
     chosen = doc.get(FIELD)
-    # A new document made from another (an invoice from a delivery note) brings that document's series,
-    # of another kind: the default of its own kind is taken instead.
-    if chosen and doc.is_new() and chosen not in {row.prefix for row in rows} and chosen in {row.prefix for row in every}:
-        doc.set(FIELD, None)
-        chosen = None
+    # Items taken from another document (an invoice from a delivery note) bring that document's series, of
+    # another kind: a draft keeps the series it was saved with, a new document takes its kind's default.
+    before = doc.get_doc_before_save()
+    own = {row.prefix for row in rows}
+    if chosen and chosen not in own and chosen in {row.prefix for row in every} and (not before or before.docstatus == 0):
+        saved = before.get(FIELD) if before else None
+        chosen = saved if saved in own else None
+        doc.set(FIELD, chosen)
     if chosen:
         if chosen not in {row.prefix for row in rows}:
             frappe.throw(

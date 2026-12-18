@@ -133,12 +133,54 @@ class TestCompanySeries(SalesInvoiceCase):
         si.ebelge_series = "FAS"
         si.save()
         self.assertEqual(series.document_series(si).prefix, "FAS")
-        si.ebelge_series = "FIR"  # an e-İrsaliye series on an invoice
+        si.ebelge_series = "YOK"  # no series of the company
         with self.assertRaisesRegex(frappe.ValidationError, "tanımlı değil"):
             si.save()
         self.assertEqual(
             [o["value"] for o in series.get_series_options("Sales Invoice", self.company)], ["ABC", "FAR", "FAS"]
         )
+
+    def test_a_saved_draft_keeps_its_series_when_items_come_from_a_delivery_note(self):
+        """Get Items From → Delivery Note brought the e-İrsaliye series into a saved invoice, which was then refused."""
+        self._settings(("e-Fatura", "ABC", 1), ("e-Arşiv", "FAR", 1), ("e-Arşiv", "FAS", 0), ("e-İrsaliye", "FIR", 1))
+        si = self._invoice()
+        draft = frappe.copy_doc(si)
+        for row in (draft, *draft.get_all_children()):
+            row.docstatus = 0  # in tests copy_doc keeps it
+        draft.ebelge_series = "FIR"  # a new document: the default
+        draft.insert()
+        self.assertEqual((draft.docstatus, draft.ebelge_series), (0, "FAR"))
+        draft.ebelge_series = "FAS"
+        draft.save()
+        draft.ebelge_series = "FIR"  # a saved one: the series it had
+        draft.save()
+        self.assertEqual(draft.ebelge_series, "FAS")
+        draft.db_set("ebelge_series", "FIR")  # saved wrong before: the default
+        draft.reload()
+        draft.save()
+        self.assertEqual(draft.ebelge_series, "FAR")
+
+    def test_a_submitted_invoice_is_refused_a_series_of_another_kind(self):
+        self._settings(("e-Arşiv", "FAR", 1), ("e-İrsaliye", "FIR", 1))
+        si = self._invoice()
+        self.assertEqual(si.docstatus, 1)
+        si.ebelge_series = "FIR"
+        with self.assertRaisesRegex(frappe.ValidationError, "tanımlı değil"):
+            si.save()
+
+    def test_the_series_is_not_copied_between_documents(self):
+        """The field has the same name on every document, so a mapping would carry another kind's series."""
+        from frappe.model.mapper import get_mapped_doc
+
+        for doctype in series.ALLOWED:
+            with self.subTest(doctype=doctype):
+                self.assertTrue(frappe.get_meta(doctype).get_field(series.FIELD).no_copy)
+        self._settings(("e-Arşiv", "FAR", 1), ("e-İrsaliye", "FIR", 1))
+        si = self._invoice()
+        target = frappe.new_doc("Delivery Note")
+        target.ebelge_series = "FIR"
+        get_mapped_doc("Sales Invoice", si.name, {"Sales Invoice": {"doctype": "Delivery Note"}}, target)
+        self.assertEqual((target.customer, target.ebelge_series), (si.customer, "FIR"))
 
     def test_without_series_nothing_is_refused(self):
         self._settings()
