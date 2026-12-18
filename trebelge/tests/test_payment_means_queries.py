@@ -26,7 +26,7 @@ class TestÖdemeBilgisiSorguları(UnitTestCase):
             patch.object(sales_invoice, "_record", side_effect=lambda _doctype, values: tuple(values.values())),
             patch.object(sales_invoice, "validate_for_production") as validate,
         ):
-            self.assertEqual(sales_invoice._payment_means(si), [("42", "IBAN"), ("10", None)])
+            self.assertEqual(sales_invoice._payment_means(si), [("42", None, None, "IBAN"), ("10", None, None, None)])
         codes_for.assert_called_once_with("UBL TR Paymentmeanscode", "Mode of Payment", ["Havale", "Kodsuz", "Nakit"])
         get_all.assert_called_once()
         self.assertNotIn("gib_payment_means", get_all.call_args.kwargs["fields"])
