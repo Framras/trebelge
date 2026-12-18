@@ -150,7 +150,9 @@ class TestDespatchAdvice(DeliveryNoteCase):
         _xml, root = self._xml(dn)
         line = root.find("cac:DespatchLine/cac:OrderLineReference", NS)
         self.assertEqual([line.findtext(f"cbc:{tag}", namespaces=NS) for tag in ("LineID", "SalesOrderLineID")], ["2", "2"])
-        self.assertEqual(line.findtext("cac:OrderReference/cbc:ID", namespaces=NS), "PO-1")
+        # A single order is named once, at the top (trebelge.outgoing.order_lines).
+        self.assertEqual(root.findtext("cac:OrderReference/cbc:ID", namespaces=NS), "PO-1")
+        self.assertIsNone(line.find("cac:OrderReference", NS))
 
     def test_company_numbers_and_website_are_written_when_filled(self):
         from trebelge.outgoing.invoice_xml import invoice_xml

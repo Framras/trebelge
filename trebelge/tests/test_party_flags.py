@@ -6,8 +6,15 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
+
 
 class TestEbelgeFlags(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        ignore_other_apps_mandatory_fields(cls)
+
     def setUp(self):
         name = "_Test eBelge Bayrak Müşteri"
         if not frappe.db.exists("Customer", name):
