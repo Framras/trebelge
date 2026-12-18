@@ -11,6 +11,7 @@
    "name": "Delivery Note-ebelge_info_section"
   },
   {
+   "depends_on": null,
    "doctype": "Custom Field",
    "dt": "Delivery Note",
    "fieldname": "ebelge_tab",
@@ -108,6 +109,7 @@
    "label": "e-Belge Serisi",
    "module": "Trebelge",
    "name": "Delivery Note-ebelge_series",
+   "no_copy": 1,
    "print_hide": 1
   },
   {
