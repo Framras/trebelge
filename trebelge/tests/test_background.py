@@ -70,7 +70,9 @@ class TestBackground(ReceivedCase):
     def test_a_failing_record_is_logged_and_skipped(self):
         doc = self._store()
         background.add("reread")
-        with patch("trebelge.reread.reread_received", side_effect=ValueError("bozuk")):
+        # Only this record: the site's own received records would use up the run's time.
+        only = patch.object(background, "_next_received", side_effect=lambda cursor, **_kw: None if cursor else doc.name)
+        with only, patch("trebelge.reread.reread_received", side_effect=ValueError("bozuk")):
             background.run()
         self.assertEqual(background.pending_work(), {})
         self.assertTrue(frappe.db.exists("Error Log", {"method": f"Gelen e-Belge yeniden okunamadı: {doc.name}"}))

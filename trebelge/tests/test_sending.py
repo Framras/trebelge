@@ -172,9 +172,11 @@ class TestOrtakGönderim(test_direct.DirectCase):
             {"doctype": "User", "email": "arsiv@example.com", "first_name": "Arşiv", "roles": [{"role": "System Manager"}, {"role": "Accounts User"}]}
         ).insert()
         self.assertTrue(file.has_permission("read", user=user.name))
-        self.assertFalse(file.has_permission("write", user=user.name))
-        self.assertFalse(frappe.has_permission(archive.ARCHIVE, "cancel", user=user.name))
-        self.assertFalse(frappe.has_permission(sending.RECORD, "delete", user=user.name))
+        # The rights trebelge ships: a site may give its own (Role Permissions Manager), the refusals above stay.
+        for doctype in (archive.ARCHIVE, sending.RECORD):
+            rights = frappe.get_all("DocPerm", {"parent": doctype}, ["write", "cancel", "delete"])
+            self.assertTrue(rights)
+            self.assertFalse([row for row in rights if row.delete or row.cancel or (doctype == archive.ARCHIVE and row.write)])
         # At GİB: the invoice is not cancelled here, unless a System Manager confirmed it (the
         # record and the kept copies stay as they are).
         with self.assertRaisesRegex(frappe.ValidationError, "iptal edilemez"):
