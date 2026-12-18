@@ -392,8 +392,8 @@ def _check(
     if not si.taxes:
         frappe.throw(
             _(
-                "{0} faturasında KDV satırı yok. KDV'siz (istisna) satışta %0 KDV'li ve GİB muafiyet "
-                "kodu seçili bir kalem vergi şablonu kullanın."
+                "{0} faturasında KDV satırı yok. KDV'siz (istisna) satışta %0 KDV'li bir kalem vergi şablonu "
+                "ve GİB muafiyet koduna bağlı bir Vergi Kategorisi kullanın."
             ).format(si.name)
         )
     types = tax_types.row_types(si)
@@ -430,8 +430,8 @@ def _check(
         ):
             frappe.throw(
                 _(
-                    "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta (muafiyet kodu 701) "
-                    "ya da tevkifatta (GİB tevkifat kodu) kullanılabilir."
+                    "Satır {0} ({1}): eksi oranlı KDV yalnız ihraç kayıtlı satışta (701–704 koduna bağlı "
+                    "Vergi Kategorisi) ya da tevkifatta (GİB tevkifat kodu) kullanılabilir."
                 ).format(tax.idx, label)
             )
         if not rates[tax.name]:
@@ -456,14 +456,15 @@ def _check(
             exemption["family"] in (EXEMPT, special_base.INVOICE_TYPE) or code in UNBOUND_ZERO_RATE_CODES
         )
         line_rates = item_rate_sets.get(item.name, set())
-        if zero_rate_code and line_rates != {0.0}:
+        # 351 (not an exemption) is for the category's 0 % lines only; the others are ordinary lines.
+        if zero_rate_code and line_rates != {0.0} and code not in UNBOUND_ZERO_RATE_CODES:
             frappe.throw(
-                _("Kalem {0}: muafiyet kodu {1} seçili şablonda KDV oranı %0 olmalı.").format(item.idx, code)
+                _("Kalem {0}: Vergi Kategorisi muafiyet kodu {1} taşıyor; kalemin KDV oranı %0 olmalı.").format(item.idx, code)
             )
         if 0.0 in line_rates and not zero_rate_code:
             frappe.throw(
                 _(
-                    "Kalem {0}: KDV %0 ama kalem vergi şablonu bir GİB muafiyet koduna bağlı değil "
+                    "Kalem {0}: KDV %0 ama faturanın Vergi Kategorisi bir GİB muafiyet koduna bağlı değil "
                     "(GİB Kod Listeleri → İstisna: istisna kodu ya da istisna değilse 351)."
                 ).format(item.idx)
             )
@@ -485,33 +486,38 @@ def _check(
 
 
 def _exemptions(si: Document, check: bool = True) -> dict[str, dict]:
-    """Item row -> {"code", "name", "family", "types"} from the exemption code its Item Tax Template is
-    bound to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları); "types": the GİB tax types the code is
-    for (its Vergi: KDV, ÖTV, Konaklama Vergisi). ``check``: refuse a closed code."""
-    templates = sorted({item.item_tax_template for item in si.items if item.item_tax_template})
-    codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates)
-    if not codes:
+    """Item row -> {"code", "name", "family", "types"} from the exemption code the document's Tax Category
+    is bound to (GİB Kod Listeleri → İstisna → ERPNext Kayıtları): every line has the same one. "types":
+    the GİB tax types the code is for (its Vergi: KDV, ÖTV, Konaklama Vergisi). ``check``: refuse a
+    closed code."""
+    code = code_for("UBL TR TaxExemptionReasonCode", "Tax Category", si.get("tax_category")) or _returned_code(si)
+    if not code:
         return {}
-    for code in sorted(set(codes.values())) if check else ():
+    if check:
         validate_for_production("TaxExemptionReasonCode", code)
-    details = {
-        row.name: row
-        for row in frappe.get_all(
-            "UBL TR TaxExemptionReasonCode",
-            filters={"name": ["in", [code for code in codes.values() if code]]},
-            fields=["name", "taxexemptionreasoncodename", "invoicetypecode", "tax_type"],
-        )
+    detail = frappe.db.get_value(
+        "UBL TR TaxExemptionReasonCode", code, ["taxexemptionreasoncodename", "invoicetypecode", "tax_type"], as_dict=True
+    )
+    exemption = {
+        "code": code,
+        "name": detail.taxexemptionreasoncodename,
+        "family": detail.invoicetypecode,
+        "types": tax_types.codes_of(detail.tax_type),
     }
-    return {
-        item.name: {
-            "code": codes[item.item_tax_template],
-            "name": details[codes[item.item_tax_template]].taxexemptionreasoncodename,
-            "family": details[codes[item.item_tax_template]].invoicetypecode,
-            "types": tax_types.codes_of(details[codes[item.item_tax_template]].tax_type),
-        }
-        for item in si.items
-        if codes.get(item.item_tax_template)
-    }
+    return {item.name: dict(exemption) for item in si.items}
+
+
+def _returned_code(doc: Document) -> str | None:
+    """A return under a return category of its own, whose lines still take the KDV back: the
+    export-registered code (701-704) of the invoice it returns (GİB rule 324)."""
+    if not (doc.get("is_return") and doc.get("return_against")):
+        return None
+    if not any(flt(row.rate) < 0 for row in doc.get("item_wise_tax_details") or []):
+        return None
+    category = frappe.db.get_value(doc.doctype, doc.return_against, "tax_category")
+    code = code_for("UBL TR TaxExemptionReasonCode", "Tax Category", category)
+    family = code and frappe.db.get_value("UBL TR TaxExemptionReasonCode", code, "invoicetypecode")
+    return code if family == EXPORT_REGISTERED else None
 
 
 def _withholdings(si: Document) -> dict[str, dict]:
@@ -569,8 +575,7 @@ def _check_withholding_rates(si: Document, withholdings: dict[str, dict]) -> Non
 def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[str, dict] | None = None) -> str:
     """The one GİB invoice type: TEVKIFAT with withholding codes; else the type a receiver needs (SGK:
     UBL TR InvoiceTypeCode → Alıcı VKN), else the family (the invoice type GİB binds the code to) of
-    the lines' exemption codes; else SATIS / IADE. Lines without an
-    exemption may stand next to exempt ones (warned about on save: trebelge.scenarios.mixed_hint).
+    the exemption code of the document's Tax Category; else SATIS / IADE.
     What trebelge cannot produce yet is refused from the code lists (trebelge.scenarios).
 
     A type nothing on the invoice derives (SARJ, SARJANLIK, TEKNOLOJIDESTEK) is the one chosen on it
@@ -598,23 +603,17 @@ def _invoice_type(si: Document, exemptions: dict[str, dict], withholdings: dict[
         if not rule.invoicetypecode and code not in UNBOUND_ZERO_RATE_CODES:
             frappe.throw(_("Muafiyet kodu {0} henüz e-Belgeye aktarılamıyor.").format(code))
     families = {rules[e["code"]].invoicetypecode for e in exemptions.values() if rules.get(e["code"]) and rules[e["code"]].invoicetypecode}
-    if si.get("is_return") and exemptions:
+    if si.get("is_return") and families:
         # GİB rule 324: the export-registered codes (701-704) may stand on an IADE invoice.
         if families != {EXPORT_REGISTERED}:
             frappe.throw(_("Muafiyet kodlu kalemleri olan iade faturaları henüz e-belgeye aktarılamıyor."))
         families = set()
-    if len(families) > 1:
-        frappe.throw(
-            _("Bir faturada tek fatura tipi olur; kalemlerin muafiyet kodları farklı tipler istiyor: {0}.").format(
-                ", ".join(sorted(families))
-            )
-        )
     family = families.pop() if families else "IADE" if si.get("is_return") else "SATIS"
     if chosen:
         if not scenarios.type_rule(chosen).get("chosen_on_invoice"):
             frappe.throw(_("{0} faturada seçilen bir tip değil (GİB Kod Listeleri → Fatura Tipi → Faturada Seçilir).").format(chosen))
         if family != "SATIS":
-            frappe.throw(_("Bir faturada tek fatura tipi olur: seçili {0}, kalemlerin muafiyet kodları {1} istiyor.").format(chosen, family))
+            frappe.throw(_("Bir faturada tek fatura tipi olur: seçili {0}, Vergi Kategorisi {1} istiyor.").format(chosen, family))
         family = chosen
     if tax_types.has_accommodation_tax(si):
         accommodation = tax_types.accommodation_rules()["invoice_type"]
@@ -685,7 +684,9 @@ def _line_taxes(
                 continue
             exemption = exemptions.get(item_name) or {}
             # An exemption code is written on the tax it is for (KDV, ÖTV, Konaklama Vergisi).
-            applies = types[tax.name] in exemption.get("types", {tax_types.KDV})
+            applies = types[tax.name] in exemption.get("types", {tax_types.KDV}) and not (
+                amount and exemption.get("code") in UNBOUND_ZERO_RATE_CODES  # 351: 0 % lines only
+            )
             by_tax[tax.name][item_name] = {
                 "type": types[tax.name],
                 "rate": rate,

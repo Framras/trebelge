@@ -2,8 +2,8 @@
 
 ERPNext's own records are not changed: the user binds them to a code on the code-list entry.
 - Lists where several ERPNext records may share one code have the table "ERPNext Kayıtları"
-  (UBL TR ERPNext Binding): units (UOM "Adet" and "Nos" -> C62), payment means, exemption and
-  withholding codes. One row may be "Varsayılan": the record a received document's code is read into.
+  (UBL TR ERPNext Binding): units (UOM "Adet" and "Nos" -> C62), payment means, exemption codes (the
+  document's Tax Category) and withholding codes (the line's Item Tax Template). One row may be "Varsayılan": the record a received document's code is read into.
 - One-to-one lists use a single Link: UBL TR CurrencyCode.currency, UBL TR Country.country.
 A record is bound to one code per list.
 
@@ -23,7 +23,7 @@ TABLE = "erpnext_records"
 BOUND: dict[str, tuple[str, ...]] = {
     "UBL TR Unitcodes": ("UOM",),
     "UBL TR Paymentmeanscode": ("Mode of Payment",),
-    "UBL TR TaxExemptionReasonCode": ("Item Tax Template",),
+    "UBL TR TaxExemptionReasonCode": ("Tax Category",),
     "UBL TR Withholdingtaxcode": ("Item Tax Template",),
 }
 # one-to-one code list -> (Link field, ERPNext doctype)
@@ -133,6 +133,58 @@ def bind(code_list: str, code: str, doctype: str, names: list[str]) -> list[str]
     if new:
         doc.save(ignore_permissions=True)
     return new
+
+
+def move_exemptions_to_categories() -> None:
+    """Background work after the update: exemption codes were bound to Item Tax Templates, now to the Tax
+    Category. A category gets a code when every template listed under it (Item / Item Group → Item Tax)
+    is bound to that one code. A template with no such category, or also listed under another one, keeps
+    its row for the user to settle (report e-Belge Kurulum Kontrolü)."""
+    code_list = "UBL TR TaxExemptionReasonCode"
+    code_of = exemption_templates()
+    if not code_of:
+        return
+    templates_of: dict[str, set[str]] = {}
+    for row in frappe.get_all(
+        "Item Tax",
+        filters={"parenttype": ["in", ["Item", "Item Group"]], "tax_category": ["is", "set"]},
+        fields=["item_tax_template", "tax_category"],
+    ):
+        templates_of.setdefault(row.tax_category, set()).add(row.item_tax_template)
+    codes = codes_for(code_list, "Tax Category", list(templates_of))
+    for category, templates in templates_of.items():
+        found = {code_of.get(template) for template in templates}
+        if category not in codes and len(found) == 1 and None not in found:
+            codes[category] = found.pop()
+    for code in sorted(set(code_of.values())):
+        doc = frappe.get_doc(code_list, code)
+        bound = {row.reference_name for row in doc.get(TABLE) if row.reference_doctype == "Tax Category"}
+        for category in sorted(name for name, its_code in codes.items() if its_code == code and name not in bound):
+            doc.append(TABLE, {"reference_doctype": "Tax Category", "reference_name": category})
+        for row in list(doc.get(TABLE)):
+            if row.reference_doctype != "Item Tax Template":
+                continue
+            listed = [name for name, templates in templates_of.items() if row.reference_name in templates]
+            if listed and all(codes.get(name) == code for name in listed):
+                doc.remove(row)
+        doc.flags.ignore_validate = True  # a template row left for the user is no longer allowed
+        doc.save(ignore_permissions=True)
+
+
+def exemption_templates() -> dict[str, str]:
+    """Item Tax Template -> exemption code, for the rows from before the codes moved to the Tax Category."""
+    return dict(
+        frappe.get_all(
+            BINDING,
+            filters={
+                "parenttype": "UBL TR TaxExemptionReasonCode",
+                "parentfield": TABLE,
+                "reference_doctype": "Item Tax Template",
+            },
+            fields=["reference_name", "parent"],
+            as_list=True,
+        )
+    )
 
 
 def sync_one_to_one() -> None:
