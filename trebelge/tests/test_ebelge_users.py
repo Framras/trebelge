@@ -10,6 +10,7 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from trebelge import api, tasks
+from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
 
 
 def _user(tax_id: str, *documents: tuple[str, list[bool]]) -> str:
@@ -29,10 +30,10 @@ def _user(tax_id: str, *documents: tuple[str, list[bool]]) -> str:
 
 
 USERS = (
-    _user("4440000001", ("Invoice", [False]), ("DespatchAdvice", [False])),
-    _user("4440000002", ("Invoice", [True])),  # label deleted
-    _user("4440000003", ("Invoice", [True, False])),  # one deleted, one live
-    _user("4440000004", ("DespatchAdvice", [False])),
+    _user("4440000004", ("Invoice", [False]), ("DespatchAdvice", [False])),
+    _user("4440000012", ("Invoice", [True])),  # label deleted
+    _user("4440000020", ("Invoice", [True, False])),  # one deleted, one live
+    _user("4440000038", ("DespatchAdvice", [False])),
 )
 
 
@@ -52,14 +53,14 @@ def _write(directory: str, root: str = "<UserList>", zipped: bool = False) -> st
 
 LIVE = "2020-01-01T00:00:00"
 EXPECTED = {
-    "4440000001": {
+    "4440000004": {
         "is_efatura_user": True,
         "is_eirsaliye_user": True,
         "aliases": [("e-Fatura", "urn:mail:pk@x", LIVE), ("e-İrsaliye", "urn:mail:pk@x", LIVE)],
     },
-    "4440000002": {"is_efatura_user": False, "is_eirsaliye_user": False, "aliases": []},
-    "4440000003": {"is_efatura_user": True, "is_eirsaliye_user": False, "aliases": [("e-Fatura", "urn:mail:pk@x", LIVE)]},
-    "4440000004": {"is_efatura_user": False, "is_eirsaliye_user": True, "aliases": [("e-İrsaliye", "urn:mail:pk@x", LIVE)]},
+    "4440000012": {"is_efatura_user": False, "is_eirsaliye_user": False, "aliases": []},
+    "4440000020": {"is_efatura_user": True, "is_eirsaliye_user": False, "aliases": [("e-Fatura", "urn:mail:pk@x", LIVE)]},
+    "4440000038": {"is_efatura_user": False, "is_eirsaliye_user": True, "aliases": [("e-İrsaliye", "urn:mail:pk@x", LIVE)]},
 }
 
 
@@ -71,11 +72,16 @@ class TestUserListReader(UnitTestCase):
 
     def test_only_wanted_tax_ids_are_kept(self):
         with tempfile.TemporaryDirectory() as directory:
-            users = api.get_ebelge_users({"4440000003", "9999999999"}, path=_write(directory))
-        self.assertEqual(users, {"4440000003": EXPECTED["4440000003"]})
+            users = api.get_ebelge_users({"4440000020", "9999999999"}, path=_write(directory))
+        self.assertEqual(users, {"4440000020": EXPECTED["4440000020"]})
 
 
 class TestUpdateFromUserList(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        ignore_other_apps_mandatory_fields(cls)
+
     def setUp(self):
         group = frappe.db.get_value("Customer Group", {"is_group": 0})
         territory = frappe.db.get_value("Territory", {"is_group": 0})
@@ -90,7 +96,7 @@ class TestUpdateFromUserList(IntegrationTestCase):
                     "is_efatura_user": flag,
                 }
             ).insert().name
-            for tax_id, flag in (("4440000002", 1), ("4440000003", 0), ("4449999999", 1))
+            for tax_id, flag in (("4440000012", 1), ("4440000020", 0), ("4449999993", 1))
         }
         company = frappe.db.get_value("Company", {}, "name")
         self.settings = frappe.db.get_value(api.SETTINGS_DOCTYPE, {"company": company}) or frappe.get_doc(
@@ -105,9 +111,9 @@ class TestUpdateFromUserList(IntegrationTestCase):
             api, "user_list_path", return_value=_write(directory)
         ):
             api.update_parties_from_user_list(self.settings)
-        self.assertEqual(self._flags("4440000002"), (0, 0))  # label deleted
-        self.assertEqual(self._flags("4440000003"), (1, 0))  # live label
-        self.assertEqual(self._flags("4449999999"), (0, 0))  # not in the list
+        self.assertEqual(self._flags("4440000012"), (0, 0))  # label deleted
+        self.assertEqual(self._flags("4440000020"), (1, 0))  # live label
+        self.assertEqual(self._flags("4449999993"), (0, 0))  # not in the list
         self.assertTrue(frappe.db.get_value(api.SETTINGS_DOCTYPE, self.settings, "last_run"))
 
     def test_without_a_file(self):
@@ -117,7 +123,7 @@ class TestUpdateFromUserList(IntegrationTestCase):
             with patch.object(api, "update_parties_from_user_list") as update:
                 tasks.every_day_at_02_38()  # nightly: nothing to do, no error
             update.assert_not_called()
-        self.assertEqual(self._flags("4440000002"), (1, 0))
+        self.assertEqual(self._flags("4440000012"), (1, 0))
 
     def test_manual_start_runs_on_a_worker(self):
         with patch.object(api, "user_list_path", return_value="/x/newUserPkList.xml"), patch.object(

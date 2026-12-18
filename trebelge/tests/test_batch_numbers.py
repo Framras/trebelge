@@ -71,6 +71,9 @@ class TestBatches(UnitTestCase):
         self.assertEqual(self.run_batches(FakeRow(batch_no="GONE")), [("GONE", None)])
 
 
+NO_IDS = {"buyers": None, "manufacturers": None, "brand": None, "origin": None, "barcodes": [], "gtip": None}
+
+
 class TestItem(UnitTestCase):
     ITEM = FakeRow(item_code="K1", item_name="Kalem", description="Kalem", customer_item_code=None)
 
@@ -78,6 +81,7 @@ class TestItem(UnitTestCase):
         with (
             patch.object(sales_invoice, "_batches", return_value=batches),
             patch.object(sales_invoice, "_serials", return_value=[]),
+            patch("trebelge.outgoing.item_ids.identification", return_value=NO_IDS),
             patch.object(sales_invoice, "_named_record", side_effect=lambda dt, name, values: name),
             patch.object(sales_invoice, "_record", side_effect=lambda dt, values: ("record", dt, tuple(sorted(values.items(), key=str)))) as record,
             patch.object(sales_invoice, "_insert", side_effect=lambda dt, values: ("insert", dt, values)) as insert,

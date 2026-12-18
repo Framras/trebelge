@@ -10,7 +10,8 @@ class TestInstall(UnitTestCase):
     def test_code_lists_load_on_install(self):
         """A new install must not wait for its first migrate to have GİB's code lists."""
         self.assertTrue(hooks.after_migrate)
-        self.assertEqual(list(hooks.after_install), list(hooks.after_migrate))
+        # The tab layout waits for the migrate: an install syncs the custom fields after these hooks.
+        self.assertEqual(list(hooks.after_install) + ["trebelge.layout.keep_ebelge_fields_in_tab"], list(hooks.after_migrate))
 
     def test_initial_sets_carry_official_names(self):
         import json
