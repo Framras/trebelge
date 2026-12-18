@@ -11,6 +11,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
 from trebelge import received
+from trebelge.integrators import Integrator
 from trebelge.codelists import sync_gib_code_lists
 from trebelge.gib_validation import GIB_DIR
 from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
@@ -51,6 +52,12 @@ def _listed(content: bytes = SAMPLE, **values) -> tuple[bytes, dict]:
     return content.replace(SAMPLE_UUID, uuid.encode()), listed
 
 
+class FakeIntegrator(MagicMock):
+    """One that builds the answer itself (trebelge.sent_answers.offers: the base class's method is kept)."""
+
+    send_application_response = Integrator.send_application_response
+
+
 class ReceivedCase(IntegrationTestCase):
     @classmethod
     def setUpClass(cls):
@@ -60,7 +67,7 @@ class ReceivedCase(IntegrationTestCase):
         cls.company = frappe.get_all("Company", pluck="name", limit=1)[0]
 
     def setUp(self):
-        self.integrator = MagicMock(incoming_types=("e-Fatura",))
+        self.integrator = FakeIntegrator(incoming_types=("e-Fatura",))
         self.integrator.document_pdf.return_value = _pdf()
         for target in ("integrator_by_id", "get_integrator"):
             patcher = patch(f"trebelge.integrators.{target}", return_value=self.integrator)
@@ -122,7 +129,7 @@ class TestStore(ReceivedCase):
 class TestTemplates(ReceivedCase):
     def test_lines_get_the_template_of_their_kdv_rate_and_the_choice_stays(self):
         doc = self._store()
-        with patch("trebelge.incoming_purchase.templates_for_invoice", side_effect=lambda company, lines: dict.fromkeys(lines, "T-20")):
+        with patch("trebelge.incoming_purchase.templates_for_invoice", side_effect=lambda company, lines, **_kwargs: dict.fromkeys(lines, "T-20")):
             doc.lines[0].item_tax_template = "Seçilen"
             received.suggest_templates(doc)
         self.assertEqual(doc.lines[0].item_tax_template, "Seçilen")

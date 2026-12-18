@@ -21,6 +21,8 @@ class PurchaseReturnCase(ItemTaxTemplateCase):
 
     def setUp(self):
         super().setUp()
+        # Each test books the same supplier invoice number; the site may ask for a unique one.
+        frappe.db.set_single_value("Accounts Settings", "check_supplier_invoice_uniqueness", 0)
         name = "_Test eBelge İade Tedarikçi A.Ş."
         if not frappe.db.exists("Supplier", name):
             frappe.get_doc(
