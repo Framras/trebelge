@@ -84,10 +84,10 @@ class TestChoosingTheScenario(UnitTestCase):
             self.assertEqual(scenarios.invoice_profile(_invoice(is_return=1, efatura_scenario="KAMU")), "KAMU")
 
     def test_301_proposes_export_and_the_user_may_choose_otherwise(self):
-        si = _invoice(items=[frappe._dict(item_tax_template="T301")])
-        with _customer(efatura_user=0, scenario="TICARIFATURA"), patch.object(scenarios, "_export_templates", return_value=["T301"]):
+        si = _invoice(tax_category="IHRACAT")
+        with _customer(efatura_user=0, scenario="TICARIFATURA"), patch.object(scenarios, "_category_code", return_value="301"):
             self.assertEqual(scenarios.invoice_profile(si), "IHRACAT")  # a foreign buyer need not be on e-Fatura
-        with _customer(scenario="TICARIFATURA"), patch.object(scenarios, "_export_templates", return_value=["T301"]):
+        with _customer(scenario="TICARIFATURA"), patch.object(scenarios, "_category_code", return_value="301"):
             si.efatura_scenario = "TICARIFATURA"
             self.assertEqual(scenarios.invoice_profile(si), "TICARIFATURA")
 
@@ -132,11 +132,8 @@ class TestInvoiceType(UnitTestCase):
         self.assertEqual(self._type(["806"]), "OZELMATRAH")
         self.assertEqual(self._type(["101"]), "ISTISNA")  # an ÖTV exemption
 
-    def test_taxed_lines_may_stand_next_to_exempt_ones(self):
-        self.assertEqual(self._type(["201"], items=3), "ISTISNA")
-
     def test_refused(self):
-        for codes, message in ((["201", "701"], "tek fatura tipi"), (["555"], "henüz"), (["806", "301"], "tek fatura tipi")):
+        for codes, message in ((["555"], "henüz"),):
             with self.subTest(codes=codes), self.assertRaisesRegex(frappe.ValidationError, message):
                 self._type(codes)
 
@@ -153,20 +150,8 @@ class TestWarnings(UnitTestCase):
         self.assertIn("matbu irsaliyenin numarası", message)
         self.assertEqual(frappe.local.message_log, [])  # each problem shown once, in the warning
 
-    def test_diib_lines_next_to_other_lines_are_warned(self):
-        rows = [frappe._dict(name="a", idx=1), frappe._dict(name="b", idx=2), frappe._dict(name="c", idx=3)]
-        si = _invoice(items=rows)
-        hint = scenarios.diib_mixed_hint(si, {"a": {"code": "702"}, "b": {"code": "701"}})
-        self.assertIn("Kalem 1 702", hint)
-        self.assertIn("kalem 2, 3 değil", hint)
-        self.assertIn("II/A-9.5", hint)
-        self.assertIsNone(scenarios.diib_mixed_hint(si, {n: {"code": "702"} for n in "abc"}))  # all DİİB
-        self.assertIsNone(scenarios.diib_mixed_hint(si, {"a": {"code": "701"}}))  # no DİİB
-
-    def test_mixed_and_export_hints(self):
-        si = _invoice(items=[frappe._dict(name="a"), frappe._dict(name="b")])
-        self.assertIn("istisnalı ve vergili", scenarios.mixed_hint(si, {"a": {"code": "201"}}))
-        self.assertIsNone(scenarios.mixed_hint(si, {"a": {"code": "201"}, "b": {"code": "201"}}))
+    def test_export_hint(self):
+        si = _invoice(items=[frappe._dict(name="a")])
         with _customer(scenario="TICARIFATURA"):
             self.assertIn("IHRACAT", scenarios.export_hint(si, {"a": {"code": "301"}}))
         with _customer(scenario="IHRACAT"):

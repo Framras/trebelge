@@ -144,6 +144,13 @@ def _check_answers(cursor: str) -> str | None:
 
 
 # In this order.
+def _exemption_categories(cursor: str) -> None:
+    """Exemption codes bound to Item Tax Templates move to the Tax Category (quick: in one go)."""
+    from trebelge.bindings import move_exemptions_to_categories
+
+    move_exemptions_to_categories()
+
+
 def _scenario_values(cursor: str) -> None:
     """The former e-Fatura Senaryosu values (Ticari / Temel) become GİB codes (quick: in one go)."""
     from trebelge.scenarios import convert_legacy_values
@@ -173,6 +180,7 @@ def _match_files(cursor: str) -> str | None:
 
 
 WORKS = {
+    "exemption_categories": _exemption_categories,  # before scenario_values, which reads them
     "read_unread": _read_unread,
     "reread": _reread,
     "relink": _relink,

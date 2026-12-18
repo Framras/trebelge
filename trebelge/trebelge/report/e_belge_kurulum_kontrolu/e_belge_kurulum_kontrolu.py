@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 
 from trebelge import setup_checks
-from trebelge.bindings import codes_for
+from trebelge.bindings import codes_for, exemption_templates
 from trebelge.tax_direction import FIELD as DIRECTION
 from trebelge.tax_direction import SETTING, SETTINGS
 
@@ -42,9 +42,23 @@ def findings(company: str | None = None) -> list[dict]:
                 "e-Belge Yönü (Satış / Alış) girilmemiş; kalemlerin Item Tax satırlarında kullanılıyor."
             )))
     templates = frappe.get_all("Item Tax Template", filters={"disabled": 0} | ({"company": company} if company else {}), pluck="name")
-    exemptions = codes_for(setup_checks.EXEMPTION, "Item Tax Template", templates)
-    for template, problem in setup_checks.template_shapes(exemptions):
-        rows.append(_row(_("Şablon"), "Item Tax Template", template, problem))
+    for template, code in sorted(exemption_templates().items()):
+        rows.append(_row(_("Muafiyet kodu"), setup_checks.EXEMPTION, code, _(
+            "Kod hâlâ {0} kalem vergi şablonuna bağlı; artık okunmuyor. ERPNext Kayıtları'nda şablonun satırını silip "
+            "kodun Vergi Kategorisi'ni ekleyin."
+        ).format(template)))
+    exemptions = codes_for(setup_checks.EXEMPTION, "Tax Category", frappe.get_all("Tax Category", pluck="name"))
+    for category, code in sorted(exemptions.items()):
+        under = set(frappe.get_all(
+            "Item Tax", filters={"parenttype": ["in", ["Item", "Item Group"]], "tax_category": category}, pluck="item_tax_template"
+        )) & set(templates)
+        if not under:
+            rows.append(_row(_("Vergi Kategorisi"), "Tax Category", category, _(
+                "Kod {0} bu kategoriye bağlı ama kategori hiçbir kalemin ya da kalem grubunun Item Tax tablosunda yok: "
+                "ERPNext kalem vergi şablonunu kendisi getirmez."
+            ).format(code)))
+        for template, problem in setup_checks.template_shapes(dict.fromkeys(under, code)):
+            rows.append(_row(_("Şablon"), "Item Tax Template", template, problem))
     withholdings = codes_for(setup_checks.WITHHOLDING, "Item Tax Template", templates)
     details = setup_checks._template_rows(list(withholdings))
     for template, code in sorted(withholdings.items()):
@@ -53,7 +67,7 @@ def findings(company: str | None = None) -> list[dict]:
                 "Tevkifat kodu {0}: şablonun satırlarında GİB Vergi Kodu yok."
             ).format(code)))
     listed = set(frappe.get_all("Item Tax", filters={"parenttype": ["in", ["Item", "Item Group"]]}, pluck="item_tax_template"))
-    for template, code in sorted({**exemptions, **withholdings}.items()):
+    for template, code in sorted(withholdings.items()):
         if template not in listed:
             rows.append(_row(_("Şablon"), "Item Tax Template", template, _(
                 "Kod {0} bu şablona bağlı ama şablon hiçbir kalemin ya da kalem grubunun Item Tax tablosunda yok: "

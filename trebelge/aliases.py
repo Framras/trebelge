@@ -361,12 +361,10 @@ def _goes_to_mailbox(doc) -> bool:
     if not frappe.db.get_value(party_type, doc.get(party_field), "is_efatura_user"):
         return False
     if doc.doctype == "Sales Invoice":  # an export invoice goes to the customs mailbox
-        from trebelge.bindings import codes_for
+        from trebelge.bindings import code_for
         from trebelge.outgoing.export import EXPORT_CODE
 
-        templates = sorted({item.item_tax_template for item in doc.items if item.item_tax_template})
-        codes = codes_for("UBL TR TaxExemptionReasonCode", "Item Tax Template", templates) if templates else {}
-        return EXPORT_CODE not in set(codes.values())
+        return code_for("UBL TR TaxExemptionReasonCode", "Tax Category", doc.get("tax_category")) != EXPORT_CODE
     return True
 
 

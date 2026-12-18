@@ -46,10 +46,8 @@ class TestRules(UnitTestCase):
 
 class TestScenario(UnitTestCase):
     def test_501_proposes_the_tax_free_scenario(self):
-        si = _invoice(items=[frappe._dict(item_tax_template="T501")])
-        with _customer(efatura_user=0), patch.object(scenarios, "_templates_of", return_value=["T501"]), patch.object(
-            scenarios, "_export_templates", return_value=[]
-        ):
+        si = _invoice(items=[frappe._dict()])
+        with _customer(efatura_user=0), patch.object(scenarios, "_category_code", return_value="501"):
             self.assertEqual(scenarios.invoice_profile(si), "YOLCUBERABERFATURA")  # a tourist is not on e-Fatura
             si.efatura_scenario = "EARSIVFATURA"
             self.assertEqual(scenarios.invoice_profile(si), "EARSIVFATURA")  # the user may choose otherwise
@@ -61,10 +59,8 @@ class TestScenario(UnitTestCase):
             self.assertIsNone(scenarios.taxfree_hint(si, {"a": {"code": "301"}}))
 
     def test_proposed_scenario_says_to_choose_it(self):
-        si = _invoice(items=[frappe._dict(name="a", item_tax_template="T501")])
-        with _customer(efatura_user=0), patch.object(scenarios, "_templates_of", return_value=["T501"]), patch.object(
-            scenarios, "_export_templates", return_value=[]
-        ), _intermediary():
+        si = _invoice(items=[frappe._dict(name="a")])
+        with _customer(efatura_user=0), patch.object(scenarios, "_category_code", return_value="501"), _intermediary():
             self.assertIn("seçince", scenarios.taxfree_hint(si, {"a": {"code": "501"}}))
 
 
