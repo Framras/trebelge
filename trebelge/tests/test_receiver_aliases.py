@@ -9,6 +9,7 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from trebelge import aliases, api
+from trebelge.tests.site_fields import ignore_other_apps_mandatory_fields
 
 A, B, C = "urn:mail:a@x", "urn:mail:b@x", "urn:mail:c@x"
 T = "2021-01-01T00:00:00"
@@ -85,6 +86,11 @@ class TestFindUser(UnitTestCase):
 
 
 class TestPartyMailboxes(IntegrationTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        ignore_other_apps_mandatory_fields(cls)
+
     def setUp(self):
         self.customer = frappe.get_doc(
             {
@@ -92,7 +98,7 @@ class TestPartyMailboxes(IntegrationTestCase):
                 "customer_name": "_Test eBelge Posta Kutusu",
                 "customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}),
                 "territory": frappe.db.get_value("Territory", {"is_group": 0}),
-                "tax_id": "5550000001",
+                "tax_id": "5550000008",
             }
         )
         with patch.object(aliases, "enqueue_lookup"):
@@ -104,7 +110,7 @@ class TestPartyMailboxes(IntegrationTestCase):
 
     def _file(self, labels):
         with open(self.path, "wb") as handle:
-            handle.write(_list(("5550000001", labels)))
+            handle.write(_list(("5550000008", labels)))
 
     def _refresh(self):
         with patch.object(api, "user_list_path", return_value=self.path), patch.object(aliases.frappe, "publish_realtime"):
@@ -239,7 +245,7 @@ class TestPartyMailboxes(IntegrationTestCase):
     def test_new_party_or_new_vkn_is_looked_up(self):
         with patch.object(api, "user_list_path", return_value=self.path), patch.object(aliases, "enqueue_lookup") as lookup:
             doc = frappe.get_doc("Customer", self.customer.name)
-            doc.tax_id = "5550000002"
+            doc.tax_id = "5550000016"
             doc.save()
         lookup.assert_called_once_with("Customer", self.customer.name)
 

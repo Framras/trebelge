@@ -84,7 +84,9 @@ class TestPolling(UnitTestCase):
     def test_export_invoice_asked_until_gtb_answers(self):
         rows = [frappe._dict(name=n, status="Tamamlandı", profile_id=p, document_type="e-Fatura")
                 for n, p in (("E", "IHRACAT"), ("T", "TICARIFATURA"), ("B", "TEMELFATURA"))]
-        with patch.object(frappe, "get_all", return_value=rows), patch.object(sending, "refresh") as refresh:
+        # The second list, by name only: answered invoices whose Uygulama Yanıtı is not kept yet.
+        records = lambda _doctype, **kwargs: [] if kwargs.get("pluck") else rows  # noqa: E731
+        with patch.object(frappe, "get_all", side_effect=records), patch.object(sending, "refresh") as refresh:
             sending.check_open()
         self.assertEqual([c.args[0] for c in refresh.call_args_list], ["E", "T"])
 
