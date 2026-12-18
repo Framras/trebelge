@@ -15,8 +15,8 @@ only place that says so. A value it cannot produce is refused when the document 
 about when it is saved.
 
 The scenario is chosen: on the document, else the customer's, else its customer group's for the
-company, else the e-Belge series', else TICARIFATURA (e-İrsaliye: TEMELIRSALIYE); a line with the goods
-export code 301 proposes IHRACAT. A customer not registered for e-Fatura gets e-Arşiv (EARSIVFATURA, its
+company, else the e-Belge series', else TICARIFATURA (e-İrsaliye: TEMELIRSALIYE); a Tax Category with
+the goods export code 301 proposes IHRACAT. A customer not registered for e-Fatura gets e-Arşiv (EARSIVFATURA, its
 only scenario), unless the scenario goes to GİB's fixed receiver (IHRACAT, YOLCUBERABERFATURA: the
 Ministry of Trade). A return keeps the chosen
 scenario when GİB allows returns in it, else TEMELFATURA.
@@ -116,8 +116,8 @@ def _listed(value: str | None) -> list[str]:
 
 
 def chosen(doc, field: str = FIELD) -> str | None:
-    """The scenario chosen for ``doc``: its own, else (e-Fatura) IHRACAT when a line carries the goods
-    export code 301, YOLCUBERABERFATURA when one carries the tax-free code 501, YATIRIMTESVIK when it
+    """The scenario chosen for ``doc``: its own, else (e-Fatura) IHRACAT when its Tax Category has the
+    goods export code 301, YOLCUBERABERFATURA when it has the tax-free code 501, YATIRIMTESVIK when it
     has an investment incentive certificate (YTB No; on e-Arşiv the YTB invoice types), the scenario of
     the type chosen on it (e-Belge Fatura Tipi: SARJ → ENERJI, TEKNOLOJIDESTEK → e-Arşiv), else the customer's, the
     customer group's for the company, the one the receiver's guide wants (SGK: TEMELFATURA), else the
@@ -127,9 +127,12 @@ def chosen(doc, field: str = FIELD) -> str | None:
     own = profile_of(doc.get(field))
     if own:
         return own
-    if field == FIELD and _has_export_lines(doc):  # goods export: proposed, the user may change it
+    from trebelge.outgoing.export import EXPORT_CODE
+
+    code = _category_code(doc) if field == FIELD else None
+    if code == EXPORT_CODE:  # goods export: proposed, the user may change it
         return EXPORT_PROFILE
-    if field == FIELD and _has_lines_of(doc, TAXFREE_CODE):  # tax-free sale to a tourist: proposed likewise
+    if code == TAXFREE_CODE:  # tax-free sale to a tourist: proposed likewise
         return TAXFREE_PROFILE
     if field == FIELD and (doc.get("ytb_no") or "").strip():  # an investment incentive certificate: likewise
         return ytb_rules()["profile"]
@@ -162,36 +165,11 @@ def _receiver_profile(doc) -> str | None:
     return receiver.receiver_profile if receiver else None
 
 
-def _templates_of(code: str) -> list[str]:
-    """Item Tax Templates bound to the exemption ``code``."""
-    from trebelge.bindings import BINDING, TABLE
+def _category_code(doc) -> str | None:
+    """The exemption code of the document's Tax Category."""
+    from trebelge.bindings import code_for
 
-    return frappe.get_all(
-        BINDING,
-        filters={"parenttype": EXEMPTION_DOCTYPE, "parentfield": TABLE, "parent": code, "reference_doctype": "Item Tax Template"},
-        pluck="reference_name",
-    )
-
-
-def _export_templates() -> list[str]:
-    """Item Tax Templates bound to the goods export code (301)."""
-    from trebelge.outgoing.export import EXPORT_CODE
-
-    return _templates_of(EXPORT_CODE)
-
-
-def _line_templates(doc) -> set[str]:
-    return {item.get("item_tax_template") for item in doc.get("items") or [] if item.get("item_tax_template")}
-
-
-def _has_lines_of(doc, code: str) -> bool:
-    templates = _line_templates(doc)
-    return bool(templates and templates & set(_templates_of(code)))
-
-
-def _has_export_lines(doc) -> bool:
-    templates = _line_templates(doc)
-    return bool(templates and templates & set(_export_templates()))
+    return code_for(EXEMPTION_DOCTYPE, "Tax Category", doc.get("tax_category"))
 
 
 def invoice_profile(si) -> str:
@@ -408,8 +386,6 @@ def _checks(doc):
     yield lambda: diib_hint(doc, exemptions)
     yield lambda: taxfree_hint(doc, exemptions)
     yield lambda: public_hint(doc)
-    yield lambda: mixed_hint(doc, exemptions)
-    yield lambda: diib_mixed_hint(doc, exemptions)
     yield lambda: tax_direction_hint(doc)
     yield lambda: setup_hint(doc, exemptions)
 
@@ -441,7 +417,7 @@ def export_hint(doc, exemptions) -> str | None:
         return None
     profile = invoice_profile(doc)
     if profile != EXPORT_PROFILE:
-        return _("Kalemlerde mal ihracatı kodu ({0}) var ama senaryo {1}. İhracat faturasıysa e-Fatura Senaryosu'nu {2} seçin.").format(
+        return _("Vergi Kategorisi mal ihracatı kodu ({0}) taşıyor ama senaryo {1}. İhracat faturasıysa e-Fatura Senaryosu'nu {2} seçin.").format(
             EXPORT_CODE, profile, EXPORT_PROFILE
         )
     return None
@@ -478,43 +454,14 @@ def taxfree_hint(doc, exemptions) -> str | None:
     if profile == TAXFREE_PROFILE:
         found = taxfree.problems(doc, exemptions)
         if found and profile_of(doc.get(FIELD)) != TAXFREE_PROFILE:
-            # Proposed from the 501 lines: choosing it shows the Yolcu Beraberi section to fill.
+            # Proposed from code 501: choosing it shows the Yolcu Beraberi section to fill.
             found.insert(0, _("Senaryo {0} önerildi; e-Fatura Senaryosu'nda seçince Yolcu Beraberi bölümü açılır.").format(TAXFREE_PROFILE))
         return " ".join(found) or None
     if any(e["code"] == TAXFREE_CODE for e in exemptions.values()):
-        return _("Kalemlerde yolcu beraberi eşya kodu ({0}) var ama senaryo {1}. Tax Free satışsa e-Fatura Senaryosu'nu {2} seçin.").format(
+        return _("Vergi Kategorisi yolcu beraberi eşya kodu ({0}) taşıyor ama senaryo {1}. Tax Free satışsa e-Fatura Senaryosu'nu {2} seçin.").format(
             TAXFREE_CODE, profile, TAXFREE_PROFILE
         )
     return None
-
-
-def mixed_hint(doc, exemptions) -> str | None:
-    rules = exemption_rules(e["code"] for e in exemptions.values())
-    exempt = [name for name, e in exemptions.items() if (rules.get(e["code"]) or {}).get("invoicetypecode")]
-    if exempt and len(exempt) != len(doc.get("items") or []):
-        return _(
-            "Bu faturada istisnalı ve vergili kalemler birlikte var. GİB'de fatura tipi tek olur ({0}); vergili kalemler "
-            "bu tipte normal KDV ile yazılır. Doğruysa devam edin, değilse faturayı ayırın."
-        ).format(rules[exemptions[exempt[0]]["code"]].invoicetypecode)
-    return None
-
-
-def diib_mixed_hint(doc, exemptions) -> str | None:
-    """702 (DİİB / geçici kabul) lines next to any other line: KDV Genel Uygulama Tebliği II/A-9.5
-    wants separate invoices for the deliveries under the deferral and those outside it. A warning:
-    the user decides."""
-    from trebelge.outgoing.export import DIIB_CODE
-
-    rows = doc.get("items") or []
-    diib = [row for row in rows if (exemptions.get(row.name) or {}).get("code") == DIIB_CODE]
-    others = [row for row in rows if row not in diib]
-    if not diib or not others:
-        return None
-    return _(
-        "Kalem {0} {1} kodlu (DİİB / geçici kabul), kalem {2} değil. KDV Genel Uygulama Tebliği (II/A-9.5): "
-        "tecil-terkin kapsamına giren ve girmeyen teslimler için ayrı ayrı fatura düzenlenir. Doğruysa devam edin, "
-        "değilse faturayı ayırın."
-    ).format(", ".join(str(row.idx) for row in diib), DIIB_CODE, ", ".join(str(row.idx) for row in others))
 
 
 def printed_despatch_problem(dn) -> str | None:
@@ -537,21 +484,22 @@ def convert_legacy_values(cursor: str | None = None) -> None:
             frappe.qb.update(table).set(table[FIELD], new).where(table[FIELD] == old).run()
     # Until now code 301 sent an invoice as IHRACAT whatever its scenario said: invoices not sent yet
     # keep that, as their chosen scenario.
-    templates = _export_templates()
-    if templates:
-        item = frappe.qb.DocType("Sales Invoice Item")
+    from trebelge.bindings import BINDING
+    from trebelge.outgoing.export import EXPORT_CODE
+
+    categories = frappe.get_all(
+        BINDING,
+        filters={"parenttype": EXEMPTION_DOCTYPE, "parent": EXPORT_CODE, "reference_doctype": "Tax Category"},
+        pluck="reference_name",
+    )
+    if categories:
         invoice = frappe.qb.DocType("Sales Invoice")
-        names = (
-            frappe.qb.from_(invoice)
-            .join(item)
-            .on(item.parent == invoice.name)
-            .select(invoice.name)
-            .distinct()
-            .where(item.item_tax_template.isin(templates))
+        (
+            frappe.qb.update(invoice)
+            .set(invoice[FIELD], EXPORT_PROFILE)
+            .where(invoice.tax_category.isin(categories))
             .where(invoice.docstatus < 2)
             .where(invoice.is_return == 0)
             .where((invoice.ebelge_ettn.isnull()) | (invoice.ebelge_ettn == ""))
-            .run(pluck=True)
+            .run()
         )
-        if names:
-            frappe.qb.update(invoice).set(invoice[FIELD], EXPORT_PROFILE).where(invoice.name.isin(names)).run()

@@ -91,7 +91,7 @@ def own_problems(si: Document, profile: str, invoice_type: str, exemptions: dict
             found.append(
                 _("Kalem {0}: istisna faturasında harcama tipi 01 (kod 308) ya da 02 (kod 339) olmalı ve şablonun kodu buna uymalı.").format(item.idx)
                 if not rule.get("exemption")
-                else _("Kalem {0}: harcama tipi {1} istisnada {2} kodunu ister (şablonun kodu: {3}).").format(item.idx, kind, rule["exemption"], code or "-")
+                else _("Kalem {0}: harcama tipi {1} istisnada {2} kodunu ister (Vergi Kategorisinin kodu: {3}).").format(item.idx, kind, rule["exemption"], code or "-")
             )
         if code in forgone and not forgone_rate(item):
             found.append(_("Kalem {0}: {1} kodlu şablonda (Item Tax Template) Vazgeçilen KDV Oranı girilmeli.").format(item.idx, code))

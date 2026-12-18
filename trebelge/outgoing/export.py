@@ -11,7 +11,7 @@ GİB sends an export invoice to the Ministry of Trade's customs system, not to t
 - every line carries the delivery: address, Incoterm (Sales Invoice "Incoterm"), GTİP (the
   item's "Customs Tariff Number", 12 digits) and transport mode (Sales Invoice "GİB Taşıma
   Şekli");
-- KDV is 0 % with exemption code 301 (11/1-a Mal İhracatı), from the Item Tax Template.
+- KDV is 0 % with exemption code 301 (11/1-a Mal İhracatı), the code from the Tax Category.
 The Ministry answers with an Uygulama Yanıtı (ProfileID IHRACAT; GİB Gümrük İşlemleri Kılavuzu
 3.2.2, schematron 519-520): KABUL with its reference number (GTB_REFNO), the customs declaration
 (GÇB) number (GTB_GCB_TESCILNO) and the actual export date (GTB_FIILI_IHRACAT_TARIHI) as its
@@ -59,7 +59,7 @@ def check(si: Document, exemptions: dict[str, dict]) -> None:
     """What GİB's schematron does not refuse on an IHRACAT invoice by itself."""
     if any((exemptions.get(item.name) or {}).get("code") != EXPORT_CODE for item in si.items):
         frappe.throw(
-            _("İhracat faturasında her kalemin kalem vergi şablonu muafiyet kodu {0} (mal ihracatı) taşımalı.").format(
+            _("İhracat faturasında Vergi Kategorisi muafiyet kodu {0} (mal ihracatı) taşımalı.").format(
                 EXPORT_CODE
             )
         )
