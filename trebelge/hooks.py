@@ -233,7 +233,10 @@ doctype_list_js = {
 # A received e-Belge never blocks deleting the ERPNext document made from it, so Frappe's "delete
 # all linked documents" does not offer it: the document's on_trash (trebelge.received.on_trash)
 # unlinks it and sets it back to İşlenmedi, and the record itself refuses deletion.
-ignore_links_on_delete = ["TR GIB Gelen e-Belge"]
+# The same for a sent one: the form's Delete offered to delete the sending record and its archive copies
+# with the document, which they refuse, so the document could not be deleted. trebelge.deleting.on_trash
+# decides who may delete it and unlinks the record; keep_party keeps the customer, supplier and company.
+ignore_links_on_delete = ["TR GIB Gelen e-Belge", "TR GIB Giden e-Belge"]
 
 # e-Fatura / e-İrsaliye user flags: changed by hand only with the System Manager role.
 doc_events = {
@@ -246,15 +249,17 @@ doc_events = {
         )
     },
     "Address": {"on_trash": "trebelge.aliases.release_address"},
-    "Company": {"validate": "trebelge.party.check_company_numbers"},
+    "Company": {"validate": "trebelge.party.check_company_numbers", "on_trash": "trebelge.deleting.keep_party"},
     # e-Belge bank list: why a selected account would not be listed (warning only).
     "Bank Account": {"validate": "trebelge.outgoing.bank_list.check_bank_account"},
     "Customer": {
+        "on_trash": "trebelge.deleting.keep_party",
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
         "on_update": "trebelge.aliases.lookup_on_tax_id",
     },
     "Supplier": {
+        "on_trash": "trebelge.deleting.keep_party",
         "validate": ["trebelge.party.guard_ebelge_flags", "trebelge.aliases.guard_aliases"],
         "after_insert": "trebelge.aliases.lookup_on_tax_id",
         # A new supplier gets its address from the e-Belge received from its tax number; saving connects them.
