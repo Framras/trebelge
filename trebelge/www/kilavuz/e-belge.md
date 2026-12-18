@@ -111,12 +111,16 @@ Kodlar **GİB Kod Listeleri → Ödeme Şekli** listesindedir; ilk liste uygulam
 
 ## XML Önizle
 
-Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede **e-İrsaliye → XML Önizle**: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
+Onaylanmış satış faturasında **e-Belge → XML Önizle**, irsaliyede de aynı düğme: belgenin GİB XML'ini oluşturur, XSD ve şematronla denetler, hiçbir şey kaydetmez. "GİB XSD ve şematron doğrulamasından geçti" yazıyorsa belge gönderilebilir; yazmıyorsa eksik veri adıyla listelenir. Önizlemede numara yoktur, yerinde **-** yazar (PDF önizlemede de); numarayı belge gönderilince entegratör verir.
 
 ### Alanlar nerede
 
-- **e-Belge Bilgileri** bölümü (Diğer Bilgiler sekmesinde; Stok Hareketi'nde **Taşıma (e-İrsaliye)**): onaydan önce doldurulan alanlar; senaryo, seri, posta kutusu, GİB taşıma şekli, **e-Belge Gönderimine Kapalı** vb.
-- **e-Belge** sekmesi: e-Belge durumu, numarası, ETTN ve notlar. Yalnız belge onaylandıktan sonra görünür.
+e-Belge alanlarının hepsi belgenin **e-Belge** sekmesindedir. Sekme taslakta da görünür:
+
+- Üstte e-Belgenin sonucu: durumu, numarası, ETTN'si ve notları.
+- Altında onaydan önce doldurulan alanlar: **e-Belge Bilgileri** bölümü (Stok Hareketi'nde **Taşıma (e-İrsaliye)**); senaryo, fatura tipi, seri, posta kutusu, GİB taşıma şekli, **e-Belge Gönderimine Kapalı** vb.
+
+Müşteri, tedarikçi, ürün, şirket gibi kartlarda da e-Belge alanları **e-Belge** sekmesindedir. Belge satırlarında sekme, satır açılınca görünür. Üründe ve satış faturası satırında ÜTS takip alanları ayrı bir **ÜTS** sekmesindedir.
 
 ### Onaylarken GİB denetimi
 
@@ -211,7 +215,7 @@ Aynı denetimler belge entegratöre gönderilirken yeniden yapılır; orada GİB
   Hangi grubun neyi istediği SGK e-Fatura Teknik Dokümanı'ndandır; e-Belgeye AccountingCost, ek belge referansı ve fatura dönemi olarak yazılır.
 - **Yolcu beraberi eşya (Tax Free, 501)**: Türkiye'de oturmayan yolcuya KDV hesaplanarak yapılan satış. Senaryo YOLCUBERABERFATURA, fatura tipi ISTISNA; fatura Ticaret Bakanlığı'na gider (alıcı VKN 1460415308, posta kutusu yolcuberaberpk), yolcu ayrıca alıcı olarak yazılır. Gerekenler:
   - her kalemin kalem vergi şablonu GİB Kod Listeleri → Muafiyet Kodu'nda **501**'e bağlı ve KDV oranı %0'dan büyük (501'de KDV hesaplanır; %0 şablon reddedilir);
-  - faturanın **Yolcu Beraberi (Tax Free)** bölümü (Diğer Bilgiler sekmesi): yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
+  - faturanın **Yolcu Beraberi (Tax Free)** bölümü (e-Belge sekmesi): yolcunun adı, soyadı, uyruğu (ülke; e-Belgeye ISO kodu yazılır), pasaport no ve pasaportun veriliş tarihi; yolcunun adresi faturanın müşteri adresidir;
   - TR GIB eBelge Company Settings → **Yolcu Beraberi (Tax Free)**: KDV iadesini yapan aracı kurum (vergi numarası ve varsayılan adresi olan bir Tedarikçi) ve aracı kurumun posta kutusu etiketi.
   Yolcu beraberi faturanın iadesi e-Belgeye aktarılmaz (iptal / iade aracı kurumla yapılır).
 - **Tevkifat**: şablondaki tevkifat koduyla TEVKIFAT tipinde yazılır; tevkif edilen KDV ayrı gösterilir, ödenecek tutar ondan arındırılır.
@@ -301,7 +305,21 @@ e-Belgenin kendisi UBL kaydıdır (**UBL TR Invoice**, **UBL TR Despatch Advice*
 
 ### Belge silindiğinde e-Belge dosyaları korunur
 
-Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Belgeye bağlı e-Belge kayıtları da kalır: gönderilmiş bir belgenin (GİB Portal paketi ve "Eşleştir" ile eşleşenler dahil) gönderim kaydı varken belge silinemez, iptal edilebilir; gelen e-Fatura ise silinen faturadan ayrılıp "işlenmedi" durumuna döner. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
+Satış faturası, alış faturası, irsaliye, alış irsaliyesi veya stok hareketi silindiğinde ekli dosyaları (e-Fatura PDF'i veya XML'i, GİB Portal paketi, "Eşleştir" ile eklenen XML) silinmez: **Dosya** listesinde **Home → Silinen Belge Ekleri** altında, silinen belgenin adını taşıyan klasöre taşınır. Dosyayı yeniden oluşturduğunuz belgeye eklemek için klasörden indirip ekleyin.
+
+Belgeye bağlı e-Belge kayıtları da silinmez:
+
+- **Gelen e-Belge** silinen belgeden ayrılır; belge ondan oluşturulmuşsa yeniden "işlenmedi" durumuna döner.
+- **Gönderilmiş e-Belgesi olan belgeyi** (GİB Portal paketi ve "Eşleştir" ile eşleşenler dahil) yalnız **Sistem Yöneticisi** silebilir; onaylı belge önce iptal edilir. Gönderim kuyruğundaki belge silinemez. e-Belgenin gönderim kaydı, GİB'deki durumu ve arşivi olduğu gibi kalır; kayda silinen belgenin adı yorum olarak yazılır ve durumu izlenmeye devam eder.
+
+### Silinen belgenin e-Belgesini yeniden bağlama
+
+Belgesi silinmiş bir gönderim kaydı (**TR GIB Giden e-Belge**) iki yolla başka bir ERPNext belgesine bağlanır:
+
+- Kayıttaki **Belgeye Bağla** düğmesiyle belgeyi seçerek;
+- e-Belgenin XML'ini **Eşleştir** ile yükleyerek (aşağıda, e-Belge dosyalarını eşleştirme).
+
+**Belgeye Bağla** ile seçilecek belge onaylı, aynı şirketin ve aynı müşterinin ya da tedarikçinin olmalıdır. e-Fatura ve e-Arşiv satış faturasına ya da alış iadesine, e-İrsaliye irsaliyeye ya da stok hareketine bağlanır. Bağlanan belge e-Belgenin numarasını, ETTN'sini ve PDF'ini alır, gönderime kapanır (yeniden gönderilmez) ve durumu kaydı izler. Kayıt hâlâ bir belgeye bağlıysa, o belge iptal edilmiş olsa da düğme çıkmaz.
 
 ### Parti (lot) ve seri numaraları
 
@@ -394,7 +412,15 @@ Belge **TR GIB Giden e-Belge** kaydında "Kuyrukta" olur; arka planda UBL-TR yen
 
 Durum her 10 dakikada entegratöre sorulur (kayıtta **Durumu Sorgula** hemen sorar): Kuyrukta, Gönderildi, Tamamlandı, Kabul Edildi, Reddedildi (ticari fatura), Hata, İptal Edildi. **Hata**: neden kayıtta yazar; veriyi düzeltip yeniden **Entegratöre Gönder**. GİB'de hata alan fatura aynı numara ve ETTN ile yeniden gider; GİB'in reddettiği bir e-İrsaliye yeniden gönderilirse yeni bir belge (yeni ETTN) olur. İmzalanan e-Arşiv faturası alıcının e-postasına gönderilir (zamanı ve hatası kayıtta); her saat GİB'in tamamladığı belgelerin imzalı XML ve PDF'i arşive alınır. Entegratörün PDF'i hazır olunca kayda ve belgeye eklenir.
 
-Gönderilmiş (Hata ya da İptal Edildi olmayan) belge iptal edilemez; düzeltme iade faturasıyla (irsaliyede yeni irsaliyeyle) yapılır. Alıcının reddettiği belge bunun dışındadır: kendiliğinden iptal edilir, elle de iptal edilebilir (bkz. **Reddedilen e-Belgelerin belgeleri**). **e-Arşiv** faturası kayıttaki **e-Arşiv İptal** (gerekçesiyle) ile entegratörde iptal edilir; durum İptal Edildi olur, ardından fatura iptal edilebilir. Gönderim kayıtları silinemez; bağlı olduğu ERPNext belgesi de silinemez.
+Gönderilmiş (Hata ya da İptal Edildi olmayan) belge iptal edilemez; düzeltme iade faturasıyla (irsaliyede yeni irsaliyeyle) yapılır. İki durum bunun dışındadır: alıcının reddettiği belge kendiliğinden iptal edilir, elle de iptal edilebilir (bkz. **Reddedilen e-Belgelerin belgeleri**); gönderilmiş irsaliyeyi, stok hareketini ve alış iadesini **Sistem Yöneticisi** uyarıyı onaylayarak iptal edebilir (aşağıda). **e-Arşiv** faturası kayıttaki **e-Arşiv İptal** (gerekçesiyle) ile entegratörde iptal edilir; durum İptal Edildi olur, ardından fatura iptal edilebilir. Gönderim kayıtları silinemez; bağlı olduğu ERPNext belgesini yalnız Sistem Yöneticisi silebilir (bkz. **Belge silindiğinde e-Belge dosyaları korunur**).
+
+### Gönderilmiş irsaliyeyi Sistem Yöneticisinin iptal etmesi
+
+Sistem Yöneticisi, e-Belgesi gönderilmiş irsaliye, stok hareketi ya da alış iadesinde **İptal**'e basınca uyarı çıkar; **Yine de iptal et** belgeyi iptal eder. Yalnız ERPNext'teki belge iptal edilir: **entegratördeki ve GİB'deki e-Belge iptal olmaz**, gönderim kaydı ve durumu değişmez. İrsaliyede ve stok hareketinde mallar ERPNext'te stoğa geri döner, e-İrsaliye ise onları sevk edilmiş göstermeye devam eder. Mal gerçekten sevk edildiyse irsaliyeyi iptal etmeyin. Kimin ne zaman iptal ettiği belgeye yorum olarak yazılır. Kuyruktaki belge iptal edilemez.
+
+### Alıcının yanıtı (KABUL / RED)
+
+Alıcı ticari faturamızı yanıtlayınca gönderim kaydının durumu **Kabul Edildi** ya da **Reddedildi** olur; redde alıcının gerekçesi kaydın durum açıklamasına yazılır. Entegratör alıcının Uygulama Yanıtı belgesini veriyorsa yanıt, kendi ETTN'si ve numarasıyla gelen e-Belge olarak saklanır: kenar çubuğunda **Gelen → Gelen Uygulama Yanıtları**. Yanıt ve gönderim kaydı birbirine bağlıdır. Yanıt belgesi henüz alınamadıysa gönderimden sonraki 90 gün boyunca yeniden istenir. Yanıt belgesini vermeyen entegratörde yalnız durum ve verdiyse gerekçe görünür.
 
 ## Gönderilen belgelerin arşivi
 
@@ -446,6 +472,21 @@ Ne olduğu e-Belge kaydının **Red İşlemi** alanında durur: **İptal Edildi*
 - Kenar çubuğunda **Red Sonrası İptal Bekleyenler** (gelen ve giden) ve e-Belge ana sayfasında **Red Sonrası İptal Bekleyen Gelenler / Gidenler** kutuları bunları sayısıyla gösterir; e-Belge kullanıcılarına bekleyenler kaldıkça her gün bildirim gider.
 - Satış faturası, alış faturası, alış irsaliyesi, irsaliye ve stok hareketinin üstünde kırmızı not çıkar: e-Belgesi reddedildi, iptal edilemedi (neden) ve e-Belge kaydına bağlantı.
 - Engel kaldırılınca (örneğin ödeme bağlantısı çözülünce) e-Belge kaydındaki **İptal Etmeyi Yeniden Dene** belgeyi yeniden iptal etmeyi dener. Belge elle iptal edilince ya da taslak silinince durum kendiliğinden kapanır. Kural ret geldiği anda bir kez çalışır; önceden reddedilmiş belgeler için **Red Durumlarını Sorgula** kullanılır.
+
+Reddedilen bütün gönderimler kenar çubuğunda **Giden → Reddedilen Giden e-Belgeler** listesindedir. Ret, e-Belgeyi silmez: gönderdiğimiz e-Belge de alıcının yanıtı da kalır.
+
+#### Reddedilen faturanın irsaliyeleri
+
+Alıcının reddettiği satış faturası iptal edilince (kendiliğinden, yeniden denemeyle ya da elle) onaylı irsaliyelerine de bakılır:
+
+| İrsaliye | Ne olur | Rapordaki durum |
+| --- | --- | --- |
+| e-Belgesi yok | İptal edilir | **İptal Edildi** |
+| e-Belgesi yok ama iptal edilemiyor (ör. sonraki bir belge bağlı) | Olduğu gibi kalır; nedeni yorum olarak yazılır, e-Belge kullanıcılarına bildirim gider | **İptal Edilemedi** |
+| e-İrsaliye olarak gönderilmiş | Kendiliğinden iptal edilmez; her Sistem Yöneticisine görev (ToDo) açılır. İsterse elle iptal eder; irsaliye iptal edilince ya da silinince görev kapanır | **Sistem Yöneticisinde** |
+| Başka bir onaylı faturada da var | Olduğu gibi kalır, yorum düşülür | **Başka Faturada** |
+
+Hepsi **Reddedilen Faturaların İrsaliyeleri** raporunda (kenar çubuğu → Giden) görünür.
 
 ### Yanıtı entegratörden sorgulama
 
