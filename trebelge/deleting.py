@@ -12,6 +12,11 @@ that names the deleted document. Everyone else is told that only a System Manage
 the document stays. A document being sent (Kuyrukta) is not deleted. Received records ("TR GIB Gelen
 e-Belge") are unlinked on delete by trebelge.received.on_trash, as before.
 
+The form's Delete first collects the documents linked to the one being deleted and deletes them with it.
+Sending records are in ``ignore_links_on_delete`` (hooks), so it leaves them, and their archive copies,
+out. Frappe's link check then no longer protects the customer, supplier and company of a sending record
+either: ``keep_party`` refuses their delete.
+
 The e-Belge can be linked to an ERPNext document again (``relink``):
 - "Belgeye Bağla" on the sending record (public/js on the record's form): the user picks the
   document, of the kinds the e-Belge may be, of the record's company;
@@ -67,6 +72,17 @@ def on_trash(doc, method=None) -> None:
     for record in records:
         frappe.db.set_value(RECORD, record.name, link, None, update_modified=False)
         frappe.get_doc(RECORD, record.name).add_comment("Info", message)
+
+
+def keep_party(doc, method=None) -> None:
+    """on_trash of a Customer, Supplier or Company: not deleted while a sending record names it."""
+    count = frappe.db.count(RECORD, {frappe.scrub(doc.doctype): doc.name})
+    if count:
+        frappe.throw(
+            _("{0} {1}, {2} gönderilmiş e-Belge kaydında geçiyor; silinemez.").format(_(doc.doctype), doc.name, count),
+            frappe.LinkExistsError,
+            title=_("e-Belge"),
+        )
 
 
 # Linking again ------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import io
 from unittest.mock import patch
 
 import frappe
+from frappe.desk.form import linked_with
 
 from trebelge import archive, assign_sent, deleting, integrators, portal, sending
 from trebelge.integrators import Status
@@ -74,6 +75,33 @@ class TestDeleting(test_direct.DirectCase):
         self.assertTrue(
             frappe.db.exists("Comment", {"reference_doctype": sending.RECORD, "reference_name": record.name, "content": ["like", f"%{invoice}%silindi%"]})
         )
+
+    def test_the_forms_delete_keeps_the_ebelge(self):
+        """The form deletes the linked documents with the document (Frappe's linked_with): the sending
+        record and its archive copies are not among them."""
+        invoice, record = self._sent()
+        copies = self._copies(record)
+        self.assertTrue(copies)
+
+        linked = linked_with.get_linked_docs_to_delete("Sales Invoice", invoice)["docs"]
+        self.assertFalse({d["doctype"] for d in linked} & {sending.RECORD, archive.ARCHIVE})
+        linked_with.delete_all_linked_docs(frappe.as_json(linked), "Sales Invoice", invoice)
+
+        self.assertFalse(frappe.db.exists("Sales Invoice", invoice))
+        self.assertIsNone(frappe.db.get_value(sending.RECORD, record.name, "sales_invoice"))
+        self.assertEqual(self._copies(record), copies)
+
+    def test_the_party_and_company_of_a_sent_ebelge_are_not_deleted(self):
+        invoice, record = self._sent()
+        frappe.delete_doc("Sales Invoice", invoice)
+        supplier = frappe.db.get_value("Supplier", {}, "name")
+        frappe.db.set_value(sending.RECORD, record.name, "supplier", supplier)
+        for doctype, name in (("Customer", record.customer), ("Company", record.company), ("Supplier", supplier)):
+            with self.subTest(doctype):
+                self.assertIn("trebelge.deleting.keep_party", frappe.get_doc_hooks()[doctype]["on_trash"])
+                # Called by itself: another app's on_trash may refuse first (hrms, a company with employees).
+                with self.assertRaisesRegex(frappe.LinkExistsError, "gönderilmiş e-Belge"):
+                    deleting.keep_party(frappe.get_doc(doctype, name))
 
     def test_a_queued_document_is_not_deleted(self):
         invoice, record = self._sent()
