@@ -3,7 +3,7 @@
 	const BOUND = {
 		"UBL TR Unitcodes": ["UOM"],
 		"UBL TR Paymentmeanscode": ["Mode of Payment"],
-		"UBL TR TaxExemptionReasonCode": ["Item Tax Template"],
+		"UBL TR TaxExemptionReasonCode": ["Tax Category"],
 		"UBL TR Withholdingtaxcode": ["Item Tax Template"],
 	};
 	for (const [doctype, allowed] of Object.entries(BOUND)) {

@@ -13,7 +13,7 @@ GİB e-Fatura Uygulaması Gümrük İşlemleri Kılavuzu (v1.8, chapter 4) and i
   (ARACIKURUMVKN), its mailbox (ARACIKURUMETIKET) and address (TR GIB eBelge Company Settings →
   Tax Free Aracı Kurum, a Supplier);
 - the invoice type is ISTISNA and the lines carry code 501 (Türkiye'de İkamet Etmeyenlere KDV
-  Hesaplanarak Yapılan Satışlar) with the KDV calculated (rate above 0), from the Item Tax Template.
+  Hesaplanarak Yapılan Satışlar) with the KDV calculated (rate above 0): the code from the Tax Category.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def own_problems(si: Document, exemptions: dict[str, dict]) -> list[str]:
         found.append(_("Yolcu beraberi faturada yolcunun adresi (müşteri adresi) seçilmeli."))
     if any((exemptions.get(item.name) or {}).get("code") != CODE for item in si.get("items") or []):
         found.append(
-            _("Yolcu beraberi faturada her kalemin kalem vergi şablonu muafiyet kodu {0} taşımalı (KDV hesaplanır).").format(CODE)
+            _("Yolcu beraberi faturada Vergi Kategorisi muafiyet kodu {0} taşımalı (KDV hesaplanır).").format(CODE)
         )
     if si.get("is_return"):
         found.append(_("Yolcu beraberi faturanın iadesi e-Belgeye aktarılamaz; GİB'de satış iptal / iade bildirimi aracı kurumla yapılır."))
