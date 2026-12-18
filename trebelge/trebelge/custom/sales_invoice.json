@@ -11,6 +11,7 @@
    "name": "Sales Invoice-ebelge_info_section"
   },
   {
+   "depends_on": null,
    "doctype": "Custom Field",
    "dt": "Sales Invoice",
    "fieldname": "ebelge_tab",
@@ -121,6 +122,7 @@
    "label": "e-Belge Serisi",
    "module": "Trebelge",
    "name": "Sales Invoice-ebelge_series",
+   "no_copy": 1,
    "print_hide": 1
   },
   {
