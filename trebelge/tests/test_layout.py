@@ -97,3 +97,24 @@ class TestEbelgeTab(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Property Setter", SETTER, "value"), value)
 		frappe.db.rollback()
 		frappe.clear_cache(doctype="Sales Invoice")
+
+	def test_the_update_clears_the_tabs_old_condition(self):
+		"""The tab was shown only after submit. Frappe's sync writes just the keys in the file, so the file has to
+		state the empty condition: left out, the old one stayed and the series could not be changed on a draft."""
+		from unittest.mock import patch
+
+		from frappe.modules.utils import sync_customizations_for_doctype
+
+		folder = frappe.get_app_path("trebelge", "trebelge", "custom")
+		for doctype in ("Sales Invoice", "Purchase Invoice", "Delivery Note", "Stock Entry"):
+			with self.subTest(doctype=doctype):
+				field = f"{doctype}-ebelge_tab"
+				frappe.db.set_value("Custom Field", field, "depends_on", "eval:doc.docstatus > 0")
+				with open(f"{folder}/{frappe.scrub(doctype)}.json", encoding="utf-8") as f:
+					data = json.load(f)
+				data["property_setters"], data["links"], data["custom_perms"] = [], [], []
+				with patch.object(frappe.db, "updatedb"):
+					sync_customizations_for_doctype(data, folder)
+				self.assertFalse(frappe.db.get_value("Custom Field", field, "depends_on"))
+		frappe.db.rollback()
+		frappe.clear_cache()

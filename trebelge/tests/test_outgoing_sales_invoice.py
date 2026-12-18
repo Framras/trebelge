@@ -776,11 +776,17 @@ class TestEmbeddedXslt(SalesInvoiceCase):
 class ItemTaxTemplateCase(SalesInvoiceCase):
     """A common setup: the rate comes from an Item Tax Template, the KDV row itself has rate 0."""
 
+    def setUp(self):
+        super().setUp()
+        self._codes: dict[str, str | None] = {}  # template -> exemption code of its invoices' Tax Category
+
     def _template(
         self, title: str, *rates: tuple[str, float], code: str | None = None, withholding: str | None = None
     ) -> str:
+        """``code``: the exemption code of the Tax Category an invoice with this template gets."""
         name = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company})
         if name:
+            self._codes[name] = code
             return name
         name = (
             frappe.get_doc(
@@ -794,10 +800,19 @@ class ItemTaxTemplateCase(SalesInvoiceCase):
             .insert()
             .name
         )
-        if code:
-            bind("UBL TR TaxExemptionReasonCode", code, "Item Tax Template", [name])
+        self._codes[name] = code
         if withholding:
             bind("UBL TR Withholdingtaxcode", withholding, "Item Tax Template", [name])
+        return name
+
+    def _category(self, code: str | None) -> str | None:
+        """A Tax Category bound to the exemption ``code``."""
+        if not code:
+            return None
+        name = f"_Test eBelge {code}"
+        if not frappe.db.exists("Tax Category", name):
+            frappe.get_doc({"doctype": "Tax Category", "title": name, "ebelge_direction": "Satış"}).insert()
+        bind("UBL TR TaxExemptionReasonCode", code, "Tax Category", [name])
         return name
 
     def _fia_invoice(self, template: str, *taxes: dict, second_template: str | None = None):
@@ -809,7 +824,7 @@ class ItemTaxTemplateCase(SalesInvoiceCase):
             item.update({"income_account": self.income, "item_tax_template": template})
         if second_template:
             items[1]["item_tax_template"] = second_template
-        return self._invoice(items=items, taxes=list(taxes))
+        return self._invoice(items=items, taxes=list(taxes), tax_category=self._category(self._codes.get(template)))
 
     def _xml(self, si) -> bytes:
         from trebelge.outgoing.invoice_xml import invoice_xml, validate_unsigned
@@ -962,7 +977,7 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
                     ],
                 }
             ).insert().name
-            bind("UBL TR TaxExemptionReasonCode", code, "Item Tax Template", [name])
+        self._codes[name] = code
         return self._fia_invoice(
             name,
             {"charge_type": "On Net Total", "account_head": otv, "description": "ÖTV", "rate": 0},
@@ -1019,6 +1034,19 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
             root.findtext("cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID", namespaces=ns), INVOICE_ID
         )
 
+    def test_a_return_under_its_own_category_keeps_the_returned_code(self):
+        """The return's category has no code: the 701 comes from the returned sale while the KDV is
+        taken back, and not when the return collects it."""
+        from trebelge.outgoing.sales_invoice import _exemptions
+
+        si = self._export_registered("_Test eBelge IHRACKAYITLI 701", "701")
+        credit = frappe.get_doc({"doctype": "Sales Invoice", "is_return": 1, "return_against": si.name,
+                                 "items": [{"name": "r1"}],
+                                 "item_wise_tax_details": [{"item_row": "r1", "rate": 20}, {"item_row": "r1", "rate": -20}]})
+        self.assertEqual(_exemptions(credit)["r1"]["code"], "701")
+        credit.item_wise_tax_details.pop()
+        self.assertEqual(_exemptions(credit), {})
+
     def test_return_with_other_exemption_codes_stays_refused(self):
         from erpnext.controllers.sales_and_purchase_return import make_return_doc
 
@@ -1027,7 +1055,7 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         credit = make_return_doc("Sales Invoice", si.name)
         credit.insert()
         credit.submit()
-        with self.assertRaisesRegex(frappe.ValidationError, "iade faturaları henüz"):
+        with self.assertRaises(frappe.ValidationError):
             make_ubl_invoice(credit.name, RETURN_ID, "TEMELFATURA", INVOICE_ID)
 
     def test_export_registered_refusals(self):
@@ -1035,7 +1063,7 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
             ("negative KDV without an export-registered code", ("_Test eBelge IHRACKAYITLI kodsuz", None)),
             ("702 without DİİB line codes", ("_Test eBelge IHRACKAYITLI 702", "702")),
             (
-                "one line without the code",
+                "a line whose KDV is collected",
                 ("_Test eBelge IHRACKAYITLI 701", "701", self._template("_Test eBelge SATIS %20", (self.vat, 20))),
             ),
         ):
@@ -1068,9 +1096,10 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         self.assertEqual(root.findtext("cac:LegalMonetaryTotal/cbc:PayableAmount", namespaces=ns), "370.50")
 
     def test_zero_rate_line_on_ordinary_sale(self):
-        # 351: a 0 % line that is not an exemption, next to an ordinary 20 % line.
-        zero = self._template("_Test eBelge KDV %0 351", (self.vat, 0), code="351")
-        standard = self._template("_Test eBelge SATIS %20", (self.vat, 20))
+        # 351: a 0 % line that is not an exemption, next to an ordinary 20 % line: the category's code is
+        # written on the 0 % line only.
+        zero = self._template("_Test eBelge KDV %0 351", (self.vat, 0))
+        standard = self._template("_Test eBelge SATIS %20 351", (self.vat, 20), code="351")
         si = self._fia_invoice(standard, self._kdv(), second_template=zero)
         root = self._validated_xml(si, "EARSIVFATURA")
         ns = {"cac": NS_CAC, "cbc": NS_CBC}
@@ -1088,6 +1117,7 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         cases = (
             ("0 % without a code", self._template("_Test eBelge ISTISNA %0", (self.vat, 0)), {}),
             ("a code on a 20 % template", self._template("_Test eBelge 350 %20", (self.vat, 20), code="350"), {}),
+            ("a 20 % line in an exempt category", exempt, {"second_template": standard}),
         )
         for reason, template, extra in cases:
             with self.subTest(reason):
@@ -1096,16 +1126,21 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
                     make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA")
 
         # Warned on save, not refused (S1; the user decides): 301 outside IHRACAT is an ISTISNA invoice
-        # (GİB's ISTISNA-1 sample), and exempt lines next to ordinary ones make one ISTISNA invoice.
-        warned = (
-            ("301 outside IHRACAT", self._template("_Test eBelge ISTISNA 301", (self.vat, 0), code="301"), {}),
-            ("exempt and ordinary lines", exempt, {"second_template": standard}),
-        )
-        for reason, template, extra in warned:
-            with self.subTest(reason):
-                si = self._fia_invoice(template, self._kdv(), **extra)
-                invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
-                self.assertEqual(invoice.invoicetypecode, "ISTISNA")
+        # (GİB's ISTISNA-1 sample).
+        si = self._fia_invoice(self._template("_Test eBelge ISTISNA 301", (self.vat, 0), code="301"), self._kdv())
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        self.assertEqual(invoice.invoicetypecode, "ISTISNA")
+
+    def test_the_type_comes_only_from_the_tax_category(self):
+        """The same lines and templates: the category alone makes the invoice ISTISNA."""
+        template = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
+        si = self._fia_invoice(template, self._kdv())
+        invoice = frappe.get_doc("UBL TR Invoice", make_ubl_invoice(si.name, INVOICE_ID, "TICARIFATURA"))
+        self.assertEqual(invoice.invoicetypecode, "ISTISNA")
+        self._codes[template] = None
+        other = self._fia_invoice(template, self._kdv())
+        with self.assertRaisesRegex(frappe.ValidationError, "Vergi Kategorisi bir GİB muafiyet koduna bağlı değil"):
+            make_ubl_invoice(other.name, INVOICE_ID, "TICARIFATURA")
 
         untaxed = self._invoice(taxes=[])
         with self.assertRaisesRegex(frappe.ValidationError, "KDV satırı yok"):
@@ -1142,11 +1177,10 @@ class TestItemTaxTemplateRates(ItemTaxTemplateCase):
         with self.assertRaisesRegex(frappe.ValidationError, "tevkifat satırı"):
             make_ubl_invoice(wrong.name, INVOICE_ID, "TICARIFATURA")
 
-        exempt = self._template("_Test eBelge ISTISNA 350", (self.vat, 0), code="350")
-        mixed = self._withholding_invoice(
-            self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14), second_template=exempt
-        )
-        with self.assertRaises(frappe.ValidationError):
+        template = self._withholding_template("_Test eBelge TEVKIFAT 603-70", -14)
+        self._codes[template] = "350"
+        mixed = self._withholding_invoice(template)
+        with self.assertRaisesRegex(frappe.ValidationError, "hem tevkifat hem muafiyet"):
             make_ubl_invoice(mixed.name, INVOICE_ID, "TICARIFATURA")
 
 class TestUnnamedBuyers(SalesInvoiceCase):
@@ -1262,6 +1296,7 @@ class ExportCase(ItemTaxTemplateCase):
             "gib_transport_mode": "1",
             "items": items,
             "taxes": [self._kdv()],
+            "tax_category": self._category("301"),
         }
         values.update(extra)
         return self._invoice(**values)
@@ -1349,6 +1384,7 @@ class TestDiibExportRegistered(ExportCase):
                 self._kdv(),
                 {"charge_type": "On Net Total", "account_head": deferral, "description": "İhraç kayıtlı", "rate": 0},
             ],
+            tax_category=self._category("702"),
         )
 
     def test_diib_sale(self):

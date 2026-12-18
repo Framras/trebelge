@@ -1,6 +1,7 @@
 {
  "custom_fields": [
   {
+   "depends_on": null,
    "doctype": "Custom Field",
    "dt": "Stock Entry",
    "fieldname": "ebelge_tab",

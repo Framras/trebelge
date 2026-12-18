@@ -3,40 +3,39 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests import UnitTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
-from trebelge import incoming_taxes
+from trebelge import bindings, incoming_taxes
 from trebelge.outgoing import sales_invoice
 from trebelge.patches.v16 import bind_tax_codes
 
 class FakeInvoice:
     items = [frappe._dict(name="r1", item_tax_template="İstisna"), frappe._dict(name="r2", item_tax_template=None)]
 
+    def get(self, key):
+        return {"tax_category": "IHRACAT"}.get(key)
+
 
 SI = FakeInvoice()
 
 
-def codes(by_list):
-    return lambda code_list, doctype, names: {n: c for n, c in by_list.get(code_list, {}).items() if n in names}
-
-
 class TestOutgoing(UnitTestCase):
-    def test_exemption_from_the_binding_and_checked(self):
-        detail = frappe._dict(name="301", taxexemptionreasoncodename="Mal ihracatı", invoicetypecode="ISTISNA")
+    def test_exemption_of_the_tax_category_is_on_every_line(self):
+        detail = frappe._dict(taxexemptionreasoncodename="Mal ihracatı", invoicetypecode="ISTISNA")
         with (
-            patch.object(sales_invoice, "codes_for", side_effect=codes({"UBL TR TaxExemptionReasonCode": {"İstisna": "301"}})) as codes_for,
-            patch.object(sales_invoice.frappe, "get_all", return_value=[detail]),
+            patch.object(sales_invoice, "code_for", return_value="301") as code_for,
+            patch.object(sales_invoice.frappe.db, "get_value", return_value=detail),
             patch.object(sales_invoice, "validate_for_production") as validate,
         ):
-            self.assertEqual(sales_invoice._exemptions(SI), {"r1": {"code": "301", "name": "Mal ihracatı", "family": "ISTISNA", "types": {"0015"}}})  # no tax named: KDV's (S7)
-        codes_for.assert_called_once_with("UBL TR TaxExemptionReasonCode", "Item Tax Template", ["İstisna"])
+            expected = {"code": "301", "name": "Mal ihracatı", "family": "ISTISNA", "types": {"0015"}}  # no tax named: KDV's (S7)
+            self.assertEqual(sales_invoice._exemptions(SI), {"r1": expected, "r2": expected})
+        code_for.assert_called_once_with("UBL TR TaxExemptionReasonCode", "Tax Category", "IHRACAT")
         validate.assert_called_once_with("TaxExemptionReasonCode", "301")
 
-    def test_no_binding_no_exemption(self):
-        with patch.object(sales_invoice, "codes_for", return_value={}), patch.object(sales_invoice.frappe, "get_all") as get_all:
+    def test_no_binding_no_code(self):
+        with patch.object(sales_invoice, "code_for", return_value=None), patch.object(sales_invoice, "codes_for", return_value={}):
             self.assertEqual(sales_invoice._exemptions(SI), {})
             self.assertEqual(sales_invoice._withholdings(SI), {})
-        get_all.assert_not_called()
 
     def test_withholding_from_the_binding(self):
         detail = frappe._dict(name="603-70", code="603", percent=70, disabled=0, standard_disabled=0)
@@ -84,12 +83,61 @@ class TestPatch(UnitTestCase):
             patch.object(bind_tax_codes.frappe, "get_all", side_effect=lambda dt, filters, **k: rows[next(iter(filters))]),
             patch.object(bind_tax_codes.frappe.db, "exists", side_effect=lambda dt, code: code != "999-10"),
             patch.object(bind_tax_codes, "bind") as bind,
+            patch.object(bind_tax_codes, "_bind_exemption") as bind_exemption,
         ):
             bind_tax_codes.execute()
         self.assertEqual(
             [c.args for c in bind.call_args_list],
-            [
-                ("UBL TR TaxExemptionReasonCode", "301", "Item Tax Template", ["İhracat", "İhracat 2"]),
-                ("UBL TR Withholdingtaxcode", "603-70", "Item Tax Template", ["Tevkifat"]),
-            ],
+            [("UBL TR Withholdingtaxcode", "603-70", "Item Tax Template", ["Tevkifat"])],
         )
+        bind_exemption.assert_called_once_with("UBL TR TaxExemptionReasonCode", "301", ["İhracat", "İhracat 2"])
+
+
+class TestExemptionsMoveToCategories(IntegrationTestCase):
+    """Background work "exemption_categories"."""
+
+    LIST = "UBL TR TaxExemptionReasonCode"
+
+    def setUp(self):
+        self.addCleanup(frappe.db.rollback)
+        frappe.db.delete(bindings.BINDING, {"parenttype": self.LIST})
+        frappe.db.delete("Item Tax", {"parenttype": ["in", ["Item", "Item Group"]]})
+        self.company = frappe.get_all("Company", pluck="name", limit=1)[0]
+        self.account = frappe.get_all("Account", {"company": self.company, "account_type": "Tax", "is_group": 0}, pluck="name", limit=1)[0]
+        self.group = frappe.get_doc({"doctype": "Item Group", "item_group_name": "_Test Muafiyet", "parent_item_group": frappe.db.get_value("Item Group", {"is_group": 1})}).insert(ignore_mandatory=True)
+
+    def _listed(self, category: str, *templates: str) -> None:
+        if not frappe.db.exists("Tax Category", category):
+            frappe.get_doc({"doctype": "Tax Category", "title": category}).insert()
+        for template in templates:
+            self.group.append("taxes", {"item_tax_template": self._template(template), "tax_category": category})
+        self.group.save()
+
+    def _template(self, title: str) -> str:
+        return frappe.db.get_value("Item Tax Template", {"title": title}) or frappe.get_doc(
+            {"doctype": "Item Tax Template", "title": title, "company": self.company, "taxes": [{"tax_type": self.account, "tax_rate": 0}]}
+        ).insert().name
+
+    def test_move(self):
+        self._listed("_Test İhraç", "_Test T702")
+        self._listed("_Test Karışık", "_Test T350", "_Test Sıradan")  # an ordinary template too: not settled
+        bind_tax_codes._bind_exemption(self.LIST, "702", [self._template("_Test T702")])
+        bind_tax_codes._bind_exemption(self.LIST, "350", [self._template("_Test T350")])
+        bind_tax_codes._bind_exemption(self.LIST, "301", [self._template("_Test Kategorisiz")])
+        for _run in range(2):  # safe to run again
+            bindings.move_exemptions_to_categories()
+            rows = frappe.get_all(bindings.BINDING, {"parenttype": self.LIST}, ["parent", "reference_doctype", "reference_name"], as_list=True)
+            self.assertEqual(
+                sorted(rows),
+                [
+                    ("301", "Item Tax Template", self._template("_Test Kategorisiz")),
+                    ("350", "Item Tax Template", self._template("_Test T350")),
+                    ("702", "Tax Category", "_Test İhraç"),
+                ],
+            )
+
+    def test_a_template_is_refused_in_the_list(self):
+        doc = frappe.get_doc(self.LIST, "301")
+        doc.append(bindings.TABLE, {"reference_doctype": "Item Tax Template", "reference_name": self._template("_Test T301")})
+        with self.assertRaisesRegex(frappe.ValidationError, "bu listeye yalnız"):
+            doc.save()
