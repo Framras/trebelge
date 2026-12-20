@@ -197,7 +197,7 @@ WORKS = {
 def works() -> dict:
     """trebelge's work, then the work other apps add (hook ``trebelge_background_works``)."""
     found = dict(WORKS)
-    for work, paths in frappe.get_hooks("trebelge_background_works").items():
+    for work, paths in frappe.get_hooks("trebelge_background_works", {}).items():
         path = paths[-1] if isinstance(paths, list) else paths
         found.setdefault(work, frappe.get_attr(path))
     return found
