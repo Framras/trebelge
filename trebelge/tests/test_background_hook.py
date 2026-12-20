@@ -46,3 +46,26 @@ class TestBackgroundHook(IntegrationTestCase):
     def test_unknown_work_is_refused(self):
         with self.assertRaises(frappe.ValidationError):
             background.add("nobody_registered_this")
+
+
+def hooks_without_other_apps(name=None, default="_KEEP_DEFAULT_LIST", app_name=None):
+    """As frappe answers where no installed app has the hook: the default, or an empty list."""
+    if name == "trebelge_background_works":
+        return [] if default == "_KEEP_DEFAULT_LIST" else default
+    return original(name, default, app_name)
+
+
+class TestNoOtherApp(IntegrationTestCase):
+    """A site with trebelge but no integrator app."""
+
+    def setUp(self):
+        frappe.db.set_global(background.KEY, None)
+        patcher = patch.object(background.frappe, "get_hooks", side_effect=hooks_without_other_apps)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_trebelges_own_work_is_recorded(self):
+        background.add("exemption_categories")
+
+        self.assertEqual(background.pending_work(), {"exemption_categories": ""})
+        self.assertEqual(background.works(), background.WORKS)
