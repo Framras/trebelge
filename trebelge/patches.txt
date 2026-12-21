@@ -28,3 +28,4 @@ trebelge.patches.v16.reread_countries_by_name
 trebelge.patches.v16.index_file_content_hash
 trebelge.patches.v16.remove_misnamed_rejected_report
 trebelge.patches.v16.exemption_codes_to_tax_category
+trebelge.patches.v16.remove_uts_fields
