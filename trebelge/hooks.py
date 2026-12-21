@@ -285,7 +285,7 @@ doc_events = {
         # A deleted amendment gives the number back to the cancelled invoice.
         "after_delete": "trebelge.amended_number.give_back",
         "validate": [
-            # An amended invoice takes the Fatura No of the cancelled one.
+            # An amended invoice takes the Fatura No of the cancelled one, which gets it with "-0", "-1" ...
             "trebelge.amended_number.take_over",
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.aliases.alert_mailbox",
