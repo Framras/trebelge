@@ -356,6 +356,7 @@ def _checks(doc):
             yield lambda: check_profile(despatch_profile(doc), EIRSALIYE)
             yield lambda: printed_despatch_problem(doc)
             yield lambda: hks_problem(doc, despatch_profile(doc))
+            yield lambda: receiver_hint(doc)
         return
     from trebelge.outgoing.sales_invoice import _exemptions, _invoice_type, _withholdings
 
@@ -465,6 +466,20 @@ def taxfree_hint(doc, exemptions) -> str | None:
             TAXFREE_CODE, profile, TAXFREE_PROFILE
         )
     return None
+
+
+def receiver_hint(dn) -> str | None:
+    """The buyer is no e-İrsaliye user: GİB's virtual receiver gets the e-İrsaliye, the buyer does not.
+    Said only when an integrator sends the company's e-İrsaliye."""
+    from trebelge.sending import VIRTUAL_RECEIVER, despatch_email, despatch_receiver, sends
+
+    if not sends(dn.company, "Delivery Note") or despatch_receiver(dn.customer) != VIRTUAL_RECEIVER:
+        return None
+    text = _("Müşteri e-İrsaliye kullanıcısı değil: e-İrsaliye GİB'in sanal alıcısına gider, müşteriye iletilmez.")
+    email = despatch_email(dn)
+    if email:
+        return f"{text} " + _("GİB tamamladıktan sonra {0} adresine e-postalanacak.").format(email)
+    return f"{text} " + _("Müşterinin e-posta adresi yok: çıktısını malla birlikte verin.")
 
 
 def printed_despatch_problem(dn) -> str | None:

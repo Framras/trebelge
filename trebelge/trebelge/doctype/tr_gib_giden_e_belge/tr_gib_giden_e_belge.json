@@ -268,7 +268,7 @@
   {
    "fieldname": "section_email",
    "fieldtype": "Section Break",
-   "label": "e-Arşiv E-postası",
+   "label": "Alıcıya E-posta",
    "depends_on": "eval:doc.email_to",
    "collapsible": 1
   },

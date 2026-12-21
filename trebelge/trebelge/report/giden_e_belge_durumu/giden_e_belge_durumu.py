@@ -186,9 +186,9 @@ def _row(doctype: str, doc, record, missing_name: str | None = None) -> dict:
 		elif status == "İptal Edildi" and doc and doc.docstatus == 1:
 			add("Uyarı", _("e-Belge iptal edildi ama ERPNext belgesi geçerli: belgeyi iptal edin ya da yeniden gönderin."))
 		if record.email_error:
-			add("Uyarı", _("e-Arşiv e-postası gönderilemedi: {0}").format(record.email_error.strip()[:200]))
+			add("Uyarı", _("Alıcıya e-posta gönderilemedi: {0}").format(record.email_error.strip()[:200]))
 		elif record.email_to and not record.email_sent_on and status in ("Tamamlandı", "Gönderildi"):
-			add("Bilgi", _("e-Arşiv e-postası henüz gönderilmedi ({0}).").format(record.email_to))
+			add("Bilgi", _("Alıcıya e-posta henüz gönderilmedi ({0}).").format(record.email_to))
 		if record.receipt_result and record.receipt_result not in ("Kabul", "Kabul Edildi"):
 			add("Uyarı", _("İrsaliye yanıtı: {0}").format(record.receipt_result))
 		if cint(record.attempts) > 1:
