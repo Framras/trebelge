@@ -6,7 +6,8 @@
 "Fatura No" is unique and a cancelled invoice kept it, so the amended invoice could not be saved with
 the number of the e-Belge it books; users wrote "FIA2026000000767-1" instead, which is no e-Belge
 number: a return against it cannot name it and a received return does not find it. The number now goes
-to the amended invoice and leaves the cancelled ones it was amended from, with a comment on them.
+to the amended invoice; the cancelled ones it was amended from get the ending instead: "-0" the first,
+"-1" the next, as ERPNext numbers the amendments. The valid invoice always has the e-Belge's own number.
 
 An e-Belge sent for the cancelled invoice (e.g. one its buyer rejected) keeps its number there: the
 amended invoice is a new e-Belge and gets its own number when it is sent."""
@@ -32,7 +33,8 @@ def bare(number: str | None) -> str:
 
 
 def earlier_holders(amended_from: str | None, number: str) -> list[frappe._dict]:
-    """The cancelled invoices ``amended_from`` and those before it that hold ``number``."""
+    """The cancelled invoices ``amended_from`` and those before it that hold ``number``, the newest first;
+    ``position``: 0 for the first invoice, 1 for its amendment, ..."""
     found, seen = [], set()
     while amended_from and amended_from not in seen:
         seen.add(amended_from)
@@ -42,8 +44,11 @@ def earlier_holders(amended_from: str | None, number: str) -> list[frappe._dict]
         if not row:
             break
         if row.docstatus == 2 and bare(row[NUMBER_FIELD]) == number:
+            row.before = len(seen)
             found.append(row)
         amended_from = row.amended_from
+    for row in found:
+        row.position = len(seen) - row.pop("before")
     return found
 
 
@@ -59,14 +64,27 @@ def has_own_ebelge(names: list[str]) -> bool:
 
 
 def release(holders: list[frappe._dict], new_name: str, number: str) -> None:
-    """Take the number from the cancelled invoices, with a comment saying where it went."""
-    for row in holders:
-        frappe.db.set_value("Sales Invoice", row.name, NUMBER_FIELD, None, update_modified=False)
-        frappe.get_doc("Sales Invoice", row.name).add_comment("Info", _moved(row[NUMBER_FIELD], new_name, number))
-
-
-def _moved(old: str, new_name: str, number: str) -> str:
-    return _("Fatura No {0} bu iptal edilmiş faturadan alındı; {1} numarası {2} faturasında.").format(old, number, new_name)
+    """Free ``number`` for the invoice ``new_name``: the cancelled ones get it with their ending, with a
+    comment saying where the number went."""
+    names = [row.name for row in holders]
+    taken = set(
+        frappe.get_all(
+            "Sales Invoice", filters={NUMBER_FIELD: ["like", f"{number}-%"], "name": ["not in", names]}, pluck=NUMBER_FIELD
+        )
+    )
+    # Emptied first: one may get what another still holds.
+    frappe.db.set_value("Sales Invoice", {"name": ["in", names]}, NUMBER_FIELD, None, update_modified=False)
+    for row in sorted(holders, key=lambda row: row.position):
+        ending = row.position
+        while f"{number}-{ending}" in taken:
+            ending += 1
+        row.new_number = f"{number}-{ending}"
+        taken.add(row.new_number)
+        frappe.db.set_value("Sales Invoice", row.name, NUMBER_FIELD, row.new_number, update_modified=False)
+        if row.new_number != row[NUMBER_FIELD]:
+            frappe.get_doc("Sales Invoice", row.name).add_comment(
+                "Info", _("Fatura No {0} yerine {1} yazıldı; {2} numarası {3} faturasında.").format(row[NUMBER_FIELD], row.new_number, number, new_name)
+            )
 
 
 def take_over(doc, method=None) -> None:
@@ -92,20 +110,15 @@ def take_over(doc, method=None) -> None:
 
 
 def give_back(doc, method=None) -> None:
-    """after_delete: the number a deleted amendment took goes back to the invoice it was amended from."""
+    """after_delete: the number of a deleted amendment goes back to the invoice it was amended from."""
     number = (doc.get(NUMBER_FIELD) or "").strip()
     if not number or not doc.get("amended_from"):
         return
-    if frappe.db.get_value("Sales Invoice", doc.amended_from, NUMBER_FIELD) or frappe.db.exists("Sales Invoice", {NUMBER_FIELD: number}):
+    old = frappe.db.get_value("Sales Invoice", doc.amended_from, NUMBER_FIELD)
+    # Only from this number with its ending: another one was not taken from it.
+    if not re.fullmatch(rf"{re.escape(number)}-\d+", old or "") or frappe.db.exists("Sales Invoice", {NUMBER_FIELD: number}):
         return
-    # Only a number that was taken from it: its comment names the number and this invoice.
-    taken = frappe.get_all(
-        "Comment",
-        filters={"reference_doctype": "Sales Invoice", "reference_name": doc.amended_from, "comment_type": "Info"},
-        pluck="content",
+    frappe.db.set_value("Sales Invoice", doc.amended_from, NUMBER_FIELD, number, update_modified=False)
+    frappe.get_doc("Sales Invoice", doc.amended_from).add_comment(
+        "Info", _("Fatura No {0} geri yazıldı: {1} silindi.").format(number, doc.name)
     )
-    if any(number in (content or "") and doc.name in content for content in taken):
-        frappe.db.set_value("Sales Invoice", doc.amended_from, NUMBER_FIELD, number, update_modified=False)
-        frappe.get_doc("Sales Invoice", doc.amended_from).add_comment(
-            "Info", _("Fatura No {0} geri yazıldı: {1} silindi.").format(number, doc.name)
-        )
