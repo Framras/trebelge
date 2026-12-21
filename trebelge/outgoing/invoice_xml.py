@@ -489,7 +489,7 @@ def _item_instances(element_item: etree._Element, item: Document) -> None:
 
 def _delivery(parent: etree._Element, name: str) -> None:
     """Invoice delivery (address), or line delivery: delivered and deadline dates, export (address,
-    Incoterm, GTİP, transport mode) or 702 (GTİP, DİİB line code)."""
+    Incoterm, GTİP, transport mode) or 702 (GTİP, DİİB line codes)."""
     delivery = frappe.get_doc("UBL TR Delivery", name)
     element = _cac(parent, "Delivery")
     _cbc(element, "ActualDeliveryDate", _date(delivery.actualdeliverydate))
