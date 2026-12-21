@@ -320,14 +320,17 @@ def warnings(doc) -> list[str]:
 
 @frappe.whitelist()
 def send_warnings(doctype: str, name: str) -> list[str]:
-    """The save warnings of a document about to be sent, for the send confirmation."""
+    """The save warnings of a document about to be sent, for the send confirmation; with them, where
+    the e-Belge Notları the user edited differ from the document."""
+    from trebelge.notes import differences
+
     if doctype not in ("Sales Invoice", "Delivery Note", "Purchase Invoice"):
         return []
     doc = frappe.get_doc(doctype, name)
     doc.check_permission("read")
     if doctype == "Purchase Invoice" and not doc.get("is_return"):
         return []
-    return warnings(doc)
+    return warnings(doc) + differences(doc)
 
 
 @frappe.whitelist()
