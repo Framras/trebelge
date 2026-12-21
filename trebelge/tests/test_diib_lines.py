@@ -88,6 +88,14 @@ class TestDiibProblems(UnitTestCase):
         self.assertEqual(len(warned), 1)
         self.assertIn("1", warned[0])
 
+    def test_our_diib_without_its_line_is_only_a_warning(self):
+        line = _line(1, "12345678901", "DIIB-1")
+        line.seller_diib = "DIIB-2"
+        warned, refused = self._problems(line)
+        self.assertEqual((len(warned), refused), (1, []))
+        line.gib_seller_diib_line_code = "98765432101"
+        self.assertEqual(self._problems(line), ([], []))
+
     def test_gib_rules_are_refused(self):
         warned, refused = self._problems(_line(1, "123", "DIIB-1"), _line(2, "12345678902", "DIIB-1"), gtip="3926")
         self.assertEqual(refused, [f"Kalem 1, 2: {export.GIB_702_MESSAGE}"])  # GİB's one message, as GİB words it
