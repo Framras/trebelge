@@ -42,24 +42,23 @@ class TestTemplateNotes(UnitTestCase):
     def test_rendered_with_the_rows_diib(self):
         self.assertEqual(
             self._notes([_row("r1", 1)], {"r1": "702"}),
-            ["02.01.2026 tarih ve 2026/D1-1 sayılı DİİB (12345678901, 392690979014, Tampon): Parça"],
+            ["Kalem 1: 02.01.2026 tarih ve 2026/D1-1 sayılı DİİB (12345678901, 392690979014, Tampon): Parça"],
         )
 
     def test_line_code_as_gib_gets_it_and_as_the_diib_prints_it(self):
         notes = self._notes([_row("r1", 1, code="26206176013")], {"r1": "702"}, template="{{ line_code }} {{ line_code_dotted }}")
-        self.assertEqual(notes, ["26206176013 26.2.06176.013"])
+        self.assertEqual(notes, ["Kalem 1: 26206176013 26.2.06176.013"])
 
     def test_other_dates_and_numbers_as_the_company_country_writes_them(self):
         row = _row("r1", 1)
         row.qty, row.posting = 1500, "2026-03-04"
         notes = self._notes([row], {"r1": "702"}, template="{{ format_date(row.posting) }} {{ format_number(row.qty, 0) }} {{ format_number(row.qty) }}")
-        self.assertEqual(notes, ["04.03.2026 1.500 1.500,00"])
+        self.assertEqual(notes, ["Kalem 1: 04.03.2026 1.500 1.500,00"])
 
-    def test_one_note_per_row_identical_ones_once(self):
-        rows = [_row("r1", 1), _row("r2", 2), _row("r3", 3, code="12345678902")]
-        notes = self._notes(rows, {"r1": "702", "r2": "702", "r3": "702"})
-        self.assertEqual(len(notes), 2)
-        self.assertIn("12345678902", notes[1])
+    def test_rows_with_the_same_wording_share_a_note_with_their_numbers(self):
+        rows = [_row("r1", 1), _row("r2", 2, code="12345678902"), _row("r3", 3), _row("r4", 4)]
+        notes = self._notes(rows, {"r1": "702", "r2": "702", "r3": "702"}, template="DİİB satırı {{ line_code }}")
+        self.assertEqual(notes, ["Kalem 1, 3: DİİB satırı 12345678901", "Kalem 2: DİİB satırı 12345678902"])
 
     def test_no_template_no_note(self):
         self.assertEqual(self._notes([_row("r1", 1)], {"r1": "701"}), [])
