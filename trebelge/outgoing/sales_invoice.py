@@ -258,6 +258,8 @@ def make_ubl_invoice(
     add_sending_type(invoice, si, profile_id)
     sgk.add_fields(invoice, si)
     energy.add_fields(invoice, si, sent_type)
+    if is_diib:
+        export.add_counter_permits(invoice, si)
     if not (invoice.get("startdate") or invoice.get("enddate")) and si.get("from_date") and si.get("to_date"):
         # The period the invoice covers (ERPNext: From Date / To Date, e.g. a subscription's).
         invoice.startdate, invoice.enddate = si.from_date, si.to_date
