@@ -37,7 +37,7 @@ Yalnız System Manager değiştirebilir.
 | **e-Fatura Senaryosu** | Customer → e-Belge | Yeni faturaların senaryosu (GİB listesinden). **TICARIFATURA**'yı alıcı 8 gün içinde reddedebilir; **TEMELFATURA**'yı reddedemez | Müşteri grubu, sonra seri, sonra TICARIFATURA |
 | **e-Fatura Senaryosu** | Customer Group → hesaplar tablosu, şirketin satırı | Senaryosu boş olan müşterilerin hepsini etkiler | Serinin senaryosu |
 | **eFatura kullanıcısı** | Customer / Supplier | İşaretliyse belge e-Fatura, değilse e-Arşiv olur. GİB listesi yazar | e-Arşiv |
-| **eIrsaliye kullanıcısı** | Customer / Supplier | İşaretliyse irsaliye müşteriye, değilse GİB'in sanal alıcısına gider | Sanal alıcı |
+| **eIrsaliye kullanıcısı** | Customer / Supplier | İşaretliyse irsaliye müşteriye, değilse GİB'in sanal alıcısına gider ve PDF'i müşteriye e-postalanır | Sanal alıcı |
 | **Posta kutusu: Varsayılan** | Customer / Supplier → e-Belge Posta Kutuları | Belgelerin gittiği posta kutusu | Birden çok kutu varsa **gönderim, biri seçilene kadar durur** |
 | **Posta kutusu: Adres** | Aynı tablo | Fatura adresi bu olan belgeler bu kutuya gider | Varsayılan kutu |
 | **Company Bank Account** | Customer | Faturaya yazılan IBAN bu hesaptan gelir; banka listesinde kendi para biriminde ilk sıradadır, varsayılan hesaptan önce | Ödeme şeklinin hesabı, sonra şirketin para birimindeki varsayılan hesap |

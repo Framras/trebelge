@@ -17,6 +17,8 @@ directions (trebelge.integrators; received documents come back the same way, tre
 - ``check_open`` (scheduler) asks the integrator about sent documents; a signed e-Arşiv invoice is
   e-mailed to the buyer when the integrator leaves that to us; ``keep_signed_copies`` keeps the
   signed originals.
+- An e-İrsaliye whose buyer is no e-İrsaliye user goes to GİB's virtual receiver, which passes it to
+  nobody: once GİB has completed it, ERPNext e-mails its PDF to the buyer (``send_despatch_mail``).
 
 Apps that want to know about a sent or checked record use the hook ``trebelge_document_update``.
 No HTTP call happens inside a document event or a web request; both run on a worker.
@@ -46,6 +48,7 @@ SIGNED_COPY_DAYS = 30
 # (``check_open``) for this many days after it was sent (live, 18.12.2026: the first fetches failed).
 BUYER_RESPONSE_DAYS = 90
 SIGNED_COPY_BATCH = 50
+DESPATCH_MAIL_DAYS = 7  # an e-İrsaliye e-mail that failed is tried again hourly for this many days
 SAVEPOINT = "trebelge_sending"
 COMMERCIAL = "TICARIFATURA"  # the buyer may still accept or reject it once it is delivered
 # Answered after delivery, so asked about until answered: a commercial invoice by its buyer, an
@@ -170,7 +173,7 @@ def _queue(source) -> str:
             "document_type": document_type,
             "status": QUEUED,
             "error": None,
-            "email_to": _earchive_email(source) if document_type == series.EARSIV and integrator.emails_after_signing else None,
+            "email_to": _email_to(source, document_type, integrator),
         }
     )
     record.save(ignore_permissions=True)
@@ -502,6 +505,11 @@ def refresh(record: str) -> str:
     _keep_buyer_response(doc, status.response_xml)
     if status.signed and doc.document_type == EARSIV:
         _queue_signed(doc)
+    if doc.document_type == EIRSALIYE and doc.status == COMPLETED and doc.email_to and not doc.email_sent_on:
+        frappe.enqueue(
+            "trebelge.sending.send_despatch_mail", queue="long", record=doc.name,
+            job_id=f"trebelge_despatch_mail::{doc.name}", deduplicate=True, enqueue_after_commit=True,
+        )
     _attach_pdf(doc, integrator)
     run_update_hooks(doc)
     return doc.status
@@ -602,6 +610,75 @@ def send_earchive_mail(record: str) -> None:
     frappe.db.set_value(RECORD, record, {"email_sent_on": now_datetime(), "email_error": None}, update_modified=False)
 
 
+def send_despatch_mails() -> None:
+    """Worker, hourly: the e-İrsaliye e-mails that could not be sent yet, for ``DESPATCH_MAIL_DAYS`` days."""
+    from trebelge.series import EIRSALIYE
+
+    for name in frappe.get_all(
+        RECORD,
+        filters={
+            "document_type": EIRSALIYE,
+            "status": COMPLETED,
+            "integrator": ["not in", NO_STATUS],
+            "email_to": ["is", "set"],
+            "email_sent_on": ["is", "not set"],
+            "sent_at": [">", add_days(now_datetime(), -DESPATCH_MAIL_DAYS)],
+        },
+        pluck="name",
+        order_by="sent_at asc",
+        limit=STATUS_BATCH,
+    ):
+        send_despatch_mail(name)
+        if not frappe.in_test:
+            frappe.db.commit()  # an e-mail that is queued stays queued, whatever happens to the rest
+
+
+def send_despatch_mail(record: str) -> None:
+    """Worker: ERPNext e-mails the completed e-İrsaliye's PDF to a buyer who is no e-İrsaliye user, once,
+    as a Communication on the Delivery Note. A failure is noted on the record and tried again hourly."""
+    from frappe.core.doctype.communication.email import _make
+
+    doc = frappe.get_doc(RECORD, record, for_update=True)  # one e-mail, also when two jobs meet
+    if not doc.email_to or doc.email_sent_on or doc.status != COMPLETED or not doc.delivery_note:
+        return
+    source = frappe.get_doc("Delivery Note", doc.delivery_note)
+    if source.docstatus != 1:
+        return
+    frappe.db.savepoint("trebelge_despatch_mail")
+    try:
+        integrator = _load(doc.integrator, doc.company)
+        pdf = integrator.document_pdf(doc.document_type, doc.ettn, "OUT")
+        if not pdf:
+            xml = integrator.signed_xml(doc.document_type, doc.ettn)
+            pdf = _render(xml) if xml else None
+        if not pdf:
+            frappe.throw(_("e-İrsaliyenin PDF'i entegratörden henüz alınamadı."))
+        _make(
+            doctype=source.doctype,
+            name=source.name,
+            recipients=doc.email_to,
+            subject=_("{0} e-İrsaliyesi: {1}").format(source.company, doc.invoice_number),
+            content=_("Sayın {0},<br><br>{1} tarihli ve {2} numaralı e-İrsaliyeniz ektedir.<br><br>{3}").format(
+                *map(
+                    frappe.utils.escape_html,
+                    (source.customer_name or source.customer, frappe.utils.formatdate(source.posting_date), doc.invoice_number, source.company),
+                )
+            ),
+            attachments=[{"fname": f"{doc.invoice_number}.pdf", "fcontent": pdf}],
+            communication_type="Communication",
+            send_email=True,
+            add_signature=False,
+        )
+    except Exception as e:
+        frappe.db.rollback(save_point="trebelge_despatch_mail")
+        error = str(e)[:500]
+        if error != doc.email_error:  # the same failure is logged once, not every hour
+            frappe.log_error(title=_("e-İrsaliye e-postası: {0}").format(record))
+        frappe.db.set_value(RECORD, record, "email_error", error, update_modified=False)
+        return
+    frappe.db.set_value(RECORD, record, {"email_sent_on": now_datetime(), "email_error": None}, update_modified=False)
+
+
 @frappe.whitelist(methods=["POST"])
 def cancel_earchive(record: str, note: str | None = None) -> str:
     """Cancel a sent e-Arşiv invoice at the integrator (reported to GİB as cancelled); afterwards the
@@ -628,6 +705,7 @@ def cancel_earchive(record: str, note: str | None = None) -> str:
 def queue_signed_copies() -> None:
     """Scheduler: fetching takes long, so it runs on the long queue, one job at a time."""
     frappe.enqueue("trebelge.sending.keep_signed_copies", queue="long", job_id="trebelge_signed_copies", deduplicate=True)
+    frappe.enqueue("trebelge.sending.send_despatch_mails", queue="long", job_id="trebelge_despatch_mails", deduplicate=True)
 
 
 def keep_signed_copies() -> None:
@@ -774,6 +852,24 @@ def _sender_alias(company: str, document_type: str) -> str | None:
     from trebelge.sender_aliases import FIELDS
 
     return frappe.db.get_value(SETTINGS_DOCTYPE, {"company": company}, FIELDS[document_type]) or None
+
+
+def _email_to(source, document_type: str, integrator: Integrator) -> str | None:
+    """The buyer's address the signed document is e-mailed to; None: nobody is e-mailed by us."""
+    from trebelge.series import EARSIV, EIRSALIYE
+
+    if document_type == EARSIV:
+        return _earchive_email(source) if integrator.emails_after_signing else None
+    return despatch_email(source) if document_type == EIRSALIYE else None
+
+
+def despatch_email(source) -> str | None:
+    """The e-mail of a Delivery Note's buyer who is no e-İrsaliye user (found as for e-Arşiv)."""
+    from trebelge.outgoing.sales_invoice import buyer_contact
+
+    if source.doctype != "Delivery Note" or despatch_receiver(source.customer) != VIRTUAL_RECEIVER:
+        return None
+    return buyer_contact(source)[0]
 
 
 def _earchive_email(source) -> str | None:
