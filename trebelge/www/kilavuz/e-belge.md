@@ -269,7 +269,7 @@ Satış faturası, alış iadesi (Debit Note) ve irsaliyenin e-Belge sekmesindek
 - **Elle** satırlar sizin notlarınızdır (ör. teslimat bilgisi). Tabloya satır ekleyin; Kaynak kendiliğinden "Elle" olur. Bu satırlar otomatik notlardan sonra, tablodaki sırayla e-Belgeye yazılır. Belge onaylandıktan (Submit) sonra da, gönderilene kadar eklenip değiştirilebilir.
 - Belge e-belge olarak gönderildikten sonra tablo değiştirilemez.
 
-**İstisna kodlarının yasal notları:** bir istisna kodunun yasal açıklaması (ör. 701'de "KDV tahsil edilmemiştir", 702'de DİİB'in tarih ve sayısı) her faturaya elle yazılmak zorunda değildir. **GİB Kod Listeleri → Muafiyet Kodu** içinde kodun kaydını açıp **e-Belge Notu Şablonu** alanına metni yazın. Bu kodu taşıyan her satır için not, otomatik satırların sonuna eklenir; aynı metin bir kez yazılır. Şablon boşsa not yazılmaz (varsayılan budur; trebelge hazır metin getirmez).
+**İstisna kodlarının yasal notları:** bir istisna kodunun yasal açıklaması (ör. 701'de "KDV tahsil edilmemiştir", 702'de DİİB'in tarih ve sayısı) her faturaya elle yazılmak zorunda değildir. **GİB Kod Listeleri → Muafiyet Kodu** içinde kodun kaydını açıp **e-Belge Notu Şablonu** alanına metni yazın. Bu kodu taşıyan her satır için not, otomatik satırların sonuna eklenir. Metni aynı olan satırlar tek notta toplanır ve not satır numaralarıyla başlar (ör. `Kalem 1, 2: Belge No: …`); numaralar şablona yazılmaz. Şablon boşsa not yazılmaz (varsayılan budur; trebelge hazır metin getirmez).
 
 Şablon Jinja'dır; şu değerler kullanılabilir:
 

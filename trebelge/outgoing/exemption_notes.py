@@ -4,8 +4,8 @@
 """Legal notes per exemption code: a Jinja template on the code's GİB code list record
 (UBL TR TaxExemptionReasonCode → e-Belge Notu Şablonu), empty by default.
 
-Every invoice row carrying a code with a template gives one note; identical wordings are written
-once. The template sees:
+Every invoice row carrying a code with a template gives one note; rows with the same wording share
+one, which starts with their numbers ("Kalem 1, 2: …"). The template sees:
 
 - ``doc``: the invoice; ``row``: the item row; ``code``: the exemption code;
 - ``diib``: the row's DİİB (TR DIIB: ``belge_no``, ``belge_tarihi`` as the company's country writes
@@ -44,7 +44,8 @@ def templates(codes: list[str]) -> dict[str, str]:
 
 
 def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
-    """The notes of the rows' codes (item row name -> exemption code), in row order, once each.
+    """The notes of the rows' codes (item row name -> exemption code), in row order, each wording
+    once with the numbers of its rows.
 
     A template that cannot be rendered is refused with its code: the user corrects the template."""
     found = templates(list(codes.values()))
@@ -54,7 +55,7 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
     company = doc.get("company")
     diibs = _diibs(rows, company)
     gtip = _gtip(doc, rows)
-    notes: list[str] = []
+    lines: dict[str, list[int]] = {}  # wording -> the numbers of its rows
     for row in rows:
         code = codes[row.name]
         context = {
@@ -77,9 +78,9 @@ def template_notes(doc: Document, codes: dict[str, str]) -> list[str]:
                 _("Muafiyet kodu {0} için e-Belge Notu Şablonu işlenemedi (kalem {1}): {2}").format(code, row.idx, error),
                 title=_("e-Belge"),
             )
-        if note and note not in notes:
-            notes.append(note)
-    return notes
+        if note:
+            lines.setdefault(note, []).append(row.idx)
+    return [_("Kalem {0}: {1}").format(", ".join(map(str, numbers)), note) for note, numbers in lines.items()]
 
 
 def _diibs(rows: list, company: str | None = None) -> dict[str, frappe._dict]:
