@@ -1406,11 +1406,40 @@ class TestDiibExportRegistered(ExportCase):
             for s in shipments
         ]
         self.assertEqual([(i.text, i.get("schemeID")) for i in ids], [("12345678901", "ALICIDIBSATIRKOD"), ("12345678902", "ALICIDIBSATIRKOD")])
+        self.assertEqual(self._counter_permits(root), [])  # not under a DİİB of ours
         # A domestic buyer: no Ministry, no export buyer.
         self.assertEqual(
             root.findtext("cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID", namespaces=ns),
             "9876543217",
         )
+
+    def test_permit_to_permit(self):
+        """A line made under our own DİİB: both line codes, and the buyer's DİİB as Karşı Belge No."""
+        ours = frappe.get_doc({
+            "doctype": "TR DIIB", "belge_no": f"2026/D1-{frappe.generate_hash(length=5)}", "belge_tarihi": nowdate(),
+            "party_type": "Company", "party": self.company, "ongorulen_ihracat": 2, "ongorulen_ithalat": 1,
+            "lines": [{"line_code": "98765432101", "tanim": "Bizim"}],
+        }).insert()
+        ours.submit()
+        with patch.object(type(frappe.new_doc("Sales Invoice")), "submit"):
+            si = self._diib_invoice()
+        si.items[0].update({"seller_diib": ours.name, "seller_diib_line": ours.lines[0].name})
+        si.save()
+        si.submit()
+        root = self._validated_xml(si)
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        path = "cac:Delivery/cac:Shipment/cac:TransportHandlingUnit/cac:CustomsDeclaration/cac:IssuerParty/cac:PartyIdentification/cbc:ID"
+        self.assertEqual(
+            [[(i.get("schemeID"), i.text) for i in line.findall(path, ns)] for line in root.findall("cac:InvoiceLine", ns)],
+            [[("SATICIDIBSATIRKOD", "98765432101"), ("ALICIDIBSATIRKOD", "12345678901")], [("ALICIDIBSATIRKOD", "12345678902")]],
+        )
+        buyers = frappe.get_doc("TR DIIB", si.items[0].diib)
+        self.assertEqual(self._counter_permits(root), [(buyers.belge_no, nowdate())])
+
+    def _counter_permits(self, root):
+        ns = {"cac": NS_CAC, "cbc": NS_CBC}
+        found = root.findall("cac:AdditionalDocumentReference[cbc:DocumentType='KARSIBELGENO']", ns)
+        return [(r.findtext("cbc:ID", namespaces=ns), r.findtext("cbc:IssueDate", namespaces=ns)) for r in found]
 
     def test_line_code_field_comes_from_trtaxoffices(self):
         module = frappe.db.get_value("Custom Field", {"dt": "Sales Invoice Item", "fieldname": LINE_CODE}, "module")
