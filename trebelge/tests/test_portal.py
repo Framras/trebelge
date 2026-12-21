@@ -50,7 +50,7 @@ class TestGibPortal(SalesInvoiceCase):
         year = cint(frappe.utils.nowdate()[:4])
         self.assertEqual(portal.next_number(self.company, row, year), f"FYS{year}000000004")  # starting counter
         self._efatura(f" FYS{year}000000007")  # given elsewhere, with a stray space
-        self._efatura(f"GIB{year}000000050")  # another prefix
+        self._efatura(f"TSB{year}000000050")  # another prefix, no real invoice has it
         self.assertEqual(portal.next_number(self.company, row, year), f"FYS{year}000000008")
         self.assertEqual(portal.next_number(self.company, row, year + 1), f"FYS{year + 1}000000001")
 
