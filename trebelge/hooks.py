@@ -282,7 +282,11 @@ doc_events = {
         # An e-Belge GİB's XSD or schematron refuses: the invoice is not submitted.
         "on_submit": ["trebelge.submit_check.check", "trebelge.received.on_submit"],
         "on_cancel": "trebelge.received.on_cancel",
+        # A deleted amendment gives the number back to the cancelled invoice.
+        "after_delete": "trebelge.amended_number.give_back",
         "validate": [
+            # An amended invoice takes the Fatura No of the cancelled one.
+            "trebelge.amended_number.take_over",
             "trebelge.aliases.fill_receiver_alias",
             "trebelge.aliases.alert_mailbox",
             "trebelge.series.fill_series",
