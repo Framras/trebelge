@@ -15,7 +15,7 @@ def _doc(doctype="Sales Invoice", items=(), **values):
 
 class TestSupported(UnitTestCase):
     def test_profiles(self):
-        for profile in ("ILAC_TIBBICIHAZ", "IDIS", "IDISIRSALIYE"):
+        for profile in ("IDIS", "IDISIRSALIYE"):
             self.assertIn(profile, scenarios.SUPPORTED_PROFILES)
 
 
@@ -38,44 +38,43 @@ class TestIdis(UnitTestCase):
         self.assertEqual(idis.problems(doc, "TEMELIRSALIYE"), [])
 
 
+DEVICE = ("(UNO)8680222690047(LNO)0714450(URT)250218", "TIBBICIHAZ")
+
+
+def _supplier(item):
+    """Stands in for the app that tracks the goods (trsbuts): None, no goods of its."""
+    return item.get("answer")
+
+
 class TestMedicine(UnitTestCase):
-    def test_typed_ids_and_other_goods(self):
-        doc = _doc(items=[
-            {"gib_tracking_kind": "ILAC", "gib_tracking_ids": "(GTIN)8680222690047(BN)0714450(SN)9546433(XD)210909\n"},
-            {"gib_tracking_kind": None},
-        ])
-        self.assertEqual(medicine.item_ids(doc["items"][0], "ILAC_TIBBICIHAZ"),
-                         [("(GTIN)8680222690047(BN)0714450(SN)9546433(XD)210909", "ILAC")])
-        self.assertEqual(medicine.item_ids(doc["items"][1], "ILAC_TIBBICIHAZ"), [("1111111111", "DIGER")])
-        self.assertEqual(medicine.item_ids(doc["items"][1], "TICARIFATURA"), [])
-        self.assertEqual(medicine.problems(doc, "ILAC_TIBBICIHAZ"), [])
-
-    def _built(self, kind, entries, batch):
-        item = frappe._dict(idx=1, item_code="I", gib_tracking_kind=kind, gib_tracking_ids="")
-        with (
-            patch.object(medicine, "gtin", return_value="8680222690047"),
-            patch.object(medicine, "_entries", return_value=[frappe._dict(e) for e in entries]),
-            patch.object(medicine.frappe, "get_all", return_value=[frappe._dict(batch)] if batch else []),
-        ):
-            return medicine.built_ids(item)
-
-    def test_built_from_gtin_batch_serial(self):
-        batch = {"name": "B1", "batch_id": "0714450", "expiry_date": "2027-09-09", "manufacturing_date": "2025-02-18"}
-        self.assertEqual(
-            self._built("ILAC", [{"serial_no": "9546433", "batch_no": "B1"}, {"serial_no": "9546434", "batch_no": "B1"}], batch),
-            ["(GTIN)8680222690047(BN)0714450(SN)9546433(XD)270909", "(GTIN)8680222690047(BN)0714450(SN)9546434(XD)270909"],
+    def _hooked(self, *paths):
+        original = frappe.get_hooks
+        return patch.object(
+            frappe,
+            "get_hooks",
+            side_effect=lambda hook=None, *args, **kwargs: list(paths) if hook == medicine.HOOK else original(hook, *args, **kwargs),
         )
-        # A medical device with a lot only: SNO left out, the production date.
-        self.assertEqual(
-            self._built("TIBBICIHAZ", [{"serial_no": None, "batch_no": "B1"}, {"serial_no": None, "batch_no": "B1"}], batch),
-            ["(UNO)8680222690047(LNO)0714450(URT)250218"],
-        )
-        # A medicine without a serial number: GİB requires SN, so nothing is built.
-        self.assertEqual(self._built("ILAC", [{"serial_no": None, "batch_no": "B1"}], batch), [])
-        self.assertEqual(self._built("ILAC", [{"serial_no": "1", "batch_no": "X"}], None), [])
 
-    def test_missing_ids_warned(self):
-        doc = _doc(items=[{"item_code": "I", "gib_tracking_kind": "TIBBICIHAZ", "gib_tracking_ids": ""}])
-        with patch.object(medicine, "built_ids", return_value=[]):
-            self.assertIn("Kalem 1", medicine.problems(doc, "ILAC_TIBBICIHAZ")[0])
+    def test_scenario_only_with_an_app_that_supplies_the_ids(self):
+        with self._hooked():
+            self.assertNotIn("ILAC_TIBBICIHAZ", scenarios.supported_profiles())
+            self.assertLessEqual(scenarios.SUPPORTED_PROFILES, scenarios.supported_profiles())
+        with self._hooked(f"{__name__}._supplier"):
+            self.assertIn("ILAC_TIBBICIHAZ", scenarios.supported_profiles())
+
+    def test_ids_come_from_the_app_and_other_goods_are_diger(self):
+        doc = _doc(items=[{"answer": [DEVICE]}, {"answer": None}])
+        with self._hooked(f"{__name__}._supplier"):
+            self.assertEqual(medicine.item_ids(doc["items"][0], "ILAC_TIBBICIHAZ"), [DEVICE])
+            self.assertEqual(medicine.item_ids(doc["items"][1], "ILAC_TIBBICIHAZ"), [("1111111111", "DIGER")])
+            self.assertEqual(medicine.item_ids(doc["items"][0], "TICARIFATURA"), [])
+            self.assertEqual(medicine.problems(doc, "ILAC_TIBBICIHAZ"), [])
+
+    def test_goods_without_ids_stop_the_invoice(self):
+        doc = _doc(items=[{"answer": None}, {"answer": []}])
+        with self._hooked(f"{__name__}._supplier"):
+            found = medicine.problems(doc, "ILAC_TIBBICIHAZ")
+            self.assertEqual(len(found), 1)
+            self.assertIn("Kalem 2", found[0])
             self.assertEqual(medicine.problems(doc, "TICARIFATURA"), [])
+            self.assertRaises(frappe.ValidationError, medicine.check, doc, "ILAC_TIBBICIHAZ")
