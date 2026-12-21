@@ -15,7 +15,7 @@ NUMBER = f"TNO{YEAR}000000767"
 class TestBareNumber(UnitTestCase):
     def test_only_an_ending_after_an_ebelge_number_goes(self):
         for written, number in {
-            f"{NUMBER}-1": NUMBER, f" {NUMBER}-2": NUMBER, f"{NUMBER}-1-1": NUMBER, f" {NUMBER}": NUMBER, NUMBER: NUMBER,
+            f"{NUMBER}-0": NUMBER, f"{NUMBER}-1": NUMBER, f" {NUMBER}-2": NUMBER, f"{NUMBER}-1-1": NUMBER, f" {NUMBER}": NUMBER, NUMBER: NUMBER,
             "A-1": "A-1", "2026-15": "2026-15", None: "", "": "",
         }.items():
             with self.subTest(written=written):
@@ -53,7 +53,7 @@ class TestAmendedNumber(SalesInvoiceCase):
     def test_the_number_goes_to_the_amended_invoice(self):
         old = self._cancelled()
         new = self._amend(old)
-        self.assertEqual((self._number(old), self._number(new)), (None, NUMBER))
+        self.assertEqual((self._number(old), self._number(new)), (f"{NUMBER}-0", NUMBER))
         self.assertIn(NUMBER, self._comments(old))
         self.assertIn(new.name, self._comments(old))
         new.submit()
@@ -62,14 +62,30 @@ class TestAmendedNumber(SalesInvoiceCase):
     def test_an_ending_written_by_hand_goes(self):
         old = self._cancelled()
         self.assertEqual(self._number(self._amend(old, f"{NUMBER}-1")), NUMBER)
-        self.assertIsNone(self._number(old))
+        self.assertEqual(self._number(old), f"{NUMBER}-0")
+
+    def test_every_cancelled_one_keeps_its_own_ending(self):
+        first = self._cancelled()
+        second = self._amend(first)
+        second.submit()
+        second.cancel()
+        third = self._amend(second)
+        self.assertEqual([self._number(si) for si in (first, second, third)], [f"{NUMBER}-0", f"{NUMBER}-1", NUMBER])
+        third.delete()  # the draft: its number goes back to the one it was amended from
+        self.assertEqual([self._number(si) for si in (first, second)], [f"{NUMBER}-0", NUMBER])
+
+    def test_an_ending_another_invoice_holds_is_passed_over(self):
+        self._cancelled(f"{NUMBER}-0")
+        old = self._cancelled()
+        self.assertEqual(self._number(self._amend(old)), NUMBER)
+        self.assertEqual(self._number(old), f"{NUMBER}-1")
 
     def test_amended_twice_with_endings_from_before(self):
         first = self._cancelled()
         second = self._cancelled(f"{NUMBER}-1")
         second.db_set("amended_from", first.name)
         third = self._amend(second)
-        self.assertEqual([self._number(si) for si in (first, second, third)], [None, None, NUMBER])
+        self.assertEqual([self._number(si) for si in (first, second, third)], [f"{NUMBER}-0", f"{NUMBER}-1", NUMBER])
 
     def test_a_corrected_number_leaves_the_old_one(self):
         old = self._cancelled()
