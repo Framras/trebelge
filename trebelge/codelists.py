@@ -391,6 +391,7 @@ def sync_scenario_rules() -> None:
     from trebelge import scenarios
 
     rules = scenario_rules()
+    supported = scenarios.supported_profiles()
     for code, rule in rules["profiles"].items():
         if frappe.db.exists("UBL TR ProfileID", code):
             frappe.db.set_value(
@@ -403,7 +404,7 @@ def sync_scenario_rules() -> None:
                     "receiver_tax_id": rule.get("receiver_tax_id"),
                     "receiver_alias": rule.get("receiver_alias"),
                     "requires_iban": int(bool(rule.get("requires_iban"))),
-                    "trebelge_supported": int(code in scenarios.SUPPORTED_PROFILES),
+                    "trebelge_supported": int(code in supported),
                 },
                 update_modified=False,
             )

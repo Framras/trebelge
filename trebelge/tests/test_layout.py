@@ -28,12 +28,12 @@ class TestEbelgeTab(IntegrationTestCase):
 		for doctype in ("Sales Invoice", "Purchase Invoice", "Delivery Note", "Stock Entry", "Customer", "Sales Invoice Item", "Item", "Company"):
 			self.assertIn(doctype, blocks)
 
-	def test_uts_fields_are_in_their_own_tab(self):
-		uts, ebelge = layout.tab_blocks(layout.UTS_TAB), layout.tab_blocks()
-		self.assertEqual(uts["Item"], ["uts_tab", "gib_tracking_kind"])
-		self.assertEqual(uts["Sales Invoice Item"], ["uts_tab", "gib_tracking_kind", "gib_tracking_ids"])
-		for doctype in uts:
-			self.assertFalse(set(uts[doctype]) & set(ebelge[doctype]))
+	def test_no_uts_field_on_any_document(self):
+		"""ÜTS belongs to trsbuts: trebelge ships no field for it and leaves none on the site."""
+		names = {"uts_tab", "gib_tracking_kind", "gib_tracking_ids"}
+		for doctype, fields in layout._custom_fields().items():
+			self.assertFalse(names & {cf["fieldname"] for cf in fields}, doctype)
+		self.assertEqual(frappe.get_all("Custom Field", {"fieldname": ["in", list(names)], "module": "Trebelge"}), [])
 
 	def test_every_trebelge_field_is_in_a_tab_shown_on_drafts(self):
 		import glob
@@ -45,10 +45,10 @@ class TestEbelgeTab(IntegrationTestCase):
 			if not fields:
 				continue
 			with self.subTest(doctype=data["doctype"]):
-				placed = set(layout.tab_blocks().get(data["doctype"], [])) | set(layout.tab_blocks(layout.UTS_TAB).get(data["doctype"], []))
+				placed = set(layout.tab_blocks().get(data["doctype"], []))
 				self.assertEqual({cf["fieldname"] for cf in fields} - placed, set())
 				for cf in fields:
-					if cf["fieldname"] in layout.TABS:
+					if cf["fieldname"] == layout.TAB:
 						self.assertFalse(cf.get("depends_on"))
 
 	def test_outside_and_full_order(self):
