@@ -44,7 +44,7 @@ PRINTED_DOCUMENT_TYPE = "MATBU"
 # What trebelge can produce today; the others come with the scenario packages.
 TAXFREE_PROFILE = "YOLCUBERABERFATURA"
 TAXFREE_CODE = "501"
-SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "ENERJI", "HKS", "ILAC_TIBBICIHAZ", "IDIS", "EARSIVFATURA",
+SUPPORTED_PROFILES = frozenset({"TICARIFATURA", "TEMELFATURA", "IHRACAT", "YOLCUBERABERFATURA", "KAMU", "YATIRIMTESVIK", "ENERJI", "HKS", "IDIS", "EARSIVFATURA",
                                 "TEMELIRSALIYE", "HKSIRSALIYE", "IDISIRSALIYE"})
 SUPPORTED_INVOICE_TYPES = frozenset({
     "SATIS", "IADE", "ISTISNA", "IHRACKAYITLI", "TEVKIFAT", "SGK", "OZELMATRAH", "KONAKLAMAVERGISI",
@@ -56,6 +56,17 @@ RECEIVER_TYPE_REPLACES = frozenset({"SATIS", "ISTISNA"})
 # Exemption codes that need a tax or scenario not produced yet (by GİB group, and single codes).
 PENDING_GROUPS = frozenset({"DIGER"})
 PENDING_CODES: frozenset[str] = frozenset()
+
+# Only with an app that supplies the lines' IDs (medical devices: trsbuts).
+MEDICINE_PROFILE = "ILAC_TIBBICIHAZ"
+
+
+def supported_profiles() -> frozenset[str]:
+    """The scenarios trebelge can produce on this site, with the apps installed on it."""
+    from trebelge.outgoing.medicine import HOOK
+
+    return SUPPORTED_PROFILES | {MEDICINE_PROFILE} if frappe.get_hooks(HOOK) else SUPPORTED_PROFILES
+
 
 # Values of the former e-Fatura Senaryosu select (converted by background work "scenario_values").
 LEGACY = {"Ticari": "TICARIFATURA", "Temel": "TEMELFATURA"}
