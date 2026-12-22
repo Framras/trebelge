@@ -244,17 +244,21 @@ def _send(doc) -> None:
         frappe.throw(_("{0} için Entegratör değişti; belgeyi yeniden gönderin.").format(source.company), title=_("e-Belge"))
     despatch = doc.document_type == series.EIRSALIYE
     row = series.document_series(source)
-    outgoing = outgoing_despatch(source, doc, integrator, row) if despatch else outgoing_invoice(source, doc, integrator, row)
     # An attempt whose answer never came: the integrator may hold the document already. (An
     # invoice it accepted that failed later at GİB is sent again with its number and ETTN.)
+    # Asked with the copy that was sent, before anything is built again: when it is found, that copy
+    # is the e-Belge, whatever has changed on the document since.
     unanswered = doc.attempted_at and (not doc.sent_at or get_datetime(doc.attempted_at) > get_datetime(doc.sent_at))
+    outgoing = archive.last_sent(doc) if unanswered else None
     number = None
-    if unanswered:
+    if outgoing:
         number = integrator.find_despatch(outgoing) if despatch else integrator.find_invoice(outgoing)
     if not number:
+        outgoing = (outgoing_despatch if despatch else outgoing_invoice)(source, doc, integrator, row)
         archive.keep_sent(doc, source.name, outgoing)
-        # The integrator may have it from here on: asked before the next attempt.
-        doc.db_set("attempted_at", now_datetime())
+        # The integrator may have it from here on: asked before the next attempt. The mailbox is in
+        # neither the XML nor the archive.
+        doc.db_set({"attempted_at": now_datetime(), "receiver_alias": outgoing.receiver_alias})
         # The copy and the attempt stay, whatever happens to this job while it is being sent.
         if not frappe.in_test:
             frappe.db.commit()

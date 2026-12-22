@@ -126,6 +126,25 @@ class ResendCase:
         self.assertEqual((len(FakeService.sent), FakeService.asked), (1, [failed.ettn]))
         self.assertEqual((again.name, again.invoice_number), (failed.name, FakeService.held[failed.ettn]))
 
+    def _assert_lost_answer_keeps_what_was_sent(self, doc, ubl: str, change) -> None:
+        """The document's data changed between the attempts: the integrator holds the first one, so the
+        record's XML, scenario and mailbox and the UBL record stay as they were sent."""
+        FakeService.lose_answer = True
+        failed = self._send(doc)
+        sent = FakeService.sent[0]
+        issued = frappe.db.get_value(ubl, failed.ettn, "creation")
+        FakeService.lose_answer = False
+        change()
+        again = self._send(doc)
+        self.assertEqual((again.status, again.error, len(FakeService.sent)), ("Gönderildi", None, 1))
+        file = frappe.get_doc(
+            "File",
+            {"attached_to_doctype": sending.RECORD, "attached_to_name": again.name, "file_name": f"{again.invoice_number}.xml"},
+        )
+        self.assertEqual(file.get_content(encodings=[]), sent.xml)
+        self.assertEqual((again.profile_id, again.receiver_alias), (sent.profile, sent.receiver_alias))
+        self.assertEqual(frappe.db.get_value(ubl, failed.ettn, ["creation", "id"]), (issued, again.invoice_number))
+
     def _assert_refused_goes_as_a_new_document(self, doc) -> None:
         first = self._send(doc)
         self.assertEqual((first.status, first.error), ("Gönderildi", None))
@@ -172,6 +191,32 @@ class TestDespatchAgain(ResendCase, StockEntryCase):
     def test_delivery_note_whose_answer_was_lost(self):
         self._assert_lost_answer_is_not_sent_twice(self._note())
 
+    def test_delivery_note_changed_after_a_lost_answer(self):
+        dn = self._note()
+        self._assert_lost_answer_keeps_what_was_sent(
+            dn, "UBL TR Despatch Advice", lambda: dn.db_set({"vehicle_no": "35 YENI 99", "eirsaliye_alias": "urn:mail:yeni@example.com"})
+        )
+
+    def test_delivery_note_that_can_no_longer_be_built(self):
+        """What the integrator holds is recorded also when the document would not pass now."""
+        dn = self._note()
+        self._assert_lost_answer_keeps_what_was_sent(
+            dn, "UBL TR Despatch Advice", lambda: self.driver.db_set("nationality_id", None)
+        )
+
+    def test_delivery_note_the_integrator_never_got(self):
+        """Asked, not found: built again from the document as it is now, and sent."""
+        dn = self._note()
+        FakeService.lose_answer = True
+        failed = self._send(dn)
+        FakeService.lose_answer, FakeService.held = False, {}
+        dn.db_set("vehicle_no", "35 YENI 99")
+        again = self._send(dn)
+        self.assertEqual((again.status, again.ettn, FakeService.asked), ("Gönderildi", failed.ettn, [failed.ettn]))
+        self.assertEqual(len(FakeService.sent), 2)
+        self.assertNotIn(b"35YENI99", FakeService.sent[0].xml)
+        self.assertIn(b"35YENI99", FakeService.sent[1].xml)
+
     def test_delivery_note_refused_after_sending(self):
         self._assert_refused_goes_as_a_new_document(self._note())
 
@@ -201,6 +246,14 @@ class TestEArchiveAgain(ResendCase, SalesInvoiceCase):
 
     def test_whose_answer_was_lost(self):
         self._assert_lost_answer_is_not_sent_twice(self._invoice())
+
+    def test_changed_after_a_lost_answer(self):
+        si = self._invoice()
+        self._assert_lost_answer_keeps_what_was_sent(
+            si,
+            "UBL TR Invoice",
+            lambda: frappe.db.set_value("Address", self.customer_address, "address_line1", "Yeni Adres 99"),
+        )
 
     def test_refused_after_sending(self):
         self._assert_refused_goes_with_its_number(self._invoice(), "e-Arşiv")
