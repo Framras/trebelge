@@ -287,7 +287,7 @@ def make_ubl_invoice(
             {"documentreference": _insert("UBL TR DocumentReference", {"id": number, "issuedate": str(issue_date)})},
         )
 
-    order_lines = {} if si.is_return else order_line_references(si.items, orders_on_lines=not invoice.orderreference)
+    order_lines = order_line_references(si)
     despatch_lines = despatch_line_references(si, {number for number, _date in despatch_references})
     delivery_dates = {} if si.is_return else _line_delivery_dates(si)
     line_total = 0.0
