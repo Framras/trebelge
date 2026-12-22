@@ -102,7 +102,7 @@ def make_ubl_despatch(
     add_lines(
         despatch,
         dn.items,
-        order_line_references(dn.items, orders_on_lines=not despatch.orderreference),
+        order_line_references(dn, line_id_required=True),
         {} if dn.is_return else latest_delivery_dates(dn.items),
         additional_ids=lambda item: [*hks.item_ids(item, profile_id), *idis.item_ids(item, profile_id)],
     )

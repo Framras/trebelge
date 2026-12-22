@@ -91,7 +91,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `posting_date`, `posting_time` | Tarih ve saat |
 | `currency`, `conversion_rate`; şirketin para birimi (Company → Default Currency) | Para birimi; fatura şirketin para biriminden farklıysa kur (`PricingExchangeRate`: kaynak fatura, hedef şirketin para birimi) |
 | Yazıyla tutar, Remarks ve diğer uygulamaların notları | `Note` |
-| `po_no` ve `po_date` (ikisi de dolu olmalı); satırlar birden çok müşteri siparişinden geliyorsa yazılmaz | Sipariş (`OrderReference/ID`, `IssueDate`) |
+| `po_no` ve `po_date` (ikisi de dolu olmalı); yalnız bütün satırlar tek müşteri siparişindense ya da hiç satış siparişi yoksa | Sipariş (`OrderReference/ID`, `IssueDate`) |
 | Satırlar tek satış siparişinden geliyorsa onun adı | `OrderReference/SalesOrderID` |
 | Delivery Note → İrsaliye No ve tarihi | İrsaliye (`DespatchDocumentReference`) |
 | `from_date`, `to_date` (ikisi de doluysa; SGK dönemi ve şarj süresi önceliklidir) | Fatura dönemi (`InvoicePeriod`) |
@@ -126,10 +126,10 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `price_list_rate`, yoksa `net_amount` ÷ `qty` | Birim fiyat |
 | Liste tutarı − `net_amount` | İndirim (`AllowanceCharge`) |
 | `net_amount` | Satır tutarı |
-| Müşteri sipariş satır no (`custom_po_line_no`), yoksa siparişteki satır sırası | `OrderLineReference/LineID` |
+| Müşteri sipariş satır no (şirket ayarındaki **Satır No Alanı**); boşsa ve şema istiyorsa siparişteki satır sırası | `OrderLineReference/LineID` |
 | `dn_detail`: irsaliye satırının no'su, irsaliyenin İrsaliye No ve tarihi (yalnız faturanın adını verdiği e-İrsaliye) | `DespatchLineReference` (`LineID`, `DocumentReference`) |
 | Siparişteki satır sırası | `OrderLineReference/SalesOrderLineID` |
-| Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` (`ID`, `SalesOrderID`, `IssueDate`) |
+| Satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` (`ID`, `SalesOrderID`, `IssueDate`) |
 | Satırın teslim edildiği irsaliyenin tarihi (stok güncelleyen faturada faturanın tarihi) | `Delivery/ActualDeliveryDate` |
 | Satış siparişi satırının teslim tarihi (termin) | `Delivery/LatestDeliveryDate` |
 
@@ -178,7 +178,7 @@ Satış faturasıyla aynıdır; farkları:
 | e-Belge Serisi + entegratörün sayacı | İrsaliye no |
 | `posting_date`, `posting_time` | Düzenleme ve sevk tarihi, saati |
 | `remarks` | `Note` |
-| `po_no`, `po_date`; satırlar birden çok müşteri siparişinden geliyorsa yazılmaz | Sipariş (`OrderReference/ID`, `IssueDate`) |
+| `po_no`, `po_date`; yalnız bütün satırlar tek müşteri siparişindense ya da hiç satış siparişi yoksa | Sipariş (`OrderReference/ID`, `IssueDate`) |
 | Satırlar tek satış siparişinden geliyorsa onun adı | `OrderReference/SalesOrderID` |
 | `shipping_address_name`, yoksa `customer_address` | Teslimat adresi |
 | `dispatch_address_name` | Sevk adresi |
@@ -196,7 +196,7 @@ Satış faturasıyla aynıdır; farkları:
 | `qty`, UOM → Common Code | Miktar, birim |
 | Kalem kodları, marka, barkod, menşe, GTİP | Satış faturasındaki gibi (`Item`) |
 | Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |
-| Birden çok siparişte satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` |
+| Satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` |
 | Satış siparişi satırının teslim tarihi (termin) | Satır `Shipment/Delivery/LatestDeliveryDate` |
 
 **İrsaliye Yanıtı:** her satır, yanıtlanan e-İrsaliye satırının kalemini gönderenin yazdığı gibi (kodlar, marka, barkod, menşe, GTİP, partiler) tekrarlar.
