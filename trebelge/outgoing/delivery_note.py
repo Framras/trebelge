@@ -299,7 +299,7 @@ def _weights(source: Document) -> dict:
 
 def _handling_unit(source: Document) -> str | None:
     """TransportHandlingUnit: one ActualPackage per Packing Slip (ID its case numbers, Quantity how
-    many cases) and the trailer plate (TransportEquipment, schemeID DORSEPLAKA)."""
+    many cases) and the trailer plate (TransportEquipment, schemeID DORSEPLAKA, a foreign one YABANCIDORSEPLAKA)."""
     packages = []
     for slip in packing_slips(source):
         first, last = int(slip.from_case_no or 0), int(slip.to_case_no or slip.from_case_no or 0)
@@ -309,10 +309,11 @@ def _handling_unit(source: Document) -> str | None:
                 {"id": str(first) if last <= first else f"{first}-{last}", "quantity": max(last - first + 1, 1)},
             )
         )
-    plate = re.sub(r"[\s-]", "", source.get("gib_trailer_plate") or "").upper()
+    plate = plain_plate(source.get("gib_trailer_plate"))
     equipment = []
     if plate:
-        equipment.append(_record("UBL TR TransportEquipment", {"id": plate, "schemeid": "DORSEPLAKA"}))
+        scheme = "DORSEPLAKA" if TURKISH_PLATE.match(plate) else "YABANCIDORSEPLAKA"
+        equipment.append(_record("UBL TR TransportEquipment", {"id": plate, "schemeid": scheme}))
     if not packages and not equipment:
         return None
     return _insert(
@@ -369,7 +370,7 @@ def _shipment_stage(dn: Document) -> str:
         frappe.throw(_("{0}: ad ve soyad gerekli ({1}).").format(label, driver.full_name))
     person = _record("UBL TR Person", {"firstname": first, "familyname": family, "nationalityid": identity})
 
-    plate = re.sub(r"[\s-]", "", dn.vehicle_no or "").upper()
+    plate = plain_plate(dn.vehicle_no)
     if not plate:
         return _insert("UBL TR ShipmentStage", {"driverperson": [{"person": person}]})
     scheme = "PLAKA" if TURKISH_PLATE.match(plate) else "YABANCIPLAKA"
@@ -380,6 +381,11 @@ def _shipment_stage(dn: Document) -> str:
 
 
 # Helpers -----------------------------------------------------------------------------------
+
+
+def plain_plate(value: str | None) -> str:
+    """A plate as the e-İrsaliye writes it: capitals, without spaces and dashes."""
+    return re.sub(r"[\s-]", "", value or "").upper()
 
 
 def _time(source: Document) -> str:

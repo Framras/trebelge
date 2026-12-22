@@ -96,6 +96,30 @@ def numbers_written(doc: Document) -> set[str]:
     return numbers | {top["id"].strip()} if top else numbers
 
 
+def is_repeated_remark(doc: Document) -> bool:
+    """Are the Remarks ERPNext's own "Against Customer Order …" (``SalesInvoice.add_remarks`` fills empty
+    Remarks on submit, in the user's language; an amended invoice keeps them), with numbers the e-Belge
+    names in its order fields? A remark the user wrote or changed never is."""
+    from frappe import _
+    from frappe.utils import formatdate
+
+    from trebelge.outgoing.sales_invoice import company_language
+
+    if doc.get("doctype") != "Sales Invoice" or not (doc.get("po_no") and doc.get("remarks")):
+        return False
+    written = []
+    for language in {frappe.local.lang, company_language(doc.company), "en"}:
+        text = _("Against Customer Order {0}", lang=language).format(doc.po_no)
+        if doc.get("po_date"):
+            text += " " + _("dated {0}", lang=language).format(formatdate(doc.po_date))
+        written.append(text.split())
+    if doc.remarks.split() not in written:
+        return False
+    # Part of a number is enough: an order's number may have been extended since ("P1" -> "P1 İADE").
+    named = " ".join(numbers_written(doc))
+    return all(number.strip() in named for number in doc.po_no.split(","))
+
+
 def latest_delivery_dates(items: list[Document]) -> dict[str, object]:
     """Item row -> its Sales Order row's delivery date (the order deadline); rows without one are
     left out."""

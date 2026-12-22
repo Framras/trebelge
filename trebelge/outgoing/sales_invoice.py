@@ -64,7 +64,7 @@ from trebelge.iban import clean_iban
 from trebelge.notes import ebelge_notes
 from trebelge import scenarios
 from trebelge.outgoing import energy, export, hks, idis, kamu, medicine, sgk, special_base, tax_types, taxfree, technology, ytb
-from trebelge.outgoing.order_lines import latest_delivery_dates, order_line_references, order_on_top
+from trebelge.outgoing.order_lines import is_repeated_remark, latest_delivery_dates, order_line_references, order_on_top
 from trebelge.party import supplier_address
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
@@ -1518,7 +1518,8 @@ def _return_reference(si: Document, original_invoice_id: str) -> str:
 
 
 def _notes(si: Document, line_taxes: dict[str, list[dict]] | None = None) -> list[str]:
-    """Invoice notes (cbc:Note): the amount in words and the Remarks.
+    """Invoice notes (cbc:Note): the amount in words and the Remarks (not ERPNext's own sentence with
+    order numbers the e-Belge already names, ``order_lines.is_repeated_remark``).
 
     An app may supply the notes itself through the hook ``trebelge_invoice_notes``: a function
     ``(invoice, context) -> list[str]``. ``context`` holds "amount_in_words", "remarks" (or None)
@@ -1529,7 +1530,7 @@ def _notes(si: Document, line_taxes: dict[str, list[dict]] | None = None) -> lis
     from trebelge.outgoing.exemption_notes import template_notes
 
     words = amount_in_words(si)
-    remarks = si.remarks if si.remarks and si.remarks != "No Remarks" else None
+    remarks = si.remarks if si.remarks and si.remarks != "No Remarks" and not is_repeated_remark(si) else None
     exemptions = {
         name: (tax["code"], tax["reason"])
         for name, taxes in (line_taxes or {}).items()
