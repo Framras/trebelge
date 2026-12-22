@@ -187,6 +187,7 @@ Satış faturası, satış siparişi, irsaliye ve Stok Hareketi kaydedilirken e-
 - araç ya da dorse plakası Türk plakası biçiminde değil: yabancı plaka olarak yazılır, yanlış yazılmış bir Türk plakasını GİB ayırt edemez;
 - kalemin tevkifat kodu GİB'in kod listesinde yok (650: GİB oranını listeler ama kodu reddeder);
 - matbudan e-İrsaliyede matbu irsaliyenin numarası ya da tarihi eksik;
+- fatura tarihi, aynı seriden o yıl gönderilen son e-Belgenin tarihinden eski: entegratör kabul etmeyebilir; tarih yalnız fatura onaylanmadan değiştirilebilir (bu uyarı alış iadesi kaydedilirken de verilir);
 - irsaliyenin müşterisi e-İrsaliye kullanıcısı değil: e-İrsaliye müşteriye iletilmez (e-postalanacağı adres ya da adresin olmadığı yazılır);
 - **kurulum**: istisna koduna bağlı Vergi Kategorisi'nin e-Belge Yönü girilmemiş; satırdaki şablon, ERPNext'in o kategori için kaleme verdiği şablon değil (elle seçilmiş ya da kalemin Item Tax tablosunda bu kategoriyle şablon yok); şablon kodunun istediği biçimde değil: ihraç kayıtlı kodda (701–704) KDV oranı ve aynı oranın eksisi iki satır yok, KDV hesaplanmayan kodda (ör. 301) KDV oranı 0 değil, vazgeçilen KDV'li kodda (308, 339) Vazgeçilen KDV Oranı boş, ya da şablonun satırlarında GİB Vergi Kodu yok.
 
