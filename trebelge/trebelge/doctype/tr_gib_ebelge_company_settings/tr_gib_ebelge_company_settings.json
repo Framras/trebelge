@@ -31,6 +31,10 @@
     "taxfree_intermediary_alias",
     "purchase_section",
     "purchase_tax_category",
+    "customer_order_section",
+    "customer_order_line_field",
+    "column_break_customer_order",
+    "customer_order_date_required",
     "series_section",
     "preview_banner",
     "series"
@@ -192,6 +196,28 @@
       "link_filters": "[[\"Tax Category\",\"ebelge_direction\",\"=\",\"Alış\"]]"
     },
     {
+      "fieldname": "customer_order_section",
+      "fieldtype": "Section Break",
+      "label": "Müşteri Siparişi"
+    },
+    {
+      "fieldname": "customer_order_line_field",
+      "fieldtype": "Select",
+      "label": "Satır No Alanı",
+      "description": "Müşterinin sipariş satır numarasının tutulduğu alan (satış siparişi, irsaliye ve fatura kalemlerinde). Boşsa müşteri satır no e-Belgeye yazılmaz."
+    },
+    {
+      "fieldname": "column_break_customer_order",
+      "fieldtype": "Column Break"
+    },
+    {
+      "default": "0",
+      "fieldname": "customer_order_date_required",
+      "fieldtype": "Check",
+      "label": "Müşteri Sipariş No ve Tarihi Birlikte Zorunlu",
+      "description": "Satış siparişinde biri ya da bir satır no girilince diğerleri de istenir: GİB sipariş numarasını yalnız tarihiyle kabul eder. Satır no zorunlu olmaz."
+    },
+    {
       "fieldname": "series_section",
       "fieldtype": "Section Break",
       "label": "e-Belge Serileri"
@@ -213,7 +239,7 @@
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-13 12:00:00.000000",
+  "modified": "2026-12-22 18:00:00.000000",
   "modified_by": "Administrator",
   "module": "Trebelge",
   "name": "TR GIB eBelge Company Settings",

@@ -22,54 +22,35 @@ class TestOrderLines(UnitTestCase):
         "SO-2": frappe._dict(name="SO-2", po_no="PO-2", po_date=None),
     }
 
-    def _references(self, *items: dict) -> dict:
-        rows = [frappe._dict(name=str(n), **item) for n, item in enumerate(items, start=1)]
+    def _references(self, *items: dict, field: str | None = "custom_po_line_no", **options) -> dict:
+        doc = frappe._dict(company="C")
+        doc["items"] = [frappe._dict(name=str(n), **item) for n, item in enumerate(items, start=1)]
         with (
+            patch.object(order_lines, "line_no_field", return_value=field),
             patch.object(order_lines, "_sales_orders", return_value=(self.ROWS, self.ORDERS)),
             patch("trebelge.outgoing.sales_invoice._insert", side_effect=lambda _doctype, values: values),
             patch("trebelge.outgoing.sales_invoice._record", side_effect=lambda _doctype, values: tuple(values.values())),
         ):
-            return order_lines.order_line_references(rows)
+            return order_lines.order_line_references(doc, **options)
 
-    def test_customers_number_then_sales_order_row(self):
+    SO_1 = {"id": "PO-1", "salesorderid": "SO-1", "issuedate": "2026-01-02"}
+
+    def test_customers_number_and_order_on_every_line(self):
         self.assertEqual(
             self._references(
                 {"so_detail": "R1", "custom_po_line_no": " 10/2 "},  # on the row itself
                 {"so_detail": "R1"},  # on the Sales Order row
-                {"so_detail": "R2"},  # none: the Sales Order row's number; an order without date is not named
+                {"so_detail": "R2"},  # no number, and an order without date is not named: nothing to say
                 {"custom_po_line_no": "40"},  # no Sales Order
                 {},
             ),
-            {
-                "1": ("10/2", "3", {"id": "PO-1", "salesorderid": "SO-1", "issuedate": "2026-01-02"}),
-                "2": ("00030", "3", {"id": "PO-1", "salesorderid": "SO-1", "issuedate": "2026-01-02"}),
-                "3": ("2", "2", None),
-                "4": ("40", None, None),
-            },
+            {"1": ("10/2", "3", self.SO_1), "2": ("00030", "3", self.SO_1), "4": ("40", None, None)},
         )
 
-    def test_lines_without_order_when_the_document_names_it(self):
-        rows = [frappe._dict(name="1", so_detail="R1")]
-        with (
-            patch.object(order_lines, "_sales_orders", return_value=(self.ROWS, self.ORDERS)),
-            patch("trebelge.outgoing.sales_invoice._insert", side_effect=lambda _doctype, values: values["id"]),
-            patch("trebelge.outgoing.sales_invoice._record", side_effect=lambda _doctype, values: tuple(values.values())),
-        ):
-            self.assertEqual(order_lines.order_line_references(rows, orders_on_lines=False), {"1": ("00030", "3", None)})
-
-    def test_customer_orders_each_once_with_number_and_date(self):
-        rows = {**self.ROWS, "R3": frappe._dict(name="R3", parent="SO-3", idx=1), "R4": frappe._dict(name="R4", parent="SO-4", idx=1)}
-        orders = {
-            **self.ORDERS,
-            "SO-3": frappe._dict(name="SO-3", po_no="PO-3", po_date="2026-01-05"),
-            "SO-4": frappe._dict(name="SO-4", po_no="PO-1", po_date="2026-01-02"),  # same customer order as SO-1
-        }
-        items = [frappe._dict(so_detail=d) for d in ("R1", "R2", "R4", "R3", "R1")] + [frappe._dict()]
-        with patch.object(order_lines, "_sales_orders", return_value=(rows, orders)):
-            self.assertEqual(
-                order_lines.customer_orders(items),
-                {("PO-1", "2026-01-02"): ["SO-1", "SO-4"], ("PO-3", "2026-01-05"): ["SO-3"]},
-            )
+    def test_sales_order_row_number_only_where_the_schema_needs_one(self):
+        # No field chosen: a named order needs a LineID (XSD), and so does every e-İrsaliye line.
+        self.assertEqual(self._references({"so_detail": "R1"}, {"so_detail": "R2"}, field=None), {"1": ("3", "3", self.SO_1)})
+        self.assertEqual(self._references({"so_detail": "R2"}, field=None, line_id_required=True), {"1": ("2", "2", None)})
 
     def test_order_deadline_from_the_sales_order_row(self):
         items = [frappe._dict(name="1", so_detail="R1"), frappe._dict(name="2", so_detail="R2"), frappe._dict(name="3")]
@@ -78,38 +59,48 @@ class TestOrderLines(UnitTestCase):
 
 
 class TestOrderOnTop(UnitTestCase):
-    """Which order an e-Fatura or e-İrsaliye names at the top: one order there, several on the lines.
-    Number and date are the document's own ERPNext fields."""
+    """Which order an e-Fatura or e-İrsaliye names at the top: only the one order all its lines are of."""
 
-    def _top(self, orders: dict, **si) -> dict | None:
-        values = {"is_return": 0, "po_no": "PO-1", "po_date": "2026-01-02", "items": [frappe._dict(so_detail="R1")]}
-        doc = SimpleNamespace(**{**values, **si})  # a dict's "items" is its method
-        doc.get = lambda field: getattr(doc, field, None)
-        with patch.object(order_lines, "customer_orders", return_value=orders):
-            return order_lines.order_on_top(doc)
+    ROWS = {f"R{n}": frappe._dict(name=f"R{n}", parent=f"SO-{n}", idx=1) for n in (1, 2, 3, 4)}
+    ORDERS = {
+        "SO-1": frappe._dict(name="SO-1", po_no="PO-1", po_date="2026-01-02"),
+        "SO-2": frappe._dict(name="SO-2", po_no="PO-2", po_date="2026-01-03"),
+        "SO-3": frappe._dict(name="SO-3", po_no="PO-3", po_date=None),
+        "SO-4": frappe._dict(name="SO-4", po_no="PO-1", po_date="2026-01-02"),  # same customer order as SO-1
+    }
 
-    def test_one_order_at_the_top_from_the_documents_fields(self):
+    def _doc(self, *so_details, **values):
+        doc = frappe._dict({"po_no": "PO-1", "po_date": "2026-01-02", **values})
+        doc["items"] = [frappe._dict(so_detail=d) for d in so_details]
+        return doc
+
+    def _top(self, *so_details, **values) -> dict | None:
+        with patch.object(order_lines, "_sales_orders", return_value=(self.ROWS, self.ORDERS)):
+            return order_lines.order_on_top(self._doc(*so_details, **values))
+
+    def test_one_order_from_the_documents_fields(self):
         self.assertEqual(
-            self._top({("PO-1", "2026-01-02"): ["SO-1"]}, po_no="PO-1 (edited)"),
+            self._top("R1", "R1", po_no="PO-1 (edited)"),
             {"id": "PO-1 (edited)", "issuedate": "2026-01-02", "salesorderid": "SO-1"},
         )
 
     def test_one_order_from_two_sales_orders_names_no_sales_order(self):
-        self.assertEqual(
-            self._top({("PO-1", "2026-01-02"): ["SO-1", "SO-4"]}),
-            {"id": "PO-1", "issuedate": "2026-01-02", "salesorderid": None},
-        )
+        self.assertEqual(self._top("R1", "R4"), {"id": "PO-1", "issuedate": "2026-01-02", "salesorderid": None})
 
-    def test_several_orders_none_at_the_top(self):
-        orders = {("PO-1", "2026-01-02"): ["SO-1"], ("PO-2", "2026-01-03"): ["SO-2"]}
-        self.assertIsNone(self._top(orders, po_no="PO-1, PO-2"))
+    def test_none_with_several_orders_an_undated_one_or_a_row_without_order(self):
+        self.assertIsNone(self._top("R1", "R2", po_no="PO-1, PO-2"))
+        self.assertIsNone(self._top("R1", "R3", po_no="PO-1, PO-3"))
+        self.assertIsNone(self._top("R1", None))
 
     def test_without_sales_orders_the_documents_own_order(self):
-        self.assertEqual(self._top({}, items=[frappe._dict()], po_no="PO-9"), {"id": "PO-9", "issuedate": "2026-01-02"})
-        self.assertEqual(self._top({}, is_return=1, po_no="PO-9"), {"id": "PO-9", "issuedate": "2026-01-02"})
+        self.assertEqual(self._top(None, po_no="PO-9"), {"id": "PO-9", "issuedate": "2026-01-02"})
+
+    def test_a_return_follows_the_same_rule(self):
+        self.assertIsNone(self._top("R1", "R2", po_no="PO-1, PO-2", is_return=1))
 
     def test_number_and_date_both_needed(self):
-        self.assertIsNone(self._top({("PO-1", "2026-01-02"): ["SO-1"]}, po_date=None))
+        self.assertIsNone(self._top("R1", po_date=None))
 
-    def test_delivery_note_without_is_return_value(self):
-        self.assertEqual(self._top({("PO-1", "2026-01-02"): ["SO-1"]}, is_return=None)["id"], "PO-1")
+    def test_numbers_the_ebelge_names(self):
+        with patch.object(order_lines, "_sales_orders", return_value=({}, {k: self.ORDERS[k] for k in ("SO-1", "SO-3")})):
+            self.assertEqual(order_lines.numbers_written(self._doc("R1", "R3", po_no="PO-1, PO-3")), {"PO-1"})

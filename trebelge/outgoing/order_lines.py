@@ -1,21 +1,21 @@
 # Copyright (c) 2026, Framras AS-Izmir and Contributors
 # See license.txt
 
-"""The customer's order line of a Delivery Note or Sales Invoice row (cac:OrderLineReference).
+"""The customer's order of a Delivery Note or Sales Invoice (cac:OrderReference) and of each row
+(cac:OrderLineReference).
 
-- LineID: the customer's own line number, from the row or its Sales Order row; without one, the
-  row number on the Sales Order.
+- LineID: the customer's own line number, from the row or its Sales Order row, in the field the
+  company chose (TR GIB eBelge Company Settings, "Satır No Alanı": any app may add one). Without a
+  number nothing is written for it; only where GİB's schema demands a LineID (the line names its
+  order, or is an e-İrsaliye line) the row number on the Sales Order stands in.
 - SalesOrderLineID: the row number on the Sales Order.
-- OrderReference: the customer's order number and date on that Sales Order, when both are filled,
-  and the Sales Order's name (SalesOrderID). An e-Fatura or e-İrsaliye names a single order once,
-  at the top (``order_on_top``), and its lines leave it out; one from several orders names each
-  line's order on the line.
+- OrderReference: the customer's order number and date on that Sales Order, when both are filled
+  (GİB's schema refuses a number without its date), and the Sales Order's name (SalesOrderID).
+  Every line names its own order; the document names it too when all lines are of one customer
+  order (``order_on_top``). Which of the two is shown is the XSLT's choice.
 
 The order deadline is the Sales Order row's delivery date (Delivery/LatestDeliveryDate,
 ``latest_delivery_dates``).
-
-The customer's line number is the optional field ``custom_po_line_no`` of the item rows, which a
-site or app adds; nothing depends on it.
 """
 
 from __future__ import annotations
@@ -23,25 +23,35 @@ from __future__ import annotations
 import frappe
 from frappe.model.document import Document
 
-PO_LINE_NO = "custom_po_line_no"
+
+def line_no_field(company: str | None) -> str | None:
+    """The item rows' field with the customer's order line number, as the company chose it."""
+    from trebelge.series import SETTINGS
+
+    return frappe.db.get_value(SETTINGS, {"company": company}, "customer_order_line_field") or None if company else None
 
 
-def order_line_references(items: list[Document], orders_on_lines: bool = True) -> dict[str, str]:
-    """Item row -> UBL TR OrderLineReference; rows without an order line are left out.
+def order_line_references(doc: Document, line_id_required: bool = False) -> dict[str, str]:
+    """Item row -> UBL TR OrderLineReference; rows with nothing to say are left out.
 
-    With ``orders_on_lines`` off the references carry no OrderReference (the document names it)."""
+    ``line_id_required``: the document's lines must have a LineID (e-İrsaliye), so a row of a Sales
+    Order always gets one."""
     from trebelge.outgoing.sales_invoice import _insert, _record
 
-    order_rows, orders = _sales_orders(items)
+    items = doc.get("items")
+    field = line_no_field(doc.get("company"))
+    order_rows, orders = _sales_orders(items, field)
     order_references: dict[str, str] = {}
     found = {}
     for item in items:
         row = order_rows.get(item.get("so_detail")) or frappe._dict()
-        line_id = _text(item.get(PO_LINE_NO)) or _text(row.get(PO_LINE_NO)) or _text(row.idx)
-        if not line_id:
-            continue
         order = orders.get(row.parent)
-        if orders_on_lines and _named(order) and order.name not in order_references:
+        number = (_text(item.get(field)) or _text(row.get(field))) if field else None
+        if not number and (_named(order) or line_id_required):
+            number = _text(row.idx)
+        if not number:
+            continue
+        if _named(order) and order.name not in order_references:
             order_references[order.name] = _insert(
                 "UBL TR OrderReference",
                 {"id": order.po_no, "salesorderid": order.name, "issuedate": order.po_date},
@@ -49,7 +59,7 @@ def order_line_references(items: list[Document], orders_on_lines: bool = True) -
         found[item.name] = _record(
             "UBL TR OrderLineReference",
             {
-                "lineid": line_id,
+                "lineid": number,
                 "salesorderlineid": _text(row.idx),
                 "orderreference": order_references.get(row.parent),
             },
@@ -61,37 +71,29 @@ def order_on_top(doc: Document) -> dict | None:
     """The order an e-Fatura or e-İrsaliye names at the top (OrderReference), or None.
 
     Number and date are the document's own ERPNext fields ``po_no`` and ``po_date`` (both filled).
-    When its lines come from Sales Orders, only if they are one customer order: from several, each
-    line names its own (ERPNext joins their numbers in ``po_no`` as "A, B", which is not one
-    order). SalesOrderID is the Sales Order's name when that order is one Sales Order. Returns
-    name no order on their lines, so they keep the document's own."""
-    if not (doc.po_no and doc.po_date):
+    When rows come from Sales Orders, only if every row is of the same customer order: from several
+    ERPNext joins the numbers in ``po_no`` as "A, B", which is not one order, and a row of no order
+    is not part of it. SalesOrderID is the Sales Order's name when that order is one Sales Order."""
+    if not (doc.get("po_no") and doc.get("po_date")):
         return None
-    if doc.get("is_return") or not any(item.get("so_detail") for item in doc.items):
-        return {"id": doc.po_no, "issuedate": doc.po_date}
-    orders = customer_orders(doc.items)
-    if len(orders) > 1:
-        return None
-    sales_orders = next(iter(orders.values()), [])
-    return {
-        "id": doc.po_no,
-        "issuedate": doc.po_date,
-        "salesorderid": sales_orders[0] if len(sales_orders) == 1 else None,
-    }
-
-
-def customer_orders(items: list[Document]) -> dict[tuple[str, object], list[str]]:
-    """The customer's orders (number, date) of the rows' Sales Orders, in row order, each with its
-    Sales Orders' names. Only orders with both number and date count, as only those are written."""
+    items = doc.get("items") or []
+    top = {"id": doc.get("po_no"), "issuedate": doc.get("po_date")}
+    if not any(item.get("so_detail") for item in items):
+        return top
     order_rows, orders = _sales_orders(items)
-    found: dict[tuple[str, object], list[str]] = {}
-    for item in items:
-        order = orders.get((order_rows.get(item.get("so_detail")) or frappe._dict()).parent)
-        if _named(order):
-            names = found.setdefault((order.po_no, order.po_date), [])
-            if order.name not in names:
-                names.append(order.name)
-    return found
+    of_rows = [orders.get((order_rows.get(item.get("so_detail")) or frappe._dict()).parent) for item in items]
+    if not all(of_rows) or len({(order.po_no, order.po_date) for order in of_rows}) > 1:
+        return None
+    sales_orders = {order.name for order in of_rows}
+    return {**top, "salesorderid": sales_orders.pop() if len(sales_orders) == 1 else None}
+
+
+def numbers_written(doc: Document) -> set[str]:
+    """The customer's order numbers the document's e-Belge names, at the top or on its lines."""
+    order_rows, orders = _sales_orders(doc.get("items") or [])
+    numbers = {order.po_no.strip() for order in orders.values() if _named(order)}
+    top = order_on_top(doc)
+    return numbers | {top["id"].strip()} if top else numbers
 
 
 def latest_delivery_dates(items: list[Document]) -> dict[str, object]:
@@ -110,14 +112,15 @@ def _named(order: dict | None) -> bool:
     return bool(order and order.po_no and order.po_date)
 
 
-def _sales_orders(items: list[Document]) -> tuple[dict, dict]:
-    """(Sales Order rows, Sales Orders) of the item rows, by name."""
-    so_details = {item.so_detail for item in items if item.get("so_detail")}
+def _sales_orders(items: list[Document], line_no: str | None = None) -> tuple[dict, dict]:
+    """(Sales Order rows, Sales Orders) of the item rows, by name; the rows with the field ``line_no``
+    when Sales Order Item has it."""
+    so_details = {item.get("so_detail") for item in items if item.get("so_detail")}
     if not so_details:
         return {}, {}
     fields = ["name", "parent", "idx", "delivery_date"]
-    if frappe.get_meta("Sales Order Item").has_field(PO_LINE_NO):
-        fields.append(PO_LINE_NO)
+    if line_no and frappe.get_meta("Sales Order Item").has_field(line_no):
+        fields.append(line_no)
     rows = frappe.get_all("Sales Order Item", filters={"name": ["in", list(so_details)]}, fields=fields)
     orders = frappe.get_all(
         "Sales Order",
