@@ -306,10 +306,22 @@ def warn(doc, method=None) -> None:
     e-Belge later. Nothing is blocked here; the user decides and corrects."""
     if doc.docstatus != 0 or doc.get("ebelge_closed") or not (doc.get("customer") or doc.doctype == "Stock Entry"):
         return
-    messages = warnings(doc)
+    _show(warnings(doc))
+
+
+def warn_return(doc, method=None) -> None:
+    """validate on Purchase Invoice: a return dated before the last e-Belge sent in its series. The other
+    checks are said when it is sent (``send_warnings``)."""
+    from trebelge import date_order
+
+    if doc.docstatus == 0 and doc.get("is_return"):
+        _show(_said([lambda: date_order.hint(doc)]))
+
+
+def _show(messages: list[str]) -> None:
     if messages:
         frappe.msgprint(
-            "<br>".join(frappe.utils.escape_html(m) for m in dict.fromkeys(messages)),
+            "<br>".join(frappe.utils.escape_html(m) for m in messages),
             title=_("e-Belge Uyarısı"),
             indicator="orange",
         )
@@ -317,10 +329,14 @@ def warn(doc, method=None) -> None:
 
 def warnings(doc) -> list[str]:
     """What the save warnings say about the document, each once."""
+    return _said(_checks(doc))
+
+
+def _said(checks) -> list[str]:
     messages = []
     log = frappe.local.message_log
     shown = len(log)
-    for check in _checks(doc):
+    for check in checks:
         try:
             message = check()
         except frappe.ValidationError as e:
@@ -377,6 +393,7 @@ def _checks(doc):
     if doc.doctype == "Stock Entry":
         yield lambda: transport_hint(doc)
         return
+    from trebelge import date_order
     from trebelge.outgoing.sales_invoice import _exemptions, _invoice_type, _withholdings
 
     exemptions = _exemptions(doc, check=False)
@@ -412,6 +429,7 @@ def _checks(doc):
     yield lambda: public_hint(doc)
     yield lambda: tax_direction_hint(doc)
     yield lambda: setup_hint(doc, exemptions)
+    yield lambda: date_order.hint(doc)
 
 
 def setup_hint(doc, exemptions) -> str | None:
