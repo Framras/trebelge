@@ -334,6 +334,8 @@ doc_events = {
             "trebelge.incoming_purchase.warn_ebelge_differences",
             "trebelge.closed.validate",
             "trebelge.notes.refresh",
+            # A return dated before the last e-Belge sent in its series.
+            "trebelge.scenarios.warn_return",
         ],
         # The mailbox and the series stay editable after submit (until sent): checked there too.
         "before_update_after_submit": [
