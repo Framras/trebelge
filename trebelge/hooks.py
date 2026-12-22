@@ -275,7 +275,11 @@ doc_events = {
     },
     # Receiver mailbox (posta kutusu): the party's default unless another is chosen.
     # The order's lines become the invoice's: exemption codes trebelge cannot send are said early.
-    "Sales Order": {"validate": "trebelge.scenarios.warn"},
+    "Sales Order": {
+        "validate": "trebelge.scenarios.warn",
+        # The customer's order number and date together, when the company's settings ask for it.
+        "before_submit": "trebelge.customer_order.check_submit",
+    },
     "Sales Invoice": {
         "onload": "trebelge.sent.onload",
         "before_cancel": "trebelge.sending.block_cancel",
@@ -378,7 +382,7 @@ doc_events = {
         "onload": "trebelge.sent.onload",
         # A document at GİB is not cancelled here (trebelge.sending).
         "before_cancel": "trebelge.sending.block_cancel",
-        "validate": "trebelge.closed.validate",
+        "validate": ["trebelge.closed.validate", "trebelge.scenarios.warn"],
         # A transfer that goes as an e-İrsaliye GİB's XSD or schematron refuses is not submitted.
         "on_submit": "trebelge.submit_check.check",
         "before_update_after_submit": "trebelge.closed.validate",

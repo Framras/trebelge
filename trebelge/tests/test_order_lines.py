@@ -104,3 +104,26 @@ class TestOrderOnTop(UnitTestCase):
     def test_numbers_the_ebelge_names(self):
         with patch.object(order_lines, "_sales_orders", return_value=({}, {k: self.ORDERS[k] for k in ("SO-1", "SO-3")})):
             self.assertEqual(order_lines.numbers_written(self._doc("R1", "R3", po_no="PO-1, PO-3")), {"PO-1"})
+
+
+class TestRepeatedRemark(UnitTestCase):
+    """ERPNext's own "Against Customer Order …" is no note when the order fields name the orders."""
+
+    def _repeated(self, remarks, named, **values):
+        doc = frappe._dict(doctype="Sales Invoice", company="C", po_no="P1, P2", remarks=remarks, **values)
+        with (
+            patch.object(order_lines, "numbers_written", return_value=set(named)),
+            patch("trebelge.outgoing.sales_invoice.company_language", return_value="tr"),
+        ):
+            return order_lines.is_repeated_remark(doc)
+
+    def test_left_out_only_when_every_number_is_named(self):
+        self.assertTrue(self._repeated("Against Customer Order P1, P2", {"P1 İADE", "P2"}))
+        self.assertFalse(self._repeated("Against Customer Order P1, P2", {"P2"}))
+
+    def test_with_the_date(self):
+        date = frappe.utils.formatdate("2026-12-16")
+        self.assertTrue(self._repeated(f"Against Customer Order P1, P2 dated {date}", {"P1", "P2"}, po_date="2026-12-16"))
+
+    def test_the_users_remark_stays(self):
+        self.assertFalse(self._repeated("P1, P2 kapıda teslim", {"P1", "P2"}))

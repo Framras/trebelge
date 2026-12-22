@@ -50,3 +50,23 @@ class TestPropertySetters(IntegrationTestCase):
             with patch.object(customer_order, "conditions", return_value={"po_no": wanted}):
                 customer_order.apply_conditions()
             self.assertEqual(self._value("po_no"), "eval:doc.x")
+
+
+class TestSubmit(UnitTestCase):
+    """Refused at submit too: the form's "Mandatory Depends On" does not see an import or the API."""
+
+    def _submit(self, required=1, **values):
+        settings = frappe._dict(customer_order_date_required=required, customer_order_line_field="line_no")
+        doc = frappe._dict(company="C", **values)
+        with patch.object(customer_order.frappe.db, "get_value", return_value=settings):
+            customer_order.check_submit(doc)
+
+    def test_together_or_not_at_all(self):
+        self._submit()
+        self._submit(po_no="P1", po_date="2026-12-01")
+        for values in ({"po_no": "P1"}, {"po_date": "2026-12-01"}, {"items": [frappe._dict(line_no="10")]}):
+            with self.assertRaises(frappe.ValidationError):
+                self._submit(**values)
+
+    def test_not_asked_for(self):
+        self._submit(required=0, po_no="P1")

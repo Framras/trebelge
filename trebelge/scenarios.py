@@ -24,6 +24,8 @@ scenario when GİB allows returns in it, else TEMELFATURA.
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe import _
 
@@ -300,9 +302,9 @@ def check_exemptions(exemptions: dict[str, dict], invoice_type: str, profile: st
 
 
 def warn(doc, method=None) -> None:
-    """validate on Sales Invoice, Sales Order and Delivery Note: say now what would stop the
+    """validate on Sales Invoice, Sales Order, Delivery Note and Stock Entry: say now what would stop the
     e-Belge later. Nothing is blocked here; the user decides and corrects."""
-    if doc.docstatus != 0 or doc.get("ebelge_closed") or not doc.get("customer"):
+    if doc.docstatus != 0 or doc.get("ebelge_closed") or not (doc.get("customer") or doc.doctype == "Stock Entry"):
         return
     messages = warnings(doc)
     if messages:
@@ -370,6 +372,10 @@ def _checks(doc):
             yield lambda: printed_despatch_problem(doc)
             yield lambda: hks_problem(doc, despatch_profile(doc))
             yield lambda: receiver_hint(doc)
+            yield lambda: transport_hint(doc)
+        return
+    if doc.doctype == "Stock Entry":
+        yield lambda: transport_hint(doc)
         return
     from trebelge.outgoing.sales_invoice import _exemptions, _invoice_type, _withholdings
 
@@ -399,6 +405,7 @@ def _checks(doc):
         return " ".join(found) or None
 
     yield invoice_checks
+    yield lambda: withholding_hint(doc)
     yield lambda: export_hint(doc, exemptions)
     yield lambda: diib_hint(doc, exemptions)
     yield lambda: taxfree_hint(doc, exemptions)
@@ -493,6 +500,49 @@ def receiver_hint(dn) -> str | None:
     if email:
         return f"{text} " + _("GİB tamamladıktan sonra {0} adresine e-postalanacak.").format(email)
     return f"{text} " + _("Müşterinin e-posta adresi yok: çıktısını malla birlikte verin.")
+
+
+# GİB's own messages (gib/schematron/UBL-TR_Common_Schematron.xml), relayed as they are.
+GIB_POSTAL_CODE_MESSAGE = (
+    "Hatalı Posta Kodu :'{0}' DespatchAdvice boş değer içermeyen geçerli bir "
+    "cac:Shipment/cac:Delivery/cac:DeliveryAddress/cbc:PostalZone elemanı içermelidir."
+)
+GIB_WITHHOLDING_MESSAGE = (
+    "Geçersiz cac:TaxCategory/cac:TaxScheme/cbc:TaxTypeCode elemanı : '{0}'. Geçerli değerler için kod listesine bakınız."
+)
+POSTAL_CODE = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])[0-9]{3}$")  # GİB's pattern (DespatchAddressCheck)
+
+
+def transport_hint(doc) -> str | None:
+    """A Delivery Note or Stock Entry that goes as an e-İrsaliye: the postal code of its delivery address,
+    and plates that are not Turkish (they are written as foreign ones; GİB cannot tell a mistyped one)."""
+    from trebelge.outgoing.delivery_note import TURKISH_PLATE, plain_plate
+    from trebelge.outgoing.sales_invoice import _address_values
+    from trebelge.submit_check import is_sent_here
+
+    if not is_sent_here(doc):
+        return None
+    found = []
+    address = doc.get("target_warehouse_address") if doc.doctype == "Stock Entry" else doc.get("shipping_address_name") or doc.get("customer_address")
+    if address:
+        code = str(_address_values(address).get("postalzone") or "")
+        if not POSTAL_CODE.match(code):
+            found.append(_("Teslimat adresi {0}: {1}").format(address, GIB_POSTAL_CODE_MESSAGE.format(code)))
+    for field, label in (("vehicle_no", _("Araç Plakası")), ("gib_trailer_plate", _("Dorse Plakası"))):
+        plate = plain_plate(doc.get(field))
+        if plate and not TURKISH_PLATE.match(plate):
+            found.append(_("{0} {1} Türk plakası biçiminde değil, yabancı plaka olarak yazılır. Türk plakasıysa düzeltin.").format(label, plate))
+    return " ".join(found) or None
+
+
+def withholding_hint(doc) -> str | None:
+    """Withholding codes GİB lists with a percentage but refuses, as its code list lacks them (650)."""
+    from trebelge.codelists import gib_code_lists
+    from trebelge.outgoing.sales_invoice import _withholdings
+
+    codes = {str(row["code"]) for row in _withholdings(doc).values()}
+    refused = codes - set(gib_code_lists().get("WithholdingTaxType", [])) if codes else ()
+    return " ".join(GIB_WITHHOLDING_MESSAGE.format(code) for code in sorted(refused)) or None
 
 
 def printed_despatch_problem(dn) -> str | None:
