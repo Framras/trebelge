@@ -9,8 +9,9 @@ Zorunlu" in its TR GIB eBelge Company Settings has them asked for together on th
 through ERPNext's own field setting "Mandatory Depends On" (Property Setters, written when the
 settings are saved and after every migrate), no form script. The line number is never mandatory.
 
-That setting works in the form only. An order that came another way, or is older, is named in the
-send confirmation (``missing_dates``); the user decides."""
+That setting works in the form only; an order that came another way is refused at submit
+(``check_submit``). One submitted before is named in the send confirmation (``missing_dates``); the
+user decides."""
 
 from __future__ import annotations
 
@@ -97,6 +98,22 @@ def apply_conditions(doc=None, method=None) -> None:
             )
     if changed:
         frappe.clear_cache(doctype=ORDER)
+
+
+def check_submit(doc, method=None) -> None:
+    """before_submit on Sales Order: number and date together, when the company asks for it."""
+    settings = frappe.db.get_value(
+        SETTINGS, {"company": doc.company}, ["customer_order_date_required", "customer_order_line_field"], as_dict=True
+    )
+    if not (settings and settings.customer_order_date_required):
+        return
+    number = str(doc.get("po_no") or "").strip()
+    line_field = settings.customer_order_line_field
+    line_numbers = line_field and any(str(row.get(line_field) or "").strip() for row in doc.get("items") or [])
+    if number and not doc.get("po_date"):
+        frappe.throw(_("Müşteri sipariş numarası girilmiş, tarihi boş. GİB sipariş numarasını yalnız tarihiyle kabul eder."), title=_("Müşteri Siparişi"))
+    if not number and (doc.get("po_date") or line_numbers):
+        frappe.throw(_("Müşteri sipariş tarihi ya da satır numarası girilmiş, sipariş numarası boş."), title=_("Müşteri Siparişi"))
 
 
 def missing_dates(doc) -> list[str]:

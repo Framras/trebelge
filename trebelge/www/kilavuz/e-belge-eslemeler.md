@@ -186,7 +186,7 @@ Satış faturasıyla aynıdır; farkları:
 | Driver → `full_name`, `nationality_id` | Şoför |
 | `vehicle_no` | Plaka |
 | **GİB Taşıma Şekli** (`gib_transport_mode`) | `ShipmentStage/TransportModeCode` |
-| **Dorse Plakası** (`gib_trailer_plate`) | `TransportHandlingUnit/TransportEquipment/ID` (`DORSEPLAKA`) |
+| **Dorse Plakası** (`gib_trailer_plate`) | `TransportHandlingUnit/TransportEquipment/ID` (`DORSEPLAKA`; Türk plakası değilse `YABANCIDORSEPLAKA`) |
 | `lr_no`, `lr_date` (taşıyıcının taşıma belgesi) | `Delivery/TrackingID`, `Delivery/ActualDeliveryDate` |
 | `total_net_weight`, satırların ağırlık birimi (birimler aynıysa ve GİB birim koduna bağlıysa) | `Shipment/NetWeightMeasure` |
 | Onaylı Packing Slip'lerin brüt ağırlıkları toplamı (aynı koşulla) | `Shipment/GrossWeightMeasure` |

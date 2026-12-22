@@ -96,7 +96,7 @@ def is_sent_here(doc) -> bool:
 
 def _unsigned_xml(doc) -> tuple[bytes, str]:
     """(XML, its ProfileID) with a placeholder number: the real one is given when it is sent."""
-    from trebelge import series
+    from trebelge import sending, series
     from trebelge.outgoing.preview import PREVIEW_PREFIX, invoice_profile
 
     number = f"{PREVIEW_PREFIX}{str(doc.posting_date)[:4]}000000001"
@@ -115,5 +115,8 @@ def _unsigned_xml(doc) -> tuple[bytes, str]:
 
         profile = return_profile(doc)
     else:
+        if doc.get("is_return"):
+            # GİB wants the returned invoice's number; without one the sending would refuse it too late.
+            sending._original_number(doc)
         profile = invoice_profile(doc)
     return series._xml(doc, number, None), profile
