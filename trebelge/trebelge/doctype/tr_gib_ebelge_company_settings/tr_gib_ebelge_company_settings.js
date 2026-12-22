@@ -25,6 +25,12 @@ frappe.ui.form.on("TR GIB eBelge Company Settings", {
 		});
 	},
 	refresh(frm) {
+		// The fields apps or the user added to the Sales Order's rows (trebelge.customer_order).
+		frappe.xcall("trebelge.customer_order.line_field_options").then((options) => {
+			const value = frm.doc.customer_order_line_field;
+			const gone = value && !options.some((o) => o.value === value) ? [{ value, label: value }] : [];
+			frm.set_df_property("customer_order_line_field", "options", [{ value: "", label: "" }, ...options, ...gone]);
+		});
 		if (!frm.is_new() && frm.doc.company) {
 			frm.add_custom_button(__("GİB Listesinde Firmamız"), () =>
 				frappe
