@@ -41,6 +41,39 @@ def keep_sent(record, source_name: str, outgoing: Outgoing) -> str:
     return _keep(record, values, outgoing.ettn, outgoing.xml, received_pdf(outgoing.xml))
 
 
+def last_sent(record) -> Outgoing | None:
+    """The document as it was last handed to the integrator for the sending record ``record``, from its
+    copy here: to ask the integrator about it (``find_invoice``, ``find_despatch``) and to record it when
+    found, not to send it. The receiver's tax number is not kept and is empty."""
+    from trebelge.visual import PARSER
+
+    copy = frappe.db.get_value(
+        ARCHIVE,
+        {"record_doctype": record.doctype, "record_name": record.name, "copy_type": SENT},
+        ["name", "document_type", "ettn", "template", "xml_file"],
+        order_by="creation desc",
+        as_dict=True,
+    )
+    if not copy:
+        return None
+    file = frappe.get_doc("File", {"attached_to_doctype": ARCHIVE, "attached_to_name": copy.name, "file_url": copy.xml_file})
+    xml = file.get_content(encodings=[])  # the bytes, not decoded
+    root = etree.fromstring(xml, PARSER)
+    return Outgoing(
+        document_type=copy.document_type,
+        profile=(root.findtext("{*}ProfileID") or "").strip(),
+        xml=xml,
+        ettn=copy.ettn,
+        number=(root.findtext("{*}ID") or "").strip(),
+        prefix=None,
+        sender_tax_id=(frappe.get_cached_value("Company", record.company, "tax_id") or "").strip(),
+        sender_alias=None,
+        receiver_tax_id="",
+        receiver_alias=record.receiver_alias,
+        template=copy.template,
+    )
+
+
 def keep_signed(
     record, source_name: str, document_type: str, ettn: str, number: str, xml: bytes, pdf: bytes, template: str | None = None
 ) -> str:
