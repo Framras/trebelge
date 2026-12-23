@@ -52,7 +52,7 @@ class TestKeep(UnitTestCase):
         self.assertEqual((name, attached), (None, []))
 
     def test_a_pdf_that_cannot_be_made_keeps_the_xml_and_is_logged(self):
-        _name, attached, log = self.keep(INVOICE, render=RuntimeError("wkhtmltopdf"))
+        _name, attached, log = self.keep(INVOICE, render=RuntimeError("Chrome"))
         self.assertEqual([a[2] for a in attached], ["ABC2026000000001.xml"])
         log.assert_called_once()
 

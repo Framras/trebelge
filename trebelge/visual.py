@@ -178,7 +178,7 @@ def css_markers_spaced(html: str) -> str:
 
 
 def pdf(html: str) -> bytes:
-    """A4 PDF; GİB's templates are wider than A4 portrait, so they are shrunk to the page."""
-    from frappe.utils.pdf import get_pdf
+    """A4 PDF, drawn by Chrome; GİB's templates are wider than A4 portrait, so they are shrunk to the page."""
+    from trebelge.chrome import chrome_pdf
 
-    return get_pdf(css_markers_spaced(html), options={"page-size": "A4"}, smart_shrinking=True)
+    return chrome_pdf(css_markers_spaced(html))
