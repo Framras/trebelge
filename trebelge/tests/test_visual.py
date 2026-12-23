@@ -2,6 +2,7 @@
 # See license.txt
 
 import base64
+import io
 import os
 
 from unittest.mock import patch
@@ -9,6 +10,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import UnitTestCase
 from lxml import etree
+from pypdf import PdfReader
 
 from trebelge import visual
 
@@ -104,16 +106,16 @@ CSS_TRAP = XSL.replace(
 class TestReceivedPdf(UnitTestCase):
     def test_the_senders_design_survives_comment_markers_before_at_rules(self):
         """"<!--@charset" made the PDF library raise (TypeError); spaced, the sender's own template is drawn."""
-        from frappe.utils import pdf as frappe_pdf
+        from trebelge import chrome
 
         drawn = []
-        real_get_pdf = frappe_pdf.get_pdf
+        real_chrome_pdf = chrome.chrome_pdf
 
-        def spy(html, *args, **kwargs):
+        def spy(html):
             drawn.append(html)
-            return real_get_pdf(html, *args, **kwargs)
+            return real_chrome_pdf(html)
 
-        with patch.object(frappe_pdf, "get_pdf", side_effect=spy), patch.object(visual.frappe, "log_error") as log_error:
+        with patch.object(chrome, "chrome_pdf", side_effect=spy), patch.object(visual.frappe, "log_error") as log_error:
             content = visual.received_pdf(_with_template(CSS_TRAP))
         self.assertTrue(content.startswith(b"%PDF"))
         self.assertEqual(len(drawn), 1)
@@ -134,20 +136,20 @@ class TestReceivedPdf(UnitTestCase):
 
     def test_a_template_that_cannot_be_a_pdf_falls_back_to_gibs_with_a_note(self):
         """Any other page the PDF library refuses: GİB's standard template, with the reason on the page."""
-        from frappe.utils import pdf as frappe_pdf
+        from trebelge import chrome
 
         drawn = []
-        real_get_pdf = frappe_pdf.get_pdf
+        real_chrome_pdf = chrome.chrome_pdf
 
-        def refuses_the_senders(html, *args, **kwargs):
+        def refuses_the_senders(html):
             drawn.append(html)
             if "GONDEREN SABLONU" in html:
                 raise TypeError("css")
-            return real_get_pdf(html, *args, **kwargs)
+            return real_chrome_pdf(html)
 
         own = XSL.replace(b"{0}", b'<xsl:template match="/"><html><body>GONDEREN SABLONU</body></html></xsl:template>')
         with (
-            patch.object(frappe_pdf, "get_pdf", side_effect=refuses_the_senders),
+            patch.object(chrome, "chrome_pdf", side_effect=refuses_the_senders),
             patch.object(visual.frappe, "log_error") as log_error,
         ):
             content = visual.received_pdf(_with_template(own))
@@ -159,7 +161,7 @@ class TestReceivedPdf(UnitTestCase):
         log_error.assert_called_once()
 
     def test_without_an_own_template_the_failure_is_not_hidden(self):
-        with patch.object(visual, "pdf", side_effect=OSError("no wkhtmltopdf")), self.assertRaises(OSError):
+        with patch.object(visual, "pdf", side_effect=OSError("no Chrome")), self.assertRaises(OSError):
             visual.received_pdf(_with_template(None))
 
     def test_a_document_gib_has_no_template_for_is_not_redrawn(self):
@@ -178,3 +180,46 @@ class TestReceivedPdf(UnitTestCase):
         with patch.object(visual, "pdf", side_effect=TypeError("css")) as draw, self.assertRaises(TypeError):
             visual.received_pdf(etree.tostring(root))
         draw.assert_called_once()
+
+
+def _text(html: str) -> str:
+    return "".join(page.extract_text() for page in PdfReader(io.BytesIO(visual.pdf(html))).pages)
+
+
+class TestChromePdf(UnitTestCase):
+    def test_a_page_cannot_run_scripts(self):
+        """Chrome would run a sender's scripts on the site's address, with the user's session."""
+        ran = "document.body.append('CALISTI')"
+        text = _text(
+            f"<script>window.onload = () => {ran}</script><html><head></head>"
+            f"""<body onload="{ran}"><p>METIN</p><img src="x" onerror="{ran}"><script>{ran}</script>"""
+            f"""<iframe srcdoc="<script>document.write('CALISTI')</script>"></iframe></body></html>"""
+        )
+        self.assertIn("METIN", text)
+        self.assertNotIn("CALISTI", text)
+
+    def test_a_page_cannot_go_to_another_address(self):
+        text = _text(
+            '<html><head><meta http-equiv="Refresh" content="0;url=/files/baska.html"></head><body>METIN</body></html>'
+        )
+        self.assertIn("METIN", text)
+
+    def test_a_page_wider_than_the_paper_is_shrunk_to_it(self):
+        """Chrome alone cut the right-hand columns of a delivery note off."""
+        for width in (600, 1000, 2000):
+            with self.subTest(width=width):
+                text = _text(
+                    f'<html><body><table style="width:{width}px"><tr><td>SOL</td>'
+                    '<td style="text-align:right">SAG</td></tr></table></body></html>'
+                )
+                self.assertIn("SOL", text)
+                self.assertIn("SAG", text)
+
+    def test_a_page_is_laid_out_at_the_width_the_templates_are_drawn_for(self):
+        """A block of 800 pixels inside one that hides what does not fit was cut off at A4's own width."""
+        text = _text(
+            '<html><body><div style="overflow:hidden"><table style="width:800px"><tr><td>SOL</td>'
+            '<td style="text-align:right">SAG</td></tr></table></div></body></html>'
+        )
+        self.assertIn("SOL", text)
+        self.assertIn("SAG", text)
