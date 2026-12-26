@@ -67,3 +67,48 @@ def supplier_address(supplier: str, written: str | None = None) -> str | None:
         limit=1,
     )
     return default[0] if default else written
+
+
+def company_address(company: str) -> str | None:
+    """The company's Address for a document that names none: ERPNext's default company address, but an
+    address that is also a customer's or supplier's (drop shipping) only when the company has no other.
+    Its "primary" flag may be the customer's, and ERPNext marks every address linked to a company as the
+    company's own."""
+    from erpnext.setup.doctype.company.company import get_default_company_address
+
+    linked = frappe.get_all(
+        "Address",
+        filters=[
+            ["Dynamic Link", "link_doctype", "=", "Company"],
+            ["Dynamic Link", "link_name", "=", company],
+            ["disabled", "=", 0],
+        ],
+        pluck="name",
+        order_by="`tabAddress`.is_primary_address desc, `tabAddress`.creation asc",
+    )
+    others = _addresses_of_others(linked, company) if len(linked) > 1 else set()
+    own = next((name for name in linked if name not in others), None)
+    # ERPNext checks the user's access to the company and keeps the address given.
+    return get_default_company_address(company, existing_address=own)
+
+
+def _addresses_of_others(addresses: list[str], company: str) -> set[str]:
+    """Those of ``addresses`` linked to a customer or supplier other than the company itself (its
+    internal customer or supplier)."""
+    found = set()
+    for doctype in ("Customer", "Supplier"):
+        links = frappe.get_all(
+            "Dynamic Link",
+            filters={"parenttype": "Address", "parent": ["in", addresses], "link_doctype": doctype},
+            fields=["parent", "link_name"],
+        )
+        if links:
+            itself = set(
+                frappe.get_all(
+                    doctype,
+                    filters={"name": ["in", [link.link_name for link in links]], "represents_company": company},
+                    pluck="name",
+                )
+            )
+            found.update(link.parent for link in links if link.link_name not in itself)
+    return found
