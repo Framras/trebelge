@@ -9,7 +9,7 @@ from lxml import etree
 from trebelge.outgoing.invoice_xml import NS_CAC, NS_CBC, invoice_xml, validate_unsigned
 from trebelge.outgoing.purchase_return import make_ubl_purchase_return, return_profile
 from trebelge.tests.test_incoming_purchase import _stock_accounts
-from trebelge.tests.test_outgoing_sales_invoice import YEAR, ItemTaxTemplateCase, _address, _leaf_account
+from trebelge.tests.test_outgoing_sales_invoice import YEAR, ItemTaxTemplateCase, _address, _leaf_account, drop_ship_address
 
 NS = {"cac": NS_CAC, "cbc": NS_CBC}
 RETURN_ID = f"TST{YEAR}000000001"
@@ -42,7 +42,7 @@ class PurchaseReturnCase(ItemTaxTemplateCase):
         self.expense = _leaf_account(self.company, "Expense", "", "_Test eBelge Gider")
         _stock_accounts(self.company)
 
-    def _purchase(self, template: str, *accounts: str, bill_no: str = SUPPLIER_INVOICE):
+    def _purchase(self, template: str, *accounts: str, bill_no: str = SUPPLIER_INVOICE, **extra):
         pi = frappe.get_doc(
             {
                 "doctype": "Purchase Invoice",
@@ -66,6 +66,7 @@ class PurchaseReturnCase(ItemTaxTemplateCase):
                     {"charge_type": "On Net Total", "account_head": account, "description": account, "rate": 0}
                     for account in accounts
                 ],
+                **extra,
             }
         ).insert()
         pi.submit()
@@ -82,6 +83,20 @@ class TestPurchaseReturnInvoice(PurchaseReturnCase):
         errors, _expected = validate_unsigned(xml, profile)
         self.assertEqual(errors, [], xml.decode())
         return etree.fromstring(xml)
+
+    def test_company_address_is_the_billing_address(self):
+        """A customer's drop-ship address linked to the company is its primary one and has no district:
+        the return still carries the company address chosen on the invoice."""
+        frappe.db.set_value("Address", self.company_address, {"is_primary_address": 0, "county": "Bornova"})
+        drop_ship_address(self.company, self.customer.name)
+        template = self._template("_Test eBelge Alış KDV 20", (self.input_vat, 20))
+        debit_note = self._purchase(template, self.input_vat, billing_address=self.company_address)
+        self.assertEqual(debit_note.billing_address, self.company_address)
+
+        root = self._validated(debit_note.name)
+        address = root.find("cac:AccountingSupplierParty/cac:Party/cac:PostalAddress", NS)
+        self.assertEqual(address.findtext("cbc:CitySubdivisionName", namespaces=NS), "Bornova")
+        self.assertEqual(address.findtext("cbc:CityName", namespaces=NS), "İzmir")
 
     def test_withholding_return(self):
         template = self._template(

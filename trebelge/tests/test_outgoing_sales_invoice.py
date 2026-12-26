@@ -65,6 +65,16 @@ def _address(title: str, link_doctype: str, link_name: str) -> str:
     )
 
 
+def drop_ship_address(company: str, customer: str) -> str:
+    """A customer's delivery address also linked to the company (drop shipping): primary, no district."""
+    name = _address("_Test eBelge Doğrudan Sevk", "Customer", customer)
+    address = frappe.get_doc("Address", name)
+    address.update({"city": "Uşak", "county": None})
+    address.append("links", {"link_doctype": "Company", "link_name": company})
+    address.save()
+    return name
+
+
 class SalesInvoiceCase(IntegrationTestCase):
     """Company, customer, items and accounts for e-document tests; no tests of its own."""
 
