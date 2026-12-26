@@ -65,7 +65,7 @@ from trebelge.notes import ebelge_notes
 from trebelge import scenarios
 from trebelge.outgoing import energy, export, hks, idis, kamu, medicine, sgk, special_base, tax_types, taxfree, technology, ytb
 from trebelge.outgoing.order_lines import is_repeated_remark, latest_delivery_dates, order_line_references, order_on_top
-from trebelge.party import supplier_address
+from trebelge.party import company_address, supplier_address
 from trebelge.precision import amount_precision, smallest_fraction, unit_precision
 
 UBL_VERSION = "2.1"
@@ -1145,10 +1145,9 @@ def _unit_code(item: Document) -> str:
 def _supplier_party(si: Document, identifications: list[dict] | tuple = ()) -> str:
     """Seller of a document: the company; ``identifications``: more of its PartyIdentification (an
     IDIS shipment number)."""
-    from erpnext.setup.doctype.company.company import get_default_company_address
-
     company = frappe.get_cached_doc("Company", si.company)
-    address = si.get("company_address") or get_default_company_address(si.company)
+    # A Purchase Invoice keeps the company's address in billing_address.
+    address = si.get("company_address") or si.get("billing_address") or company_address(si.company)
     if not address:
         frappe.throw(_("{0} şirketinin adresi yok.").format(si.company))
     return _party(

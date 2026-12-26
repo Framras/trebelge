@@ -24,7 +24,7 @@ Bir belge ancak bu veriler tamsa GİB kurallarından geçer; eksik olanı **XML 
 
 | Veri | Nerede | Kural |
 | --- | --- | --- |
-| Şirket adresi | Address (şirkete bağlı, faturada seçili olan) | İlçe (County) dolu olmalı |
+| Şirket adresi | Address (şirkete bağlı, faturada seçili olan; alış iadesinde Billing Address) | İlçe (County) dolu olmalı. Belgede seçili adres yoksa şirketin birincil adresi yazılır; müşteriye ya da tedarikçiye de bağlı adres (doğrudan sevk) ancak şirketin başka adresi yoksa kullanılır |
 | Şirket vergi dairesi | Company → Vergi Dairesi | İhracat faturası için zorunlu |
 | Müşteri adresi | Faturada seçili müşteri adresi | Her e-faturada zorunlu |
 | Teslimat adresi posta kodu | İrsaliyede seçili teslimat adresi → Postal Code | e-İrsaliyede GİB zorunlu |
