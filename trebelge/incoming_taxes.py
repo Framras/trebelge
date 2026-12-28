@@ -11,11 +11,14 @@ this order:
 2. the one the same tax was last booked to on a submitted Purchase Invoice;
 3. for KDV, the account with that rate most used on submitted Purchase Invoices;
 4. none: the user chooses it on the draft.
+KDV paid is an asset to deduct. An account ERPNext keeps under liabilities (Root Type) is for the KDV of
+sales: 2 and 3 never give it, nor does 1 when a purchase template has another. A template that books KDV
+to one is not offered either, unless it is a purchase template. The user can still choose both.
 
 KDV is calculated by its rate (by each line's own, when there are several), as on any invoice, so a
 partial return works. Where that does not give the stated amount, the row gets the amount itself.
 A line's Item Tax Template is the one the user chose for it, else the one whose rows satisfy all of
-the line's (GİB tax code, rate) pairs (``matching_templates``); of several, the one ERPNext gives the
+the line's (GİB tax code, rate) pairs (``offered_templates``); of several, the one ERPNext gives the
 line's item for the draft's tax category, else the only purchase template. The chosen template's account books
 that rate. When the e-Fatura's line amounts include KDV (against
 UBL-TR, but its totals show it), the KDV rows are marked "included in the rate".
@@ -35,6 +38,7 @@ from trebelge.company_format import number_format
 from trebelge.precision import amount_precision
 
 KDV = "0015"
+LIABILITY = "Liability"
 TOLERANCE = 0.05
 SUBTOTAL_FIELDS = ["percent", "taxtypecode", "taxschemename", "taxableamount", "taxamount"]
 
@@ -106,7 +110,7 @@ def suggested_templates(
     from trebelge.tax_direction import item_template
 
     found = {}
-    for line, names in matching_templates(company, lines).items():
+    for line, names in offered_templates(company, lines).items():
         purchase = [name for name, is_purchase in names if is_purchase]
         if len(names) == 1:
             found[line] = names[0][0]
@@ -117,6 +121,33 @@ def suggested_templates(
         elif len(purchase) == 1:
             found[line] = purchase[0]
     return found
+
+
+def offered_templates(company: str, lines: list[str]) -> dict[str, list[tuple[str, int]]]:
+    """``matching_templates`` without those that book KDV to a sales account and are no purchase template."""
+    matches = matching_templates(company, lines)
+    sales = _sales_kdv_templates({name for names in matches.values() for name, purchase in names if not purchase})
+    found = {line: [(name, purchase) for name, purchase in names if name not in sales] for line, names in matches.items()}
+    return {line: names for line, names in found.items() if names}
+
+
+def _sales_kdv_templates(names: set[str]) -> set[str]:
+    """Those of the templates with a KDV row on a liability account."""
+    if not names:
+        return set()
+    rows = frappe.get_all(
+        "Item Tax Template Detail",
+        filters={"parent": ["in", sorted(names)], "parenttype": "Item Tax Template", "gib_tax_code": KDV, "tax_rate": [">=", 0]},
+        fields=["parent", "tax_type"],
+    )
+    sales = _sales_kdv_accounts({row.tax_type for row in rows})
+    return {row.parent for row in rows if row.tax_type in sales}
+
+
+def _sales_kdv_accounts(accounts: set[str]) -> set[str]:
+    if not accounts:
+        return set()
+    return set(frappe.get_all("Account", filters={"name": ["in", sorted(accounts)], "root_type": LIABILITY}, pluck="name"))
 
 
 def matching_templates(company: str, lines: list[str]) -> dict[str, list[tuple[str, int]]]:
@@ -405,19 +436,22 @@ def _account(tax, templates: list, company: str) -> str | None:
         for account, rate in template.rates.items()
         if (rate < 0 and template.withholding_code == tax.key if withheld else rate == tax.percent)
     }
+    if len(marked) > 1 and _is_kdv(tax):
+        marked -= _sales_kdv_accounts(marked)
     if len(marked) == 1:
         return marked.pop()
-    return _last_account(tax.key, company) or (_usual_account(tax.percent, company) if tax.code == KDV else None)
+    return _last_account(tax, company) or (_usual_account(tax.percent, company) if tax.code == KDV else None)
 
 
-def _last_account(key: str, company: str) -> str | None:
+def _last_account(tax, company: str) -> str | None:
     found = frappe.db.sql(
         """select tax.account_head from `tabPurchase Taxes and Charges` tax
         join `tabPurchase Invoice` pi on pi.name = tax.parent and tax.parenttype = 'Purchase Invoice'
         join `tabAccount` account on account.name = tax.account_head and account.disabled = 0
         where tax.ebelge_tax_key = %s and pi.company = %s and pi.docstatus = 1 and pi.is_return = 0
+            and (%s = 0 or account.root_type != %s)
         order by pi.creation desc limit 1""",
-        (key, company),
+        (tax.key, company, int(_is_kdv(tax)), LIABILITY),
     )
     return found[0][0] if found else None
 
@@ -428,8 +462,8 @@ def _usual_account(rate: float, company: str) -> str | None:
         join `tabPurchase Invoice` pi on pi.name = tax.parent and tax.parenttype = 'Purchase Invoice'
         join `tabAccount` account on account.name = tax.account_head and account.disabled = 0
         where account.tax_rate = %s and pi.company = %s and pi.docstatus = 1 and pi.is_return = 0
-            and tax.tax_amount > 0
+            and tax.tax_amount > 0 and account.root_type != %s
         group by tax.account_head order by count(*) desc limit 1""",
-        (rate, company),
+        (rate, company, LIABILITY),
     )
     return found[0][0] if found else None
