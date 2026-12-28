@@ -36,7 +36,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Her KDV oranı, her tevkifat kodu, diğer vergiler | Her biri için bir satır; tevkifat eksi tutarla |
 | Oran, matrah, vergi | e-Belge Vergisi (`ebelge_tax`), salt okunur |
 | Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
-| Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
+| Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz. 2 ve 3'te KDV için satış KDV'si hesabı (Root Type'ı Liability olan) verilmez |
 
 **DİİB (702):** satırdaki alıcı DİİB satır kodu (`Delivery/Shipment/TransportHandlingUnit/CustomsDeclaration/IssuerParty/PartyIdentification/ID`, schemeID ALICIDIBSATIRKOD) → satırın DİİB Satır Kodu (`gib_diib_line_code`); şirketin tek onaylı DİİB'i satırın DİİB'i (`diib`) olur ve aynı kodlu DİİB satırı `diib_line` olarak seçilir; değilse kullanıcı seçer.
 
