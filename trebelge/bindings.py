@@ -14,10 +14,13 @@ closed is refused by ``codelists.validate_for_production``, with that reason, no
 
 from __future__ import annotations
 
+from collections import Counter
+
 import frappe
 from frappe import _
 
 BINDING = "UBL TR ERPNext Binding"
+UNITS = "UBL TR Unitcodes"
 TABLE = "erpnext_records"
 # code list -> the ERPNext doctypes it binds
 BOUND: dict[str, tuple[str, ...]] = {
@@ -133,6 +136,37 @@ def bind(code_list: str, code: str, doctype: str, names: list[str]) -> list[str]
     if new:
         doc.save(ignore_permissions=True)
     return new
+
+
+def bind_units_by_common_code() -> None:
+    """Bind each UOM with a Common Code to that code in UBL TR Unitcodes (the code entry is created
+    when missing). UOMs already bound are left. When several UOMs share a code, the one used most in
+    documents comes first: received documents read the code into it, unless the user marks another
+    row Varsayılan. UOM.common_code itself is ERPNext's and is not changed."""
+    used = Counter()
+    for table in ("Sales Invoice Item", "Delivery Note Item", "Purchase Invoice Item", "Purchase Receipt Item"):
+        for uom, count in frappe.get_all(table, fields=["uom", {"COUNT": "*", "as": "n"}], group_by="uom", as_list=True):
+            used[uom] += count
+    by_code: dict[str, list[str]] = {}
+    for uom in frappe.get_all("UOM", filters={"common_code": ["is", "set"]}, fields=["name", "common_code"]):
+        code = uom.common_code.strip()
+        if code:
+            by_code.setdefault(code, []).append(uom.name)
+    for code, names in sorted(by_code.items()):
+        names.sort(key=lambda name: (-used[name], name))
+        if not frappe.db.exists(UNITS, code):
+            frappe.get_doc({"doctype": UNITS, "unitcode": code, "unitcodename": names[0], "type": "UNECE Rec.20"}).insert(
+                ignore_permissions=True
+            )
+        bind(UNITS, code, "UOM", names)
+
+
+def bind_units_later() -> None:
+    """after_install: a new install runs no patches. The worker binds the units, once the scheduler
+    runs: the setup wizard turns it on, and ERPNext creates its UOMs there."""
+    from trebelge import background
+
+    background.add("unit_bindings")
 
 
 def move_exemptions_to_categories() -> None:
