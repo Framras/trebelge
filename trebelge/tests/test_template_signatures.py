@@ -23,11 +23,12 @@ class TestOffered(UnitTestCase):
         "KDV 20 624 B": (0, frozenset({KDV20, ("624", -20.0)})),
     }
 
-    def _offered(self, items=None, own=None, **lines):
+    def _offered(self, items=None, own=None, sales=(), **lines):
         signatures = {line: frozenset(pairs) for line, pairs in lines.items()}
         with (
             patch.object(incoming_taxes, "line_signatures", return_value=signatures),
             patch.object(incoming_taxes, "template_signatures", return_value=self.TEMPLATES),
+            patch.object(incoming_taxes, "_sales_kdv_templates", side_effect=lambda names: names & set(sales)),
             patch("trebelge.tax_direction.item_template", side_effect=lambda item, company, category: (own or {}).get(item)),
         ):
             return incoming_taxes.suggested_templates("C", list(lines), items=items, tax_category="Alış")
@@ -46,6 +47,15 @@ class TestOffered(UnitTestCase):
         self.assertEqual(self._offered(items={"a": "X"}, own={"X": "KDV 20 B"}, a=[KDV20]), {"a": "KDV 20 B"})
         # The item's template does not fit the line: the purchase one, as before.
         self.assertEqual(self._offered(items={"a": "X"}, own={"X": "KDV 10"}, a=[KDV20]), {"a": "KDV 20"})
+
+
+    def test_a_template_with_a_sales_kdv_account_is_not_offered(self):
+        self.assertEqual(self._offered(sales=["KDV 10"], a=[("0015", 10.0)]), {})
+        # Not even as the item's own; the only other one that fits is.
+        line = {"b": [KDV20, ("624", -20.0)]}
+        self.assertEqual(self._offered(items={"b": "X"}, own={"X": "KDV 20 624"}, sales=["KDV 20 624"], **line), {"b": "KDV 20 624 B"})
+        # The user listed it under a purchase category (e-Belge Yönü Alış): it is.
+        self.assertEqual(self._offered(sales=["KDV 20", "KDV 20 B"], a=[KDV20]), {"a": "KDV 20"})
 
 
 class TestTemplateSignatures(UnitTestCase):

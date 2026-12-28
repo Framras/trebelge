@@ -187,7 +187,8 @@ _CODE_LIST_SYNC = [
     "trebelge.bindings.sync_one_to_one",
 ]
 # A new install has the GİB code lists (official names, transport modes) before its first migrate.
-after_install = _CODE_LIST_SYNC
+# Units are bound on the worker, after the setup wizard has created them (trebelge.bindings).
+after_install = _CODE_LIST_SYNC + ["trebelge.bindings.bind_units_later"]
 # A field order saved by Customize Form must not pull the e-Belge fields out of their tab (trebelge.layout).
 after_migrate = _CODE_LIST_SYNC + [
     "trebelge.layout.keep_ebelge_fields_in_tab",

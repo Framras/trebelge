@@ -26,7 +26,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Kod ve ad birlikte | e-Belge Kalemi (`ebelge_item`), salt okunur |
 | Parti (`ItemInstance/LotIdentification`: `LotNumberID`, `ExpiryDate`) | e-Belge Lotları (`ebelge_lots`), salt okunur: "LOT-A (SKT 31-01-2027), LOT-B"; parti (Batch) kaydı oluşturulmaz |
 | Ek kalem kimlikleri (`AdditionalItemIdentification/ID` ve `schemeID`) | e-Belge Ek Kimlikleri (`ebelge_item_ids`), salt okunur, türüyle: "KUNYENO 1231231231231231123" (HKS künyesi), "TELEFON 356938035643809" |
-| Miktar, birim | `qty`, `uom` (UOM → Common Code ile); ayrıca e-Belge Miktarı, e-Belge Birimi |
+| Miktar, birim | `qty`, `uom` (GİB Kod Listeleri → Birim Kodu → ERPNext Kayıtları ile; koda birden çok birim bağlıysa Varsayılan olan); ayrıca e-Belge Miktarı, e-Belge Birimi |
 | Satır tutarı ÷ miktar | `rate`; ayrıca e-Belge Birim Fiyatı |
 
 ### Vergiler
@@ -36,7 +36,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Her KDV oranı, her tevkifat kodu, diğer vergiler | Her biri için bir satır; tevkifat eksi tutarla |
 | Oran, matrah, vergi | e-Belge Vergisi (`ebelge_tax`), salt okunur |
 | Vergi kategorisi | Tedarikçinin vergi kategorisi, yoksa şirket ayarlarındaki Alış Vergi Kategorisi; ERPNext kalemlerin şablonunu buna göre seçer |
-| Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz |
+| Hesap | 1. satıra seçilen şablon, ya da tek alış şablonu (yalnız e-Belge Yönü Alış kategorilerde bağlı), 2. aynı verginin son kaydedildiği hesap, 3. KDV'de o oranın en çok kullanılan hesabı, 4. siz seçersiniz. 2 ve 3'te KDV için satış KDV'si hesabı (Root Type'ı Liability olan) verilmez |
 
 **DİİB (702):** satırdaki alıcı DİİB satır kodu (`Delivery/Shipment/TransportHandlingUnit/CustomsDeclaration/IssuerParty/PartyIdentification/ID`, schemeID ALICIDIBSATIRKOD) → satırın DİİB Satır Kodu (`gib_diib_line_code`); şirketin tek onaylı DİİB'i satırın DİİB'i (`diib`) olur ve aynı kodlu DİİB satırı `diib_line` olarak seçilir; değilse kullanıcı seçer.
 
@@ -96,7 +96,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | Delivery Note → İrsaliye No ve tarihi | İrsaliye (`DespatchDocumentReference`) |
 | `from_date`, `to_date` (ikisi de doluysa; SGK dönemi ve şarj süresi önceliklidir) | Fatura dönemi (`InvoicePeriod`) |
 | İadede asıl faturanın e-belge no ve tarihi | `BillingReference` |
-| Mode of Payment → GİB Ödeme Şekli | `PaymentMeansCode` |
+| Mode of Payment'ın bağlı olduğu kod (GİB Kod Listeleri → Ödeme Şekli → ERPNext Kayıtları) | `PaymentMeansCode` |
 | Bank Account → IBAN | `PayeeFinancialAccount` |
 | Bank Account → Bank, Branch Code | `PayeeFinancialAccount/FinancialInstitutionBranch` (şube adı, banka adı) |
 | Bank → SWIFT Number (yurt dışındaki müşteri) | `PayeeFinancialAccount/PaymentNote` ("SWIFT: …") |
@@ -122,7 +122,7 @@ Parantez içindeki adlar ERPNext alan adlarıdır; formda bu adla arayabilirsini
 | `barcode`, yoksa Item → Barcodes (satırın birimindeki ya da birimsiz olanlar) | Ek kalem kimliği (`AdditionalItemIdentification`), türsüz |
 | Item → Country of Origin (GİB ülke listesine bağlı) | Menşe ülke (`OriginCountry`) |
 | Item → Customs Tariff Number (yalnız rakamları) | GTİP (`CommodityClassification`); ihracat ve DİİB satırlarında GTİP teslimat bilgisinde, yatırım teşvikte sınıflandırma harcama tipi olduğundan burada yazılmaz |
-| `qty`, UOM → Common Code | Miktar, birim |
+| `qty`, birimin bağlı olduğu GİB kodu (GİB Kod Listeleri → Birim Kodu → ERPNext Kayıtları) | Miktar, birim |
 | `price_list_rate`, yoksa `net_amount` ÷ `qty` | Birim fiyat |
 | Liste tutarı − `net_amount` | İndirim (`AllowanceCharge`) |
 | `net_amount` | Satır tutarı |
@@ -193,7 +193,7 @@ Satış faturasıyla aynıdır; farkları:
 | Her onaylı Packing Slip: koli no aralığı, koli sayısı | `TransportHandlingUnit/ActualPackage` (`ID`, `Quantity`) |
 | `contact_person` → `contact_display`, `contact_mobile`, `contact_email` | `DeliveryCustomerParty/DeliveryContact` |
 | Satır `description`, kalem adından farklıysa | Satır `Note` |
-| `qty`, UOM → Common Code | Miktar, birim |
+| `qty`, birimin bağlı olduğu GİB kodu (GİB Kod Listeleri → Birim Kodu → ERPNext Kayıtları) | Miktar, birim |
 | Kalem kodları, marka, barkod, menşe, GTİP | Satış faturasındaki gibi (`Item`) |
 | Müşteri sipariş satır no, yoksa siparişteki satır sırası, yoksa `idx` | `OrderLineReference/LineID` |
 | Satırın siparişinin müşteri sipariş no ve tarihi, satış siparişinin adı | `OrderLineReference/OrderReference` |

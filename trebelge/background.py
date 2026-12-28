@@ -172,6 +172,13 @@ def _export_customs(cursor: str) -> None:
     copy_reported_customs()
 
 
+def _unit_bindings(cursor: str) -> None:
+    """After an install: ERPNext's units are bound to the GİB code in their Common Code (quick: in one go)."""
+    from trebelge.bindings import bind_units_by_common_code
+
+    bind_units_by_common_code()
+
+
 def _match_files(cursor: str) -> str | None:
     """The next uploaded e-Belge file (trebelge.ebelge_files); the summary when none is left."""
     from trebelge.ebelge_files import process_next
@@ -190,6 +197,7 @@ WORKS = {
     "scenario_values": _scenario_values,
     "purchase_marks": _purchase_marks,
     "export_customs": _export_customs,
+    "unit_bindings": _unit_bindings,
     "match_files": _match_files,
 }
 

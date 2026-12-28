@@ -96,7 +96,7 @@ class TestSalesProblems(UnitTestCase):
 
 
 class TestReceivedProblems(UnitTestCase):
-    def _problems(self, signatures, matches, withholding=(), bound=None, category="Alış Kategorisi"):
+    def _problems(self, signatures, matches, withholding=(), bound=None, category="Alış Kategorisi", offered=None):
         lines = list(signatures)
         with (
             patch.object(setup_checks.frappe, "get_cached_value", return_value=None),
@@ -107,6 +107,7 @@ class TestReceivedProblems(UnitTestCase):
             ),
             patch("trebelge.incoming_taxes.line_signatures", return_value=signatures),
             patch("trebelge.incoming_taxes.matching_templates", return_value=matches),
+            patch("trebelge.incoming_taxes.offered_templates", return_value=matches if offered is None else offered),
             patch.object(setup_checks, "received_codes", return_value={"exemption": set(), "withholding": set(withholding)}),
             patch.object(setup_checks, "_bound_templates", return_value=bound or {}),
         ):
@@ -126,6 +127,15 @@ class TestReceivedProblems(UnitTestCase):
         kdv20 = frozenset({("0015", 20.0)})
         problems = self._problems({"L1": kdv20}, {"L1": [("A", 0), ("B", 0)]})
         self.assertIn("A, B", problems[0])
+
+    def test_only_a_sales_template_fits(self):
+        kdv20 = frozenset({("0015", 20.0)})
+        problems = self._problems({"L1": kdv20}, {"L1": [("Satış 20", 0)]}, offered={})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Satış 20", problems[0])
+        # One purchase template left beside it: nothing to choose, no warning.
+        both = {"L1": [("Satış 20", 0), ("Alış 20", 0)]}
+        self.assertEqual(self._problems({"L1": kdv20}, both, offered={"L1": [("Alış 20", 0)]}), [])
 
     def test_unbound_withholding_code(self):
         problems = self._problems({}, {}, withholding={"624"})

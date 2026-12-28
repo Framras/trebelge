@@ -73,8 +73,8 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 
 | Ayar | Değiştirince ne olur | Boşsa |
 | --- | --- | --- |
-| **GİB Muafiyet Kodu** (Vergi Kategorisi'ne bağlanır) | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
-| **GİB Tevkifat Kodu** | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
+| **Muafiyet kodu**: GİB Kod Listeleri → Muafiyet Kodu → ERPNext Kayıtları'nda Vergi Kategorisi'ne bağlanır, şablona değil | Fatura tipi kodun GİB'deki tipi olur (ISTISNA ya da IHRACKAYITLI); kod faturada görünür. 301 senaryo boşsa IHRACAT önerir | %0 KDV'li fatura gönderilemez |
+| **Tevkifat kodu**: GİB Kod Listeleri → Tevkifat → ERPNext Kayıtları'nda şablona bağlanır | Fatura tipi TEVKIFAT olur; tevkif edilen KDV ödenecek tutardan düşer. Şablonda eksi oranlı satır da gerekir | Tevkifat yazılmaz |
 | **Vazgeçilen KDV Oranı** | Yatırım teşvik istisnasında (308, 339) e-Belgeye bu oranla vazgeçilen KDV yazılır, fatura tutarına eklenmez; şablonun KDV oranı %0 kalır | 308 / 339 kodlu yatırım teşvik faturası gönderilemez |
 | **Özel Matrah KDV Oranı** | Özel matrah kodlu (801-812) şablonda e-Belgeye kalemin Özel Matrah'ı üzerinden bu oranla KDV yazılır, ödenecek tutara eklenmez; şablonun KDV oranı %0 kalır | Özel matrahlı fatura gönderilemez |
 | Vergiler tablosunda **GİB Vergi Kodu** | Satışta: hesabın vergi satırı e-Belgeye bu kodla yazılır (ÖTV, Konaklama Vergisi; KONAKLAMAVERGISI tipi). Alışta: gelen e-faturanın satırına şablon önerisi | Satışta KDV (0015) sayılır; alışta şablon önerilmez |
@@ -89,12 +89,12 @@ Belge gönderilene kadar değiştirilebilir, sonra kilitlenir; gönderim hata al
 
 | Ayar | Nerede | Etkisi | Boşsa |
 | --- | --- | --- | --- |
-| **GİB Ödeme Şekli** | Mode of Payment | Faturaya ödeme şekli kodu yazılır. GİB görünümü IBAN'ı yalnız 42'de gösterir | Ödeme bilgisi yazılmaz |
+| **ERPNext Kayıtları** (Mode of Payment) | GİB Kod Listeleri → Ödeme Şekli | Faturaya ödeme şekli kodu yazılır. GİB görünümü IBAN'ı yalnız 42'de gösterir | Ödeme bilgisi yazılmaz |
 | **Type = Bank** | Mode of Payment | IBAN yalnız bu türde yazılır | IBAN yazılmaz |
 | **Is Default**, **IBAN** | Bank Account | e-Belgenin varsayılan ödeme IBAN'ı (muhasebe hesabının para birimi şirketinkinden farklıysa kullanılmaz): başka hesap bulunamayan faturalara (KAMU'nun zorunlu IBAN'ı dahil) yazılır | IBAN yazılmaz |
 | **e-Belge Banka Listesinde** | Bank Account | Hesap faturanın banka listesine yazılır (şirketin para birimindeyse her faturada, değilse faturanın ya da fiyat listesinin para birimi buysa) | Liste yok; tek hesap yazılır |
 | **SWIFT Number** | Bank | Yurt dışındaki müşterinin faturasında hesabın açıklamasına yazılır | SWIFT yazılmaz |
-| **Common Code** | UOM | Birimin GİB kodu. Yanlış kod alıcıda yanlış birim gösterir | O birimi kullanan belge gönderilemez |
+| **ERPNext Kayıtları** | GİB Kod Listeleri → Birim Kodu | Bağlanan birimlerin (UOM) GİB kodu. Yanlış kod alıcıda yanlış birim gösterir. UOM'daki Common Code'u sonradan değiştirmek e-Belgeyi etkilemez | O birimi kullanan belge gönderilemez |
 | **MERSİS No**, **Ticaret Sicil No**, **Website** | Company | Gönderilen bütün e-belgelerde görünür | Yazılmaz |
 | **Fax** | Company | Şirketin iletişim bilgisinde faks olarak yazılır | Yazılmaz |
 | **MERSİS No** | Customer | Müşterinin taraf bilgisinde yazılır | Yazılmaz |

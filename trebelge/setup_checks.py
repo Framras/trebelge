@@ -201,7 +201,7 @@ def received_problems(ubl_invoice: str, company: str, supplier: str | None) -> l
     """The setup warnings for a received e-Fatura: what the draft Purchase Invoice needs to get its
     templates and accounts by itself."""
     from trebelge.bindings import codes_for
-    from trebelge.incoming_taxes import line_signatures, matching_templates
+    from trebelge.incoming_taxes import line_signatures, matching_templates, offered_templates
 
     problems = []
     if not (supplier and frappe.get_cached_value("Supplier", supplier, "tax_category")) and not frappe.db.get_value(
@@ -218,6 +218,7 @@ def received_problems(ubl_invoice: str, company: str, supplier: str | None) -> l
     )
     signatures = line_signatures(lines)
     matches = matching_templates(company, lines)
+    offered = offered_templates(company, lines)
     seen = set()
     for line in lines:
         pairs = signatures.get(line)
@@ -233,12 +234,19 @@ def received_problems(ubl_invoice: str, company: str, supplier: str | None) -> l
                     "olan ve her satırında GİB Vergi Kodu bulunan bir şablon tanımlayın."
                 ).format(label)
             )
-        elif len(found) > 1 and not any(purchase for _name, purchase in found):
+        elif not offered.get(line):
+            problems.append(
+                _(
+                    "Vergileri {0} olan satırlara yalnız KDV'yi satış hesabına (yükümlülük) yazan şablon uyuyor ({1}): "
+                    "önerilmez, şablonu kullanıcı seçer. Alış için indirilecek KDV hesaplı bir şablon tanımlayın."
+                ).format(label, ", ".join(name for name, _purchase in found))
+            )
+        elif len(offered[line]) > 1 and not any(purchase for _name, purchase in offered[line]):
             problems.append(
                 _(
                     "Vergileri {0} olan satırlara birden çok şablon uyuyor ({1}) ve hiçbiri Alış yönlü bir kategoride "
                     "listelenmemiş: şablonu her seferinde kullanıcı seçer."
-                ).format(label, ", ".join(name for name, _purchase in found))
+                ).format(label, ", ".join(name for name, _purchase in offered[line]))
             )
     withholding = sorted(received_codes(ubl_invoice)["withholding"])
     if withholding:
