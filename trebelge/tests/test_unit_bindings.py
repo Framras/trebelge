@@ -52,10 +52,10 @@ class TestPatch(UnitTestCase):
             return [(uom, n) for uom, n in used.items()] if doctype == "Sales Invoice Item" else []
 
         with (
-            patch.object(bind_units.frappe, "get_all", side_effect=get_all),
-            patch.object(bind_units.frappe.db, "exists", side_effect=lambda dt, code: code in stored_codes),
-            patch.object(bind_units.frappe, "get_doc") as get_doc,
-            patch.object(bind_units, "bind") as bind,
+            patch.object(bindings.frappe, "get_all", side_effect=get_all),
+            patch.object(bindings.frappe.db, "exists", side_effect=lambda dt, code: code in stored_codes),
+            patch.object(bindings.frappe, "get_doc") as get_doc,
+            patch.object(bindings, "bind") as bind,
         ):
             bind_units.execute()
         return [c.args for c in bind.call_args_list], get_doc
